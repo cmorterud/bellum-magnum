@@ -3,11 +3,12 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./ypres-map";
-import { equipLoadout, switchWeapon, scoped } from "./loadouts";
+import { equipLoadout, loadoutIds, switchWeapon, scoped } from "./loadouts";
 const make = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("weapon switching preserves ammo and bolt cooldown, cancels loading without free ammunition", () => {
   const g = make(),
     p = g.players[0];
+  equipLoadout(p, "rifleman");
   p.ammo = 2;
   p.reloadAt = 20;
   p.nextShot = 25;
@@ -48,9 +49,9 @@ test("100-soldier roster: riflemen are the clear majority beside every other rol
       expect(count("antiTank")).toBe(tanks ? 3 : 0);
       expect(count("mortar")).toBe(2);
       expect(count("medic")).toBe(2);
-      expect(count("sapper")).toBe(tanks ? 0 : 2);
+      expect(count("sapper")).toBe(tanks ? 1 : 2);
       // The player's slot on blue takes a rifle.
-      expect(count("rifleman")).toBe(tanks ? 30 : 31);
+      expect(count("rifleman")).toBe(tanks ? 29 : 31);
       expect(count("assault")).toBe(3);
       // 70% carry a rifle with tanks and mortars both on (Cody
       // agreed 2 mortars per 50, 2026-11-26): riflemen and the stretcher
@@ -115,4 +116,21 @@ test("Gallipoli dresses ANZAC and the Ottoman army, and ?factions= can dress any
     delete factionOverride.red;
   }
   expect(factionFor(trenchMap, "blue")).toBe("british");
+});
+
+test("a battle gives a pistol only to the kits that carry one, and missions give everybody his", () => {
+  const g = new Game(new WorldCollision(trenchMap), true, 100, 5, undefined, { map: trenchMap, ambientArtillery: false, tanks: true });
+  const p = g.players[0];
+  const armed = loadoutIds.filter((kit) => {
+    g.selectLoadout(p, kit);
+    g.respawn(p);
+    return p.loadout === kit && !!p.inventory!.sidearm;
+  });
+  expect(armed.sort()).toEqual(["antiTank", "emplacement", "marksman", "medic", "mortar", "support"]);
+  g.selectLoadout(p, "rifleman");
+  g.respawn(p);
+  expect(switchWeapon(p, "sidearm", g.tick + 100)).toBe(false);
+  expect(p.equippedSlot).toBe("primary");
+  equipLoadout(p, "rifleman");
+  expect(p.inventory!.sidearm).toBeTruthy();
 });

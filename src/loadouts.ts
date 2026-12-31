@@ -1,6 +1,7 @@
 import { beginWeaponChange, switchRules } from "./weapon-handling";
 import { masteryFor, reserveCarried } from "./class-mastery";
 import type { Soldier } from "./sim-types";
+import { carriesPistol } from "./soldier-classes";
 import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
@@ -120,8 +121,8 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
     ["antiTank", tanks ? count(rosterShares.antiTank, 8) : 0, 0.45],
     ["mortar", mortars ? count(rosterShares.mortar, 16) : 0, 0.85],
     ["medic", count(rosterShares.medic, 10), 0.55],
-    // Where tanks fight the anti-tank kit is the sapper (src/soldier-classes.ts).
-    ["sapper", tanks ? 0 : count(rosterShares.sapper, 10), 0.3],
+    // Where tanks fight one man is enough: the anti-tank men have charges for the wire too.
+    ["sapper", tanks ? (size >= 24 ? 1 : 0) : count(rosterShares.sapper, 10), 0.3],
     ["assault", count(rosterShares.assault, 12), 0.4],
   ];
   for (const [role, n, phase] of spread)
@@ -156,7 +157,8 @@ export function emplacedGunName(faction: FactionId | undefined, era?: 1914) {
   return weaponStats.find((w) => w.role === "emplaced" && w.faction === faction)?.name ?? weaponStats.find((w) => w.id === "vickers")!.name;
 }
 export const riflemanWeapon = (faction: FactionId, kit: Kit) => (kit === "carbine" && factions[faction].carbine) || factions[faction].rifle;
-export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service") {
+/** `everyPistol`: whatever his class, as in missions and training; a battle gives one only to the kits that carry it. */
+export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service", everyPistol = true) {
   const trainer = kit === "trainer";
   p.loadout = loadout;
   p.pendingLoadout = loadout;
@@ -186,12 +188,12 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
           ? f.scoped
           : (semiAuto ?? periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
     ),
-    sidearm: make("pistol", f.pistol),
+    ...((everyPistol || carriesPistol(loadout)) && { sidearm: make("pistol", f.pistol) }),
   };
   p.inventory.primary.reserve = reserveCarried(p, p.inventory.primary.reserve);
   // The set-up kits leave only the pistol in hand.
   if (loadout === "emplacement" || loadout === "mortar") p.equippedSlot = "sidearm";
-  const primary = p.inventory[p.equippedSlot];
+  const primary = p.inventory[p.equippedSlot]!;
   p.ammo = primary.ammo;
   p.reserve = primary.reserve;
   p.nextShot = primary.nextShot;
@@ -210,11 +212,11 @@ export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {
   if (slot !== "primary" && slot !== "sidearm") return false;
   if ((p.loadout === "emplacement" || p.loadout === "mortar") && slot === "primary" && p.inventory?.primary.kind !== "flamethrower")
     return false;
-  if (!p.inventory || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
+  if (!p.inventory?.[slot] || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
   beginWeaponChange(p, tick);
-  const old = p.inventory[p.equippedSlot ?? "primary"];
+  const old = p.inventory[p.equippedSlot ?? "primary"]!;
   Object.assign(old, { ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt });
-  const next = p.inventory[slot];
+  const next = p.inventory[slot]!;
   p.equippedSlot = slot;
   p.weapon = next.kind;
   p.weaponId = next.id;

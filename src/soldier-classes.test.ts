@@ -24,9 +24,8 @@ function scene() {
 
 it("puts every kit in a class, and each class carries its own grenades and wears its own kit", () => {
   for (const id of loadoutIds) expect(soldierClassIds).toContain(classOf({ loadout: id }));
-  expect(grenadesFor("rifleman")).toBeGreaterThan(grenadesFor("support"));
-  expect(grenadesFor("marksman")).toBe(1);
-  expect(grenadesFor("mortar")).toBe(1);
+  // Two grenades each, and the Assault man's bag holds two more.
+  for (const id of loadoutIds) expect(grenadesFor(id), id).toBe(id === "assault" ? 4 : 2);
   const names = soldierClassIds.map((c) =>
     classKitLook(c, "british", false)
       .map((part) => part.name)

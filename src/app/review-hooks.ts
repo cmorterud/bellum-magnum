@@ -16,7 +16,6 @@ import { putDown } from "../downed";
 import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
-import { layPlate } from "../loophole-plate";
 import type { MapDefinition } from "../map";
 import { engineerReview, holdReview } from "./works-review";
 import { gunRange, type Arms, type RangePage } from "./gun-range";
@@ -454,20 +453,6 @@ export function installReviewHooks(host: ReviewHost) {
           host.renderer.remember(host.game);
           host.advanceReview(6);
           return { x: p.x, z: p.z, y: p.y };
-        },
-        // A sniper's loophole plate (src/loophole-plate.ts): the player as a
-        // sniper at a point facing `heading`, plate laid, lying behind it.
-        plate: (x: number, z: number, heading: number, prone = true) => {
-          host.reviewManual = true;
-          host.keys.clear();
-          buttons.triggerDown = buttons.fire = buttons.aim = false;
-          const p = host.game.localPlayer;
-          equipLoadout(p, "marksman", kitFor(host.game.map));
-          Object.assign(p, { x, z, y: groundHeight(x, z, host.game.map), vx: 0, vz: 0, yaw: heading, pitch: 0, plateLaid: false });
-          const change = layPlate(host.game, p);
-          host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: 0, prone });
-          host.advanceReview(45);
-          return { laid: !!change, pieces: change?.shapes?.length ?? 0 };
         },
         // Field glasses (src/field-glasses.ts): stand at a point looking
         // along heading/tilt with the glasses up and, optionally, call shells

@@ -48,8 +48,10 @@ test("the screen shows what the soldier actually spawns with", () => {
       game.respawn(p);
       const kit = kitDetail(m, loadout, true, p.faction);
       expect(kit.primary.id, `${m.id} ${loadout}`).toBe(p.inventory!.primary.id);
-      expect(kit.sidearm.id, `${m.id} ${loadout}`).toBe(p.inventory!.sidearm.id);
-      expect(kit.equipment.find((i) => i.icon === "grenade")?.count, `${m.id} ${loadout} grenades`).toBe(p.grenades);
+      expect(kit.sidearm?.id, `${m.id} ${loadout}`).toBe(p.inventory!.sidearm?.id);
+      const thrown = [...kit.equipment, ...(loadout === "assault" || loadout === "antiTank" ? [kit.own] : [])];
+      const count = thrown.reduce((n, i) => n + (i.icon === "grenade" || i.icon === "bag" ? (i.count ?? 0) : 0), 0);
+      expect(count, `${m.id} ${loadout} grenades`).toBe(p.grenades);
     }
   }
   // A battle on every battlefield, each building its route graph as it places
@@ -73,7 +75,7 @@ test("stats come from the weapon tables", () => {
 test("set-up kits show the packed gun and the pistol in hand", () => {
   const gun = kitDetail(map("trenches"), "emplacement");
   expect(gun.carried?.name).toBe("Vickers");
-  expect(gun.stats[0].value).toBe(`${gun.sidearm.damage}`);
+  expect(gun.stats[0].value).toBe(`${gun.sidearm!.damage}`);
   const mortar = kitDetail(map("gallipoli"), "mortar");
   expect(mortar.carried?.name).toBe("Garland trench mortar");
   expect(mortar.carried?.stats.find((s) => s.label === "Bombs")?.value).toBe(`${mortarRules.bombs}`);

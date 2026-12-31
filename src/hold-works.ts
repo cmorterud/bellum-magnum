@@ -3,7 +3,7 @@
 // player's own stores.
 //
 // Each is a thing the game already has. Sandbags and the aid post are cover
-// laid down mid-battle, as a sniper's plate is (src/loophole-plate.ts); wire
+// laid down mid-battle; wire
 // is a length of belt (MapDefinition.wireBelts); the guns are emplacements
 // (src/emplacements.ts) belonging to no soldier, which anyone on the side may
 // man and a bot does when nobody else will (src/hold-men.ts). Shells and

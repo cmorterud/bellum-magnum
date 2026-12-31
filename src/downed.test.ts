@@ -4,7 +4,7 @@ import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { testYard, groundHeight } from "./map";
-import { downedRules, targetable } from "./downed";
+import { downedRules, restrainDowned, targetable } from "./downed";
 import { flagOccupant } from "./domination";
 import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
 import { grenadesFor } from "./soldier-classes";
@@ -45,6 +45,20 @@ test("a heavy hit that would just kill leaves the soldier down and bleeding, not
   expect(p.downed).toBeNull();
   expect(shooter.kills).toBe(1);
   expect(g.events.find((e) => e.type === "death")).toMatchObject({ actor: p.id, killer: shooter.id, fate: "finished" });
+});
+
+test("a man down whose class has no pistol keeps his rifle and can't fire it", () => {
+  const g = game(true),
+    p = g.players[1],
+    shooter = g.players.find((q) => q.team === "red")!;
+  delete p.inventory!.sidearm;
+  p.hp = 50;
+  hurt(g, p, 85, shooter.id, "red", rifle());
+  expect(p.downed).toBeTruthy();
+  expect(p.weapon).toBe("rifle");
+  const command = { ...idle(), fire: true, aim: true };
+  restrainDowned(g, p, command);
+  expect(command).toMatchObject({ fire: false, aim: false });
 });
 
 test("head shots, crushing overkill, gas and fire still kill outright, and only one down a life", () => {

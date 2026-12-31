@@ -20,7 +20,7 @@ import {
   type JobMan,
   type SquadJob,
 } from "./job-state";
-import { switchWeapon } from "./loadouts";
+import { equipLoadout, kitFor, switchWeapon } from "./loadouts";
 import { stung } from "./lull";
 import { dist, groundHeight, walkSegment } from "./map";
 import { isPrisoner } from "./prisoner";
@@ -65,7 +65,11 @@ export function sendMen(g: Game, job: SquadJob) {
       to = i ? beside(g, at, i, 1.7) : at;
     g.respawn(p);
     Object.assign(p, { x: to.x, z: to.z, y: to.y ?? groundHeight(to.x, to.z, g.map), villagePlan: null, path: [] });
-    if (officer) switchWeapon(p, "sidearm", g.tick);
+    // An officer has his pistol, whatever class he fought as.
+    if (officer) {
+      equipLoadout(p, p.loadout ?? "rifleman", kitFor(g.map));
+      switchWeapon(p, "sidearm", g.tick);
+    }
   });
 }
 // A place round a man where another can walk to from his.

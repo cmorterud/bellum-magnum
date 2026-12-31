@@ -116,7 +116,7 @@ function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite
 }
 
 // The box it would fill, drawn over the ground: its foot, its top and its corners.
-function outline(renderer: Renderer, g: Game, site: WorkSite): string {
+export function outline(renderer: Renderer, g: Game, site: Pick<WorkSite, "kind" | "x" | "y" | "z" | "w" | "d">): string {
   const eye = renderer.camera.getPosition(),
     look = renderer.camera.forward;
   const tall = site.kind === "wire" ? 0.7 : site.kind === "aidPost" ? workRules.aid.h : workRules.wall.height;

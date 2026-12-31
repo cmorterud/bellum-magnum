@@ -6,7 +6,6 @@ import { holdLeft } from "../hold-line";
 import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { type JobNotices, jobPrompt } from "../job-view";
-import { isSniper } from "../loophole-plate";
 import { suppliesOf } from "../engineer-works";
 import { canOpenBuilding } from "./hold-view";
 import type { ControlSettings } from "../controls";
@@ -32,7 +31,9 @@ import { comingAboard } from "../section-ride";
 import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../sidecar";
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
-import { masteryFor } from "../class-mastery";
+import { ClassLine } from "./class-view";
+import { equipmentNames } from "../soldier-classes";
+import { masteryFor, masteryOffered } from "../class-mastery";
 import { masteryWords } from "../mastery-words";
 import { ClassHints } from "../class-hint";
 import { phoneVisit } from "../phone-visit";
@@ -233,6 +234,7 @@ export interface HudHost {
   readonly updateControlHints: (situation?: HintSituation) => void;
 }
 
+const classLines = new ClassLine();
 export function hud(host: HudHost, now: number) {
   host.noteOpenBattle(now);
   if (host.botDebug && !coopState.client) {
@@ -274,13 +276,21 @@ export function hud(host: HudHost, now: number) {
     playBreath(host.audio, Math.min(1, chargeAge), undefined, p.id);
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
+  // A newcomer sees what he needs to reach and take his first flag; the rest comes in after it.
+  const plain = host.firstBattle.plain(host.game);
   const mirrorText = host.paused
     ? ""
     : now < host.periscopeNoticeUntil
       ? "PERISCOPE BROKEN · AIM NORMALLY"
       : now < host.resupplyNoticeUntil
         ? host.resupplyNoticeText
-        : "";
+        : playing && !plain
+          ? classLines.now(host.game, now, {
+              interact: keyLabel(host.settings.bindings.interact),
+              emplace: keyLabel(host.settings.bindings.emplace),
+              grenade: keyLabel(host.settings.bindings.grenade),
+            })
+          : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
   const practice = !!host.training || host.drill;
@@ -295,8 +305,6 @@ export function hud(host: HudHost, now: number) {
     peekUntil: buttons.ammoPeekUntil,
   });
   host.root.classList.toggle("hud-quiet", quiet);
-  // A newcomer sees what he needs to reach and take his first flag; the rest comes in after it.
-  const plain = host.firstBattle.plain(host.game);
   host.root.classList.toggle("dead", p.hp <= 0);
   // The card is rebuilt only when it changes; its countdown ticks in place and
   // the notices keep one live region, so screen readers aren't re-read the card.
@@ -428,7 +436,7 @@ export function hud(host: HudHost, now: number) {
   host.root.classList.toggle("periscope", periscopeView);
   const busy = weaponState(host.game, p);
   const raid = host.map.mission?.raid;
-  staged.ammo = `<small>${p.slung ? trenchClub : weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small>${p.slung ? "" : `<strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>`}${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && !p.slung && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · ${raid ? "TINS" : "SMOKE"} ${p.smokes}</small>${raid && p.club && p.equippedSlot !== "sidearm" ? `<small>${keyLabel(host.settings.bindings.primary)} · ${p.slung ? "RIFLE" : "CLUB"}</small>` : ""}${firesRifleGrenades(p) && !plain ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "SHIELD IS DOWN" : "PUT DOWN SHIELD"}</small>` : ""}`;
+  staged.ammo = `${classLine(host, p, plain)}<small>${p.slung ? trenchClub : weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small>${p.slung ? "" : `<strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>`}${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && !p.slung && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · ${raid ? "TINS" : "SMOKE"} ${p.smokes}</small>${raid && p.club && p.equippedSlot !== "sidearm" ? `<small>${keyLabel(host.settings.bindings.primary)} · ${p.slung ? "RIFLE" : "CLUB"}</small>` : ""}${firesRifleGrenades(p) && !plain ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}`;
   // Training holds the guns back with a date that never comes: no countdown to show.
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
@@ -715,7 +723,7 @@ export function hud(host: HudHost, now: number) {
               },
   );
   if (!gun && !crewed && p.weapon === "flamethrower")
-    staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;
+    staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"}${p.inventory?.sidearm ? ` · ${keyLabel(host.settings.bindings.sidearm)} PISTOL` : ""}</small>`;
   host.el("suppression").style.opacity = p.hp > 0 ? String(Math.max(p.suppression * 0.22, (crewed?.splash ?? 0) * 0.55)) : "0";
   const plate = host.tankHit && host.game.tick < host.tankHit.until ? host.tankHit : undefined;
   const plateLabel = host.el("tank-hit");
@@ -762,6 +770,18 @@ export function hud(host: HudHost, now: number) {
 }
 
 // What the weapon in hand is busy with. Nothing to say means it is ready to fire.
+/** His class and what is his alone, over his weapon. Missions and training hand out their own kit. */
+function classLine(host: HudHost, p: Soldier, plain: boolean) {
+  if (p.hp <= 0 || !p.loadout || !masteryOffered(host.game.map)) return "";
+  const use = keyLabel(host.settings.bindings.interact);
+  const own =
+    p.loadout === "sapper"
+      ? `${use} · CUT WIRE`
+      : p.loadout === "medic"
+        ? `${use} · HEAL FRIENDS`
+        : equipmentNames[p.loadout].toUpperCase();
+  return `<small class="class-line"><b>${kitName(p.loadout).toUpperCase()}</b>${plain ? "" : ` · ${own}`}</small>`;
+}
 function weaponState(g: Game, p: Soldier) {
   const wait = (until: number) => `${((until - g.tick) / 30).toFixed(1)}s`;
   if (g.ctf && p.hp > 0 && carriedFlag(g, p)) return "CARRYING THE FLAG";

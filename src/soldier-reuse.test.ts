@@ -1,3 +1,4 @@
+import { factions } from "./loadouts";
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Renderer, standInKit } from "./rendering";
@@ -179,7 +180,7 @@ it("draws a sidearm built in advance exactly like one built with the soldier", (
   const swapped = stub(harness()) as unknown as Harness & { swapWeapon(p: Soldier): void };
   swapped.createSoldier(p);
   for (let tick = 1; tick < 20; tick++) swapped.animateSoldier(p, p.x, p.z, 1 / 30, tick);
-  const pistol = { ...p, weapon: "pistol" as const, weaponId: p.inventory!.sidearm.id };
+  const pistol = { ...p, weapon: "pistol" as const, weaponId: factions[p.faction!].pistol };
   swapped.swapWeapon(pistol);
   expect(generated).toBe(0);
   const fresh = stub(harness());

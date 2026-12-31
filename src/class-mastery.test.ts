@@ -9,7 +9,6 @@ import { deedOf } from "./mastery-deeds";
 import { addDeeds, isEarned, pickMastery, readMastery } from "./mastery-record";
 import { masteryWords } from "./mastery-words";
 import type { Loadout } from "./loadouts";
-import { rifleGrenadeReady } from "./rifle-grenade";
 import { bigChargeExplosionProfile, chargeExplosionProfile } from "./sapper";
 import { saveKeys } from "./save-store";
 import type { Event } from "./sim-types";
@@ -36,28 +35,25 @@ it("gives each class what its choice says, and takes what it says", () => {
     const { p } = battle(kit, ...picked);
     return [p.grenades, p.smokes, p.rifleGrenades, Math.round((p.reserve / weaponProfile(p).reserve) * 100)];
   };
-  expect(carried("rifleman")).toEqual([4, 1, 3, 100]);
-  expect(carried("rifleman", "bomber")).toEqual([7, 1, 0, 100]);
-  expect(carried("assault")).toEqual([3, 1, 0, 100]);
+  expect(carried("rifleman")).toEqual([2, 1, 3, 100]);
+  expect(carried("assault")).toEqual([4, 1, 0, 100]);
   expect(carried("support", "supplyMan")).toEqual([2, 1, 0, 67]);
   expect(carried("sapper", "bigCharge")).toEqual([1, 1, 0, 100]);
   // Another class's choice does nothing to this one.
-  expect(carried("rifleman", "supplyMan", "bigCharge")).toEqual([4, 1, 3, 100]);
+  expect(carried("rifleman", "supplyMan", "bigCharge")).toEqual([2, 1, 3, 100]);
 });
 
 it("comes with the next life when picked in a battle", () => {
-  const { g, p } = battle("rifleman");
+  const { g, p } = battle("sapper");
   g.step(idle());
-  g.selectMasteries(p, ["bomber"]);
+  g.selectMasteries(p, ["bigCharge"]);
   expect(p.mastery).toBeUndefined();
   g.respawn(p);
-  expect([p.mastery, p.grenades, p.rifleGrenades]).toEqual(["bomber", 7, 0]);
-  Object.assign(p.command, { aim: true });
-  expect(rifleGrenadeReady(p, { aim: true, smoke: false })).toBe(false);
+  expect([p.mastery, p.grenades]).toEqual(["bigCharge", 1]);
 });
 
 it("leaves missions and the bots their own kit", () => {
-  const { g } = battle("rifleman", "bomber");
+  const { g } = battle("sapper", "bigCharge");
   expect(g.players.slice(1).every((q) => !q.mastery)).toBe(true);
   expect(masteryOffered(map)).toBe(true);
   expect(masteryOffered({ ...map, mission: {} } as never)).toBe(false);
@@ -71,7 +67,7 @@ it("reaches further with the supply man's box and fills nobody past what he carr
   expect(boxInReach(g, friend)).toBeUndefined();
   p.mastery = "supplyMan";
   expect(boxInReach(g, friend)).toBe(p);
-  Object.assign(friend, { mastery: "bomber", grenades: 7, rifleGrenades: 0, grenadeResupplyAt: 0 });
+  Object.assign(friend, { grenades: 2, rifleGrenades: 3, grenadeResupplyAt: 0 });
   expect(topUp(g, friend).grenade).toBe(false);
 });
 
@@ -106,45 +102,48 @@ it("throws one charge that opens far more", () => {
 });
 
 it("reads only known picks, one for each class", () => {
-  expect(readMasteries(["bomber", "wizard", 3, "lightScope"])).toEqual(["bomber", "lightScope"]);
-  expect(readMasteries("bomber")).toBeUndefined();
-  expect(readMasteries(Array(50).fill("bomber"))).toBeUndefined();
+  expect(readMasteries(["bigCharge", "wizard", 3, "lightScope"])).toEqual(["bigCharge", "lightScope"]);
+  expect(readMasteries("bigCharge")).toBeUndefined();
+  expect(readMasteries(Array(50).fill("bigCharge"))).toBeUndefined();
   for (const id of masteryIds) expect(masteryWords[id].deed).toBeTruthy();
   expect(fitsKit("lightScope", "periscope")).toBe(false);
 });
 
 it("keeps deeds and picks, and gives nothing that is not earned", () => {
   const s = store();
-  expect(addDeeds("bomber", 1, s)).toBe(false);
-  expect(pickMastery("rifleman", "bomber", s)).toEqual([]);
-  expect(addDeeds("bomber", 5, s)).toBe(true);
-  expect(addDeeds("bomber", 1, s)).toBe(false);
-  expect(readMastery(s).done.bomber).toBe(masteryRules.bomber.need);
-  expect(pickMastery("rifleman", "bomber", s)).toEqual(["bomber"]);
-  expect(pickMastery("medic", undefined, s)).toEqual(["bomber"]);
-  expect(pickMastery("rifleman", undefined, s)).toEqual([]);
-  for (const broken of ["", "null", "[]", '{"done":7,"picked":{}}', '{"done":{"bomber":-2,"x":3},"picked":["bomber"]}']) {
+  expect(addDeeds("bigCharge", 1, s)).toBe(false);
+  expect(pickMastery("sapper", "bigCharge", s)).toEqual([]);
+  expect(addDeeds("bigCharge", 5, s)).toBe(true);
+  expect(addDeeds("bigCharge", 1, s)).toBe(false);
+  expect(readMastery(s).done.bigCharge).toBe(masteryRules.bigCharge.need);
+  expect(pickMastery("sapper", "bigCharge", s)).toEqual(["bigCharge"]);
+  expect(pickMastery("medic", undefined, s)).toEqual(["bigCharge"]);
+  expect(pickMastery("sapper", undefined, s)).toEqual([]);
+  for (const broken of ["", "null", "[]", '{"done":7,"picked":{}}', '{"done":{"bigCharge":-2,"x":3},"picked":["bigCharge"]}']) {
     const record = readMastery(store(broken));
     expect(record).toEqual({ done: {}, picked: [] });
-    expect(isEarned(record, "bomber")).toBe(false);
+    expect(isEarned(record, "bigCharge")).toBe(false);
   }
 });
 
 it("gives the standard kit to somebody who had picked a choice since taken out", () => {
-  const s = store('{"done":{"smokeMan":2,"smokeBearer":3,"bomber":3},"picked":["smokeMan","bomber","smokeBearer"]}');
-  expect(readMastery(s)).toEqual({ done: { bomber: 3 }, picked: ["bomber"] });
-  expect(readMasteries(["smokeMan", "smokeBearer"])).toEqual([]);
+  const s = store('{"done":{"smokeMan":2,"bomber":3,"bigCharge":5},"picked":["smokeMan","bigCharge","bomber"]}');
+  expect(readMastery(s)).toEqual({ done: { bigCharge: 5 }, picked: ["bigCharge"] });
+  expect(readMasteries(["smokeMan", "bomber"])).toEqual([]);
+  // What he had done stays written down, for an earlier release to read.
+  addDeeds("supplyMan", 1, s);
+  expect(JSON.parse(s.getItem(saveKeys.mastery)!).done).toMatchObject({ bomber: 3, bigCharge: 5, supplyMan: 1 });
 });
 
 it("counts a class's own work and nobody else's", () => {
   const { g, p } = battle("rifleman"),
     hear = (e: object) => deedOf(g, { id: 1, tick: 1, ...e } as Event, p.id);
   const death = (kind: string, killer: number = p.id) => hear({ type: "death", actor: 15, killer, report: { kind } });
-  expect(death("grenade")).toBe("bomber");
   expect(death("bullet")).toBeUndefined();
-  expect(death("grenade", 3)).toBeUndefined();
   g.selectLoadout(p, "marksman");
   expect(death("bullet")).toBe("lightScope");
+  expect(death("grenade")).toBeUndefined();
+  expect(death("bullet", 3)).toBeUndefined();
   expect(hear({ type: "resupplied", actor: 4, by: p.id })).toBe("supplyMan");
   expect(hear({ type: "resupplied", actor: p.id, by: 4 })).toBeUndefined();
   g.selectLoadout(p, "sapper");
@@ -154,7 +153,7 @@ it("counts a class's own work and nobody else's", () => {
 });
 
 it("reaches an online room with the player's inputs: at once for a life not begun, then with the next", () => {
-  const room = new CoopRoom(["rifleman", "marksman"]);
+  const room = new CoopRoom(["sapper", "marksman"]);
   room.game.commandOverride = () => idle();
   let sequence = 0;
   const p = room.game.players[0];
@@ -165,13 +164,13 @@ it("reaches an online room with the player's inputs: at once for a life not begu
     room.step(now);
   };
   room.step(33);
-  send(["bomber"], 66);
-  expect([p.masteries, p.mastery, p.grenades]).toEqual([["bomber"], "bomber", 7]);
+  send(["bigCharge"], 66);
+  expect([p.masteries, p.mastery, p.grenades]).toEqual([["bigCharge"], "bigCharge", 1]);
   send([], 100);
-  expect(p.mastery).toBe("bomber");
+  expect(p.mastery).toBe("bigCharge");
   room.game.respawn(p);
-  expect([p.mastery, p.grenades]).toEqual([undefined, 4]);
-  send(["bomber"], 133);
+  expect([p.mastery, p.grenades]).toEqual([undefined, 2]);
+  send(["bigCharge"], 133);
   room.leave(0);
   room.game.respawn(p);
   expect(p.mastery).toBeUndefined();

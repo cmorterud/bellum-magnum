@@ -14,7 +14,7 @@ export interface MasteryRecord {
 
 const enough = (done: MasteryRecord["done"], id: MasteryId) => (done[id] ?? 0) >= masteryRules[id].need;
 
-export function readMastery(store: Store = saveStore): MasteryRecord {
+function saved(store: Store) {
   let raw: unknown;
   try {
     raw = JSON.parse(store.getItem(saveKeys.mastery) ?? "");
@@ -22,7 +22,11 @@ export function readMastery(store: Store = saveStore): MasteryRecord {
     /* none yet, or unreadable */
   }
   const { done: kept, picked } = (raw && typeof raw === "object" ? raw : {}) as { done?: unknown; picked?: unknown };
-  const counts = (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>;
+  return { done: (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>, picked };
+}
+
+export function readMastery(store: Store = saveStore): MasteryRecord {
+  const { done: counts, picked } = saved(store);
   const done: MasteryRecord["done"] = {};
   for (const id of masteryIds) {
     const n = counts[id];
@@ -30,7 +34,11 @@ export function readMastery(store: Store = saveStore): MasteryRecord {
   }
   return { done, picked: (readMasteries(picked) ?? []).filter((id) => enough(done, id)) };
 }
-const write = (record: MasteryRecord, store: Store) => store.setItem(saveKeys.mastery, JSON.stringify(record));
+/** Deeds towards a choice since taken out stay written down: an earlier release may still want them. */
+function write(record: MasteryRecord, store: Store) {
+  const { done } = saved(store);
+  store.setItem(saveKeys.mastery, JSON.stringify({ ...record, done: { ...done, ...record.done } }));
+}
 
 export const deedsDone = (record: MasteryRecord, id: MasteryId) => record.done[id] ?? 0;
 export const isEarned = (record: MasteryRecord, id: MasteryId) => enough(record.done, id);

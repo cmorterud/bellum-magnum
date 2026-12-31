@@ -53,13 +53,29 @@ On the tactical map a stick moves the cursor, A or RT calls the guns, RB points 
 
 **Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
 
-Choose a class before deployment. **Assault** carries a semi-automatic rifle (Farquhar-Hill 19 + 76, Mondragón 10 + 80 or Winchester 1907 10 + 80): a shot for every click, three chest hits to kill up close and four from far away, one to the head within 40 m (30 for the Winchester). It has three grenades, no bayonet and no rifle grenades, and every army has it on every battlefield, whatever its year. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 25 damage and have a 25 m effective range.
+Choose a class before deployment. **Assault** carries a semi-automatic rifle (Farquhar-Hill 19 + 76, Mondragón 10 + 80 or Winchester 1907 10 + 80): a shot for every click, three chest hits to kill up close and four from far away, one to the head within 40 m (30 for the Winchester). It has no bayonet, and every army has it on every battlefield, whatever its year. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 25 damage and have a 25 m effective range.
 
-**Class mastery** gives four of the classes a choice, picked under the class cards (Assault and Medic have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
+Every kit has three slots: a main weapon, a pistol for some, and one piece of equipment of its own (`src/soldier-classes.ts`). Everybody also carries two grenades and a smoke grenade, and every bolt-action rifle has a bayonet. Missions and training give everybody a pistol.
+
+| Kit | Main weapon | Pistol | Equipment |
+| --- | --- | --- | --- |
+| Rifleman | Bolt-action rifle | | 3 rifle grenades: aim, then the grenade key |
+| Assault | Semi-automatic rifle | | Grenade bag: two more grenades |
+| Sniper | Rifle | Yes | Scope |
+| Periscope sniper (ANZAC) | Rifle | Yes | Periscope |
+| Machine gunner | Light machine gun | Yes | Ammo box for friends near him |
+| Heavy gunner | Heavy machine gun, set up to fire | Yes | Ammo box |
+| Trench mortar | Mortar, set up to fire | Yes | Ammo box |
+| Medic | Bolt-action rifle | Yes | Bandages |
+| Engineer | Bolt-action rifle | | Tool kit: wire cutters, and supplies to build with. His two grenades are charges |
+| Anti-tank | Rifle that goes through armour | Yes | Two charges, in place of grenades |
+
+In battle a line says what your class can do as you come in, and your class stands over your weapon. An engineer sees the enemy's wire near him outlined, and a medic a cross over hurt friends (`src/app/class-view.ts`). A wounded man on the ground can only shoot if his class has a pistol.
+
+**Class mastery** gives three of the classes a choice, picked under the class cards (Rifleman, Assault and Medic have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
 | Class | Choice | You get | You give up | Earned by |
 | --- | --- | --- | --- | --- |
-| Rifleman | Bomber | 7 grenades instead of 4 | Rifle grenades | 3 kills with grenades |
 | Sniper | Light scope | Sights up twice as fast, no glint | Half the zoom, and kills with one hit to the stomach | 5 kills with the scoped rifle |
 | Gunner | Supply man (light machine gun) | Ammo box reaches 16 m instead of 8 | A third of your own spare ammo | Giving friends ammo 10 times |
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |

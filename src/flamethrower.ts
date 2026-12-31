@@ -1,4 +1,4 @@
-import { beginWeaponChange } from "./weapon-handling";
+import { beginWeaponChange, switchRules } from "./weapon-handling";
 import { switchWeapon } from "./loadouts";
 import { groundHeight, dist } from "./map";
 import type { Vec, V3 } from "./engine/vec";
@@ -114,6 +114,15 @@ export function dropFlame(g: Game, p: Soldier) {
   if (p.hp > 0 && p.inventory && p.flamePrimary) {
     if (switchWeapon(p, "sidearm", g.tick))
       g.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
+    // With no pistol to draw, his own gun comes back into his hands.
+    else if (p.weapon === "flamethrower") {
+      const own = p.flamePrimary;
+      beginWeaponChange(p, g.tick);
+      Object.assign(p, { weapon: own.kind, weaponId: own.id, ammo: own.ammo, reserve: own.reserve, lastShotAt: own.lastShotAt });
+      p.nextShot = Math.max(own.nextShot, g.tick + switchRules.readyTicks);
+      p.reloadAt = 0;
+      p.aimSince = -1;
+    }
     p.inventory.primary = p.flamePrimary;
   }
   p.flameKit = undefined;
