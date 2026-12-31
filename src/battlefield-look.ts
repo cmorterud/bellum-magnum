@@ -98,9 +98,11 @@ const sawnWood: Paint = (u, v, large, grain, t) => {
   let push = 0,
     knot = 0;
   for (const [ku, kv, big] of knots) {
-    const du = ((((u - ku + 0.5) % 1) + 1) % 1) - 0.5,
-      dv = ((((v - kv + 0.5) % 1) + 1) % 1) - 0.5,
-      r = Math.hypot(du * 62, dv * 38) / big;
+    const du = u - ku - Math.round(u - ku);
+    // Past this the grain runs straight.
+    if (Math.abs(du) > 0.13) continue;
+    const dv = v - kv - Math.round(v - kv),
+      r = Math.sqrt((du * 62) ** 2 + (dv * 38) ** 2) / big;
     push +=
       (Math.sign(du) * Math.exp(-((du * 26) ** 2) / big) * Math.exp(-((dv * 9) ** 2) / big) * Math.min(1, Math.abs(du) * 60) * big) / 30;
     if (r < 1.5) knot = Math.max(knot, Math.min(1, (1.5 - r) * 2.2) * (0.8 + 0.2 * Math.cos(r * 9)));

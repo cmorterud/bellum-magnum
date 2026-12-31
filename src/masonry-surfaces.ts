@@ -3,6 +3,7 @@
 // the shade src/architecture-surfaces.ts lays in its hollows, follow from it.
 // Nothing here is large or strange enough to be known again a tile further on.
 import { lookNoise } from "./battlefield-look";
+import { cell } from "./engine/render/cell-noise";
 import { pieceTable } from "./engine/render/broken-pieces";
 
 type RGB = [number, number, number];
@@ -14,7 +15,6 @@ export interface WallTexel {
 }
 const fract = (n: number) => n - Math.floor(n);
 const wrap = (n: number, p: number) => ((n % p) + p) % p;
-const own = (x: number, y: number, k = 0) => fract(Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453);
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -31,11 +31,11 @@ function pocks(u: number, v: number, n: number, share: number, seed: number) {
     cy = Math.floor(y),
     kx = wrap(cx, n),
     ky = wrap(cy, n);
-  if (own(kx, ky, seed) > share) return 0;
-  const big = 0.12 + own(kx, ky, seed + 1) ** 2 * 0.3,
-    dx = x - cx - 0.5 - (own(kx, ky, seed + 2) - 0.5) * (1 - big * 2),
-    dy = y - cy - 0.5 - (own(kx, ky, seed + 3) - 0.5) * (1 - big * 2);
-  return smooth(1, 0.55, Math.hypot(dx, dy * (0.8 + own(kx, ky, seed + 4) * 0.6)) / big);
+  if (cell(kx, ky, seed) > share) return 0;
+  const big = 0.12 + cell(kx, ky, seed + 1) ** 2 * 0.3,
+    dx = x - cx - 0.5 - (cell(kx, ky, seed + 2) - 0.5) * (1 - big * 2),
+    dy = y - cy - 0.5 - (cell(kx, ky, seed + 3) - 0.5) * (1 - big * 2);
+  return smooth(1, 0.55, Math.hypot(dx, dy * (0.8 + cell(kx, ky, seed + 4) * 0.6)) / big);
 }
 /** Metres a side. */
 const tile = 1.6;
@@ -67,7 +67,7 @@ export function brickTexel(u: number, v: number): WallTexel {
     bx = header ? (at - 0.667) / 0.333 : at / 0.667,
     long = (tile / pairs) * (header ? 0.333 : 0.667),
     k = pair * 2 + (header ? 1 : 0),
-    mine = (n: number) => own(k + 3, row + 1, n);
+    mine = (n: number) => cell(k + 3, row + 1, n);
   // From its edge, in centimetres; its corners are knocked off here and there.
   const ex = Math.min(bx, 1 - bx) * long * 100,
     ey = Math.min(by, 1 - by) * (tile / rows) * 100,
@@ -115,11 +115,11 @@ export function stoneTexel(u: number, v: number): WallTexel {
   while (row > 0 && courses.from[row] > y) row--;
   const tall = courses.high[row] * tile,
     by = (y - courses.from[row]) / courses.high[row],
-    count = 3 + Math.floor(own(row, 3) * 3),
+    count = 3 + Math.floor(cell(row, 3) * 3),
     // Stones of a length each.
-    along = u * count + own(row, 9) + slow * 0.05,
+    along = u * count + cell(row, 9) + slow * 0.05,
     place = Math.floor(along),
-    split = (n: number) => (own(wrap(n, count) + 11, row) - 0.5) * 0.4,
+    split = (n: number) => (cell(wrap(n, count) + 11, row) - 0.5) * 0.4,
     here = along - place,
     left = here < 0.5 + split(place),
     stone = wrap(left ? place - 1 : place, count),
@@ -127,7 +127,7 @@ export function stoneTexel(u: number, v: number): WallTexel {
     end = (left ? place : place + 1) + 0.5 + split(left ? place : place + 1),
     bx = (along - start) / (end - start),
     long = ((end - start) / count) * tile,
-    mine = (n: number) => own(stone + 17, row + 2, n);
+    mine = (n: number) => cell(stone + 17, row + 2, n);
   const ex = Math.min(bx, 1 - bx) * long * 100,
     ey = Math.min(by, 1 - by) * tall * 100,
     // Its corners are rounded off, some more than others.
@@ -181,11 +181,11 @@ export function concreteTexel(u: number, v: number): WallTexel {
     row = wrap(Math.floor(v * boards), boards),
     by = fract(v * boards),
     // Each board ends somewhere, and the next begins.
-    seat = fract(u + own(row, 4) + 1),
-    board = row * 2 + (seat > 0.5 + own(row, 6) * 0.3 ? 1 : 0),
-    butt = Math.min(Math.abs(seat - (0.5 + own(row, 6) * 0.3)), seat, 1 - seat) * tile * 100,
+    seat = fract(u + cell(row, 4) + 1),
+    board = row * 2 + (seat > 0.5 + cell(row, 6) * 0.3 ? 1 : 0),
+    butt = Math.min(Math.abs(seat - (0.5 + cell(row, 6) * 0.3)), seat, 1 - seat) * tile * 100,
     joint = Math.min(by, 1 - by) * (tile / boards) * 100 + (noise(u, v, 30, 2) - 0.5) * 0.5,
-    mine = (n: number) => own(board + 5, 7, n);
+    mine = (n: number) => cell(board + 5, 7, n);
   // The boards' own grain is cast in it: lines that part round a knot.
   const knotX = fract(seat * 2 + mine(1)) - 0.5,
     knotY = by - 0.3 - mine(2) * 0.4,

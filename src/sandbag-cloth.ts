@@ -3,6 +3,7 @@
 // sewn mouth and pulled from the corners, sagging creases, wet and caked mud,
 // and one is torn and one mended. The bags' shape is their models' own
 // (art/sandbags.py); all that is finer than a finger is found here.
+import { cell, cellNoise } from "./engine/render/cell-noise";
 import { finish, type Work } from "./engine/sliced-work";
 
 /** Metres the picture shows: two bags of half a metre side by side, one row over the other. */
@@ -15,24 +16,6 @@ const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const lattice = (x: number, y: number, seed: number) => {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-function noise(x: number, y: number, seed: number) {
-  const i = Math.floor(x),
-    j = Math.floor(y),
-    a = x - i,
-    b = y - j,
-    fx = a * a * (3 - 2 * a),
-    fy = b * b * (3 - 2 * b);
-  return (
-    (lattice(i, j, seed) * (1 - fx) + lattice(i + 1, j, seed) * fx) * (1 - fy) +
-    (lattice(i, j + 1, seed) * (1 - fx) + lattice(i + 1, j + 1, seed) * fx) * fy
-  );
-}
-
 /** A crease in a bag's own metres, from its middle: where it starts, where it runs out, and how deep and wide. */
 interface Crease {
   x: number;
@@ -68,7 +51,7 @@ function bags(): Bag[] {
   return [0, 1, 2, 3].map((n) => {
     const row = n >> 1,
       mouth = n % 3 ? 1 : (-1 as const),
-      roll = (k: number) => lattice(k, n, 71),
+      roll = (k: number) => cell(k, n, 71),
       creases: Crease[] = [],
       add = (x: number, y: number, tx: number, ty: number, w: number, deep: number, bow = 0) => {
         const long = Math.hypot(tx - x, ty - y);
@@ -152,13 +135,16 @@ export function* sandbagWork(width: number): Work<{ diffuse: Uint8Array; normal:
         by = y - near.y,
         seed = all.indexOf(near) * 10;
       // The outline of a filled bag, 1 at its edge.
-      const rim = (Math.abs(bx) / 0.248) ** 5 + (Math.abs(by) / 0.111) ** 4,
+      // Multiplied out, since powers are slow a million times over.
+      const ex = Math.abs(bx) / 0.248,
+        ey = by / 0.111,
+        rim = ex * ex * ex * ex * ex + ey * ey * ey * ey,
         belly = Math.sqrt(Math.max(0, 1 - Math.min(1, rim)));
       let h = belly * 0.012,
         shade = 0;
       // Creases wander, as nothing in cloth runs straight.
-      const wx = bx + (noise(bx * 22 + 9, by * 22, seed + 1) - 0.5) * 0.016,
-        wy = by + (noise(bx * 22, by * 22 + 9, seed + 2) - 0.5) * 0.013;
+      const wx = bx + (cellNoise(bx * 22 + 9, by * 22, seed + 1) - 0.5) * 0.016,
+        wy = by + (cellNoise(bx * 22, by * 22 + 9, seed + 2) - 0.5) * 0.013;
       for (const c of near.creases) {
         const px = wx - c.x,
           py = wy - c.y,
@@ -166,35 +152,36 @@ export function* sandbagWork(width: number): Work<{ diffuse: Uint8Array; normal:
         if (along < -0.05 || along > 1) continue;
         const across = (py * c.dx - px * c.dy - c.bow * c.long * along * (1 - along) * 0.4) / (c.wide * (0.6 + along * 0.9));
         if (across > 3 || across < -3) continue;
-        const fade = Math.min(1, (along + 0.05) * 12) * (1 - along) ** 0.7,
+        const left = Math.sqrt(1 - along),
+          fade = Math.min(1, (along + 0.05) * 12) * left * Math.sqrt(left),
           // A sharp valley with the cloth rolled up beside it.
           dip = Math.exp(-across * across * 2.6) - 0.55 * Math.exp(-((across - 1.15) ** 2) * 1.8);
         h -= c.deep * 1.5 * fade * dip;
         shade += fade * (dip > 0 ? dip * 0.4 : dip * 0.24);
       }
       // Lumps of the filling.
-      h += (noise(bx * 16, by * 18, seed + 3) - 0.5) * 0.006 + (noise(bx * 42, by * 42, seed + 4) - 0.5) * 0.0017;
+      h += (cellNoise(bx * 16, by * 18, seed + 3) - 0.5) * 0.006 + (cellNoise(bx * 42, by * 42, seed + 4) - 0.5) * 0.0017;
 
       // Sacking: thick threads over and under each other, of uneven thickness.
-      const pull = (noise(bx * 9, by * 9, seed + 5) - 0.5) * 2.4,
-        warp = bx * 280 + pull + noise(by * 60, Math.floor(bx * 280), 6) * 0.35,
-        weft = by * 280 + pull * 0.7 + noise(bx * 60, Math.floor(by * 280), 7) * 0.35,
+      const pull = (cellNoise(bx * 9, by * 9, seed + 5) - 0.5) * 2.4,
+        warp = bx * 280 + pull + cellNoise(by * 60, Math.floor(bx * 280), 6) * 0.35,
+        weft = by * 280 + pull * 0.7 + cellNoise(bx * 60, Math.floor(by * 280), 7) * 0.35,
         wi = Math.floor(warp),
         fi = Math.floor(weft),
         fw = Math.abs(warp - wi - 0.5) * 2,
         ff = Math.abs(weft - fi - 0.5) * 2,
         over = (wi + fi) & 1,
         // No thread keeps its thickness for more than a hand's breadth.
-        thick = over ? noise(wi * 7.3, by * 40, seed + 8) : noise(fi * 7.3, bx * 40, seed + 9),
+        thick = over ? cellNoise(wi * 7.3, by * 40, seed + 8) : cellNoise(fi * 7.3, bx * 40, seed + 9),
         thread = over ? 1 - fw * fw * (0.75 + 0.2 * ff) : 1 - ff * ff * (0.75 + 0.2 * fw),
         hole = fw > 0.72 && ff > 0.72 ? 1 : 0;
       let weave = thread * (0.78 + thick * 0.24) - hole * 0.5;
 
-      let tone = 0.78 + (thick - 0.5) * 0.09 + (weave - 0.6) * 0.38 + (noise(bx * 7, by * 9, seed + 9) - 0.5) * 0.22 - shade * 0.62;
+      let tone = 0.78 + (thick - 0.5) * 0.09 + (weave - 0.6) * 0.38 + (cellNoise(bx * 7, by * 9, seed + 9) - 0.5) * 0.22 - shade * 0.62;
       let [r, g, b] = near.cloth as readonly number[];
       // The mouth folded over and sewn with twine; the other end's plain seam.
       const end = bx * near.mouth,
-        lip = 0.196 + (noise(by * 26, 4, seed + 10) - 0.5) * 0.01;
+        lip = 0.196 + (cellNoise(by * 26, 4, seed + 10) - 0.5) * 0.01;
       if (end > lip - 0.004) {
         h += 0.0035 * smooth(lip - 0.002, lip + 0.002, end);
         tone -= 0.34 * Math.exp(-(((end - lip + 0.002) / 0.003) ** 2));
@@ -209,7 +196,7 @@ export function* sandbagWork(width: number): Work<{ diffuse: Uint8Array; normal:
       }
       const seam = end + 0.214;
       if (Math.abs(seam) < 0.004) tone -= 0.2 * (1 - Math.abs(seam) / 0.004);
-      if (Math.abs(by - 0.074 - (noise(bx * 12, 2, seed + 11) - 0.5) * 0.012) < 0.0022 && end < lip) {
+      if (Math.abs(by - 0.074 - (cellNoise(bx * 12, 2, seed + 11) - 0.5) * 0.012) < 0.0022 && end < lip) {
         // The long seam near its top.
         const stitch = ((bx + 1) / 0.011) % 1 < 0.6;
         tone += stitch ? 0.12 : -0.3;
@@ -230,28 +217,30 @@ export function* sandbagWork(width: number): Work<{ diffuse: Uint8Array; normal:
       if (near.torn) {
         // A splinter's rip, frayed, with the soil showing.
         const t = (bx + 0.045) / 0.052,
-          gash = Math.abs(by - 0.012 - bx * 0.35 + (noise(bx * 90, 3, 12) - 0.5) * 0.01),
-          open = t * t < 1 ? 0.013 * (1 - t * t) * (0.7 + noise(bx * 160, 5, 13) * 0.6) : 0;
+          gash = Math.abs(by - 0.012 - bx * 0.35 + (cellNoise(bx * 90, 3, 12) - 0.5) * 0.01),
+          open = t * t < 1 ? 0.013 * (1 - t * t) * (0.7 + cellNoise(bx * 160, 5, 13) * 0.6) : 0;
         if (gash < open) {
           earth = 1;
           h -= 0.005 * smooth(open, open * 0.5, gash);
-          tone = 0.4 + noise(bx * 190, by * 190, 14) * 0.34;
-        } else if (open && gash < open + 0.005) tone += lattice(Math.floor(bx * 420), 1, 15) > 0.5 ? 0.24 : -0.14;
+          tone = 0.4 + cellNoise(bx * 190, by * 190, 14) * 0.34;
+        } else if (open && gash < open + 0.005) tone += cell(Math.floor(bx * 420), 1, 15) > 0.5 ? 0.24 : -0.14;
       }
       // Rain has soaked it from below and left a tide mark; mud is caked on where men brushed by.
-      const line = 0.4 + (noise(bx * 8 + 3, seed, 16) - 0.5) * 0.9,
+      const line = 0.4 + (cellNoise(bx * 8 + 3, seed, 16) - 0.5) * 0.9,
         level = by / 0.1125,
         soaked = smooth(line - 0.62, line - 1.15, level),
         tide = Math.exp(-(((level - line + 0.66) / 0.05) ** 2)) * 0.12,
         clot =
-          noise(bx * 24, by * 28, seed + 17) * 0.55 + noise(bx * 75, by * 75, seed + 18) * 0.3 + noise(bx * 5, by * 6, seed + 19) * 0.45,
+          cellNoise(bx * 24, by * 28, seed + 17) * 0.55 +
+          cellNoise(bx * 75, by * 75, seed + 18) * 0.3 +
+          cellNoise(bx * 5, by * 6, seed + 19) * 0.45,
         mud = earth ? 0 : smooth(0.86, 0.98, clot - level * 0.16);
       tone = (tone - tide) * (1 - soaked * 0.34);
       r += (128 - r) * 0.4 * soaked;
       g += (112 - g) * 0.4 * soaked;
       b += (80 - b) * 0.4 * soaked;
       if (mud > 0) {
-        const cake = 0.62 + (noise(bx * 130, by * 130, 20) - 0.5) * 0.3;
+        const cake = 0.62 + (cellNoise(bx * 130, by * 130, 20) - 0.5) * 0.3;
         tone += (cake - tone) * mud * 0.88;
         weave *= 1 - mud * 0.8;
         h += mud * 0.0016;
@@ -260,7 +249,7 @@ export function* sandbagWork(width: number): Work<{ diffuse: Uint8Array; normal:
       r += (150 - r) * soil;
       g += (122 - g) * soil;
       b += (84 - b) * soil;
-      h += earth ? noise(bx * 190, by * 190, 14) * 0.003 : weave * 0.00125;
+      h += earth ? cellNoise(bx * 190, by * 190, 14) * 0.003 : weave * 0.00125;
       // Little light where it turns away to the bags beside it.
       tone *= 0.5 + 0.5 * smooth(1.05, 0.45, rim);
       const o = j * width + i,

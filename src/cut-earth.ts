@@ -89,6 +89,8 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
     bedTones = Float64Array.from({ length: beds }, (_, n) => (hash(n, 1, 5) - 0.5) * 0.2);
   for (let y = 0; y < size; y++) {
     if (y % 8 === 0) yield;
+    // The roots that hang past this row.
+    const hanging = roots.filter((r) => fract(r.top - y / size + 1) <= r.length);
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v = y / size,
@@ -175,10 +177,9 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       }
       let root = 0,
         thread = 0;
-      for (const r of roots) {
+      for (const r of hanging) {
         let below = r.top - v;
         if (below < 0) below += 1;
-        if (below > r.length) continue;
         const away = fract(u - r.x + 0.5) - 0.5;
         if (away > 0.12 || away < -0.12) continue;
         const along = below / r.length,

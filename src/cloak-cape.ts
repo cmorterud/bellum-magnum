@@ -3,6 +3,7 @@
 // seams, a darned patch, and how far the mud has splashed. Its folds are too
 // fine for the cloth's own corners, so light finds them here. One for wool and
 // one for proofed cotton; every army's cut lays its own sheet on it.
+import { cell, cellNoise } from "./engine/render/cell-noise";
 import type { CloakCloth } from "./cloak-look";
 
 /** Metres of cloth the picture shows, across and down. */
@@ -21,22 +22,6 @@ const dice = (seed: number) => () => {
   const t = Math.imul(seed ^ (seed >>> 12), 0x297a2d39);
   return ((t ^ (t >>> 15)) >>> 0) / 4294967296;
 };
-const lattice = (x: number, y: number, seed: number) => {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-function noise(x: number, y: number, seed: number) {
-  const i = Math.floor(x),
-    j = Math.floor(y),
-    fx = (x - i) ** 2 * (3 - 2 * (x - i)),
-    fy = (y - j) ** 2 * (3 - 2 * (y - j));
-  return (
-    (lattice(i, j, seed) * (1 - fx) + lattice(i + 1, j, seed) * fx) * (1 - fy) +
-    (lattice(i, j + 1, seed) * (1 - fx) + lattice(i + 1, j + 1, seed) * fx) * fy
-  );
-}
-
 /** 1 on the edges between flat pieces of all sizes, as in crumpled sheeting, 0 within them. */
 function facets(x: number, y: number, seed: number) {
   const ci = Math.floor(x),
@@ -45,7 +30,7 @@ function facets(x: number, y: number, seed: number) {
     b = 9;
   for (let j = cj - 1; j <= cj + 1; j++)
     for (let i = ci - 1; i <= ci + 1; i++) {
-      const d = Math.hypot(i + lattice(i, j, seed) - x, j + lattice(i, j, seed + 50) - y);
+      const d = Math.hypot(i + cell(i, j, seed) - x, j + cell(i, j, seed + 50) - y);
       if (d < a) [a, b] = [d, a];
       else if (d < b) b = d;
     }
@@ -114,7 +99,7 @@ function foldHeights(wool: boolean) {
         const px = (i + 0.5) * across,
           py = (j + 0.5) * down,
           // Nothing in cloth runs straight.
-          x = px - wide / 2 - f.x + (noise(px * 5, py * 4, 31) - 0.5) * 0.05 + (noise(px * 13, py * 10, 32) - 0.5) * 0.016,
+          x = px - wide / 2 - f.x + (cellNoise(px * 5, py * 4, 31) - 0.5) * 0.05 + (cellNoise(px * 13, py * 10, 32) - 0.5) * 0.016,
           y = py - f.y,
           l = x * s + y * c,
           k = (l / f.long) * 2;
@@ -133,10 +118,10 @@ function foldHeights(wool: boolean) {
   // Crumples between: sharp in proofed cotton, soft in wool.
   for (let j = 0; j < cells; j++)
     for (let i = 0; i < cells; i++) {
-      const x = i * across + (noise(i * across * 7, j * down * 7, 33) - 0.5) * 0.12,
-        y = j * down + (noise(i * across * 7, j * down * 7, 34) - 0.5) * 0.12,
-        ridge = (n: number, seed: number, power: number) => (1 - Math.abs(2 * noise(x * n, y * n * 0.8, seed) - 1)) ** power,
-        patchy = smooth(0.3, 0.7, noise(x * 4, y * 3, 35));
+      const x = i * across + (cellNoise(i * across * 7, j * down * 7, 33) - 0.5) * 0.12,
+        y = j * down + (cellNoise(i * across * 7, j * down * 7, 34) - 0.5) * 0.12,
+        ridge = (n: number, seed: number, power: number) => (1 - Math.abs(2 * cellNoise(x * n, y * n * 0.8, seed) - 1)) ** power,
+        patchy = smooth(0.3, 0.7, cellNoise(x * 4, y * 3, 35));
       heights[j * cells + i] += wool
         ? 0.0022 * ridge(9, 36, 3) * patchy
         : (0.0026 * facets(x * 7, y * 5, 36) + 0.0014 * facets(x * 17, y * 13, 37)) * (0.3 + 0.7 * patchy);
@@ -180,8 +165,8 @@ export function capePixels(cloth: CloakCloth, size: number): Uint8Array {
         near = (at(gx - 3, gy) + at(gx + 3, gy) + at(gx, gy - 4) + at(gx, gy + 4)) / 4,
         deep = (h - far) * 95 + (h - near) * 160;
       let light = 0.5 + (deep < 0 ? (0.62 * deep) / (1.3 - deep) : (0.4 * deep) / (1.3 + deep));
-      light += (noise(x * 14, y * 14, 21) - 0.5) * 0.1 + (noise(x * 46, y * 46, 22) - 0.5) * 0.07;
-      const wander = (noise(y * 9, 3, 23) - 0.5) * 0.006;
+      light += (cellNoise(x * 14, y * 14, 21) - 0.5) * 0.1 + (cellNoise(x * 46, y * 46, 22) - 0.5) * 0.07;
+      const wander = (cellNoise(y * 9, 3, 23) - 0.5) * 0.006;
       // Two breadths sewn together down the back, the seam laid over and stitched twice.
       const seam = x - 0.004 - wander * 0.3;
       h += 0.0011 * smooth(0.011, 0.008, seam) * smooth(-0.001, 0.001, seam);
@@ -190,7 +175,7 @@ export function capePixels(cloth: CloakCloth, size: number): Uint8Array {
       if (!wool)
         // A groundsheet is carried folded, and keeps the marks.
         for (const d of [x - 0.27 - wander, x + 0.26 - wander, y - 0.36 - wander, y - 0.68 + wander]) {
-          const worn = 0.4 + 0.6 * noise(x * 20 + 5, y * 20, 24);
+          const worn = 0.4 + 0.6 * cellNoise(x * 20 + 5, y * 20, 24);
           h += 0.0016 * Math.max(0, 1 - Math.abs(d) / 0.007) * worn;
           light += 0.1 * bell(d / 0.0024) * worn;
         }
@@ -204,10 +189,10 @@ export function capePixels(cloth: CloakCloth, size: number): Uint8Array {
         light -= 0.26 * bell((rim - 1.015) / 0.02);
         if (rim > 0.86 && rim < 0.92) light += ((px > py ? y : x) / 0.009 + 40) % 1 < 0.6 ? 0.13 : -0.12;
       }
-      heights[o] = h + (noise(x * 120, y * 120, 25) - 0.5) * 0.0003;
+      heights[o] = h + (cellNoise(x * 120, y * 120, 25) - 0.5) * 0.0003;
       lit[o] = light;
       // Drops thrown up by his heels: big ones low down, fine ones above.
-      const drop = noise(x * 34, y * 26, 26) * 0.5 + noise(x * 90, y * 70, 27) * 0.32 + noise(x * 9, y * 5, 28) * 0.36 - 0.09;
+      const drop = cellNoise(x * 34, y * 26, 26) * 0.5 + cellNoise(x * 90, y * 70, 27) * 0.32 + cellNoise(x * 9, y * 5, 28) * 0.36 - 0.09;
       out[o * 4 + 2] = Math.round(clamp(0.5 + (drop - 0.5) * 1.7) * 255);
     }
   const strengthX = size / (2 * wide),
