@@ -10,7 +10,7 @@ import { nightField } from "../night";
 import { moonlitWater } from "./night-look";
 import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
-import { handIsLate, viewHandMesh, viewHandMeshes } from "./view-arms";
+import { closeHands, handIsLate, viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
 import { coastalFoam, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
@@ -1574,6 +1574,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     viewHandMesh(self, side, pose);
     if (self.kitMeshes?.size !== key) yield "soldiers";
   }
+  const { primary, sidearm } = g.localPlayer?.inventory ?? {};
+  yield* closeHands(self, [g.localPlayer?.weaponId, primary?.id, sidearm?.id]);
   self.createFirstPersonRig(g.localPlayer?.faction);
   // The first step sorts every piece of ground and cover in the world, 15 to
   // 28 ms: taken here, not in the frame of the battle's first fall.

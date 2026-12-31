@@ -122,6 +122,27 @@ export function gunRange(page: RangePage, arms: () => Arms) {
       const { app, camera } = page.renderer;
       for (const node of app.root.children as pc.Entity[]) if (node !== camera && !node.findComponent("light")) node.enabled = false;
     },
+    /** The gun and the hands as they are now, seen from round about: degrees the camera goes to the right of them and above them. */
+    round(right: number, above: number, distance = 0.7, hand: 0 | 1 = 0) {
+      const { camera, app, firstPersonRig: rig } = page.renderer;
+      if (!rig) return;
+      const { x, y, z } = rig.root.getLocalPosition(),
+        turn = rig.root.getLocalRotation().clone();
+      rig.root.rotateLocal(0, -right, 0);
+      const pitch = turn.clone().setFromAxisAngle(camera.right.clone().set(1, 0, 0), above);
+      rig.root.setLocalRotation(pitch.mul(rig.root.getLocalRotation()));
+      const to = camera.getPosition().clone().add(camera.forward.clone().mulScalar(distance));
+      rig.root.setPosition(
+        rig.root
+          .getPosition()
+          .clone()
+          .add(to.sub((rig.hands?.[hand].skin ?? rig.supportHand).getPosition())),
+      );
+      rig.root.enabled = true;
+      app.render();
+      rig.root.setLocalPosition(x, y, z);
+      rig.root.setLocalRotation(turn);
+    },
     /** What the gun in the player's hands costs to draw, his arms left out. */
     cost() {
       const rig = page.renderer.firstPersonRig,

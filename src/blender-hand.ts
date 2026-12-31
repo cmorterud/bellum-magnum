@@ -2,7 +2,7 @@
 // bent here to each of the poses in src/view-hand.ts, so the grips stay the
 // same whichever hand is shown. A millisecond or two a pose.
 import type { GlbPart } from "./glb-read";
-import { grain, type HandSide, type PackedMesh, skeleton, type ViewHandPose } from "./view-hand";
+import { type Bend, grain, type HandSide, type PackedMesh, skeleton, type ViewHandPose } from "./view-hand";
 
 type V = readonly [number, number, number];
 /** A turn and a move, twelve numbers: three columns, then where to. */
@@ -32,7 +32,7 @@ function moveOf(from: V, old: readonly [V, V, V], to: V, now: readonly [V, V, V]
 const still: Move = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 const fingers = ["index-finger", "middle-finger", "ring-finger", "pinky-finger", "thumb"];
 
-function movesOf(bones: Record<string, number[]>, pose: ViewHandPose): Record<string, Move> {
+function movesOf(bones: Record<string, number[]>, pose: ViewHandPose | Bend): Record<string, Move> {
   const at = (name: string): V => [bones[name][0], bones[name][1], bones[name][2]],
     back = (name: string): V => [bones[name][3], bones[name][4], bones[name][5]];
   const moves: Record<string, Move> = { wrist: still };
@@ -93,9 +93,10 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose): PackedMesh {
+/** `bend`: the pose as it closes round one gun (src/gun-holds.ts), in the light and shade of the pose it comes from. */
+export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose, bend?: Bend): PackedMesh {
   const { bones, poses } = hand.extras as { bones: Record<string, number[]>; poses: ViewHandPose[] },
-    named = movesOf(bones, pose),
+    named = movesOf(bones, bend ?? pose),
     moves = Object.keys(bones).map((name) => named[name]),
     { JOINTS_0: joints, WEIGHTS_0: weights } = hand.others,
     count = hand.positions.length / 3,

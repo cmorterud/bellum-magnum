@@ -11,6 +11,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "profile:load": "node tools/load-profile.mjs",
     "programs": "node tools/record-programs.mjs",
+    "holds": "npx esbuild tools/gun-holds.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/gun-holds.mjs --log-level=warning && node playtest-artifacts/gun-holds.mjs",
     "profile": "node tools/profile.mjs",
     "gpu:frame-cost": "node tools/gpu-frame-cost.mjs",
     "profile:bisect": "node tools/profile-bisect.mjs",
