@@ -7,7 +7,7 @@
 // a renderer still sees every call go through it.
 import { showBurst } from "./blender-field-gun";
 import { yardKit } from "./yard-kits";
-import { rideKit } from "./map-models";
+import { fortKit, rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
 import { KeptPieces } from "../engine/render/kept-pieces";
 import { followFlood } from "../flood-render";
@@ -570,6 +570,12 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         base,
         root,
       );
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (self.map.fort && fortKit().standFurniture(self, root, b, base)) {
+    self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

@@ -121,7 +121,9 @@ describe("trench prototype", () => {
     const game = createGame(60, []);
     game.botSettings.engagementRange = 0;
     game.artillery.enabled = false;
-    for (let i = 0; i < 30 * 30; i++) game.step(botCommand(game, game.players[0]));
+    // Time for the last of them: the longest walk takes just over half a minute, and
+    // a mortar man may stop to fire on his way.
+    for (let i = 0; i < 50 * 30; i++) game.step(botCommand(game, game.players[0]));
     for (const p of game.players) {
       // A machine gunner sets the gun down at the post and mans it from just
       // behind, which can leave the gunner a little over a metre from the post.
@@ -130,7 +132,7 @@ describe("trench prototype", () => {
       );
       expect(p.y).toBeCloseTo(0.85);
     }
-  });
+  }, 120_000);
 
   it("authors different opposing front lines with varying sections and compact, screened communication paths", () => {
     const game = createGame(),

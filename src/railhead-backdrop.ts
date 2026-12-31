@@ -1,3 +1,4 @@
+import { type BeyondModels, type BeyondPaint, layBeyond, noBeyondModels } from "./beyond-models";
 import { railheadRules } from "./railhead-map";
 import { Builder, type CampMesh } from "./painted-builder";
 
@@ -50,6 +51,39 @@ const disc = (b: Builder, x: number, z: number, r: number, y: number, hex: strin
     hex,
   );
 const outside = (x: number, z: number, margin = 0) => Math.abs(x) > half + 1 + margin || Math.abs(z) > half + 1 + margin;
+
+/** What stands here made in Blender (art/far_railway.py, art/far_ruins.py), or false where that has not come and the shape below is wanted. */
+type Stand = (
+  file: "far_railway" | "far_ruins" | "far_balloons",
+  name: string,
+  x: number,
+  z: number,
+  more?: { y?: number; yaw?: number; lean?: number; size?: number; paint?: BeyondPaint },
+) => boolean;
+/** Brick and iron of the railway's own. */
+export const railwayPaint: BeyondPaint = {
+  wall: "#6b3a2b",
+  roof: "#45484a",
+  trim: "#8b8272",
+  dark: "#1a1816",
+  wood: "#352b23",
+  metal: "#2a2b2a",
+};
+export const standing =
+  (b: Builder, models: BeyondModels): Stand =>
+  (file, name, x, z, { y = 0, paint, ...more } = {}) => {
+    if (!models(file)) return false;
+    layBeyond(b.mesh, models, {
+      file,
+      name,
+      x,
+      y: y0 + y,
+      z,
+      ...more,
+      paint: file === "far_railway" ? { ...railwayPaint, ...paint } : paint,
+    });
+    return true;
+  };
 
 // The ground: cinders round the yard, then the old fields, ploughed and
 // grassed in strips and pocked with shell holes, out past the haze.
@@ -119,9 +153,10 @@ function railway(b: Builder) {
 }
 
 // A covered van standing out on the line, as plain as the far eye needs.
-function van(b: Builder, x: number, z: number, salt: number, burnt = false) {
+function van(b: Builder, stand: Stand, x: number, z: number, salt: number, burnt = false) {
   const length = 6.5,
     body = burnt ? "#2b2622" : hash(salt) > 0.5 ? "#5c605e" : "#6a3b2b";
+  if (stand("far_railway", burnt ? "van_burnt" : "van", x, z, { y: 0.1, paint: { paint: body } })) return;
   for (const e of [-1, 1])
     for (const s of [-1, 1]) b.frustum([x + s * 0.68, y0 + 0.66, z + e * 2], [s, 0, 0], 0.46, 0.46, 0.1, 8, "#252422");
   b.box(x, y0 + 0.55, z, 2.1, 0.3, length - 0.2, "#222120");
@@ -138,7 +173,8 @@ function van(b: Builder, x: number, z: number, salt: number, burnt = false) {
 }
 
 // A 0-6-0 goods engine off the rails, leaning into the ballast.
-function engine(b: Builder, x: number, z: number, lean: number) {
+function engine(b: Builder, stand: Stand, x: number, z: number, lean: number) {
+  if (stand("far_railway", "engine", x, z, { y: -0.1, lean, paint: { paint: "#343b37" } })) return;
   const at = (dx: number, dy: number): [number, number] => [
     x + dx * Math.cos(lean) - dy * Math.sin(lean),
     y0 + dx * Math.sin(lean) + dy * Math.cos(lean),
@@ -197,9 +233,17 @@ function telegraph(b: Builder) {
 
 // One shelled house: brick or plastered walls, a ragged gable, and either a
 // stripped roof (rafters) or none at all.
-function house(b: Builder, x: number, z: number, w: number, d: number, h: number, salt: number) {
+function house(b: Builder, stand: Stand, x: number, z: number, w: number, d: number, h: number, salt: number) {
   const walls = ["#6f4535", "#7a6a58", "#8a7b66", "#5f4236"][Math.floor(hash(salt) * 4)];
   const ruin = hash(salt * 3.1);
+  // Its front to the yard. The rows behind show little but their tops through the haze, so they stay plain.
+  const name = ruin < 0.35 ? "stub" : h > 7 ? "farmhouse" : "cottage",
+    yaw = (hash(salt * 4.3) > 0.8 ? 1 : -1) * (Math.PI / 2) + (hash(salt * 2.9) - 0.5) * 0.16;
+  if (
+    x < 80 &&
+    stand("far_ruins", name, x, z, { yaw, size: 0.8 + h * 0.03, paint: { wall: walls, roof: ruin > 0.65 ? "#4a4a4c" : "#5a4038" } })
+  )
+    return;
   // Front and back walls broken to different heights.
   for (const e of [-1, 1]) {
     const top = h * (ruin > 0.35 ? 1 : 0.45 + hash(salt + e) * 0.5);
@@ -236,7 +280,7 @@ function house(b: Builder, x: number, z: number, w: number, d: number, h: number
 
 // Bapaume over the eastern walls: two streets of broken houses, the church
 // with its tower shot through, and the town's smoke.
-function town(b: Builder) {
+function town(b: Builder, stand: Stand) {
   let salt = 1;
   for (let x = 46; x < 140; x += 11) {
     for (const z of [-96, -72, -48, -24, 0, 22, 46, 70, 94]) {
@@ -245,12 +289,21 @@ function town(b: Builder) {
       const w = 6 + hash(salt) * 4,
         d = 7 + hash(salt + 1) * 3,
         h = 5 + hash(salt + 2) * 5;
-      house(b, x + (hash(salt + 3) - 0.5) * 3, z + (hash(salt + 4) - 0.5) * 4, w, d, h, salt);
+      house(b, stand, x + (hash(salt + 3) - 0.5) * 3, z + (hash(salt + 4) - 0.5) * 4, w, d, h, salt);
     }
   }
   // The church: nave, a choir, and the west tower with its spire gone.
   const cx = 92,
     cz = -34;
+  if (!stand("far_ruins", "church", cx, cz, { yaw: Math.PI / 2, size: 1.5, paint: { wall: "#8c8270", trim: "#a0967f", roof: "#4d4d50" } }))
+    codedChurch(b, cx, cz);
+  if (stand("far_railway", "chimney", 60, 110) && stand("far_railway", "factory", 57, 121)) return;
+  // A factory chimney at the edge of town, its top shot off.
+  b.frustum([60, y0, 112], [0, 1, 0], 1.6, 1.0, 26, 10, "#6b3a2b");
+  b.box(57, y0, 120, 18, 8, 12, "#6b4a3a");
+  b.prism(57, y0 + 8, 120, 18, 12.4, 3, "#4b4d4f", 0, "#6b4a3a");
+}
+function codedChurch(b: Builder, cx: number, cz: number) {
   b.box(cx, y0, cz, 12, 11, 26, "#8c8270");
   b.prism(cx, y0 + 11, cz + 3, 20, 12.6, 5, "#4d4d50", Math.PI / 2, "#8c8270");
   b.box(cx, y0, cz + 15, 9, 9, 6, "#8c8270");
@@ -260,15 +313,22 @@ function town(b: Builder) {
   b.box(cx - 3, y0 + 24.6, cz - 19, 2, 4.5, 2, "#857b69");
   b.box(cx + 3, y0 + 24.6, cz - 13, 2, 2.6, 2, "#857b69");
   for (const k of [-2, 2]) b.box(cx + k, y0 + 17, cz - 20.02, 1.3, 3.5, 0.1, "#1a1816");
-  // A factory chimney at the edge of town, its top shot off.
-  b.frustum([60, y0, 112], [0, 1, 0], 1.6, 1.0, 26, 10, "#6b3a2b");
-  b.box(57, y0, 120, 18, 8, 12, "#6b4a3a");
-  b.prism(57, y0 + 8, 120, 18, 12.4, 3, "#4b4d4f", 0, "#6b4a3a");
 }
 
 // To the west, the railway's own buildings: a long warehouse with its roof
 // half stripped, an engine shed with its smoke vents, coal stacks.
-function railwayLand(b: Builder) {
+function railwayLand(b: Builder, stand: Stand) {
+  if (stand("far_railway", "warehouse", -48, -10)) {
+    stand("far_railway", "engine_shed", -50, 62);
+    stand("far_railway", "crane", -33, 78);
+    stand("far_railway", "store", -34, -62, { size: 0.85 });
+    stand("far_railway", "signal_box", -12, -54, { paint: { paint: "#4e5a52", trim: "#b5ac97" } });
+  } else codedRailwayLand(b);
+  // Coal stacks by the shed, and crates by the stores.
+  for (let i = 0; i < 4; i++) b.blob(-36 + i * 2, y0 + 0.6, 92 + i * 5, 7, 3.2, 5, i % 2 ? "#1f1e1c" : "#171615", i + 40);
+  for (const z of [-60, -48]) for (let k = 0; k < 3; k++) b.box(-29, y0 + k * 0.9, z + k * 0.2, 3, 0.9, 2, "#6a5638");
+}
+function codedRailwayLand(b: Builder) {
   // A long goods warehouse along the western loop, beyond the yard sheds.
   const wx = -48;
   b.box(wx, y0, -10, 16, 8, 52, "#6e4232");
@@ -288,8 +348,7 @@ function railwayLand(b: Builder) {
   b.prism(ex, y0 + 9, ez, 30.4, 22.6, 4, "#3f4142", Math.PI / 2, "#6b3a2b");
   for (let k = -12; k <= 12; k += 6) b.box(ex, y0 + 13, ez + k, 2, 1.2, 2.4, "#2e3030");
   for (const k of [-6.5, 0, 6.5]) b.box(ex + k, y0, ez - 15.02, 4.6, 6.5, 0.1, "#1a1816");
-  // Coal stacks and a crane by the shed.
-  for (let i = 0; i < 4; i++) b.blob(-36 + i * 2, y0 + 0.6, 92 + i * 5, 7, 3.2, 5, i % 2 ? "#1f1e1c" : "#171615", i + 40);
+  // A crane by the shed.
   b.box(-33, y0, 78, 0.5, 9, 0.5, "#2f3a35");
   b.box(-33 + 3, y0 + 8.6, 78, 7, 0.4, 0.4, "#2f3a35", 0, 0);
   // Stores sheds and a signal box beside the main line, north.
@@ -298,12 +357,11 @@ function railwayLand(b: Builder) {
   b.box(-12, y0, -54, 3.5, 3, 5, "#6b3a2b");
   b.box(-12, y0 + 3, -54, 3.8, 2.4, 5.3, "#4e5a52");
   b.prism(-12, y0 + 5.4, -54, 5.6, 4.2, 1.2, "#3c3d3b", Math.PI / 2, "#4e5a52");
-  for (const z of [-60, -48]) for (let k = 0; k < 3; k++) b.box(-29, y0 + k * 0.9, z + k * 0.2, 3, 0.9, 2, "#6a5638");
 }
 
 // Poplars along the roads, most shot to bare trunks: a few still carry a
 // winter crown of twigs.
-function trees(b: Builder) {
+function trees(b: Builder, stand: Stand) {
   const rows: [number, number, number, number][] = [
     [-reach + 12, 33, -26, 33],
     [-reach + 12, 45, -64, 45],
@@ -323,6 +381,8 @@ function trees(b: Builder) {
       if (!outside(x, z, 6) || hash(salt * 2.3) < 0.15 || railheadBackdropRules.lines.some((l) => Math.abs(x - l) < 4)) continue;
       const shot = hash(salt * 5.1),
         h = shot < 0.55 ? 3 + hash(salt + 2) * 5 : 14 + hash(salt + 3) * 6;
+      const trunk = `trunk_${Math.floor(hash(salt * 1.7) * 4)}`;
+      if (shot < 0.55 && stand("far_ruins", trunk, x, z, { yaw: salt, size: h, paint: { wood: "#3a332b" } })) continue;
       b.frustum([x, y0, z], [0, 1, 0], 0.35, shot < 0.55 ? 0.22 : 0.08, h, 5, "#3a332b");
       if (shot >= 0.55) b.blob(x, y0 + h * 0.62, z, 1.8, h * 0.7, 1.8, "#37322c", salt);
       else if (shot > 0.3) b.box(x, y0 + h, z, 0.18, 2.2, 0.18, "#3a332b", hash(salt) * 6, 0.7);
@@ -337,31 +397,33 @@ function trees(b: Builder) {
 }
 
 // An observation balloon over the German lines, far to the east.
-function balloon(b: Builder) {
+function balloon(b: Builder, stand: Stand) {
   const x = 110,
     y = y0 + 48,
     z = -80;
+  b.box(x, y0 + 0.5, z - 1, 0.04, y - y0 - 5, 0.04, "#2a2a2a");
+  if (stand("far_balloons", "sausage", x, z, { y: y - y0, yaw: 0.6, size: 0.7, paint: { cloth: "#8a8064" } })) return;
   b.blob(x, y, z, 4.5, 4.5, 13, "#7d7b70", 3);
   b.blob(x, y + 0.3, z + 6, 3, 1.8, 2.4, "#726f64", 5);
   b.box(x, y - 4.5, z - 1, 1, 0.9, 1, "#3a3530");
-  b.box(x, y0 + 0.5, z - 1, 0.04, y - y0 - 5, 0.04, "#2a2a2a");
 }
 
-export function railheadBackdrop(): CampMesh {
-  const b = new Builder();
+export function railheadBackdrop(models: BeyondModels = noBeyondModels): CampMesh {
+  const b = new Builder(),
+    stand = standing(b, models);
   ground(b);
   railway(b);
   // A burnt-out rake out north on the main line and a train of vans waiting
   // on the south loop; the engine lies off the rails beside the north loop.
-  [-44, -52, -60].forEach((z, i) => van(b, 7, z, i + 1, true));
-  [44, 52, 60, 68, 76].forEach((z, i) => van(b, 19, z, i + 7));
-  [96, 104].forEach((z, i) => van(b, -7, z, i + 21));
-  engine(b, -19, -78, 0.32);
+  [-44, -52, -60].forEach((z, i) => van(b, stand, 7, z, i + 1, true));
+  [44, 52, 60, 68, 76].forEach((z, i) => van(b, stand, 19, z, i + 7));
+  [96, 104].forEach((z, i) => van(b, stand, -7, z, i + 21));
+  engine(b, stand, -19, -78, 0.32);
   telegraph(b);
-  town(b);
-  railwayLand(b);
-  trees(b);
-  balloon(b);
+  town(b, stand);
+  railwayLand(b, stand);
+  trees(b, stand);
+  balloon(b, stand);
   return b.mesh;
 }
 

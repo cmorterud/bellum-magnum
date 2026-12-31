@@ -6,7 +6,7 @@ import type { MapDefinition } from "./map";
 import { emptyPainted, type Painted, type PaintedParts as Parts, type PartPlace, stand as standAt } from "./painted-parts";
 import { railheadRules, railheadWagonPlacements } from "./railhead-map";
 
-export const railwayModel = "railway";
+export { railwayModel } from "./place-models";
 
 const floor = railheadRules.ground,
   half = railheadRules.yard / 2;

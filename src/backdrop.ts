@@ -1,6 +1,6 @@
 import { exposedEarth, soilColor } from "./battlefield-look";
 import type { BeyondFile, BeyondPiece } from "./beyond-models";
-import { bankPiece, frontPieces, polePieces, townHouse, townPit, townSpoil, trunkPiece } from "./beyond-places";
+import { bankPiece, frontPieces, polePieces, townHouse, townPit, townSpoil, trunkPiece, vosgesFarms } from "./beyond-places";
 import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { fleetSmoke } from "./fleet";
@@ -269,6 +269,7 @@ export function backdropScenery(map: MapDefinition): FieldScenery {
   // The Vosges: no continuing trench line in view, only the mountains.
   if (map.id === "sawmill") {
     vosgesScenery(map, boxes);
+    models.push(...vosgesFarms((x, z) => backdropHeight(map, x, z), map.width / 2));
     return { boxes, lines, models };
   }
   continuingFront(map, backdropTrenches(map), boxes, lines, true, models);

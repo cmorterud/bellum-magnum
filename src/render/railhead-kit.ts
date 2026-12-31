@@ -1,5 +1,6 @@
 // The Railhead goods yard's models, fetched only when a match opens there
 // (loadYardKit in yard-kits.ts).
+import { beyondModel } from "./beyond-models";
 import * as pc from "playcanvas";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
@@ -62,7 +63,7 @@ function* build(self: Renderer): Work {
   yield "town";
   const beyond = self.joint("railhead backdrop", self.mapRoot);
   beyond.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadBackdrop()), self.paintedMaterial(), beyond)],
+    meshInstances: [new pc.MeshInstance(upload(railheadBackdrop(beyondModel)), self.paintedMaterial(), beyond)],
     castShadows: false,
     receiveShadows: true,
   });
@@ -76,9 +77,9 @@ function* build(self: Renderer): Work {
 /** From the models made in Blender where they came, or the shapes made in code. */
 function yard(self: Renderer): { solid: CampMesh; fine?: CampMesh } {
   const parts = propModel(railwayModel);
-  if (!parts) return { solid: railheadYard(self.map) };
+  if (!parts) return { solid: railheadYard(self.map, beyondModel) };
   const models = modelledYard(parts, self.map),
-    behind = behindModels();
+    behind = behindModels(beyondModel);
   return { solid: joined(models.solid, behind.solid), fine: joined(models.fine, behind.low) };
 }
 function trains(): RollingModel[] {

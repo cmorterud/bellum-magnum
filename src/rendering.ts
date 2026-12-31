@@ -780,7 +780,7 @@ export class Renderer {
     // (src/engine/render/kept-batches.ts); ?keptbatches=0 makes them all.
     if (onUnlessOff("keptbatches")) this.keptBatches = installKeptBatches(this.app.batcher!);
     timeBatchRebuilds(this.app.batcher!);
-    if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
+    if (map.terrain || map.fort) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
     // skipped for that frame instead of stalling the page until the GPU

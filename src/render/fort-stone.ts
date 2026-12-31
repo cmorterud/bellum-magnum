@@ -5,6 +5,7 @@ import * as pc from "playcanvas";
 import { fallenStones, vaultArches } from "../fort-life";
 import { fortVault, fortVaultHeight } from "../fort-vaux-map";
 import type { Renderer } from "../rendering";
+import { uploadPainted } from "./painted-show";
 import { addStone, type Painted } from "../loose-stone";
 
 export function buildVaultArches(self: Renderer) {
@@ -164,21 +165,32 @@ export function buildVaultArches(self: Renderer) {
   });
 }
 
+/** Metres across the squares that small things in the fort are drawn by, so that what is behind a man isn't drawn. */
+export const fortSquare = 20;
 export function buildFallenStones(self: Renderer) {
-  const out: Painted = { positions: [], normals: [], colors: [], indices: [] },
-    tones = [
+  const tones = [
       [0.15, 0.13, 0.1],
       [0.11, 0.1, 0.08],
       [0.19, 0.17, 0.13],
-    ];
-  for (const s of fallenStones(self.map))
-    addStone(out, { ...s, y: s.y + s.size * 0.08 }, [s.size * 1.3, s.size * 0.55, s.size], s.seed, tones[s.seed % 3], s.seed);
-  const mesh = new pc.Mesh(self.app.graphicsDevice);
-  mesh.setPositions(out.positions);
-  mesh.setNormals(out.normals);
-  mesh.setColors(out.colors);
-  mesh.setIndices(out.indices);
-  mesh.update(pc.PRIMITIVE_TRIANGLES);
-  const e = self.joint("fallen stone", self.mapRoot);
-  e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.paintedMaterial(), e)], castShadows: false });
+    ],
+    // A mesh for each square of the fort, the great stones first: from far off the small ones are left out.
+    squares = new Map<string, { x: number; z: number; out: Painted; great: number }>();
+  const all = fallenStones(self.map);
+  for (const great of [true, false])
+    for (const s of all) {
+      if (s.size > 0.11 !== great) continue;
+      const key = `${Math.floor(s.x / fortSquare)}:${Math.floor(s.z / fortSquare)}`;
+      let here = squares.get(key);
+      if (!here) squares.set(key, (here = { x: s.x, z: s.z, out: { positions: [], normals: [], colors: [], indices: [] }, great: 0 }));
+      addStone(here.out, { ...s, y: s.y + s.size * 0.08 }, [s.size * 1.3, s.size * 0.55, s.size], s.seed, tones[s.seed % 3], s.seed);
+      if (great) here.great = here.out.indices.length;
+    }
+  for (const { x, z, out, great } of squares.values()) {
+    const e = self.joint("fallen stone", self.mapRoot);
+    e.addComponent("render", {
+      meshInstances: [new pc.MeshInstance(uploadPainted(self, out, great), self.paintedMaterial(), e)],
+      castShadows: false,
+      batchGroupId: self.worldBatch(self.mapBatch, x, z, fortSquare),
+    });
+  }
 }

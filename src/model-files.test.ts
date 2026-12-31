@@ -102,12 +102,22 @@ const models: Record<string, keyof typeof limits> = {
   trees: "pieces",
   railway: "place",
   airship: "place",
+  garrison: "place",
   wall_breaks: "walls",
   timber_breaks: "walls",
   far_ruins: "beyond",
   far_town: "beyond",
   far_guns: "beyond",
   far_balloons: "beyond",
+  far_railway: "beyond",
+  far_country: "beyond",
+  far_desert: "beyond",
+  far_sea: "beyond",
+  far_stumps: "beyond",
+  skyline_cloth_hall: "beyond",
+  skyline_basilica: "beyond",
+  skyline_mons: "beyond",
+  skyline_douaumont: "beyond",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

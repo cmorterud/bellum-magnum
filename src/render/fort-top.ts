@@ -6,6 +6,8 @@ import { holeDepth } from "../fort-roof";
 import { fortLevels } from "../fort-vaux-map";
 import { Builder } from "../painted-builder";
 import type { Renderer } from "../rendering";
+import { layBeyond } from "../beyond-models";
+import { beyondModel } from "./beyond-models";
 import { addStone } from "../loose-stone";
 
 // The top of Fort Vaux as it is seen: torn earth over the concrete with the
@@ -376,6 +378,12 @@ function pieces(self: Renderer) {
     if (Math.abs(x) < 66 && Math.abs(z) < 38) continue;
     const h = 1 + noise(i * 3.7) ** 2 * 6,
       w = 0.16 + h * 0.045;
+    if (beyondModel("far_stumps")) {
+      const paint = { wood: i % 3 ? "#3a3128" : "#2b2621" },
+        at = { x, y: landHeight(x, z), z, yaw: noise(i) * 6, lean: (noise(i * 7) - 0.5) * 0.35 };
+      layBeyond(b.mesh, beyondModel, { file: "far_stumps", name: `snag_${i % 4}`, ...at, size: [2 + h, h, 2 + h], paint });
+      continue;
+    }
     b.box(x, landHeight(x, z) - 0.3, z, w, h, w, i % 3 ? "#3a3128" : "#2b2621", noise(i) * 3, (noise(i * 7) - 0.5) * 0.35);
     if (h > 3) b.box(x, landHeight(x, z) + h * 0.55, z, w * 0.5, h * 0.35, w * 0.5, "#332b23", noise(i * 5) * 6, 0.9);
   }

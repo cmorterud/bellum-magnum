@@ -2,8 +2,8 @@
 // trench club. Only the trench gun is ever issued, as the Assault's
 // mastery choice (src/class-mastery.ts). A few of each lie waiting near every flag, in
 // the lowest or most shut-in ground there (a trench bay, a dugout, a room),
-// and some of the bot dead had one slung, so a man who goes in close finds
-// the tools for it. Taking one up is the usual Interact (weapon-drops.ts).
+// and some of the bot dead had a club slung (never one of the guns, which were rarer than
+// that: Cody, 2026-12-31), so a man who goes in close finds the tools for it. Taking one up is the usual Interact (weapon-drops.ts).
 //
 // The spots are worked out from the ground itself, so every battlefield has
 // them without being told.
@@ -25,7 +25,7 @@ export const closeQuartersRules = {
   far: 16,
   // Drawn on the corner map from this near.
   shown: 40,
-  // The share of bot dead who had one of these slung as well as a rifle.
+  // The share of bot dead who had a trench club slung as well as a rifle.
   slung: 0.1,
 };
 
@@ -102,9 +102,8 @@ export function foundSpots(map: MapDefinition): FoundSpot[] {
   return out;
 }
 
-/** What a bot who fell had slung as well as his rifle, if anything: settled by who and when, not the match's random stream. */
-export function slungWeapon(id: number, tick: number): FoundWeapon | undefined {
-  const n = Math.sin((id + 1) * 12.9898 + tick * 78.233) * 43758.5453,
-    roll = n - Math.floor(n);
-  return roll < closeQuartersRules.slung ? order[Math.floor((roll / closeQuartersRules.slung) * order.length)] : undefined;
+/** Whether a bot who fell had a trench club slung as well as his rifle: settled by who and when, not the match's random stream. */
+export function slungClub(id: number, tick: number): boolean {
+  const n = Math.sin((id + 1) * 12.9898 + tick * 78.233) * 43758.5453;
+  return n - Math.floor(n) < closeQuartersRules.slung;
 }

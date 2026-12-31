@@ -9,6 +9,10 @@ import { hazeSector, hazeToward, horizonOpen, skylineTone } from "../horizon-haz
 import { hexColor } from "../map-look";
 import { monumentMeshes } from "../monuments";
 import type { Renderer } from "../rendering";
+import { beyondModel, uploadPainted } from "./beyond-models";
+import { emptyBoxMesh } from "../backdrop";
+import { layBeyond } from "../beyond-models";
+import { gallipoliDressed, sphinxPiece } from "../gallipoli-dressing";
 import { SiegeGunView } from "../siege-gun-view";
 import { skylineAt, skylineFoot, skylineMesh, type Skyline } from "../skylines";
 import { architectureMaterial } from "./destruction";
@@ -35,7 +39,7 @@ export function buildSetPieces(self: Renderer) {
     root.addComponent("render", {
       meshInstances: [
         new pc.MeshInstance(
-          self.modelMesh(`skyline-${self.map.id}`, () => skylineMesh(self.map, kind)),
+          self.modelMesh(`skyline-${self.map.id}`, () => skylineMesh(self.map, kind, beyondModel)),
           material,
           root,
         ),
@@ -44,6 +48,15 @@ export function buildSetPieces(self: Renderer) {
       receiveShadows: false,
     });
     pieces.skyline = { material, kind, foot: skylineFoot(self.map, kind), shown: -1 };
+  }
+  if (gallipoliDressed(self.map) && beyondModel("far_sea")) {
+    const root = self.joint("sphinx", self.mapRoot),
+      rock = emptyBoxMesh();
+    layBeyond(rock, beyondModel, sphinxPiece(self.map));
+    root.addComponent("render", {
+      meshInstances: [new pc.MeshInstance(uploadPainted(self.app.graphicsDevice, rock), self.paintedMaterial(), root)],
+      castShadows: false,
+    });
   }
   for (const m of self.map.backdrop ? (scene?.monuments ?? []) : []) {
     const root = self.joint(m.kind, self.mapRoot),

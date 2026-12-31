@@ -46,6 +46,7 @@ import { groundMaterial } from "../impact-surface";
 import { flakBursts } from "../flak";
 import { fortSiegeOn, thumpShake } from "../fort-siege";
 import { HeatSeaView } from "../heat-sea-view";
+import { farModel } from "./beyond-models";
 import { heatAndSeaOn } from "../heat-and-sea";
 import { standInDue, standInRules, advanceGait } from "../soldier-standins";
 import { floodAt, rainIntensity } from "../weather";
@@ -748,7 +749,9 @@ export function draw(
   }
   if (heatAndSeaOn(self.map) && !overview && self.app.graphicsDevice) {
     const heatStart = battlePerformance.begin();
-    (self.heatView ??= new HeatSeaView(self.app, self.mapRoot, self.map, self.quality)).draw(
+    (self.heatView ??= new HeatSeaView(self.app, self.mapRoot, self.map, self.quality, (kind) =>
+      farModel("far_sea", kind, { paint: "#5a5f5c", trim: "#8b8a7e", wood: "#6e5c44" }),
+    )).draw(
       self.camera.getPosition(),
       self.camera.right,
       self.camera.up,

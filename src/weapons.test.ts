@@ -85,17 +85,22 @@ it("retains a traveling service round's damage after the shooter changes weapon 
   expect(target.hp).toBe(50);
 });
 
+it("gives one man in twenty the light machine gun, and one to a small side", () => {
+  const count = (size: number) =>
+    Array.from({ length: size }, (_, i) => rosterWeapon(i, size, false)).filter((r) => r === "machineGun").length;
+  expect([8, 12, 16, 24, 32, 40, 64].map(count)).toEqual([0, 1, 1, 1, 2, 2, 3]);
+});
 it("keeps riflemen the majority and trench humans on bolt-action service rifles", () => {
   for (const size of [5, 25, 50]) {
     const roles = Array.from({ length: size }, (_, i) => rosterWeapon(i, size, false));
-    expect(roles.filter((r) => r === "machineGun")).toHaveLength(Math.floor(size / 12));
+    expect(roles.filter((r) => r === "machineGun")).toHaveLength({ 5: 0, 25: 1, 50: 3 }[size]!);
     expect(roles.filter((r) => r === "rifle").length).toBeGreaterThan(size * 0.9);
     for (let i = 0; i < size; i++) expect(rosterWeapon(i, size, true)).toBe("rifle");
   }
   const g = new Game(new WorldCollision(trenchMap), true, 1000, 12345, undefined, { map: trenchMap });
   for (const team of ["blue", "red"]) {
     const gunners = g.players.filter((p) => p.team === team && p.weapon === "machineGun");
-    expect(gunners).toHaveLength(4);
+    expect(gunners).toHaveLength(3);
     // Each gunner starts with his own gun's magazine and spares (src/weapon-stats.ts).
     expect(
       gunners.every((p) => {

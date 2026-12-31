@@ -250,7 +250,8 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
   assault: {
     name: "Assault",
     tagline: "Shoots fast up close",
-    description: "Click as fast as you like: no bolt to work. Three hits to the chest kill. Get close, where a Rifleman is too slow.",
+    description:
+      "Click as fast as you like: no bolt to work. Three hits to the chest kill. Get close, where a Rifleman is too slow. Few soldiers of the real war had such a rifle.",
   },
   marksman: {
     name: "Sniper",

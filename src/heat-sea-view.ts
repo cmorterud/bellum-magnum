@@ -1,10 +1,12 @@
 import * as pc from "playcanvas";
-import { backdropBoxMesh } from "./backdrop";
+import { backdropBoxMesh, type BoxMesh } from "./backdrop";
 import { FxQuads } from "./engine/render/fx-quads";
 import type { MapDefinition } from "./map";
 import {
   craftAt,
   craftBoxes,
+  type Craft,
+  type CraftKind,
   flyAt,
   fliesPerSwarm,
   flySwarms,
@@ -16,16 +18,20 @@ import {
 } from "./heat-and-sea";
 
 type Quality = keyof typeof shimmerCount;
+const turned = new pc.Quat(),
+  rolled = new pc.Quat(),
+  place = new pc.Vec3(),
+  stands = new pc.Mat4();
 // Swarms drawn round the viewer, and how near.
 const flyReach = 14,
   maxSwarms = 6;
 
 // Gallipoli's heat and sea (src/heat-and-sea.ts) on screen: the small craft
-// as one vertex-coloured mesh rewritten each frame, and the shimmer bands
-// and flies as quads in one dynamic mesh. Two draws in all.
+// a draw a kind, and the shimmer bands and flies as quads in one dynamic
+// mesh.
 export class HeatSeaView {
   readonly root: pc.Entity;
-  private boats: { mesh: pc.Mesh; local: { positions: number[]; normals: number[] }[]; positions: Float32Array; normals: Float32Array };
+  private boats: { craft: Craft[]; at: Float32Array; buffer: pc.VertexBuffer }[];
   private quads = new FxQuads(shimmerCount.high + maxSwarms * fliesPerSwarm, 4, 2);
   private quadMesh: pc.Mesh;
   private texture: pc.Texture;
@@ -36,33 +42,39 @@ export class HeatSeaView {
     parent: pc.Entity,
     private map: MapDefinition,
     private quality: Quality,
+    /** The boats made in Blender, once they have come. */
+    craftModel: (kind: CraftKind) => BoxMesh | undefined = () => undefined,
   ) {
     const device = app.graphicsDevice;
     this.root = new pc.Entity("heat and sea");
     parent.addChild(this.root);
     this.swarms = flySwarms(map);
-    // Craft: each hull's boxes at the origin, placed every frame.
-    const local = harbourCraft.map((c) => {
-      const m = backdropBoxMesh(craftBoxes(c.kind));
-      return { positions: [...m.positions], normals: [...m.normals] };
-    });
-    const all = backdropBoxMesh(harbourCraft.flatMap((c) => craftBoxes(c.kind)));
-    const mesh = new pc.Mesh(device);
-    mesh.setPositions(all.positions);
-    mesh.setNormals(all.normals);
-    mesh.setColors(all.colors);
-    mesh.setIndices(all.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
     const painted = new pc.StandardMaterial();
     painted.diffuseVertexColor = true;
     painted.gloss = 0.15;
     painted.update();
-    const boats = new pc.Entity("small craft"),
-      boatInstance = new pc.MeshInstance(mesh, painted, boats);
-    boatInstance.cull = false;
-    boats.addComponent("render", { meshInstances: [boatInstance], castShadows: false });
-    this.root.addChild(boats);
-    this.boats = { mesh, local, positions: new Float32Array(all.positions.length), normals: new Float32Array(all.normals.length) };
+    this.boats = [...new Set(harbourCraft.map((c) => c.kind))].map((kind) => {
+      const craft = harbourCraft.filter((c) => c.kind === kind),
+        data = craftModel(kind) ?? backdropBoxMesh(craftBoxes(kind)),
+        mesh = new pc.Mesh(device);
+      mesh.setPositions(data.positions);
+      mesh.setNormals(data.normals);
+      mesh.setColors(data.colors);
+      mesh.setIndices(data.indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      const at = new Float32Array(craft.length * 16),
+        buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), craft.length, {
+          usage: pc.BUFFER_DYNAMIC,
+        }),
+        boats = new pc.Entity(`${kind}s`),
+        instance = new pc.MeshInstance(mesh, painted, boats);
+      instance.setInstancing(buffer);
+      // They lie all along the beach and out to the ships.
+      instance.cull = false;
+      boats.addComponent("render", { meshInstances: [instance], castShadows: false });
+      this.root.addChild(boats);
+      return { craft, at, buffer };
+    });
     // Shimmer and flies: unlit quads, colour and alpha per quad.
     this.texture = new pc.Texture(device, {
       name: "heat atlas",
@@ -142,38 +154,19 @@ export class HeatSeaView {
     this.quadMesh.update(pc.PRIMITIVE_TRIANGLES, false);
   }
   private drawBoats(seconds: number) {
-    const b = this.boats;
-    let o = 0;
-    harbourCraft.forEach((c, i) => {
-      const at = craftAt(c, seconds),
-        cy = Math.cos(at.yaw),
-        sy = Math.sin(at.yaw),
-        cr = Math.cos(at.roll),
-        sr = Math.sin(at.roll);
-      const { positions, normals } = b.local[i];
-      for (let k = 0; k < positions.length; k += 3, o += 3) {
-        // Roll about the keel (z), then turn to the heading.
-        const px = positions[k] * cr - positions[k + 1] * sr,
-          py = positions[k] * sr + positions[k + 1] * cr,
-          pz = positions[k + 2];
-        const nx = normals[k] * cr - normals[k + 1] * sr,
-          ny = normals[k] * sr + normals[k + 1] * cr,
-          nz = normals[k + 2];
-        b.positions[o] = at.x + px * cy + pz * sy;
-        b.positions[o + 1] = at.y + py;
-        b.positions[o + 2] = at.z - px * sy + pz * cy;
-        b.normals[o] = nx * cy + nz * sy;
-        b.normals[o + 1] = ny;
-        b.normals[o + 2] = -nx * sy + nz * cy;
+    for (const { craft, at, buffer } of this.boats) {
+      for (const [i, c] of craft.entries()) {
+        const { x, y, z, yaw, roll } = craftAt(c, seconds);
+        // Rolled about the keel, then turned to the heading.
+        turned.setFromAxisAngle(pc.Vec3.UP, yaw * pc.math.RAD_TO_DEG).mul(rolled.setFromAxisAngle(pc.Vec3.BACK, roll * pc.math.RAD_TO_DEG));
+        at.set(stands.setTRS(place.set(x, y, z), turned, pc.Vec3.ONE).data, i * 16);
       }
-    });
-    b.mesh.setPositions(b.positions);
-    b.mesh.setNormals(b.normals);
-    b.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+      buffer.setData(at.buffer as ArrayBuffer);
+    }
   }
   destroy() {
     this.root.destroy();
-    this.boats.mesh.destroy();
+    for (const { buffer } of this.boats) buffer.destroy();
     this.quadMesh.destroy();
     this.texture.destroy();
   }
