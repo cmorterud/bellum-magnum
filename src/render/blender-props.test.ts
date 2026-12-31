@@ -4,13 +4,14 @@ import { awaitPropModels, propModel } from "./blender-props";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("waits for nothing, and draws today's shapes, without the switch", () => {
+it("waits for nothing, and draws the shapes made in code, when the models are not to be shown", () => {
+  vi.stubGlobal("location", { search: "?blender=0" });
   finish(awaitPropModels());
   expect(propModel("sandbags")).toBeUndefined();
 });
 
-it("keeps today's shapes for good when a model can't be had", async () => {
-  vi.stubGlobal("location", { search: "?blender" });
+it("keeps the shapes made in code for good when a model can't be had", async () => {
+  vi.stubGlobal("location", { search: "" });
   const fetched = vi.fn(async () => new Response(null, { status: 404 }));
   vi.stubGlobal("fetch", fetched);
   for (let work = awaitPropModels(), step = work.next(); !step.done; step = work.next()) await step.value;

@@ -1,5 +1,5 @@
-// Trees after a barrage, from models made in Blender (art/trees.py), a trial
-// behind `?blender`: broken trunks and the boughs left on them, in the measures
+// Trees after a barrage, from models made in Blender (art/trees.py):
+// broken trunks and the boughs left on them, in the measures
 // and the colours of src/forest-geometry.ts, whose place they take.
 import { barkShade, type ForestGeometry, type ForestShape, heartwood } from "./forest-geometry";
 import { emptyProp, layPart, turned } from "./prop-build";

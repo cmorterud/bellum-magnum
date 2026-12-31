@@ -1,5 +1,5 @@
 // Draws crates, barrels, timber, logs, stumps and heaps of stone from their
-// Blender models (src/scenery-props.ts), a trial behind `?blender`.
+// Blender models (src/scenery-props.ts).
 import * as pc from "playcanvas";
 import type { Box } from "../map";
 import type { Renderer } from "../rendering";

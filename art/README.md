@@ -1,6 +1,6 @@
 # Models made in Blender
 
-Each model is a Python script that Blender runs without its window. They go to players a group at a time (Cody, 2026-12-31), once a group's speed and loading are checked: `forEverybody` in `src/model-files.ts` lists those they have. The guns and hands came first. `?blender` in the address shows every group, `?blender=ground` only that one, and `?blender=0` none, to compare. Where a model can't be had, the shape made in code is shown in its place, so that one stays too.
+Each model is a Python script that Blender runs without its window. They go to players a group at a time (Cody, 2026-12-31), once a group's speed and loading are checked: `forEverybody` in `src/model-files.ts` lists those they have. The guns and hands came first, then the trenches, props and shelled trees. `?blender` in the address shows every group, `?blender=ground` only that one, and `?blender=0` none, to compare. Where a model can't be had, the shape made in code is shown in its place, so that one stays too.
 
 | Script | What | In the game |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ There is a lot of it, so what it costs to draw comes first (`npm run check:drawi
 - Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
 - Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
 - A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
-- Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use today's shapes for good.
+- Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use the shapes made in code for good.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.
 

@@ -1,5 +1,5 @@
 // Sandbag walls stacked from bags made in Blender (art/sandbags.py), in the
-// place of sandbagMesh (src/masonry-geometry.ts) while `?blender` is a trial.
+// place of sandbagMesh (src/masonry-geometry.ts), which shows when no model came.
 // The box under a wall is as it was: what stops a round, what a shell breaks
 // and what an engineer puts back all go by that. The bags stay inside it, but
 // for the few that lie at the foot of a wall half down.
