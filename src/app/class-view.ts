@@ -1,5 +1,5 @@
 // What a class can do, shown where he can do it: an engineer sees the enemy's
-// wire near him outlined, a medic a cross over friends who are hurt. And one
+// wire and broken walls near him outlined, a medic a cross over friends who are hurt. And one
 // line that says what the class is for, as he comes in with it.
 import { abilityLine, type AbilityKeys } from "../class-ability";
 import { masteryOffered } from "../class-mastery";
@@ -9,6 +9,7 @@ import { isMedic } from "../medic";
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
+import { brokenWalls, repairRules } from "../repair";
 import { sapperRules, wireInReach } from "../sapper";
 import { soldierHealth } from "../weapon-stats";
 import { outline } from "./hold-view";
@@ -17,6 +18,8 @@ export const classViewRules = {
   /** How near the enemy's wire is outlined for an engineer, and how many lengths of it (metres). */
   wire: 18,
   lengths: 5,
+  /** How near a broken sandbag wall is outlined where it stood. */
+  wall: 12,
   /** How near a hurt friend gets a medic's cross. */
   patient: 30,
   /** The line about a class comes with his first lives in it, this many, and stays this long (ms). */
@@ -71,6 +74,9 @@ export class ClassView {
       if (p.loadout === "sapper") {
         const near = wireInReach(g, p, sapperRules.reach);
         for (const b of wireToCut(g, p)) drawn[b === near ? 1 : 0] += outline(renderer, g, { ...b, kind: "wire", y: p.y });
+        const reach = near ? undefined : brokenWalls(g, p, repairRules.reach)[0]?.wall;
+        for (const { wall, site } of brokenWalls(g, p, classViewRules.wall).slice(0, classViewRules.lengths))
+          drawn[wall === reach ? 1 : 0] += outline(renderer, g, { ...site, kind: "sandbags" });
       } else if (isMedic(p))
         for (const q of hurtFriends(g, p)) {
           const at = renderer.project({ x: q.x, y: q.y + (q.prone || q.downed ? 0.9 : 2.15), z: q.z });

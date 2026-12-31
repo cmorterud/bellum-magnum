@@ -166,6 +166,7 @@ const local = [
   // What an engineer has to build with, and what he is building (src/engineer-works.ts).
   "supplies",
   "working",
+  "mending",
   "bagging",
   "dressing",
   "dressingOf",

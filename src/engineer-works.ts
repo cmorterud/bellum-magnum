@@ -58,10 +58,13 @@ interface Standing {
   bot: boolean;
 }
 // Kept beside the battle: only the side that runs it needs to know whose is whose.
-const battles = new WeakMap<Game, { made: number; standing: Standing[]; used: Map<string, Set<number>>; cutBy: Map<string, number> }>();
+const battles = new WeakMap<
+  Game,
+  { made: number; mended: Set<string>; standing: Standing[]; used: Map<string, Set<number>>; cutBy: Map<string, number> }
+>();
 function battleOf(g: Game) {
   let b = battles.get(g);
-  if (!b) battles.set(g, (b = { made: 0, standing: [], used: new Map(), cutBy: new Map() }));
+  if (!b) battles.set(g, (b = { made: 0, mended: new Set(), standing: [], used: new Map(), cutBy: new Map() }));
   return b;
 }
 
@@ -144,6 +147,19 @@ function carryOn(g: Game, p: Soldier, c: Command) {
   if (kind === "wire") putWire(g, p.id, site, { id, team: p.team, x: site.x, z: site.z, w: site.w, d: site.d });
   else putCover(g, p.id, site, sandbagWall(id, site), siteRules.wall.hp);
   g.emit({ type: "work", actor: p.id, kind, at: { x: site.x, y: site.y, z: site.z } });
+}
+/** The name of the wall that takes a broken one's place (src/repair.ts). One an engineer built still counts for his side. */
+export function moveIn(g: Game, p: Soldier, was: string): string {
+  const b = battleOf(g),
+    id = `mended-${b.made++}`,
+    built = was.startsWith("engineer-") || b.mended.has(was);
+  if (built) {
+    b.standing = b.standing.filter((w) => w.id !== was);
+    makeRoom(g, p, "sandbags");
+    b.standing.push({ id, kind: "sandbags", team: p.team, bot: !g.humanPlayerIds.includes(p.id) });
+    b.mended.add(id);
+  }
+  return id;
 }
 const stands = (g: Game, w: Standing) =>
   w.kind === "wire" ? !g.map.destruction!.wire?.[w.id] : (g.map.destruction!.objects[w.id]?.stage ?? 2) < 2;

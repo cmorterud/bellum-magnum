@@ -207,6 +207,7 @@ const signatures: Record<SoldierClass, string[]> = {
   ],
   sapper: [
     "Builds sandbags to shoot over, and barbed wire that slows and cuts the enemy",
+    "Repairs broken sandbag walls: hold Use beside one",
     "Wire cutters: hold Use at barbed wire to cut a gap in 2 s. It shows on your side's map",
     "Charges instead of grenades: they break walls and wire, and hurt tanks",
   ],
@@ -294,7 +295,7 @@ function ownItem(map: MapDefinition, p: Soldier, loadout: Loadout, charge: Item)
       return {
         name,
         icon: "cutters",
-        detail: `Hold Use at barbed wire to cut it.${worksOffered(map) ? ` Set-up key: build with ${suppliesCarried(p)} supplies. Sandbags cost ${engineerRules.cost.sandbags}, barbed wire ${engineerRules.cost.wire}` : ""}`,
+        detail: `Hold Use at barbed wire to cut it${worksOffered(map) ? `, or at broken sandbags to repair them for 1. Set-up key: build with ${suppliesCarried(p)} supplies. Sandbags cost ${engineerRules.cost.sandbags}, barbed wire ${engineerRules.cost.wire}` : ""}`,
       };
     case "antiTank":
       return { ...charge, detail: "Thrown like a grenade: hurts tanks, breaks walls" };

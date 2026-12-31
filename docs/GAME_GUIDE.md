@@ -67,10 +67,10 @@ Every kit has three slots: a main weapon, a pistol for some, and one piece of eq
 | Heavy gunner | Heavy machine gun, set up to fire | Yes | Ammo box |
 | Trench mortar | Mortar, set up to fire | Yes | Ammo box |
 | Medic | Bolt-action rifle | Yes | Bandages |
-| Engineer | Bolt-action rifle | | Tool kit: wire cutters, and supplies to build with. His two grenades are charges |
+| Engineer | Bolt-action rifle | | Tool kit: wire cutters, and supplies to build and repair with. His two grenades are charges |
 | Anti-tank | Rifle that goes through armour | Yes | Two charges, in place of grenades |
 
-In battle a line says what your class can do as you come in, and your class stands over your weapon. An engineer sees the enemy's wire near him outlined, and a medic a cross over hurt friends (`src/app/class-view.ts`). A wounded man on the ground can only shoot if his class has a pistol.
+In battle a line says what your class can do as you come in, and your class stands over your weapon. An engineer sees the enemy's wire and broken sandbag walls near him outlined, and a medic a cross over hurt friends (`src/app/class-view.ts`). A wounded man on the ground can only shoot if his class has a pistol.
 
 **Class mastery** gives three of the classes a choice, picked under the class cards (Rifleman, Assault and Medic have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
@@ -81,6 +81,8 @@ In battle a line says what your class can do as you come in, and your class stan
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |
 
 **Engineers build** (`src/engineer-works.ts`). An engineer comes back with 4 supplies. **B** opens building, **1** and **2** choose, click places it and right click stops; he stands still for two or three seconds while it goes up, and moving or firing breaks it off. A friend's ammo box gives one more supply every 15 seconds.
+
+He also **repairs broken sandbag walls** (`src/repair.ts`), the map's own and those an engineer built. Broken ones near him are outlined where they stood. Beside one he holds **Interact** for three seconds, for one supply. Where shells have dug the ground away from under it by more than a metre, or left it too uneven, it can't stand again.
 
 | Work | Supplies | Time | Most standing for a side |
 | --- | --- | --- | --- |

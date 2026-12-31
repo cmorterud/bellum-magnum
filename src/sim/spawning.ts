@@ -184,7 +184,7 @@ export function respawn(g: Game, p: Soldier) {
   if (p.inventory) Object.assign(p.inventory[p.equippedSlot ?? "primary"]!, { ammo: p.ammo, reserve: p.reserve });
   supply(p);
   p.grenadeResupplyAt = 0;
-  p.wireCut = p.working = undefined;
+  p.wireCut = p.mending = p.working = undefined;
   p.nextSupply = 0;
   p.bagging = undefined;
   p.marked = null;
