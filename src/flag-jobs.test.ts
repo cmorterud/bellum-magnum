@@ -5,7 +5,7 @@ import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 import type { Vec } from "./engine/vec";
-import { flagJobRules, isKind, jobAt, jobPlan, ringShut, tankJobGoal, tankWantsEscort, type FlagJob } from "./flag-job-state";
+import { flagJobRules, flagWork, isKind, jobAt, jobPlan, ringShut, tankJobGoal, tankWantsEscort, type FlagJob } from "./flag-job-state";
 import { advanceFlagJobs, blastRoad, withFlagJobs, workFlagJob } from "./flag-jobs";
 import { flagJobMark, flagJobNews, flagJobPrompt, flagJobRingNote, flagJobTask } from "./flag-jobs-view";
 import { bodyBlocked, dist, groundHeight } from "./map";
@@ -62,6 +62,14 @@ beforeEach(() => {
   // Nobody but whom a test puts there.
   for (const p of g.players) put(p, { x: p.team === "blue" ? -120 : 120, z: -60 });
   work([], 1);
+});
+
+it("gives a spy in the enemy's coat no job to do", () => {
+  const p = men("red")[0];
+  put(p, beside(0));
+  expect(flagWork(g, p)?.work).toBe("clear");
+  p.coat = { own: p.faction!, team: "blue" } as never;
+  expect(flagWork(g, p)).toBeUndefined();
 });
 
 it("is there on the attack, online as well, and in no other mode", async () => {
