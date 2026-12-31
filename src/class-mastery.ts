@@ -1,4 +1,4 @@
-// Class mastery: for each class a choice that changes how it plays. Every
+// Class mastery: a choice that changes how a class plays, for four of the six. Every
 // choice gains one thing and gives up another, so none is simply better, and
 // it is earned by doing the class's own work (src/mastery-deeds.ts), never by
 // score. A player carries at most one for each class, and it comes with a new
@@ -13,7 +13,7 @@ import { mapTraits } from "./map-traits";
 import type { Soldier } from "./sim-types";
 import { classOfLoadout, grenadesFor, standardSupply, type SoldierClass } from "./soldier-classes";
 
-export type MasteryId = "bomber" | "smokeMan" | "lightScope" | "supplyMan" | "smokeBearer" | "bigCharge";
+export type MasteryId = "bomber" | "lightScope" | "supplyMan" | "bigCharge";
 
 export interface MasteryRules {
   soldierClass: SoldierClass;
@@ -22,7 +22,6 @@ export interface MasteryRules {
   /** How many of its deeds earn it. */
   need: number;
   grenades?: number;
-  smokes?: number;
   /** Without rifle grenades. */
   noRifleGrenades?: true;
   /** The share of the main gun's spare rounds he carries. */
@@ -30,10 +29,8 @@ export interface MasteryRules {
 }
 export const masteryRules: Record<MasteryId, MasteryRules> = {
   bomber: { soldierClass: "rifleman", need: 3, grenades: 7, noRifleGrenades: true },
-  smokeMan: { soldierClass: "assault", need: 2, smokes: 3, grenades: 1 },
   lightScope: { soldierClass: "sniper", kits: ["marksman"], need: 5 },
   supplyMan: { soldierClass: "gunner", kits: ["support"], need: 10, reserve: 2 / 3 },
-  smokeBearer: { soldierClass: "medic", need: 3, smokes: 3, grenades: 0, reserve: 0.5 },
   bigCharge: { soldierClass: "sapper", need: 5, grenades: 1 },
 };
 export const masteryIds = Object.keys(masteryRules) as MasteryId[];
@@ -66,7 +63,6 @@ const rulesOf = (p: Kitted): Partial<MasteryRules> => (p.mastery ? masteryRules[
 
 /** What he starts a life with, and the most an ammunition box fills him up to. */
 export const grenadesCarried = (p: Kitted) => rulesOf(p).grenades ?? grenadesFor(p.loadout);
-export const smokesCarried = (p: Kitted) => rulesOf(p).smokes ?? standardSupply.smokes;
 export const rifleGrenadesCarried = (p: Kitted) =>
   classOfLoadout[p.loadout ?? "rifleman"] === "rifleman" && !rulesOf(p).noRifleGrenades ? standardSupply.rifleGrenades : 0;
 /** Spare rounds for the gun in his hands; the sidearm always has all of its own. */
@@ -80,6 +76,6 @@ export const suppliesCarried = (p: Kitted) => (classOfLoadout[p.loadout ?? "rifl
 export function supply(p: Soldier) {
   p.grenades = grenadesCarried(p);
   p.rifleGrenades = rifleGrenadesCarried(p);
-  p.smokes = smokesCarried(p);
+  p.smokes = standardSupply.smokes;
   p.supplies = suppliesCarried(p) || undefined;
 }

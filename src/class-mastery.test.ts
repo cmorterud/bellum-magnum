@@ -5,7 +5,7 @@ import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { CoopRoom } from "./coop/room";
 import { readClientMessage } from "./coop/protocol";
-import { DeedWatch } from "./mastery-deeds";
+import { deedOf } from "./mastery-deeds";
 import { addDeeds, isEarned, pickMastery, readMastery } from "./mastery-record";
 import { masteryWords } from "./mastery-words";
 import type { Loadout } from "./loadouts";
@@ -39,12 +39,10 @@ it("gives each class what its choice says, and takes what it says", () => {
   expect(carried("rifleman")).toEqual([4, 1, 3, 100]);
   expect(carried("rifleman", "bomber")).toEqual([7, 1, 0, 100]);
   expect(carried("assault")).toEqual([3, 1, 0, 100]);
-  expect(carried("assault", "smokeMan")).toEqual([1, 3, 0, 100]);
-  expect(carried("medic", "smokeBearer")).toEqual([0, 3, 0, 50]);
   expect(carried("support", "supplyMan")).toEqual([2, 1, 0, 67]);
   expect(carried("sapper", "bigCharge")).toEqual([1, 1, 0, 100]);
   // Another class's choice does nothing to this one.
-  expect(carried("rifleman", "smokeMan", "bigCharge")).toEqual([4, 1, 3, 100]);
+  expect(carried("rifleman", "supplyMan", "bigCharge")).toEqual([4, 1, 3, 100]);
 });
 
 it("comes with the next life when picked in a battle", () => {
@@ -132,28 +130,27 @@ it("keeps deeds and picks, and gives nothing that is not earned", () => {
   }
 });
 
+it("gives the standard kit to somebody who had picked a choice since taken out", () => {
+  const s = store('{"done":{"smokeMan":2,"smokeBearer":3,"bomber":3},"picked":["smokeMan","bomber","smokeBearer"]}');
+  expect(readMastery(s)).toEqual({ done: { bomber: 3 }, picked: ["bomber"] });
+  expect(readMasteries(["smokeMan", "smokeBearer"])).toEqual([]);
+});
+
 it("counts a class's own work and nobody else's", () => {
   const { g, p } = battle("rifleman"),
-    watch = new DeedWatch(),
-    hear = (e: object) => watch.event(g, { id: 1, tick: 1, ...e } as Event, p.id);
+    hear = (e: object) => deedOf(g, { id: 1, tick: 1, ...e } as Event, p.id);
   const death = (kind: string, killer: number = p.id) => hear({ type: "death", actor: 15, killer, report: { kind } });
-  expect(death("grenade")).toEqual([{ id: "bomber", count: 1 }]);
-  expect(death("bullet")).toEqual([]);
-  expect(death("grenade", 3)).toEqual([]);
+  expect(death("grenade")).toBe("bomber");
+  expect(death("bullet")).toBeUndefined();
+  expect(death("grenade", 3)).toBeUndefined();
   g.selectLoadout(p, "marksman");
-  expect(death("bullet")).toEqual([{ id: "lightScope", count: 1 }]);
-  g.selectLoadout(p, "assault");
-  p.captures++;
-  expect(hear({ type: "capture", sector: "a", team: p.team })).toEqual([{ id: "smokeMan", count: 1 }]);
-  expect(hear({ type: "capture", sector: "b", team: p.team })).toEqual([]);
-  expect(hear({ type: "resupplied", actor: 4, by: p.id })).toEqual([{ id: "supplyMan", count: 1 }]);
-  expect(hear({ type: "resupplied", actor: p.id, by: 4 })).toEqual([]);
-  g.selectLoadout(p, "medic");
-  expect(hear({ type: "revived", actor: 4, rescuer: p.id })).toEqual([{ id: "smokeBearer", count: 1 }]);
+  expect(death("bullet")).toBe("lightScope");
+  expect(hear({ type: "resupplied", actor: 4, by: p.id })).toBe("supplyMan");
+  expect(hear({ type: "resupplied", actor: p.id, by: 4 })).toBeUndefined();
   g.selectLoadout(p, "sapper");
   const broken = (kind: string) => hear({ type: "destruction", actor: p.id, change: { kind, objects: [], breaks: { ids: ["a"] } } });
-  expect(broken("grenade")).toEqual([{ id: "bigCharge", count: 1 }]);
-  expect(broken("artillery")).toEqual([]);
+  expect(broken("grenade")).toBe("bigCharge");
+  expect(broken("artillery")).toBeUndefined();
 });
 
 it("reaches an online room with the player's inputs: at once for a life not begun, then with the next", () => {

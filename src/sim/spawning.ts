@@ -21,7 +21,6 @@ import {
   masteryOffered,
   reserveCarried,
   rifleGrenadesCarried,
-  smokesCarried,
   supply,
   type MasteryId,
 } from "../class-mastery";
@@ -58,7 +57,7 @@ const untouched = (p: Soldier) =>
   p.hp > 0 &&
   p.lastShotAt < 0 &&
   p.grenades === grenadesCarried(p) &&
-  p.smokes === smokesCarried(p) &&
+  p.smokes === smokeRules.perSpawn &&
   (p.rifleGrenades ?? 0) === rifleGrenadesCarried(p);
 
 /**

@@ -1,7 +1,7 @@
 // The player's class choices in battle: what earns them is counted as it
 // happens, a line says when one is his, and the results show how far he is.
 import { masteryOffered, masteryRules, type MasteryId } from "../class-mastery";
-import { DeedWatch } from "../mastery-deeds";
+import { deedOf } from "../mastery-deeds";
 import { addDeeds, deedsDone, isEarned, readMastery } from "../mastery-record";
 import { masteryWords } from "../mastery-words";
 import type { Event } from "../sim-types";
@@ -11,22 +11,20 @@ import { game, setResupplyNoticeText, setResupplyNoticeUntil } from "./battle-st
 import { training } from "./page-map";
 import { serviceCounts } from "./soldier";
 
-const watch = new DeedWatch();
 /** What moved this battle, for its results. */
 let moved: { of?: Game; ids: Set<MasteryId>; earned: Set<MasteryId> } = { ids: new Set(), earned: new Set() };
 const counts = () => serviceCounts && !training && masteryOffered(game.map);
 
 export function countDeeds(e: Event) {
   if (!counts()) return;
-  for (const { id, count } of watch.event(game, e, game.localPlayerId)) {
-    if (isEarned(readMastery(), id)) continue;
-    if (moved.of !== game) moved = { of: game, ids: new Set(), earned: new Set() };
-    moved.ids.add(id);
-    if (!addDeeds(id, count)) continue;
-    moved.earned.add(id);
-    setResupplyNoticeUntil(performance.now() + 5000);
-    setResupplyNoticeText(`${masteryWords[id].name.toUpperCase()} EARNED · PICK IT WITH YOUR CLASS`);
-  }
+  const id = deedOf(game, e, game.localPlayerId);
+  if (!id || isEarned(readMastery(), id)) return;
+  if (moved.of !== game) moved = { of: game, ids: new Set(), earned: new Set() };
+  moved.ids.add(id);
+  if (!addDeeds(id)) return;
+  moved.earned.add(id);
+  setResupplyNoticeUntil(performance.now() + 5000);
+  setResupplyNoticeText(`${masteryWords[id].name.toUpperCase()} EARNED · PICK IT WITH YOUR CLASS`);
 }
 
 /** On the results: each choice he worked towards or earned in this battle. */
