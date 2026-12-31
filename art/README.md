@@ -46,6 +46,7 @@ Each model is a Python script that Blender runs without its window. Players don'
 
 ## Vehicles
 
+- `src/render/vehicle-models.ts` asks for a battlefield's vehicles as the battle starts to be built, and settles each one when it is first needed: here by then, or today's shape for the whole battle. Nothing waits for them, and nothing changes shape in view. A new vehicle goes into its list.
 - Parts that move (wheels, guns, one track shoe) are groups of their own, standing at their own hinge. The code runs the shoe round the outline in `src/tank-tracks.json`, which the script reads too.
 - A wreck starts from the whole vehicle's `build()`, then cuts, bends and drops pieces. So it has the same size and stands in the same place.
 - Paint that takes the player's blue must be a little greener than it is red (`#575a3e`): only greens are dyed.

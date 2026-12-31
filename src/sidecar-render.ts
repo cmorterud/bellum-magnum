@@ -26,9 +26,11 @@ import {
   carWheelRadius,
   steeringGrips,
 } from "./car-geometry";
+import type { Work } from "./engine/sliced-work";
 import type { GlbPart } from "./glb-read";
-import { blenderCar, blenderCarWreck } from "./render/blender-car";
+import { blenderCar } from "./render/blender-car";
 import { undustedMaterial } from "./render/blender-tank";
+import { vehicleModel } from "./render/vehicle-models";
 import { MotorcycleView } from "./motorcycle-render";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
@@ -173,28 +175,29 @@ export class SidecarView {
     return e;
   }
 
-  // The car made in Blender, once it is here: cars already in the field are built anew when it comes.
-  private ownCar() {
-    return blenderCar(() => {
-      for (const [id, m] of this.meshes)
-        if (!m.wrecked) {
-          m.root.destroy();
-          this.meshes.delete(id);
-        }
-      this.baked.clear();
-    });
+  /** The wrecks made in Blender, before the first is needed. */
+  *warmWrecks(list: readonly Pick<Sidecar, "solo">[]): Work {
+    for (const [solo, name] of [
+      [false, "patrol_car"],
+      [true, "motorcycle"],
+    ] as const) {
+      const own = list.some((b) => !!b.solo === solo) && vehicleModel(name);
+      if (!own) continue;
+      this.bake(solo ? "solo wreck" : "wreck", () => own.wreck);
+      yield "patrol cars";
+    }
   }
 
-  // Burst and burnt in the whole car's place. False while there is no such model.
+  // Burst and burnt in the whole car's place. False where the whole one was made in code.
   private burstOpen(m: CarMesh) {
-    const part = blenderCarWreck();
-    if (!part) return false;
+    const own = vehicleModel("patrol_car");
+    if (!own) return false;
     for (const child of [...m.frame.children]) child.enabled = false;
     m.head.enabled = m.post.enabled = false;
     const e = this.meshEntity(
       "burnt car",
       m.frame,
-      this.bake("wreck", () => part),
+      this.bake("wreck", () => own.wreck),
     );
     e.render!.meshInstances[0].material = undustedMaterial(e.render!.meshInstances[0].material!);
     return true;
@@ -202,11 +205,11 @@ export class SidecarView {
 
   // A wooden-spoked artillery wheel, hub at (x, wheelRadius, z) in its parent;
   // side -1 on the car's left, its hub cap facing out.
-  private wheel(parent: pc.Entity, x: number, z: number, side: -1 | 1) {
+  private wheel(parent: pc.Entity, x: number, z: number, side: -1 | 1, own: ReturnType<typeof blenderCar>) {
     return this.meshEntity(
       "wheel",
       parent,
-      this.bake(`wheel:${side}`, () => this.ownCar()?.wheel(side) ?? carWheelGeometry(side)),
+      this.bake(`${own ? "own " : ""}wheel:${side}`, () => own?.wheel(side) ?? carWheelGeometry(side)),
       x,
       wheelRadius,
       z,
@@ -214,8 +217,8 @@ export class SidecarView {
   }
 
   private build(b: Sidecar): CarMesh {
-    const own = this.ownCar();
-    blenderCarWreck();
+    const own = blenderCar(),
+      made = own ? "own " : "";
     const root = new pc.Entity("patrol car");
     this.app.root.addChild(root);
     const frame = new pc.Entity("frame");
@@ -226,22 +229,22 @@ export class SidecarView {
     this.meshEntity(
       "body",
       frame,
-      this.bake(`body:${b.team}`, () => own?.body(b.team) ?? carBodyGeometry(b.team)),
+      this.bake(`${made}body:${b.team}`, () => own?.body(b.team) ?? carBodyGeometry(b.team)),
     );
     // Rear wheels on the frame; front wheels on knuckles that steer.
-    const wheels = [this.wheel(frame, -track, axle, -1), this.wheel(frame, track, axle, 1)];
+    const wheels = [this.wheel(frame, -track, axle, -1, own), this.wheel(frame, track, axle, 1, own)];
     const steerers: pc.Entity[] = [];
     for (const side of [-1, 1] as const) {
       const knuckle = new pc.Entity("knuckle");
       knuckle.setLocalPosition(side * track, 0, -axle);
       frame.addChild(knuckle);
-      wheels.push(this.wheel(knuckle, 0, 0, side));
+      wheels.push(this.wheel(knuckle, 0, 0, side, own));
       steerers.push(knuckle);
     }
     const steering = this.meshEntity(
       "steering wheel",
       frame,
-      this.bake("steering", () => own?.steering ?? carSteeringWheelGeometry()),
+      this.bake(`${made}steering`, () => own?.steering ?? carSteeringWheelGeometry()),
       steeringHub.x,
       steeringHub.y,
       steeringHub.z,
@@ -257,18 +260,18 @@ export class SidecarView {
     const gun = this.meshEntity(
       "pedestal gun",
       head,
-      this.bake("gun", () => own?.gun ?? carGunGeometry()),
+      this.bake(`${made}gun`, () => own?.gun ?? carGunGeometry()),
     );
     const pan = this.meshEntity(
       "gun pan",
       gun,
-      this.bake("gunPan", () => own?.pan ?? carGunPanGeometry()),
+      this.bake(`${made}gunPan`, () => own?.pan ?? carGunPanGeometry()),
       ...carGunPan,
     );
     const handle = this.meshEntity(
       "gun handle",
       gun,
-      this.bake("gunHandle", () => own?.handle ?? carGunHandleGeometry()),
+      this.bake(`${made}gunHandle`, () => own?.handle ?? carGunHandleGeometry()),
       ...carGunHandle,
     );
     const mounted: MountedParts = {
@@ -401,8 +404,8 @@ export class SidecarView {
         const merged = this.options?.meshMaterial();
         for (const render of m.root.findComponents("render") as pc.RenderComponent[])
           for (const mi of render.meshInstances) mi.material = merged && mi.material === merged ? this.charred : this.material("#2b2723");
+        m.burst = this.burstOpen(m);
       }
-      if (m.wrecked && !m.burst) m.burst = this.burstOpen(m);
       if (!wreck && dt > 0) this.exhaustAndEarth(b, m, dt, yaw);
     }
   }

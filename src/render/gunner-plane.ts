@@ -6,6 +6,7 @@ import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
 import { valourOf, valourRules } from "../valour";
 import { planePaint, warmPaint, type PlanePaint } from "./plane-paint";
+import { fetchVehicle } from "./vehicle-models";
 import type * as pc from "playcanvas";
 
 /** Her paint, and how far she has come, for each renderer. */
@@ -37,8 +38,8 @@ export function readyGunnerPlane(self: Renderer, g: RenderScene) {
   const made = makingOf(self);
   if (!made.asked) {
     made.asked = true;
-    import("./eye-plane").then(
-      (kit) => {
+    Promise.all([import("./eye-plane"), fetchVehicle("bristol")]).then(
+      ([kit]) => {
         if (self.map !== map || self.eyePlane) return;
         self.eyePlane = new kit.EyePlaneView(self.app, self.mapRoot, paintOf(self));
         made.work = self.eyePlane.build();

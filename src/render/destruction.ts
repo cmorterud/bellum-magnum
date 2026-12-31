@@ -772,17 +772,18 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
       // crews man (src/field-guns.ts), lying over in its pit, laid on the
       // far side's line and left there.
       const side = b.x > 0 ? "red" : "blue";
-      const wreck = self.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(self.map, side)), (gun) => {
-        // The one made in Blender is shaped lying over, on level ground.
-        showBurst(gun, true);
-        gun.root.setPosition(b.x + 0.4, base, b.z);
-        gun.root.setEulerAngles(0, side === "red" ? 79 : -101, 0);
-      });
+      const wreck = self.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(self.map, side)));
       root.addChild(wreck.root);
-      wreck.root.setPosition(b.x + 0.4, base - 0.12, b.z);
-      wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);
-      wreck.barrel.setLocalEulerAngles(-5, 0, 0);
-      wreck.yaw.setLocalEulerAngles(0, -11, 0);
+      if (showBurst(wreck, true)) {
+        // The one made in Blender is shaped lying over, on level ground.
+        wreck.root.setPosition(b.x + 0.4, base, b.z);
+        wreck.root.setEulerAngles(0, side === "red" ? 79 : -101, 0);
+      } else {
+        wreck.root.setPosition(b.x + 0.4, base - 0.12, b.z);
+        wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);
+        wreck.barrel.setLocalEulerAngles(-5, 0, 0);
+        wreck.yaw.setLocalEulerAngles(0, -11, 0);
+      }
     } else {
       const outcrop = !self.map.noMansLand,
         key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;

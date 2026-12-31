@@ -11,11 +11,11 @@ import { RingGunView } from "../flight/ring-gun-view";
 import { bomb } from "../flight/scenery";
 import type { Shape } from "../flight/shape";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked } from "../model-files";
 import type { Work } from "../engine/sliced-work";
 import type { Overhead } from "../gunship";
 import type { Plane } from "../missions/types";
 import type { PlanePaint } from "./plane-paint";
+import { vehicleModel } from "./vehicle-models";
 
 type Look = { yaw: number; pitch: number };
 /** Where she is at `tick`, carried on from when she was last flown a step. */
@@ -61,15 +61,31 @@ export class EyePlaneView {
   }
   /** Her parts, one a step: she is drawn once the last is there. */
   *build(): Work {
-    this.body = this.hang("aeroplane", () => brisfitBody(), { x: 0, y: 0, z: 0 }, this.root);
+    // Made in Blender (art/bristol.py), or else in code.
+    const own = vehicleModel("bristol"),
+      shape = (group: string, make: () => Shape) => () => own?.whole.get(group) ?? make();
+    this.body = this.hang(
+      "aeroplane",
+      shape("body", () => brisfitBody()),
+      { x: 0, y: 0, z: 0 },
+      this.root,
+    );
     yield "aeroplane";
-    const on = (name: string, make: () => Shape, at: { x: number; y: number; z: number }, e = this.body, glow = false) =>
+    const on = (name: string, make: () => Shape | GlbPart, at: { x: number; y: number; z: number }, e = this.body, glow = false) =>
       this.hang(name, make, at, e, glow ? this.paint.glow : this.paint.solid);
-    this.prop = on("propeller", () => propeller(), brisfit.prop);
+    this.prop = on(
+      "propeller",
+      shape("propeller", () => propeller()),
+      brisfit.prop,
+    );
     this.prop.enabled = false;
     this.blur = this.hang("propeller blur", propellerBlur, brisfit.prop, this.body, this.paint.blurred);
-    this.rudder = on("rudder", brisfitRudder, brisfit.rudder);
-    this.elevator = on("elevator", () => brisfitElevator(), brisfit.elevator);
+    this.rudder = on("rudder", shape("rudder", brisfitRudder), brisfit.rudder);
+    this.elevator = on(
+      "elevator",
+      shape("elevator", () => brisfitElevator()),
+      brisfit.elevator,
+    );
     yield "aeroplane";
     on("pilot", () => airman(), brisfit.pilotEye);
     this.gunner = on("observer", () => airman(true), brisfit.gunnerEye);
@@ -81,42 +97,16 @@ export class EyePlaneView {
     this.gun = new RingGunView(on);
     yield "aeroplane";
     // Down on her nose, with the propeller stopped where it broke.
-    this.wreck = this.hang("wrecked aeroplane", () => brisfitBody(), { x: 0, y: 0, z: 0 }, this.root);
-    on("rudder", brisfitRudder, brisfit.rudder, this.wreck).setLocalEulerAngles(0, 18, 0);
-    on("elevator", () => brisfitElevator(), brisfit.elevator, this.wreck).setLocalEulerAngles(14, 0, 0);
-    on("propeller", () => propeller(), brisfit.prop, this.wreck).setLocalEulerAngles(0, 0, 63);
+    this.wreck = this.hang("wrecked aeroplane", () => own?.wreck ?? brisfitBody(), { x: 0, y: 0, z: 0 }, this.root);
+    // The one made in Blender has all her parts in it, and lies as the ground does.
+    this.wreckLies = !!own;
+    if (!own) {
+      on("rudder", brisfitRudder, brisfit.rudder, this.wreck).setLocalEulerAngles(0, 18, 0);
+      on("elevator", () => brisfitElevator(), brisfit.elevator, this.wreck).setLocalEulerAngles(14, 0, 0);
+      on("propeller", () => propeller(), brisfit.prop, this.wreck).setLocalEulerAngles(0, 0, 63);
+    }
     this.body.enabled = this.wreck.enabled = false;
     this.root.enabled = this.built = true;
-    void this.wearBlender();
-  }
-  /** Her shape and her wreck's made in Blender (art/bristol.py), a trial: only with `?blender`. */
-  private async wearBlender() {
-    if (!blenderAsked()) return;
-    const [whole, burst] = await Promise.all([askForModel("bristol"), askForModel("bristol_wreck")]);
-    if (!whole || !burst || !this.root.parent) return;
-    const wear = (e: pc.Entity, part: GlbPart) => {
-      const drawn = e.render!.meshInstances[0],
-        { castShadow, material } = drawn;
-      e.render!.meshInstances = [
-        new pc.MeshInstance(
-          this.mesh(`blender ${part.group}`, () => part),
-          material!,
-          e,
-        ),
-      ];
-      e.render!.meshInstances[0].castShadow = castShadow;
-    };
-    for (const [group, e] of [
-      ["body", this.body],
-      ["rudder", this.rudder],
-      ["elevator", this.elevator],
-      ["propeller", this.prop],
-    ] as const)
-      wear(e, whole.find((p) => p.group === group)!);
-    wear(this.wreck, burst[0]);
-    // It has all her parts in it, and lies as the ground does.
-    for (const part of [...this.wreck.children]) part.destroy();
-    this.wreckLies = true;
   }
   private mesh(name: string, make: () => Shape | GlbPart) {
     let m = this.meshes.get(name);
@@ -133,7 +123,13 @@ export class EyePlaneView {
     }
     return m;
   }
-  private hang(name: string, make: () => Shape, at: { x: number; y: number; z: number }, on: pc.Entity, material = this.paint.solid) {
+  private hang(
+    name: string,
+    make: () => Shape | GlbPart,
+    at: { x: number; y: number; z: number },
+    on: pc.Entity,
+    material = this.paint.solid,
+  ) {
     const m = this.mesh(name, make),
       e = new pc.Entity(name),
       lit = material === this.paint.solid;

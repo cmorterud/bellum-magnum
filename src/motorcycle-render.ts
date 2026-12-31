@@ -15,7 +15,8 @@ import {
 } from "./motorcycle-geometry";
 import { rulesOf } from "./car-rules";
 import type { GlbPart } from "./glb-read";
-import { blenderMotorcycle, blenderMotorcycleWreck } from "./render/blender-motorcycle";
+import { blenderMotorcycle } from "./render/blender-motorcycle";
+import { vehicleModel } from "./render/vehicle-models";
 import type { TankMeshData } from "./tank-geometry";
 
 interface Machine {
@@ -54,15 +55,7 @@ export class MotorcycleView {
   }
 
   private build(b: Sidecar): Machine {
-    blenderMotorcycleWreck();
-    // Made in Blender, once it is here: those already in the field are built anew when it comes.
-    const own = blenderMotorcycle(() => {
-        for (const [id, m] of this.machines)
-          if (!m.burnt) {
-            m.root.destroy();
-            this.machines.delete(id);
-          }
-      }),
+    const own = blenderMotorcycle(),
       made = own ? "own " : "";
     const root = new pc.Entity("motorcycle"),
       frame = new pc.Entity("frame"),
@@ -109,7 +102,7 @@ export class MotorcycleView {
         lerp = (a: number, c: number) => a + (c - a) * alpha,
         wreck = b.state === "wreck",
         ridden = b.seats.driver !== undefined || b.seats.pillion !== undefined;
-      const burnt = wreck && !m.burnt && blenderMotorcycleWreck();
+      const burnt = wreck && !m.burnt && vehicleModel("motorcycle")?.wreck;
       if (burnt) {
         for (const child of [...m.frame.children]) child.enabled = false;
         m.burnt = this.part("burnt motorcycle", m.frame, "solo wreck", () => burnt);
