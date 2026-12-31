@@ -146,7 +146,7 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
     // the hip, front and back, and the satchel with his bomb.
     return [
       roll("rolled coat", [0.2, 0.55, -0.16], [-0.24, 0.0, -0.2], 0.13, "#a39c80"),
-      roll("rolled coat", [0.2, 0.55, 0.22], [-0.24, 0.0, 0.33], 0.14, "#a39c80"),
+      roll("coat rolled on his back", [0.2, 0.55, 0.32], [-0.24, 0.0, 0.36], 0.14, "#a39c80"),
       { name: "rolled coat tie", at: [-0.06, 0.24, -0.2], size: [0.16, 0.05, 0.15], tint: leather, shape: "soft", rotation: [0, 0, -40] },
       { name: "bomb satchel", at: [0.25, -0.08, 0.02], size: [0.13, 0.22, 0.26], tint: "#5b4a35", shape: "pouch", parent: "hips" },
     ];

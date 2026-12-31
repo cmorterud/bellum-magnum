@@ -40,7 +40,7 @@ export const spyRules = {
   doubt: {
     reach: 10,
     /** How fast it grows, a second, at the edge of that and face to face. */
-    far: 0.1,
+    far: 0.16,
     near: 0.85,
     /** Running, going bent low, aiming and working make it grow this many times as fast. */
     runs: 1.8,
@@ -48,10 +48,10 @@ export const spyRules = {
     aims: 1.5,
     works: 2.2,
     /** A man in a fight has little mind for him. */
-    busy: 0.35,
+    busy: 0.6,
     skill: { recruit: 0.6, regular: 0.9, veteran: 1.2 },
     /** It passes this fast, a second, this long after the last look. */
-    fades: 0.25,
+    fades: 0.15,
     after: 30,
     /** At this he turns to look. */
     turns: 0.4,
