@@ -17,12 +17,12 @@ import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { gameMissing } from "./newer-page";
 import { crashedPages } from "./open-pages";
-import { phoneAsked, phoneMaps, phoneSizes, phoneVisit, straightOn } from "./phone-visit";
+import { phoneAsked, phoneMaps, phoneMissions, phoneSizes, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
 import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
-import { armyName, coverPicture, fieldById, fieldPreview, lightSize, modeOf, onlySide, roleOf } from "./site/catalogue";
+import { armyName, coverPicture, fieldById, fieldPreview, lightSize, missionPicture, modeOf, onlySide, roleOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
@@ -78,6 +78,8 @@ if (ahead.misplaced) {
       modeOf,
       lightBattle,
       phoneMaps,
+      phoneMissions,
+      missionPicture,
       straightOn,
       openPages,
       ChoiceStore,

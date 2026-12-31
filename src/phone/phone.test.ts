@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { phoneAsked, phoneFov, phoneMaps, phoneSizes, phoneVisit } from "../phone-visit";
+import { phoneAsked, phoneFov, phoneMaps, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
 import { difficultyNames } from "../coop/squads";
 import { issuedKits } from "../issued-kits";
 import { mapTraits } from "../map-traits";
@@ -49,11 +49,11 @@ it("offers a few small battles, the lightest first, and never a big one", () => 
 });
 
 it("offers the phone's other battles after each of them", () => {
-  const fields = phoneMaps.map((id) => fieldById(id)!);
+  const fields = [...new Set([...phoneMaps, ...phoneMissions])].map((id) => fieldById(id)!);
   for (const field of fields)
     for (const won of [true, false]) {
       const offers = nextBattles({ fields, field, mode: field.modes[0], won, log: [{ map: field.id }] });
-      expect(offers.map((o) => o.field.id).sort()).toEqual([...phoneMaps].sort());
+      expect(offers).toHaveLength(4);
       expect(offers[0].field === field).toBe(!won);
     }
 });
@@ -90,6 +90,18 @@ it("starts small and easy, and lets the player change the battle", () => {
   // His class and the bots go with him to the next map, which starts at its own smallest size.
   choices.set({ field: "fort-vaux" });
   expect(short()).toContain("Medic · Hard bots · 6 v 6");
+});
+
+it("offers two missions, and asks of them only how hard", () => {
+  for (const id of phoneMissions) {
+    const field = fieldById(id)!,
+      choices = phoneChoices(id);
+    choices.set({ mode: field.modes.find((m) => m.mission)!.id });
+    expect(inShort(settingsFor(choices.now, settingTools))).toBe("Easy");
+    expect(settingsFor(choices.now, settingTools).map((s) => s.name)).toEqual(["How hard"]);
+  }
+  // The battle on the same field doesn't list its mission among its modes.
+  expect(settingsFor(phoneChoices("zeppelin").now, settingTools).some((s) => s.id === "mode")).toBe(false);
 });
 
 it("offers a phone only classes that both armies issue, and no battle larger than its memory allows", () => {

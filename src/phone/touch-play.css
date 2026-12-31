@@ -48,6 +48,16 @@
 .touch-play.map-open { pointer-events: none; }
 .touch-play.map-open > * { display: none; }
 
+/* Missions: no flags for him to walk to, and in a plane nothing under More. */
+.on-mission .touch-auto, .in-plane [data-more] { display: none; }
+@media (orientation: landscape) { .in-plane .touch-main [data-press="reload"] { --x: 156px; --y: 206px; } }
+.phone-flying .fl-dials { grid-template-columns: repeat(4, auto); gap: 4px 12px; padding: 6px 10px; }
+.phone-flying .fl-dials strong, .phone-flying .fl-guns strong { font-size: 18px; }
+.phone-flying .fl-bar i { width: 48px; }
+.phone-flying .fl-guns { gap: 12px; padding: 6px 10px; }
+.phone-play .fl-prompt { white-space: normal; max-width: 330px; padding: 6px 12px; font-size: 12px; }
+.phone-play .fl-hints { display: none; }
+
 .phone-play #hud :is(.brand, .hint, .controls), .phone-play .build-version { display: none; }
 .phone-play #hud > header { top: var(--in-top); }
 .phone-play .match > div:first-child { gap: 14px; padding: 3px 12px; }

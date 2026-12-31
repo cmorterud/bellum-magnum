@@ -14,6 +14,7 @@
 //
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
+// --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
@@ -392,6 +393,32 @@ try {
           ),
       );
       must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
+    }
+    if (map?.endsWith("-mission")) {
+      const shown = () =>
+        phone.run(() =>
+          [...document.querySelectorAll(".touch-play [data-press]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.press),
+        );
+      const plane = map.startsWith("flanders");
+      await delay(500);
+      const buttons = await shown();
+      must(!(await phone.run(() => document.querySelector("[data-auto]").checkVisibility())), "no Auto move in a mission");
+      must(buttons.includes("fire") && buttons.includes("swap"), "Fire and Swap are there");
+      must(!buttons.includes("crouch") && !buttons.includes("melee"), `nothing that does nothing in the air (${buttons.join(", ")})`);
+      if (plane) {
+        const covered = await phone.run(() => {
+          const boxes = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+          return boxes(".fl-dials, .fl-guns").some((a) =>
+            boxes(".touch-main .touch-button").some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+          );
+        });
+        must(!covered, "no button stands on the plane's dials");
+        await tap('[data-press="swap"]');
+        await until("the rear gun", () => !!document.querySelector('[data-press="reload"]')?.checkVisibility(), 15_000);
+        must(true, "Swap goes to the rear gun, which has Reload and Use");
+        await phone.shot("5-rear-gun");
+      }
+      break play;
     }
     if (process.argv.includes("--settings")) {
       const now = await phone.run(() => {

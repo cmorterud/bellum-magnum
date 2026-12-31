@@ -41,8 +41,9 @@ export function settingsFor(now: Choices, tools: SettingTools): Setting[] {
     {
       id: "mode",
       name: "Game mode",
-      options: field.modes
-        .filter((m) => !m.mission || m.id === mode)
+      // A mission has a card of its own.
+      options: (mission ? [] : field.modes)
+        .filter((m) => !m.mission)
         .map((m) => ({ value: m.id, name: m.name, about: m.brief, on: m.id === mode, pick: { mode: m.id } })),
     },
     {
@@ -61,7 +62,7 @@ export function settingsFor(now: Choices, tools: SettingTools): Setting[] {
     {
       id: "class",
       name: "Your class",
-      options: classes.map((c) => ({
+      options: (mission ? [] : classes).map((c) => ({
         value: c.id,
         name: classRules[c.id].name,
         about: classRules[c.id].role,
@@ -72,7 +73,7 @@ export function settingsFor(now: Choices, tools: SettingTools): Setting[] {
     },
     {
       id: "bots",
-      name: "Bots",
+      name: mission ? "How hard" : "Bots",
       options: (["recruit", "regular", "veteran"] as const).map((d) => ({
         value: d,
         name: difficultyNames[d],
@@ -93,19 +94,21 @@ export function settingsFor(now: Choices, tools: SettingTools): Setting[] {
 
 /** How the battle is set, in one line. */
 export const inShort = (settings: readonly Setting[]) =>
-  settings.flatMap((s) => s.options.filter((o) => o.on).map((o) => (s.id === "bots" ? `${o.name} bots` : o.name))).join(" · ");
+  settings.flatMap((s) => s.options.filter((o) => o.on).map((o) => (s.name === "Bots" ? `${o.name} bots` : o.name))).join(" · ");
 
 /** The line and what it opens. */
 export function settingsBox(choices: ChoiceStore, tools: SettingTools) {
   const box = document.createElement("details");
   box.className = "phone-settings";
-  box.innerHTML = `<summary><b>Change the battle</b><span></span></summary><div></div>`;
-  const line = box.querySelector("span")!,
+  box.innerHTML = `<summary><b></b><span></span></summary><div></div>`;
+  const title = box.querySelector("b")!,
+    line = box.querySelector("span")!,
     body = box.querySelector("div")!;
   const paint = () => {
     const settings = settingsFor(choices.now, tools),
       held = (document.activeElement as HTMLElement | null)?.dataset,
       at = held?.set && `[data-set="${held.set}"][data-value="${held.value}"]`;
+    title.textContent = settings.some((s) => s.id === "class") ? "Change the battle" : "Change how hard it is";
     // A line may break between two settings, not inside one.
     line.innerHTML = inShort(settings)
       .split(" · ")
