@@ -6,6 +6,7 @@
 //
 // Built in the elbow's frame (y runs up the forearm; the wrist joint is at
 // -length), one mesh in the sleeve's tint, the cuff's shade in vertex colours.
+import { type ClothField, sleeveFolds, sleevePixels } from "./view-cloth";
 import type { ViewMesh } from "./view-hand";
 
 export type SleeveCut = "german" | "french" | "british" | "ottoman" | "anzac";
@@ -24,7 +25,7 @@ const cuffs: Record<Exclude<SleeveCut, "anzac">, Cuff> = {
 };
 // Where the cuff opens, up from the wrist joint, and how far it stands off the sleeve.
 const mouth = 0.02,
-  proud = 0.0035;
+  proud = 0.0052;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a));
@@ -79,7 +80,21 @@ function tube(rings: { up: number; radii: [number, number] }[], length: number, 
   return mesh;
 }
 
-export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): ViewMesh {
+type Cloth = Exclude<SleeveCut, "anzac">;
+const fields = new Map<Cloth, ClothField>();
+const clothOf = (cut: Cloth, length: number) => {
+  const edge = mouth + cuffs[cut].height,
+    top = length + 0.012;
+  if (!fields.has(cut)) fields.set(cut, sleeveFolds(mouth, edge, top));
+  return { field: fields.get(cut)!, edge, top };
+};
+/** The picture that goes with sleeveGeometry's own places on it. */
+export function sleevePicture(cut: Cloth, length: number, size?: number) {
+  const { field, edge, top } = clothOf(cut, length);
+  return sleevePixels(field, mouth, edge, top, size);
+}
+
+export function sleeveGeometry(cut: SleeveCut, length: number, sides = 48): ViewMesh {
   type Ring = { up: number; radius: number; shade: readonly [number, number, number]; fold: number; slant: number };
   const rings: Ring[] = [],
     white = [1, 1, 1] as const,
@@ -125,15 +140,7 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
       rings.push({ up, radius: at(up), shade: white, fold: 1, slant: slant * (1 - smooth(0, 8, i)) });
     }
   }
-  // Creases run round the sleeve, wander and break up; deepest where the
-  // cloth bunches above the cuff and in the crook of the elbow.
-  const crease = (up: number, a: number) => {
-    const bunch = 0.35 + 0.65 * Math.max(1 - smooth(0.08, 0.2, up), smooth(0.22, 0.34, up)),
-      wander = 1.5 * Math.sin(a + 0.6) + 0.8 * Math.sin(2 * a + up * 21),
-      ridge = Math.sin(up * 190 + wander * 2) * (0.55 + 0.45 * Math.sin(a * 2 + up * 34 + 1.1)),
-      long = Math.sin(a * 3 + up * 16) * 0.45;
-    return (ridge + long) * bunch;
-  };
+  const cloth = cut === "anzac" ? undefined : clothOf(cut, length).field;
   const mesh: ViewMesh = { positions: [], normals: [], indices: [], uvs: [], colors: [] },
     first = rings[0].up,
     span = top - Math.min(first, mouth);
@@ -143,8 +150,8 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
         c = Math.cos(a),
         n = Math.sin(a);
       const up = ring.up + ring.slant * n,
-        fold = ring.fold ? crease(ring.up, a) * ring.fold : 0;
-      let r = ring.radius + fold * 0.0021;
+        fold = ring.fold && cloth ? cloth.height(s / sides, ring.up) * Math.min(1, ring.fold * 2) : 0;
+      let r = ring.radius + fold;
       // A bare forearm: broad and flat at the wrist, the muscle fuller on one side.
       let rx = r,
         rz = r * 1.04;
@@ -155,7 +162,7 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
       mesh.positions.push(rx * c, -length + up, rz * n);
       mesh.uvs.push(s / sides, clamp((up - Math.min(first, mouth)) / span));
       // Creased cloth is dim in its folds, so the crowns are lifted to match the figure's sleeve.
-      const lit = (cut === "anzac" ? 1 : 1.12) + Math.min(0, fold) * 0.17 + Math.max(0, fold) * 0.05;
+      const lit = cut === "anzac" ? 1 : 1.12;
       mesh.colors.push(ring.shade[0] * lit, ring.shade[1] * lit, ring.shade[2] * lit, 1);
       if (k && s < sides) {
         const p = (k - 1) * (sides + 1) + s,

@@ -4,6 +4,8 @@
 import type { GlbPart } from "./glb-read";
 import { type Bend, grain, type HandSide, type PackedMesh, skeleton, type ViewHandPose } from "./view-hand";
 
+import { skinTile } from "./view-skin";
+
 type V = readonly [number, number, number];
 /** A turn and a move, twelve numbers: three columns, then where to. */
 type Move = readonly number[];
@@ -133,15 +135,15 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose, bend
   for (let i = 0; i < count; i++) {
     const p: V = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]],
       n = unit([normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]]);
-    uvs[i * 2] = clamp((p[0] + p[1] * 0.6 + 0.12) / 0.24);
-    uvs[i * 2 + 1] = clamp((p[2] + p[1] * 0.4 + 0.24) / 0.32);
+    uvs[i * 2] = (hand.positions[i * 3] + hand.positions[i * 3 + 1] * 0.8) / skinTile;
+    uvs[i * 2 + 1] = (hand.positions[i * 3 + 2] + hand.positions[i * 3 + 1] * 0.5) / skinTile;
     normals.set([n[0] * flip, n[1], n[2]], i * 3);
     positions[i * 3] *= flip;
     // How red, how pale and how dark (art/hands.py), under the soil of a trench.
     const [red, pale, dark] = [hand.colors[i * 4], hand.colors[i * 4 + 1], hand.colors[i * 4 + 2]],
-      light = (0.4 + (0.6 * shade[i * 4 + (order & 3)]) / 255) * (0.88 + 0.12 * pale) * (1 - 0.55 * dark),
+      light = (0.4 + (0.6 * shade[i * 4 + (order & 3)]) / 255) * (0.86 + 0.14 * pale) * (1 - 0.8 * dark),
       dirt = 1 - (1 - pale * 0.6) * (0.13 * smooth(-0.1, 0.8, grain(p, 210)) + 0.07 * smooth(0, 0.8, grain(p, 640)));
-    colors.set([light * dirt, light * dirt * (0.97 - 0.16 * red), light * dirt * (0.95 - 0.2 * red + 0.05 * pale), 1], i * 4);
+    colors.set([light * dirt, light * dirt * (0.97 - 0.26 * red), light * dirt * (0.95 - 0.34 * red + 0.05 * pale), 1], i * 4);
   }
   return { positions, normals, indices, uvs, colors };
 }

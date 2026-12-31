@@ -8,8 +8,8 @@ import type { MeshNumbers } from "./materials";
 export type GunSurface = "walnut" | "steel";
 /** How much brighter than blued steel each metal's own sheet is (src/weapon-surfaces.ts), red, green and blue. */
 const metals: Record<string, readonly [number, number, number]> = {
-  steel: [1, 1, 1],
-  dark: [0.55, 0.55, 0.55],
+  steel: [0.55, 0.57, 0.62],
+  dark: [0.36, 0.36, 0.38],
   edge: [3.8, 4, 3.5],
   brass: [11.7, 7.4, 1.8],
   // Paint and cloth on what is thrown (art/explosives.py).

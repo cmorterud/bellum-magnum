@@ -14,8 +14,9 @@ import {
   type ViewHandPose,
   type ViewMesh,
 } from "../view-hand";
-import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
+import { sleeveGeometry, sleevePicture, wristGeometry, type SleeveCut } from "../view-sleeve";
 import { bendHand } from "../blender-hand";
+import { skinPixels } from "../view-skin";
 import { gunHold } from "../gun-holds";
 import { blenderGun } from "./blender-guns";
 import { handsInTime, handsModel } from "./held-models";
@@ -62,7 +63,7 @@ function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
 const handsMade = new Map<string, PackedMesh>();
 export function viewHandMesh(self: Renderer, side: HandSide, pose: ViewHandPose) {
   const made = handsModel();
-  if (made) return self.modelMesh(`blender-hand-${side}-${pose}`, () => onSurface(bendHand(made, side, pose), "skin"));
+  if (made) return self.modelMesh(`blender-hand-${side}-${pose}`, () => bendHand(made, side, pose));
   return self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
 }
 type Poses = typeof viewHandMeshes;
@@ -104,7 +105,7 @@ function ownHold(self: Renderer, side: HandSide, name: string, at?: pc.Vec3): Ow
     hold = made && gunHold(name, side);
   if (!hold) return undefined;
   const like = side === "left" ? "cradle" : "trigger",
-    mesh = self.modelMesh(`blender-hand-${side}-${name}`, () => onSurface(bendHand(made, side, like, hold.bend), "skin")),
+    mesh = self.modelMesh(`blender-hand-${side}-${name}`, () => bendHand(made, side, like, hold.bend)),
     wrist = new pc.Vec3(...hold.wrist);
   return { mesh, wrist: at ? wrist.sub(at) : wrist, turn: turnOf(hold) };
 }
@@ -137,6 +138,47 @@ function gripOf(side: HandSide, pose: ViewHandPose) {
   return grip;
 }
 
+function skinMaterial(self: Renderer, skin: string) {
+  const key = `view-skin-${skin}`;
+  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
+  if (!m) {
+    m = self.modelMaterial(skin, false, true).clone() as pc.StandardMaterial;
+    let made: ReturnType<typeof skinPixels> | undefined;
+    const draw = (channel: "diffuse" | "normal") => () => (made ??= skinPixels())[channel];
+    m.diffuseMap = self.texture("view-skin-diffuse", 512, 512, draw("diffuse"));
+    m.normalMap = self.texture("view-skin-normal", 512, 512, draw("normal"));
+    m.glossMap = m.normalMap;
+    m.glossMapChannel = "a";
+    m.bumpiness = 1;
+    m.gloss = 1;
+    m.update();
+    self.materials.set(key, m);
+  }
+  return m;
+}
+
+/** His own cloth, close to: src/view-cloth.ts draws it. */
+function sleeveMaterial(self: Renderer, cut: Exclude<SleeveCut, "anzac">, shirt: string) {
+  const key = `view-sleeve-${cut}-${shirt}`;
+  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
+  if (!m) {
+    m = self.modelMaterial(shirt, false, true).clone() as pc.StandardMaterial;
+    let made: ReturnType<typeof sleevePicture> | undefined;
+    const size = 1024,
+      draw = (channel: "diffuse" | "normal") => () => (made ??= sleevePicture(cut, armLengths.forearm, size))[channel];
+    m.diffuseMap = self.texture(`view-sleeve-${cut}-diffuse`, size, size, draw("diffuse"));
+    m.normalMap = self.texture(`view-sleeve-${cut}-normal`, size, size, draw("normal"));
+    m.glossMap = m.normalMap;
+    m.glossMapChannel = "a";
+    m.bumpiness = 0.9;
+    // Wool has no shine of its own.
+    m.specular = new pc.Color(0.05, 0.05, 0.05);
+    m.update();
+    self.materials.set(key, m);
+  }
+  return m;
+}
+
 /** Dresses the cloned arms; undefined for plain figures without modelled hands. */
 export function fitViewArms(
   self: Renderer,
@@ -149,7 +191,7 @@ export function fitViewArms(
   const right = arms[1].elbow.findByName("hand") as pc.Entity | null,
     left = supportHand.findByName("left hand") as pc.Entity | null;
   if (!right?.tags.has("hand-side:right") || !left?.tags.has("hand-side:left")) return undefined;
-  const flesh = self.modelMaterial(skin, false, true);
+  const flesh = handsModel() ? skinMaterial(self, skin) : self.modelMaterial(skin, false, true);
   for (const { shoulder, elbow } of arms) {
     const sleeve = elbow.findByName("forearm") as pc.Entity;
     sleeve.tags.clear();
@@ -157,8 +199,10 @@ export function fitViewArms(
     sleeve.setLocalScale(1, 1, 1);
     sleeve.render!.meshInstances = [
       new pc.MeshInstance(
-        self.modelMesh(`view-sleeve-${cut}`, () => onSurface(sleeveGeometry(cut, armLengths.forearm), cut === "anzac" ? "skin" : "cloth")),
-        cut === "anzac" ? flesh : self.modelMaterial(shirt, false, true),
+        self.modelMesh(`view-sleeve-${cut}`, () =>
+          cut === "anzac" ? onSurface(sleeveGeometry(cut, armLengths.forearm), "skin") : sleeveGeometry(cut, armLengths.forearm),
+        ),
+        cut === "anzac" ? flesh : sleeveMaterial(self, cut, shirt),
         sleeve,
       ),
     ];
@@ -169,7 +213,10 @@ export function fitViewArms(
       wrist.addComponent("render", {
         meshInstances: [
           new pc.MeshInstance(
-            self.modelMesh("view-wrist", () => onSurface(wristGeometry(armLengths.forearm), "skin")),
+            self.modelMesh("view-wrist", () => {
+              const tube = wristGeometry(armLengths.forearm);
+              return handsModel() ? { ...tube, uvs: tube.uvs.map((w, i) => w * (i % 2 ? 2 : 3)) } : onSurface(tube, "skin");
+            }),
             flesh,
             wrist,
           ),

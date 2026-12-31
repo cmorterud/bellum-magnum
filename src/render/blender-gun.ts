@@ -36,6 +36,15 @@ function paintedMaterial(self: Renderer, tint: GunSurface) {
     // A material's colour is raised to 2.2 on its way to the shader, a corner's is not.
     const [r, g, b] = tint === "steel" ? metalPeak.map((v) => v ** (1 / 2.2)) : [1, 1, 1];
     m.diffuse = new pc.Color(plain.diffuse.r * edgeRoom * r, plain.diffuse.g * edgeRoom * g, plain.diffuse.b * edgeRoom * b);
+    if (tint === "steel") {
+      // Blued steel is dark, and lives by what it mirrors: a sharp light along every edge.
+      m.specular = new pc.Color(0.3, 0.31, 0.33);
+      m.gloss = 0.8;
+    } else {
+      m.gloss = 0.78;
+      m.bumpiness = 0.7;
+      m.specular = new pc.Color(0.24, 0.21, 0.18);
+    }
     m.update();
     self.materials.set(key, m);
   }
