@@ -3,14 +3,13 @@
 // it stands for is drawn as the shape made in code, for good: nothing is
 // swapped under a player's eyes.
 import { bagModel } from "../bag-walls";
-import { airshipModel } from "../airship-models";
 import type { Work } from "../engine/sliced-work";
 import { inGoodTime } from "../in-good-time";
 import type { MapDefinition } from "../map";
 import { type Dressing, mapTraits } from "../map-traits";
 import { askForModel, blenderShown, modelHere } from "../model-files";
+import { airshipModel, garrisonModel, railwayModel } from "../place-models";
 import { type PropPart, propParts } from "../prop-parts";
-import { railwayModel } from "../railway-models";
 import { propsModel } from "../scenery-props";
 import { treesModel } from "../shelled-trees";
 import { trenchModel } from "../trench-walls";
@@ -21,12 +20,13 @@ const of: Partial<Record<Dressing, string>> = { "railhead-yard": railwayModel };
 
 /** Those that the battle that stands was laid out with. */
 let inTime: ReadonlySet<string> = new Set();
-export function* awaitPropModels(map: Pick<MapDefinition, "id" | "zeppelin">): Work {
+export function* awaitPropModels(map: Pick<MapDefinition, "id" | "zeppelin" | "fort">): Work {
   if (!blenderShown("ground")) return;
   const props = [
     ...everywhere,
     ...(mapTraits(map).dressing ?? []).flatMap((place) => of[place] ?? []),
     ...(map.zeppelin ? [airshipModel] : []),
+    ...(map.fort ? [garrisonModel] : []),
   ];
   if (!props.every(modelHere)) yield inGoodTime(Promise.all(props.map(askForModel)));
   inTime = new Set(props.filter(modelHere));

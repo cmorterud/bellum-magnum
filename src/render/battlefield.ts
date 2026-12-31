@@ -539,7 +539,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.mapRoot.destroy();
   self.dirtyWorldBatches?.clear();
   self.sceneryBatches?.clear();
-  self.sceneryBatches = map.terrain ? new SceneryBatches(self.app.batcher!) : undefined;
+  self.sceneryBatches = map.terrain || map.fort ? new SceneryBatches(self.app.batcher!) : undefined;
   self.terrainPhysics = new TerrainPhysics();
   self.buildMap();
   if (self.groundWorker) self.startGroundWorker();

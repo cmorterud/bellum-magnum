@@ -4,18 +4,22 @@ import { fortLevels, fortVault, fortVaultHeight, type FortRect } from "../fort-v
 import { inFortRect, slabsOver } from "../fort-plan";
 import { fortAcoustics } from "../fort-acoustics";
 import { cisternWaterNormals } from "../architecture-surfaces";
-import { backdropBoxMesh } from "../backdrop";
+import { type BackdropBox, backdropBoxMesh } from "../backdrop";
+import { emptyPainted, joined, type Painted, stand } from "../painted-parts";
 import { FortDustView } from "../fort-dust-view";
 import { skyIntensity } from "./sky-light";
 import { siegeMarks } from "../fort-marks";
 import { fortLife } from "../fort-life";
-import { buildFallenStones, buildVaultArches } from "./fort-stone";
+import { buildFallenStones, buildVaultArches, fortSquare } from "./fort-stone";
 import { thumpShake } from "../fort-siege";
 import * as pc from "playcanvas";
 import type { Renderer } from "../rendering";
+import { garrisonParts, hangLantern } from "./fort-furniture";
+import { uploadPainted } from "./painted-show";
 import { fortLightLift, color } from "./shared";
 
 export { buildFortTop } from "./fort-top";
+export { standFurniture } from "./fort-furniture";
 
 const { gallery } = fortLevels;
 
@@ -120,23 +124,39 @@ function boxesAsOne(boxes: readonly Box[]) {
   };
 }
 
+// Marks of the siege (polish E6) and how the garrison lives, vertex-coloured: a
+// mesh for each square of the fort, so that what is behind a man isn't drawn,
+// and what is far off without its buttons and buckles.
+function buildLife(self: Renderer) {
+  const parts = garrisonParts(),
+    squares = new Map<string, { x: number; z: number; boxes: BackdropBox[]; things: Painted }>(),
+    at = (x: number, z: number) => {
+      const key = `${Math.floor(x / fortSquare)}:${Math.floor(z / fortSquare)}`;
+      let here = squares.get(key);
+      if (!here) squares.set(key, (here = { x, z, boxes: [], things: emptyPainted() }));
+      return here;
+    };
+  const life = fortLife(self.map, parts && ((piece, place) => stand(at(place.x!, place.z!).things, parts, piece, place)));
+  for (const b of [...siegeMarks(self.map), ...life]) at(b.x, b.z).boxes.push(b);
+  for (const { x, z, boxes, things } of squares.values()) {
+    const { positions, normals, colors, indices } = backdropBoxMesh(boxes),
+      marks = { positions: [...positions], normals: [...normals], colors: [...colors], indices: [...indices] },
+      seen = joined(marks, things.solid),
+      siege = self.joint("marks of the siege", self.mapRoot);
+    siege.addComponent("render", {
+      meshInstances: [
+        new pc.MeshInstance(uploadPainted(self, joined(seen, things.fine), seen.indices.length), self.paintedMaterial(), siege),
+      ],
+      castShadows: false,
+      batchGroupId: self.worldBatch(self.mapBatch, x, z, fortSquare),
+    });
+  }
+}
+
 export function buildFort(self: Renderer) {
   const fort = self.map.fort!;
   self.fortLamps = [];
-  // Marks of the siege (polish E6): one vertex-coloured mesh.
-  const marks = backdropBoxMesh([...siegeMarks(self.map), ...fortLife(self.map)]);
-  if (marks.indices.length) {
-    const mesh = new pc.Mesh(self.app.graphicsDevice);
-    mesh.setPositions(marks.positions);
-    mesh.setNormals(marks.normals);
-    mesh.setColors(marks.colors);
-    mesh.setIndices(marks.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    const siege = self.joint("marks of the siege", self.mapRoot),
-      instance = new pc.MeshInstance(mesh, self.paintedMaterial(), siege);
-    instance.castShadow = false;
-    siege.addComponent("render", { meshInstances: [instance], castShadows: false });
-  }
+  buildLife(self);
   buildVaultArches(self);
   buildFallenStones(self);
   const previous = self.batchGroup;
@@ -325,6 +345,10 @@ export function buildFort(self: Renderer) {
     const metal = metalOf;
     // The fixture hangs from its hook, so a thump overhead can swing it (polish E6).
     const hang = self.joint("lantern pivot", light, 0, 0.38, 0);
+    // The rod it hangs by, up to the slab or the vault.
+    const room = [...fort.rooms, ...fort.lowRooms].find((r) => r.vault && Math.abs(r.y - at.y) < 3 && inFortRect(at, r)),
+      over = (room ? fortVaultHeight((at.z - room.z0) / (room.z1 - room.z0)) : 2.85) - 2.42,
+      shape = hangLantern(self, hang, over);
     const glass = self.cube("lantern glass", 0, -0.42, 0, 0.14, 0.31, 0.14, tint, false, hang);
     let glow = self.materials.get(`fort lantern ${tint}`);
     if (!glow) {
@@ -333,6 +357,11 @@ export function buildFort(self: Renderer) {
       glow.emissive = color(tint);
       glow.update();
       self.materials.set(`fort lantern ${tint}`, glow);
+    }
+    if (shape) {
+      glass.setLocalPosition(0, 0, 0);
+      glass.setLocalScale(1, 1, 1);
+      glass.render!.meshInstances = [new pc.MeshInstance(shape, glow, glass)];
     }
     glass.render!.material = glow;
     glass.render!.castShadows = false;
@@ -344,9 +373,7 @@ export function buildFort(self: Renderer) {
       intensity: intensity * fortLightLift.intensity,
       seed: index,
     });
-    // The rod it hangs by, up to the slab or the vault.
-    const room = [...fort.rooms, ...fort.lowRooms].find((r) => r.vault && Math.abs(r.y - at.y) < 3 && inFortRect(at, r)),
-      over = (room ? fortVaultHeight((at.z - room.z0) / (room.z1 - room.z0)) : 2.85) - 2.42;
+    if (shape) continue;
     const iron = self.modelMesh(`fort-lantern:${over.toFixed(3)}`, () => boxesAsOne(lanternIron(over)));
     hang.addComponent("render", { meshInstances: [new pc.MeshInstance(iron, self.material(metal), hang)] });
   }
