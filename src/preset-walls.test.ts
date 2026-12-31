@@ -4,7 +4,7 @@ import { architectureGeometry } from "./architecture-geometry";
 import { readGlb } from "./glb-read";
 import type { Box } from "./map";
 import { presetWallsModels, usePresetWalls } from "./preset-walls";
-import type { PresetForm } from "./wall-presets";
+import { piecesOf, presetPlan, type PresetForm } from "./preset-pieces";
 
 const shapes: [row: "low" | "mid" | "pier" | "sill", form: PresetForm][] = [
   ...(["oc", "oo", "ww"] as const).map((form) => ["low", form] as ["low", PresetForm]),
@@ -74,4 +74,46 @@ it("shows the same faces whichever way the hole leans", () => {
           expect(facing).toBeGreaterThan(-1e-5);
         }
       }
+});
+
+it("draws every broken wall where the wall stood, thick or thin, long or short, running either way", () => {
+  for (const alongX of [false, true])
+    for (const flip of [false, true])
+      for (const [kind, row, form] of all)
+        for (const ends of [undefined, [1.15, 5], [3, 1.15]] as const) {
+          const part = row === "pier" || row === "sill" ? row : undefined;
+          if (part && ends) continue;
+          const [near, far] = part ? [presetPlan[part].length / 2, presetPlan[part].length / 2] : (ends ?? [1.25, 1.25]),
+            thick = ends ? 0.4 : kind === "wood" ? presetPlan.timber : presetPlan.thick,
+            { x, z, ...rest } = panel(kind, row, form),
+            size = alongX ? { w: near + far, d: thick } : { w: thick, d: near + far },
+            whole: Box = { ...rest, x, z, ...size, architecture: { ...rest.architecture!, preset: undefined } },
+            pieces = piecesOf(whole, { flip, form }, part, ends && [...ends]),
+            // Along the wall and through it, from the middle of the bay.
+            reach = { along: [Infinity, -Infinity], through: [Infinity, -Infinity] };
+          for (const piece of pieces) {
+            // What it draws has its middle where the piece has its own.
+            if (!piece.architecture!.preset!.lead) continue;
+            for (const m of architectureGeometry(piece, 0))
+              for (let i = 0; i < m.positions.length; i += 3) {
+                const at = [m.positions[i] + piece.x - x, m.positions[i + 2] + piece.z - z];
+                for (const [key, v] of [
+                  ["along", at[alongX ? 0 : 1]],
+                  ["through", at[alongX ? 1 : 0]],
+                ] as const)
+                  reach[key] = [Math.min(reach[key][0], v), Math.max(reach[key][1], v)];
+              }
+          }
+          const name = [alongX ? "x" : "z", flip, kind, row, form, ends].join(" "),
+            [low, high] = flip ? [-far, near] : [-near, far];
+          // A broken brick or a bent board stands out a little.
+          expect(reach.through[0], name).toBeGreaterThan(-thick / 2 - 0.2);
+          expect(reach.through[1], name).toBeLessThan(thick / 2 + 0.2);
+          expect(reach.along[0], name).toBeGreaterThan(low - 0.05);
+          expect(reach.along[1], name).toBeLessThan(high + 0.05);
+          if (!part) {
+            expect(reach.along[0], name).toBeCloseTo(low, 1);
+            expect(reach.along[1], name).toBeCloseTo(high, 1);
+          }
+        }
 });

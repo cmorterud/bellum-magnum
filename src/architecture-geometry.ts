@@ -109,8 +109,9 @@ const roomOf = (b: Box, side: number) => {
   const a = b.architecture!,
     // What is left of a broken panel belongs to the room the panel did.
     off = a.preset?.u ?? 0,
-    x = b.w > b.d ? b.x + off : b.x,
-    z = b.w > b.d ? b.z : b.z + off;
+    alongX = a.preset ? a.preset.alongX : b.w > b.d,
+    x = alongX ? b.x + off : b.x,
+    z = alongX ? b.z : b.z + off;
   return dressing(a.building + ":" + a.level + ":" + Math.floor(x / 5) + ":" + Math.floor(z / 5) + ":" + side);
 };
 /** What covers one side of a wall: its brick or lime outside, and what is left of the paper in a ruined room. */

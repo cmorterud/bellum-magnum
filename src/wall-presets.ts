@@ -1,8 +1,11 @@
 import type { Box, MapDefinition } from "./map";
 import type { DestructionChange, DestructionState } from "./destruction";
 import type { WallBreak } from "./wall-holes";
+import { piecesOf, presetPlan, type PresetForm } from "./preset-pieces";
+import { rowOrder, rowPanel, rowPieces } from "./row-presets";
+export { presetPlan, type PresetForm, type PresetPiece, type PresetState } from "./preset-pieces";
 
-// On trial (`?blender`, alone only): the brick and timber bays of a kit house
+// On trial (`?blender`, alone or in a squad's own room): the brick and timber bays of a kit house
 // break in ways made ahead instead of a circle cut where the blast was. The hit
 // chooses the bay, the side its hole leans to and, by the blast's size, how
 // wide it is; which of the bay's three panels are gone makes it a small hole,
@@ -11,50 +14,10 @@ import type { WallBreak } from "./wall-holes";
 // bay's end, a sill to its foot, so that the window becomes a way in. Edges
 // never break: they stand until the house itself comes down. The shapes are
 // modelled in Blender from the plan below (art/wall_breaks.py,
-// art/timber_breaks.py) and drawn by src/preset-walls.ts.
-
-/** What is open under and over a panel's hole, `c` closed and `o` open; `ww` is open both ways and wide. */
-export type PresetForm = "cc" | "co" | "oc" | "oo" | "ww";
-/** One of the pieces left of a panel. The first draws them all. */
-export interface PresetPiece {
-  form: PresetForm;
-  /** Of a bay with a window or a door: what stood beside it or under it. */
-  part?: "pier" | "sill";
-  /** The hole leans to the lower end of the wall. */
-  flip: boolean;
-  /** From this piece's middle to the panel's, along the wall. */
-  u: number;
-  lead: boolean;
-}
-export const presetPlan = {
-  bay: 2.5,
-  thick: 0.44,
-  timber: 0.16,
-  /** The solid edges either side of a hole that leans to the right: where they end. */
-  narrow: [-0.8, 0.92],
-  wide: [-1.02, 1.07],
-  /**
-   * Brick left along the panel's head where the panel over it stands. The brick
-   * along its foot is only drawn: a man climbs in over it.
-   */
-  head: 0.12,
-  /** A hole in the lowest panel alone stops this high. */
-  low: 0.8,
-  /** From this hole radius up (a shell, not a grenade), a blast leaves only the edges of the bay it hits. */
-  wideFrom: 1.1,
-  /** Beside a window or a door: how long a pier is, and how much of it stays, at the bay's end. */
-  pier: { length: 0.625, stays: 0.3, height: 2.25 },
-  /** Under a window: how long the sill's wall is, and how high it stays, low enough to step over. */
-  sill: { length: 1.25, stays: 0.15, height: 1 },
-} as const;
+// art/timber_breaks.py) and drawn by src/preset-walls.ts. The row houses of Mons
+// break in the same shapes, stretched to their walls (src/row-presets.ts).
 
 type Change = DestructionChange["objects"][number];
-export interface PresetState {
-  flip: boolean;
-  wide: boolean;
-  /** What stands of it now; none once it has fallen. */
-  form?: PresetForm;
-}
 const named = /^(kit-.*-wall-)(\d+)(-[xz]-\d+-\d+-)([012]|pier-[ab]|sill)$/;
 type Named = 0 | 1 | 2 | "pier-a" | "pier-b" | "sill";
 const place = (id: string) => {
@@ -75,8 +38,13 @@ const placeOf = (id: string) => {
     at: (level: number, name: Named) => m[1] + level + m[3] + name,
   };
 };
-/** A panel of a bay of a kit house (src/house-kit.ts), whole or beside, under or over its window or door. No gable. */
+/**
+ * A wall that breaks in ways made ahead: a panel of a bay of a kit house
+ * (src/house-kit.ts), whole or beside, under or over its window or door, or any
+ * wall of a row house (src/row-house.ts). No gable.
+ */
 export function presetPanel(b: Box) {
+  if (rowPanel(b)) return true;
   const a = b.architecture;
   if ((b.kind !== "masonry" && b.kind !== "wood") || a?.part !== "wall" || a.fragment || a.mansard || a.gableSlope !== undefined)
     return false;
@@ -96,13 +64,18 @@ export function notePresets(map: MapDefinition, brk: WallBreak) {
   for (const id of brk.ids) notePreset(map, id, brk, brk.r);
 }
 /** A panel broke, by a hit or because nothing carried it: its edges stay (settlePresets). */
-export function notePreset(map: MapDefinition, id: string, at: { x: number; z: number }, r = 0) {
+export function notePreset(map: MapDefinition, id: string, at: { x: number; y?: number; z: number }, r = 0) {
   const state = map.destruction!,
     b = state.objects[id]?.original;
   if (!state.presetWalls || !b || state.presets?.[id] || !presetPanel(b)) return;
   const alongX = b.w > b.d,
-    along = alongX ? at.x - b.x : at.z - b.z,
-    { level, part, at: named } = place(id)!;
+    along = alongX ? at.x - b.x : at.z - b.z;
+  if (rowPanel(b)) {
+    // Its pieces are laid from the hit at once (settlePresets).
+    (state.presets ??= {})[id] = { flip: along < 0, wide: r >= presetPlan.wideFrom, hit: [along, (at.y ?? 0) - (b.baseY ?? 0)] };
+    return;
+  }
+  const { level, part, at: named } = place(id)!;
   if (part) {
     // A pier stays at its own end of the bay, wherever it was hit.
     const over = state.objects[named(level, 2)]?.original,
@@ -131,14 +104,18 @@ export function settlePresets(map: MapDefinition, changes: Change[], lay: (piece
   // From the ground up, since each stands on the one below.
   const touched = Object.keys(presets).filter((id) => houses.has(houseOf(id)));
   const ids = touched.sort((a, b) => {
-    const p = place(a)!,
-      q = place(b)!;
+    const p = place(a) ?? rowOrder(state.objects[a].original),
+      q = place(b) ?? rowOrder(state.objects[b].original);
     return p.level - q.level || p.row - q.row || (a < b ? -1 : 1);
   });
   for (const id of ids) {
     const preset = presets[id],
       made = !!state.objects[id + "~0"];
     if (made && !preset.form) continue;
+    if (rowPanel(state.objects[id].original)) {
+      settleRow(map, id, made, changes, lay);
+      continue;
+    }
     const { level, row, part, at } = place(id)!,
       b = state.objects[id].original,
       // Over a window or a door there is no middle panel: the wall there stands on the piers.
@@ -164,58 +141,36 @@ export function settlePresets(map: MapDefinition, changes: Change[], lay: (piece
     const form: PresetForm = preset.wide ? "ww" : `${closedUnder ? "c" : "o"}${closedOver ? "c" : "o"}`;
     if (form !== preset.form) {
       preset.form = form;
-      if (!made) for (const piece of piecesOf(b, preset)) lay(piece);
+      if (!made) for (const piece of piecesOf(b, preset, part)) lay(piece);
       else {
         if (!closedOver) fell(map, `${id}~2`, changes);
         for (const n of [0, 1, 2]) reshape(map, `${id}~${n}`, form, changes);
       }
     }
   }
-  for (const id of ids) noteWayIn(state, id);
+  for (const id of ids) if (place(id)) noteWayIn(state, id);
 }
 
-/**
- * The boxes left of a panel: its two edges, and what runs along its head where
- * the hole stops short of it. One box of a pier or a sill.
- */
-function piecesOf(b: Box, { flip, form }: PresetState): Box[] {
-  const plan = presetPlan,
-    part = place(b.id!)!.part,
-    alongX = b.w > b.d,
-    row = b.architecture!.wallRow!,
-    half = plan.bay / 2,
-    [l, r] = form === "ww" ? plan.wide : plan.narrow,
-    head = form![1] === "c" ? (row ? b.h - plan.head : plan.low) : b.h;
-  const spans: [n: number, u0: number, u1: number, y0: number, y1: number][] =
-    part === "pier"
-      ? [[0, -plan.pier.length / 2, plan.pier.stays - plan.pier.length / 2, 0, b.h]]
-      : part === "sill"
-        ? [[0, -plan.sill.length / 2, plan.sill.length / 2, 0, plan.sill.stays]]
-        : [
-            [0, -half, l, 0, b.h],
-            [1, r, half, 0, b.h],
-          ];
-  if (!part && head < b.h) spans.push([2, l, r, head, b.h]);
-  const { supports: _s, spanSupports: _p, ...rest } = b;
-  const a = { ...b.architecture! };
-  for (const key of ["opening", "sign", "signBothSides", "facade", "feature", "corner", "bearing", "openingWidth", "holes"] as const)
-    delete a[key];
-  return spans.map(([n, u0, u1, y0, y1]) => {
-    const u = ((flip ? -1 : 1) * (u0 + u1)) / 2,
-      piece: PresetPiece = { form: form!, ...(part ? { part } : {}), flip, u: -u, lead: n === 0 };
-    return {
-      ...rest,
-      id: `${b.id}~${n}`,
-      x: alongX ? b.x + u : b.x,
-      z: alongX ? b.z : b.z + u,
-      w: alongX ? u1 - u0 : b.w,
-      d: alongX ? b.d : u1 - u0,
-      baseY: (b.baseY ?? 0) + y0,
-      h: y1 - y0,
-      architecture: { ...a, brokenTop: n < 2 ? a.brokenTop : undefined, fragment: true, preset: piece },
-    };
-  });
+/** A row house's wall breaks once, and what is left stands while what is under it does. */
+function settleRow(map: MapDefinition, id: string, made: boolean, changes: Change[], lay: (piece: Box) => void) {
+  const state = map.destruction!,
+    presets = state.presets!,
+    preset = presets[id],
+    b = state.objects[id].original,
+    carried = b.supports?.length ? b.supports.some((s) => stands(state, s) || !!presets[s]?.form) : !houseDown(map, b, id);
+  if (!carried) {
+    for (let n = 0; made && n < preset.pieces!; n++) fell(map, `${id}~${n}`, changes);
+    preset.form = undefined;
+    return;
+  }
+  if (made) return;
+  const { pieces, way } = rowPieces(b, preset, (s) => state.objects[s]?.original);
+  pieces.forEach(lay);
+  preset.form = "oo";
+  preset.pieces = pieces.length;
+  if (way) breach(state, way);
 }
+
 function fell(map: MapDefinition, id: string, changes: Change[]) {
   const o = map.destruction!.objects[id];
   if (!o || o.stage === 2) return;
@@ -252,5 +207,8 @@ function noteWayIn(state: DestructionState, id: string) {
     [l, r] = form === "ww" ? presetPlan.wide : presetPlan.narrow,
     u = part ? 0 : ((flip ? -1 : 1) * (l + r)) / 2,
     way = alongX ? { x: b.x + u, z: b.z, nx: 0, nz: 1 } : { x: b.x, z: b.z + u, nx: 1, nz: 0 };
+  breach(state, way);
+}
+function breach(state: DestructionState, way: NonNullable<DestructionState["breaches"]>[number]) {
   if (!state.breaches?.some((q) => q.x === way.x && q.z === way.z)) (state.breaches ??= []).push(way);
 }
