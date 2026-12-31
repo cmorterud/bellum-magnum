@@ -4,9 +4,10 @@ import { blenderShape, soldierClothes } from "./blender-soldier";
 import { characterGeometry, type CharacterShape } from "./character-geometry";
 
 const shapes: CharacterShape[] = ["coat", "coatHem", "sleeve", "foresleeve", "breech", "trouser", "puttee", "ankleBoot"];
+const file = (url: string) => /soldier_\w+/.exec(url)![0];
 beforeAll(async () => {
   vi.stubGlobal("location", { search: "?blender" });
-  vi.stubGlobal("fetch", async () => new Response(readFileSync("public/models/soldier_parts.glb")));
+  vi.stubGlobal("fetch", async (url: string) => new Response(readFileSync(`public/models/${file(url)}.glb`)));
   await soldierClothes();
 });
 const triangles = (m: { indices: number[] }) => m.indices.length / 3;
@@ -48,21 +49,25 @@ it.each(shapes)("keeps %s where the joints expect it, turned outward", (shape) =
 });
 
 it("leaves shapes nobody made in Blender to the code", () => {
-  expect(blenderShape("stahlhelm", "near")).toBeUndefined();
+  expect(blenderShape("kabalak", "near")).toBeUndefined();
 });
 
 it("dresses everybody alike: clothes that come too late are left for the next visit", async () => {
   vi.resetModules();
   vi.useFakeTimers();
-  let send = (_: Response) => {};
-  vi.stubGlobal("fetch", () => new Promise<Response>((done) => (send = done)));
+  const send: (() => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    (url: string) => new Promise<Response>((done) => send.push(() => done(new Response(readFileSync(`public/models/${file(url)}.glb`))))),
+  );
   const late = await import("./blender-soldier");
   const waited = late.soldierClothes();
   await vi.advanceTimersByTimeAsync(5000);
   await waited;
   vi.useRealTimers();
-  send(new Response(readFileSync("public/models/soldier_parts.glb")));
+  for (const f of send) f();
   const { modelHere } = await import("./model-files");
   await vi.waitFor(() => expect(modelHere("soldier_parts")).toBeDefined());
   expect(late.blenderShape("coat", "near")).toBeUndefined();
+  expect(late.kitCame()).toBe(false);
 });

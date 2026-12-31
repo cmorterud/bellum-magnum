@@ -73,6 +73,7 @@ import { installEarlySubmit } from "./engine/render/early-submit";
 import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
 import { SurfaceBaker } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
+import type { KitPiece } from "./blender-soldier";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
 import type { WeaponSurface } from "./weapon-surfaces";
@@ -1522,7 +1523,7 @@ export class Renderer {
     d: number,
     tint: string,
     parent: pc.Entity,
-    shape: CharacterShape = "soft",
+    shape: CharacterShape | KitPiece = "soft",
     surface?: ModelSurface,
     coarse = false,
   ) {

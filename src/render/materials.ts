@@ -27,7 +27,7 @@ import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "..
 import { finish, type Work } from "../engine/sliced-work";
 import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
-import { blenderShape } from "../blender-soldier";
+import { blenderShape, carriesShade, isKitPiece, type KitPiece } from "../blender-soldier";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { weaponSurfaceMaps, weaponSurfaceSize, weaponSurfaces, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
@@ -760,7 +760,7 @@ export function organic(
   d: number,
   tint: string,
   parent: pc.Entity,
-  shape: CharacterShape = "soft",
+  shape: CharacterShape | KitPiece = "soft",
   surface?: ModelSurface,
   coarse = false,
 ) {
@@ -773,12 +773,15 @@ export function organic(
       const meshKey = `${key}-${detail}`;
       self.modelMesh(meshKey, () => {
         const data =
-          (surface && blenderShape(shape, detail)) || characterGeometry(shape, surface ? (detail === "near" ? (coarse ? 8 : 16) : 6) : 10);
+          (surface && blenderShape(shape, detail)) ||
+          characterGeometry(isKitPiece(shape) ? "pouch" : shape, surface ? (detail === "near" ? (coarse ? 8 : 16) : 6) : 10);
         if (surface) data.uvs = data.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface)));
         // Baked shade (eye sockets, helmet insides) for the merged torso
         // mesh only: batched limbs keep one vertex format. Alpha leaves out hair.
         const colors =
-          shadedFigureShapes.has(shape) && data.shade ? data.shade.flatMap((v, i) => [v, v, v, 1 - (data.hair?.[i] ?? 0)]) : undefined;
+          (shadedFigureShapes.has(shape) || carriesShade(shape)) && data.shade
+            ? data.shade.flatMap((v, i) => [v, v, v, 1 - (data.hair?.[i] ?? 0)])
+            : undefined;
         return { ...data, colors };
       });
     }

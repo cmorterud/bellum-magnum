@@ -1,34 +1,62 @@
-// The soldier's clothes made in Blender (art/soldier_parts.py), in place of the
-// shapes of the same names in character-geometry.ts: same unit box, same
-// joints, so nothing else about a soldier changes.
+// What soldiers wear, made in Blender, in place of the shapes made in code:
+// their clothes (art/soldier_parts.py) and their helmets and kit
+// (art/soldier_kit.py, put on by src/soldier-kit-models.ts). A piece fills the
+// same unit box as the shape it replaces and hangs on the same joints, so
+// nothing else about a soldier changes.
 import type { CharacterShape } from "./character-geometry";
 import type { FigureMesh } from "./figure-geometry";
 import { inGoodTime } from "./in-good-time";
 import { askForModel, blenderShown, modelHere } from "./model-files";
 
-const file = "soldier_parts";
-const pieces: Partial<Record<CharacterShape, string>> = {
-  coat: "coat",
-  ankleBoot: "boot",
-  sleeve: "sleeve",
-  foresleeve: "foresleeve",
-  breech: "breech",
-  trouser: "trouser",
-  puttee: "puttee",
-  coatHem: "hem",
+/** A piece of kit made in Blender: its name in the file. Those ending in `~plain` hang on the hips, where meshes carry no shade. */
+export type KitPiece = `kit:${string}`;
+export const isKitPiece = (shape: string): shape is KitPiece => shape.startsWith("kit:");
+export const carriesShade = (shape: string) => isKitPiece(shape) && !shape.endsWith("~plain");
+
+const files = ["soldier_parts", "soldier_kit"] as const;
+type File = (typeof files)[number];
+const pieces: Partial<Record<CharacterShape, readonly [File, string]>> = {
+  coat: ["soldier_parts", "coat"],
+  ankleBoot: ["soldier_parts", "boot"],
+  sleeve: ["soldier_parts", "sleeve"],
+  foresleeve: ["soldier_parts", "foresleeve"],
+  breech: ["soldier_parts", "breech"],
+  trouser: ["soldier_parts", "trouser"],
+  puttee: ["soldier_parts", "puttee"],
+  coatHem: ["soldier_parts", "hem"],
+  stahlhelm: ["soldier_kit", "stahlhelm"],
+  brodie: ["soldier_kit", "brodie"],
+  adrian: ["soldier_kit", "adrian"],
+  adrianCrest: ["soldier_kit", "adrianCrest"],
 };
 
-let clothes: Promise<unknown> | undefined,
-  came = false;
-/** Before the soldiers are built. If the clothes don't come in time, everybody wears those made in code for the whole visit: no two men differ. */
+let clothes: Promise<unknown> | undefined;
+const came = new Set<File>();
+/** Before the soldiers are built. If a file doesn't come in time, everybody wears what is made in code for the whole visit: no two men differ. */
 export function soldierClothes(): Promise<unknown> | undefined {
   if (!blenderShown("clothes")) return undefined;
-  return (clothes ??= inGoodTime(askForModel(file)).then((parts) => (came = !!parts)));
+  return (clothes ??= Promise.all(files.map((file) => inGoodTime(askForModel(file)).then((parts) => parts && came.add(file)))));
+}
+/** Whether soldiers wear the helmets and kit made in Blender. */
+export const kitCame = () => came.has("soldier_kit");
+const found = (file: File, group: string) => (came.has(file) ? modelHere(file)?.find((p) => p.group === group) : undefined);
+
+/** Where a piece made to be worn in one place lies, and its layers; those left out far off are `small`. */
+export function kitLayers(piece: string) {
+  const start = `${piece}/`;
+  return (modelHere("soldier_kit") ?? [])
+    .filter((p) => p.group.startsWith(start) && p.group.endsWith("-near"))
+    .map((p) => {
+      const name = p.group.slice(start.length, -"-near".length),
+        { at, size } = p.extras as { at: [number, number, number]; size: [number, number, number] };
+      return { name, at, size, shape: `kit:${start}${name}` as KitPiece, small: !found("soldier_kit", `${start}${name}-far`) };
+    });
 }
 
-export function blenderShape(shape: CharacterShape, detail: "near" | "far"): FigureMesh | undefined {
-  const piece = came && pieces[shape],
-    made = piece && modelHere(file)?.find((p) => p.group === `${piece}-${detail}`);
+export function blenderShape(shape: CharacterShape | KitPiece, detail: "near" | "far"): FigureMesh | undefined {
+  const [file, piece] = isKitPiece(shape) ? (["soldier_kit", shape.slice(4).replace("~plain", "")] as const) : (pieces[shape] ?? []);
+  // A layer with no far shape is left out of the far soldier; the near one only stands for it here.
+  const made = file && (found(file, `${piece}-${detail}`) ?? found(file, `${piece}-near`));
   if (!made) return undefined;
   return {
     positions: Array.from(made.positions),
