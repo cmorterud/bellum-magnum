@@ -6,7 +6,7 @@ import type { BattleFx } from "./battle-fx";
 import { fieldGunMuzzle } from "./muzzle-blast";
 import type { RenderScene } from "./render/scene";
 import { siegeGunMeshes } from "./siege-gun-shapes";
-import { siegeGunBase, siegeGunRules, siegeMuzzle, siegeShotAt, type SiegeGun } from "./siege-guns";
+import { gunsBlown, siegeGunBase, siegeGunRules, siegeMuzzle, siegeShotAt, type SiegeGun } from "./siege-guns";
 import type { WeaponFx } from "./weapon-fx";
 
 /** What the view borrows from the renderer to build with. */
@@ -52,9 +52,10 @@ export class SiegeGunView {
   }
 
   draw(g: RenderScene, tick: number, eye: pc.Vec3) {
+    const blown = gunsBlown(g);
     for (const [n, v] of this.guns.entries()) {
-      // Blown up in Changing Orders, or by a co-op squad: the barrel lies where it dropped, and it never fires again.
-      const wreck = (g.orders ?? g.job)?.blown.find((b) => b.gun === n);
+      // Blown up in Changing Orders, for a flag or by a co-op squad: the barrel lies where it dropped, and it never fires again.
+      const wreck = blown.find((b) => b.gun === n);
       if (wreck) {
         const fall = Math.min(1, Math.max(0, tick - wreck.at) / 14) ** 2;
         v.barrel.setLocalPosition(v.rest.x, v.rest.y - 0.5 * fall, 0.35 * fall);

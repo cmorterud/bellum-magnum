@@ -141,7 +141,7 @@ it("shakes the eye hard near a heavy shell, barely far off, and only once the sh
   expect(c.tremor({ x: 5, y: 1.6, z: 0 })).toBe(0);
 });
 
-it("burns a knocked-out tank: flames that die down, smoke that lasts", () => {
+it("burns a knocked-out tank: flames that die down, smoke that outlasts them and ends", () => {
   const c = core();
   c.wreck({ x: 0, y: 0, z: 0 }, 3);
   expect(c.burners).toHaveLength(1);
@@ -154,6 +154,9 @@ it("burns a knocked-out tank: flames that die down, smoke that lasts", () => {
   // The same wreck reported twice keeps one fire.
   c.wreck({ x: 0.5, y: 0, z: 0 }, 4);
   expect(c.burners).toHaveLength(1);
+  // It burns out rather than smoking over a flag for the whole battle.
+  run(c, 180);
+  expect(live(c.smoke)).toHaveLength(0);
 });
 
 it("draws rounds hot in a dark rim, and shells with a body", () => {
@@ -206,12 +209,22 @@ it("keeps a capped set of bullet holes on the face, fades them, and drops them w
   expect(write(c).smoke).toBeLessThan(before - battleFxLimits.holes);
 });
 
-it("pools haze over a heavily shelled stretch, within its cap, and not on low quality", () => {
+it("clears a flag of artillery smoke between two strikes", () => {
+  for (const kind of ["field", "heavy"] as const) {
+    const c = core();
+    for (let i = 0; i < 8; i++) c.blast({ x: i * 3, y: 0, z: i % 3 }, kind, i);
+    expect(c.haze.size).toBe(0);
+    run(c, 20);
+    expect(live(c.smoke)).toHaveLength(0);
+  }
+});
+
+it("pools haze over a stretch heavily bombed by mortars, within its cap, and not on low quality", () => {
   const c = core(),
     low = core("low");
   for (let i = 0; i < 6; i++) {
-    c.blast({ x: 4, y: 0, z: 4 }, "field", i);
-    low.blast({ x: 4, y: 0, z: 4 }, "field", i);
+    c.blast({ x: 4, y: 0, z: 4 }, "mortar", i);
+    low.blast({ x: 4, y: 0, z: 4 }, "mortar", i);
   }
   expect(c.haze.size).toBe(1);
   expect(low.haze.size).toBe(0);

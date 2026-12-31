@@ -10,7 +10,9 @@
 //   finish/<map>/<mode>/<result>   a battle played to the end
 //   next/<result>/<choice>         what he fights after it: again, mode or map
 //   survey/<step>                  the question after a battle: shown, sent or refused
+//   report/sent                    something wrong, told on the What's new page
 //   training/<lesson>              a training lesson started
+//   invite/results/<result>       a friend's link copied from the results
 //   coop/join                      a co-op room joined
 //   first-visit/<step>             how far someone new gets (src/first-visit.ts)
 

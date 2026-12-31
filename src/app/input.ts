@@ -11,7 +11,6 @@ import { classHint, deployOptions, deployPick } from "./hud";
 import { glassesRules } from "../field-glasses";
 import { callIndex, mapCallKey } from "../artillery-map";
 import { canOpenBuilding, buildChoices } from "./hold-view";
-import { isSniper, platePlacement } from "../loophole-plate";
 import { saveControls, keyLabel } from "../controls";
 import { saveStore } from "../save-store";
 import { frontLineRules } from "../hud-preset";
@@ -20,13 +19,16 @@ import { pads } from "../pads";
 import { gasMap } from "../gas";
 import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
+import { kitName } from "../loadout-picker";
+import { masteryOffered, samePicks } from "../class-mastery";
 import { scoped } from "../loadouts";
+import { scopeZoom } from "../player-view";
 import { type PadHost, PadPlay } from "./pad-play";
-import { phoneVisit } from "../phone-visit";
+import { autoMoveAsked, phoneVisit } from "../phone-visit";
 import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
 import { crewOf } from "../missions/dawn/state";
-import { coopMode, demo } from "./params";
+import { coopMode, demo, params } from "./params";
 import { training } from "./page-map";
 import { shownCourse } from "./training-page";
 import {
@@ -56,11 +58,13 @@ import {
   audio,
   setCallout,
   setCalloutUntil,
+  setResupplyNoticeText,
+  setResupplyNoticeUntil,
 } from "./battle-state";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
 import { nameOnly } from "../soldier-name";
-import { chooseKit, chosenLoadout } from "./kit-choice";
+import { chooseKit, chosenLoadout, chosenMasteries } from "./kit-choice";
 import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, placeWork } from "./valour-hold";
@@ -110,6 +114,8 @@ export function command(): Command {
     c.loadout = chosenLoadout;
     buttons.coopKitSends--;
   }
+  // The room hears his class choices until it has them: at the start, after a rejoin, and when he picks another.
+  if (coopMode && masteryOffered(game.map) && !samePicks(game.localPlayer.masteries, chosenMasteries)) c.masteries = chosenMasteries;
   buttons.fire = false;
   c.artillery = buttons.pendingArtillery;
   c.flare = buttons.pendingFlare;
@@ -304,22 +310,34 @@ window.addEventListener("keydown", (e) => {
   }
   const player = game.localPlayer;
   if (isKey("interact", e.code) && !e.repeat) buttons.pendingInteract = true;
-  // Between waves in Hold the Line the same key opens the stores, and numbers choose.
+  // Between waves in Hold the Line, and for an engineer, the same key opens the stores, and numbers choose.
   if (canOpenBuilding(game, player)) {
     if (isKey("emplace", e.code)) {
-      if (!e.repeat) openBuilding(!buttons.building);
+      if (e.repeat) return;
+      // A phone has no number keys: the button goes through what there is, then away.
+      const kinds = buildChoices(game),
+        next = inputNames.touch && buttons.building && kinds[kinds.indexOf(buttons.building) + 1];
+      if (next) buttons.building = next;
+      else {
+        openBuilding(!buttons.building);
+        if (inputNames.touch && buttons.building) buttons.building = kinds[0];
+      }
       return;
     }
     if (buttons.building && /^Digit[1-9]$/.test(e.code)) {
       const kinds = buildChoices(game),
         n = Number(e.code.slice(5)) - 1;
-      if (kinds[n]) buttons.building = kinds[n];
-      else if (n === kinds.length && holdOwnGun()) {
+      if (kinds[n]) {
+        buttons.building = kinds[n];
+        return;
+      }
+      if (n === kinds.length && holdOwnGun()) {
         openBuilding(false);
         if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
         else buttons.placingGun = true;
+        return;
       }
-      return;
+      // A number that chooses nothing here keeps its own meaning, such as the aeroplane's gun.
     }
   }
   if (
@@ -333,9 +351,6 @@ window.addEventListener("keydown", (e) => {
     if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
     else buttons.placingGun = !buttons.placingGun;
   }
-  // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
-  if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
-    buttons.kitCommand = "deploy";
   if (isKey("view", e.code) && !e.repeat && renderer.flightView) renderer.flightView.chase = !renderer.flightView.chase;
   else if (isKey("view", e.code) && !e.repeat) {
     setPreferredFirstPerson(!preferredFirstPerson);
@@ -347,7 +362,13 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
-  if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
+  if (isKey("sidearm", e.code) && !e.repeat) {
+    buttons.pendingEquip = "sidearm";
+    if (player.hp > 0 && player.inventory && !player.inventory.sidearm) {
+      setResupplyNoticeText(`NO PISTOL · ${kitName(player.loadout ?? "rifleman").toUpperCase()} HAS NONE`);
+      setResupplyNoticeUntil(performance.now() + 2000);
+    }
+  }
   if (isKey("valour", e.code) && !e.repeat) pressValour();
   if (isKey("order", e.code) && !e.repeat) buttons.order = true;
   if (isKey("reload", e.code)) {
@@ -391,7 +412,8 @@ window.addEventListener("mousemove", (e) => {
     return;
   }
   const sensitivity =
-    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
+    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.002 / scopeZoom(game.localPlayer) : 0.0013) : 0.002) *
+    settings.lookSpeed;
   setChuteLook(performance.now());
   setYaw(yaw + e.movementX * sensitivity);
   if (shownCourse() && e.movementX) setLookedAt(performance.now());
@@ -462,6 +484,7 @@ window.addEventListener("mouseup", (e) => {
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
+  netProfile?.mark(document.pointerLockElement ? "mouse taken" : "mouse let go");
   if (document.pointerLockElement === renderer?.canvas) {
     // The mouse can arrive late, after the battle it was asked for has ended:
     // a debrief or a squad's lobby needs the pointer, so it goes straight back.
@@ -580,5 +603,14 @@ const hands: PadHost = {
 setPadPlay(new PadPlay(hands));
 if (phoneVisit.on)
   void import("../phone/touch-play").then(
-    ({ TouchPlay }) => new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap, planMantle }),
+    ({ TouchPlay }) =>
+      new TouchPlay(hands, padPlay!, {
+        buttons,
+        inputNames,
+        setsUpKit: (p) => setsUpKit(p) || canOpenBuilding(game, game.localPlayer),
+        gasMap,
+        planMantle,
+        crewOf,
+        autoMove: autoMoveAsked(params),
+      }),
   );

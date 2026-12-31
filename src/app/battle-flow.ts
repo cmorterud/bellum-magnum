@@ -29,6 +29,7 @@ import { factionFor } from "../loadouts";
 import { PlaytestRecorder } from "../playtest";
 import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
+import { netProfile } from "./coop-page";
 import { idle } from "../command";
 import {
   flagNotice,
@@ -44,6 +45,7 @@ import {
   valourView,
 } from "./page-shell";
 import { takeLook } from "./gunner-seat";
+import { clipKeeper } from "./clip-keeper";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, teamSize, headquarters } from "./page-map";
 import {
@@ -117,7 +119,7 @@ import {
   setBattleStartTick,
   setOpenBattleNoted,
 } from "./soldier";
-import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { difficulty, tanksOn, rainOn, chosenLoadout, chosenMasteries } from "./kit-choice";
 import {
   tallyReporter,
   setTallyReporter,
@@ -196,6 +198,7 @@ export function clear() {
 export function unpause() {
   controlsPanel.close();
   closePause();
+  if (paused) netProfile?.mark("resumed");
   setPaused(false);
   setLast(performance.now());
   setAccumulator(0);
@@ -204,6 +207,7 @@ export function unpause() {
 // Phones and some embedded browsers have no Pointer Lock API at all.
 const pointerLockSupported = "requestPointerLock" in Element.prototype;
 export function mouseCaptureFailed() {
+  netProfile?.mark("mouse refused");
   setMouseCapturePending(false);
   if (trainingDebriefOpen) return;
   // Escape resumes immediately. A denied recapture must not pause it again;
@@ -219,6 +223,7 @@ export function mouseCaptureFailed() {
 export function captureMouse() {
   if (mouseCapturePending) return;
   setMouseCapturePending(true);
+  netProfile?.mark("mouse asked for");
   try {
     const request = renderer.canvas.requestPointerLock();
     if (request) void request.catch(mouseCaptureFailed);
@@ -277,6 +282,7 @@ function newBattle() {
     battleLevel(),
     { map, ...battleChoices() },
   );
+  battle.selectMasteries(battle.localPlayer, chosenMasteries);
   battle.selectLoadout(battle.localPlayer, chosenLoadout);
   // Reviews and exercises end as soon as they are decided.
   if (!training && !renderReview) battle.closingTicks = closeRules.ticks;
@@ -284,7 +290,7 @@ function newBattle() {
 }
 // The battle made while the loading cover is still up, and what it was made with.
 let ahead: { game: Game; made: string } | undefined;
-const madeWith = () => JSON.stringify([battleChoices(), battleLevel(), chosenLoadout]);
+const madeWith = () => JSON.stringify([battleChoices(), battleLevel(), chosenLoadout, chosenMasteries]);
 /**
  * Behind the loading cover: makes the battle the start button will open, on
  * the page and in its worker, so the click has little left to do but lift the
@@ -427,6 +433,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   setPitch(game.localPlayer.pitch);
   battlePerformance.reset(operationStart);
   setStarted(true);
+  if (!training) clipKeeper.begin(renderer.app, renderer.canvas, mixer, () => started && !paused);
   fieldReports.beginBattle();
   playingBeacon.begin();
   beginMinutes(performance.now());
@@ -449,6 +456,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
 }
 export function pause() {
   if (trainingDebriefOpen) return;
+  if (!paused) netProfile?.mark("menu opened");
   escapePause.paused(performance.now());
   setMouseCaptureNeeded(setMouseCapturePending(false));
   setPaused(true);

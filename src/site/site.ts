@@ -1,5 +1,5 @@
-// The website: home, the co-op, missions and PvP pages, each at an address of
-// its own (/, /co-op/, /missions/, /pvp/) and each a real document for a first visit.
+// The website: home, the co-op, missions, PvP and what's new pages, each at an address of
+// its own (/, /co-op/, /missions/, /pvp/, /whats-new/) and each a real document for a first visit.
 // Between them, and for every choice on them, nothing reloads: pages are
 // swapped in place and the choices are shared (src/site/choices.ts). No
 // battlefield is built and no game code runs until Deploy (src/site/launch.ts).
@@ -7,7 +7,16 @@ import "./site.css";
 import { basicComputer } from "../basic-computer";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
-import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, readInputSupport, touchVisit } from "../device-gate";
+import {
+  bindPhoneBanner,
+  bindPhoneNotice,
+  phoneBannerHTML,
+  phoneNoticeHTML,
+  playsAnyway,
+  readInputSupport,
+  touchVisit,
+  windowsComputer,
+} from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
 import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRecord } from "../career";
@@ -29,6 +38,7 @@ import { homePage } from "./home";
 import { coopPage } from "./coop-page";
 import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
+import { whatsNewPage } from "./whats-new-page";
 import { thisVisit } from "../this-visit";
 
 /** What the pages share. */
@@ -52,8 +62,15 @@ const titles: Record<SitePage, string> = {
   "co-op": "WW1 co-op shooter for up to 4 players · Bellum Magnum",
   missions: "WW1 co-op missions for 1 to 4 players · Bellum Magnum",
   pvp: "WW1 multiplayer shooter for 32 players · Bellum Magnum",
+  "whats-new": "What's new in the WW1 shooter Bellum Magnum",
 };
-const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, missions: missionsPage, pvp: pvpPage };
+const pages: Record<SitePage, (site: Site) => Page> = {
+  home: homePage,
+  "co-op": coopPage,
+  missions: missionsPage,
+  pvp: pvpPage,
+  "whats-new": whatsNewPage,
+};
 
 export function startSite(params: URLSearchParams) {
   const scroller = document.documentElement;
@@ -88,11 +105,12 @@ export function startSite(params: URLSearchParams) {
     <main id="site-main" tabindex="-1"></main>
     <div class="site-footer" role="contentinfo">
       <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
-      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
+      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a><a data-page="whats-new" href="${sitePath("whats-new", base)}">What's new</a>
       <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Weapons</a>
       <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
     </div>
   </div>`);
+  let foundMouse = false;
   const main = root.querySelector<HTMLElement>("main")!,
     nav = root.querySelector<HTMLElement>(".site-nav")!,
     play = root.querySelector<HTMLButtonElement>(".nav-play")!;
@@ -102,12 +120,29 @@ export function startSite(params: URLSearchParams) {
     bindPhoneBanner(banner);
     main.before(banner);
     root.classList.add("phone-visit");
+    // He has a mouse after all: the browser didn't say so, or he has just plugged it in.
+    const mouse = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || !readInputSupport().pointerLock) return;
+      root.removeEventListener("pointermove", mouse);
+      if (!touchVisit.notice) return;
+      touchVisit.notice = false;
+      foundMouse = true;
+      banner.remove();
+      root.classList.remove("phone-visit");
+    };
+    root.addEventListener("pointermove", mouse);
   }
   const sound = new LandingSoundscape(!navigator.webdriver);
   play.before(sound.button("nav-sound"));
   sound.listen(root);
 
   let page: Page | undefined, here: SitePage | undefined;
+  const cameBack = () => {
+    record = loadRecord(saveStore);
+    choices.set({ masteries: saveStore.get(saveKeys.mastery) ?? "" });
+    if (here) draw(here);
+  };
+  addEventListener("progress-back", cameBack);
 
   const putAway = () => {
     page?.stop();
@@ -116,6 +151,7 @@ export function startSite(params: URLSearchParams) {
     root.remove();
     scroller.classList.remove("site-open");
     removeEventListener("popstate", travelled);
+    removeEventListener("progress-back", cameBack);
     removeEventListener("scroll", scrolled);
     scrollTo(0, 0);
   };
@@ -151,9 +187,11 @@ export function startSite(params: URLSearchParams) {
           history.replaceState(history.state, "", `${base}?${new URLSearchParams({ map, ...(mode ? { mode } : {}) })}`);
         return phoneDialog(root, () => {
           touchVisit.notice = false;
+          query.set(playsAnyway, "1");
           launch(query, card, putAway);
         });
       }
+      if (foundMouse) query.set(playsAnyway, "1");
       launch(query, card, putAway);
     },
     go(to, hash) {
@@ -217,8 +255,10 @@ export function startSite(params: URLSearchParams) {
       toHash(link.getAttribute("href")!.slice(1), true);
     }
   });
+  /** Where the bar's Play starts the solo battle picked. */
+  const playsSolo = () => here === "home" || here === "whats-new";
   play.onclick = () =>
-    here === "home" ? site.deploy() : root.querySelector<HTMLButtonElement>(here === "pvp" ? "#quick-match" : "#raise-squad")?.click();
+    playsSolo() ? site.deploy() : root.querySelector<HTMLButtonElement>(here === "pvp" ? "#quick-match" : "#raise-squad")?.click();
 
   // The lobby and the old invite links open on the co-op page, whatever address they came by.
   const first = params.has("coop") || location.hash === "#coop" ? "co-op" : sitePage(location.pathname, base);
@@ -240,7 +280,7 @@ export function startSite(params: URLSearchParams) {
                 prefetchGame();
                 void drawAhead(choices);
                 // Play means another battle, or a squad, on the other pages.
-                void buildAhead(choices, () => (here === "home" ? deployQuery(choices.now, params) : undefined), params);
+                void buildAhead(choices, () => (playsSolo() ? deployQuery(choices.now, params) : undefined), params);
               }, 4000),
           ),
       2500,
@@ -265,7 +305,7 @@ const hasTouch = () => readInputSupport().touchPoints > 0;
 /** A phone's Deploy: this needs a computer, with the link to take there. */
 function phoneDialog(root: HTMLElement, anyway: () => void) {
   const dialog = html(`<div class="site-dialog" role="dialog" aria-modal="true" aria-label="Play on a computer">
-    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function", hasTouch())}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
+    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function", hasTouch(), !hasTouch() || windowsComputer(navigator.userAgent))}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
   root.append(dialog);
   const restore = inertOthers(root, dialog);
   const before = document.activeElement as HTMLElement | null;

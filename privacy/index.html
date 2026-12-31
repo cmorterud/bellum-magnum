@@ -32,7 +32,7 @@
           kept errors: worker/error-watch.ts
           public copies on GitHub: .github/workflows/error-alerts.yml, tools/error-alerts.mjs
           who is playing now: src/playing-now.ts, worker/playing-now.ts, worker/join-mail.ts
-          question after a battle: src/survey.ts, worker/survey.ts
+          question after a battle, and reports from the What's new page: src/survey.ts, src/site/whats-new-page.ts, worker/survey.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
           co-op and public battles: worker/coop.ts, worker/claim.ts, worker/squad-lobby.ts, worker/room-points.ts, src/coop/fair-play.ts (addressKey, removedMs)
@@ -47,7 +47,7 @@
 
         <h2 id="short">The short version</h2>
         <ul>
-          <li>There are no ads, and the game sets no cookies.</li>
+          <li>There are no ads. The game sets one cookie: a safety copy of your progress. It isn't used to follow you.</li>
           <li>Your settings and progress are saved in your own browser. You can delete them at any time.</li>
           <li>The game sends reports to its server about how it is used and how well it runs. They don't include your name, your email address or your IP address (the number that identifies your internet connection).</li>
           <li>Online, other players see a made-up soldier name, never your real one.</li>
@@ -62,7 +62,7 @@
         <p>These are saved on your own device, so they are still there on your next visit. They stay there unless this page says the game sends them.</p>
         <ul>
           <li><b>Settings:</b> your controls, sound, graphics, difficulty, side, class and last map. Also whether your graphics card is a basic one, and whether you went on after a warning that a battle might run slowly.</li>
-          <li><b>Your service record:</b> your rank, points, battles, ribbons and unlocked gear. It has a random ID and a soldier name made up by the game.</li>
+          <li><b>Your service record:</b> your rank, points, battles, ribbons, unlocked gear, and the class choices you have earned and picked. It has a random ID and a soldier name made up by the game.</li>
           <li><b>Your section:</b> the made-up names, stripes and battle counts of up to five computer soldiers who survived your last battle. In an online battle they are sent to the server, and other players can see their names.</li>
           <li><b>Hold the Line:</b> your best result on each map in this mode, if you have played it.</li>
           <li><b>Co-op missions:</b> your best times, and which parts you have already seen or done.</li>
@@ -75,10 +75,11 @@
           <li><b>The question after a battle:</b> how many times you have been asked for feedback, or that you don't want to be asked again.</li>
           <li><b>Map graphics:</b> pictures and shapes your browser has already worked out, so that the next battle loads faster. They can take up about 300 MB and say nothing about you.</li>
         </ul>
+        <p><b>The safety copy:</b> some browsers, such as Safari, can delete what a website saved if you don't visit for a week. So the game also puts a copy of your service record and class choices in a cookie, a small note your browser keeps. Your browser sends it to the game's server when you visit and after a battle. The server only hands it back and keeps nothing. It lasts up to 400 days after your last visit.</p>
         <p>Until you close the tab, your browser also keeps a random number for this visit, the name of the link that brought you, and a note to wait if the server can't be reached.</p>
 
         <h3 id="delete">How to delete it</h3>
-        <p>Clear the data for this site in your browser's settings. This also erases your rank and progress, and there is no other copy to restore them from.</p>
+        <p>Clear the data for this site in your browser's settings. This also erases your rank and progress, and there is no other copy to restore them from. Make sure cookies are included, or the safety copy brings your progress back.</p>
 
         <h2 id="counts">What is sent when you visit and play</h2>
         <p>These reports help the developer find problems and see what people play. None of them includes your name, email address or IP address.</p>
@@ -88,7 +89,7 @@
         <ul>
           <li><b>What you did:</b> opening the site, pressing Play, the map and mode, when you left, and, on a phone, what you chose when told the game is made for a computer.</li>
           <li><b>How your battle went:</b> your class, shots, kills, deaths, flags, distance moved, the equipment you used, the result, and the last few things that happened.</li>
-          <li><b>How well the game ran:</b> loading time, smoothness, freezes, memory use, connection quality and error messages.</li>
+          <li><b>How well the game ran:</b> loading time, whether you switched to another tab or app while it loaded or in a battle, smoothness, freezes, memory use, connection quality and error messages.</li>
           <li><b>Your device:</b> graphics settings, graphics card model, number of processor cores, rough memory size, and the type of browser and system, such as Firefox on Windows.</li>
           <li><b>How you got here:</b> the name in the link you followed, if it had one. For example, <code>?from=ig-40-soldiers</code> says which video the link was posted with.</li>
           <li><b>How long since your last visit:</b> a rough time, to tell new players from returning ones.</li>
@@ -112,9 +113,10 @@
         <p><b>Kept for:</b> three months on the game's server. A short note of each kind of error can be kept for longer, so that the developer is told about it only once. <b>Who can see it:</b> only the developer, except for <a href="#public">short notes about errors</a>, which are public.</p>
 
         <h3 id="survey">What you write to us</h3>
-        <p>After a battle you play alone, the game may ask, "What would make this better?" You don't have to answer. If you press Send, the server keeps your answer with the map, the mode, the result, the game's version and the hour. It isn't linked to your visit.</p>
+        <p>After a battle you play alone, the game may ask, "What would make this better?" You don't have to answer. If you press Send, the server keeps your answer with the map, the mode, the result, the game's version and the hour. It isn't linked to your visit. What you send from the <a href="../whats-new/">What's new page</a> is treated as an answer too, only without a map or a result.</p>
         <p>Email addresses, web links and long numbers are removed before your answer is saved. Please don't include names or other personal details.</p>
-        <p><b>Kept for:</b> three months. To have it deleted sooner, email us and tell us what you wrote. <b>Who can see it:</b> only the developer.</p>
+        <p>The server also emails a copy of your answer to the developer.</p>
+        <p><b>Kept for:</b> three months on the server. The emailed copy stays in the developer's inbox until they delete it. To have both deleted sooner, email us and tell us what you wrote. <b>Who can see it:</b> only the developer.</p>
 
         <h3>Totals for all players</h3>
         <p>The front page shows totals from everybody's battles, such as shells fired and soldiers lost. Your battles add to these numbers. Nothing is kept about who added what.</p>
@@ -141,7 +143,7 @@
         <p>If you post a time to the Training board, the server keeps your made-up soldier name, your times, the date and your browser's random ID. The best times are shown to everyone, but the ID is not. There is no set date for deleting them. To have yours removed, email us the soldier name and the time.</p>
 
         <h2 id="address">Your IP address</h2>
-        <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the error and performance reports.</p>
+        <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the error and performance reports, and your continent. When you press Play online, the game uses your continent to find a battle near you. It keeps the continent of whoever started a battle until that battle ends.</p>
         <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a code made from it with a secret key. Without that key, the code can't be turned back into your address:</p>
         <ul>
           <li><b>Online battles:</b> while you are connected and the battle runs, to limit how many battles one connection can start. It is deleted within a few minutes of the battle ending and you leaving.</li>

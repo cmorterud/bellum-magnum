@@ -81,6 +81,6 @@ export function groundBlocks(self: Renderer) {
     },
     self.stillCasters,
     // `?farground=0` draws all of it at any distance, to compare.
-    plainLight.on && onUnlessOff("farground"),
+    (plainLight.on || (self.map.playArea?.width ?? 0) > 300) && onUnlessOff("farground"),
   ));
 }

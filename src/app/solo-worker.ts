@@ -3,7 +3,7 @@ import { resumeFor } from "./mission-resume";
 import { isCoopMap } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
 import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
-import { map, training, editorPatches, pageCoopMode, teamSize } from "./page-map";
+import { map, training, editorPatches, pageCoopMode, teamSize, allJobs } from "./page-map";
 import {
   simWorker,
   setSimWorker,
@@ -17,7 +17,7 @@ import {
   setSimWorkerSpan,
 } from "./battle-state";
 import { playerSide } from "./soldier";
-import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { difficulty, tanksOn, rainOn, chosenLoadout, chosenMasteries } from "./kit-choice";
 import { fieldReports } from "./reports";
 import { page } from "./page";
 import { spawnRoutes } from "../spawn-front";
@@ -52,7 +52,7 @@ let early: import("../sim-worker/client").SimWorkerClient | undefined;
 if (simWorkers && isCoopMap(map.id))
   try {
     early = new simWorkers.SimWorkerClient();
-    early.prepare(map.id, pageCoopMode);
+    early.prepare(map.id, pageCoopMode, allJobs);
   } catch {
     // startSimWorker tries again, and says so.
   }
@@ -79,6 +79,7 @@ export function startSimWorker() {
     .start({
       map: map.id,
       mode: pageCoopMode,
+      allJobs,
       bots,
       durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
       seed: battleSeed,
@@ -96,6 +97,7 @@ export function startSimWorker() {
       closingTicks: game.closingTicks,
       missionFrom: map.mission && resumeFor(difficulty),
       loadout: chosenLoadout,
+      masteries: chosenMasteries,
       tank: params.get("tank") === "1" && !autoplay,
       navigationMs: navigationFrameMs,
       stepTicks: soloStepTicks,
@@ -121,7 +123,7 @@ function checkSimWorker(now: number) {
   if (!trouble || !simWorker) return;
   console.error(`Simulation worker gave out (${trouble}); the battle starts again on the page`);
   fieldReports.error(Error(`Simulation worker: ${trouble}`.slice(0, 300)), "sim-worker");
-  setSimWorkerBroken(true);
+  setSimWorkerBroken(trouble);
   spawnRoutes.checked = true;
   simWorker.dispose();
   setSimWorker(undefined);

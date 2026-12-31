@@ -9,6 +9,8 @@ import { missionHurt } from "../missions/crew";
 import { armoured, strikePlate } from "../iron-rules";
 import { isFieldGun, rayShields } from "../field-guns";
 import { dismount, emplacementView, type Emplacement } from "../emplacements";
+import { lightScopeRules } from "../class-mastery";
+import { scoped } from "../loadouts";
 import { damageAt, type HitZone } from "../weapon-stats";
 import { rememberWound, reportDeath, type DamageDetails, type Wound } from "../combat-history";
 import { recordHit } from "../hit-reaction";
@@ -25,7 +27,9 @@ import { weaponAim, kickRecoil } from "../recoil";
 import { addShotHeat } from "../weapon-heat";
 import { hipFireOffset } from "../hip-fire";
 import { lmgBrace } from "../lmg-handling";
+import { gunOnRing } from "../gunship";
 import { firstPersonView, viewMuzzle } from "../player-view";
+import { coatStruck } from "../spy";
 import { suppressNearMiss, suppressionRules } from "../suppression";
 import { damageVegetation } from "../destruction";
 import { weaponProfiles, weaponProfile, equippedStats, weaponMount } from "../weapons";
@@ -150,7 +154,9 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   };
   const pivot = pose?.pivot ?? periscopeEye(p);
   const firstPerson = firstPersonView(p, playerControlled);
-  const camera = pose?.eye ?? (playerControlled ? playerCamera(g, p, yaw, pitch) : pivot);
+  // At an aeroplane's gun: his eye where his screen had it, the barrel where she has carried it by now.
+  const ring = gun ? undefined : gunOnRing(g, p, { yaw, pitch });
+  const camera = pose?.eye ?? ring?.eye ?? (playerControlled ? playerCamera(g, p, yaw, pitch) : pivot);
   // A player's round flies to whatever the sights rest on, however far;
   // a bot's sights converge where they always did, so long reach leaves
   // its accuracy as it was.
@@ -161,6 +167,7 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   // A raised periscope rifle's sights and muzzle are on the mirror's line.
   let from =
     pose?.muzzle ??
+    ring?.muzzle ??
     (periscopeRaised(p)
       ? { x: pivot.x + dir.x * 0.6, y: pivot.y + dir.y * 0.6, z: pivot.z + dir.z * 0.6 }
       : firstPerson
@@ -490,6 +497,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     tick: g.tick,
     damage: actual,
   };
+  coatStruck(g, victim, shooter, wound.kind, wound.weapon);
   const downs = amount >= victim.hp && !clad && woundsInstead(g, victim, amount, wound.kind, wound.zone);
   victim.hp = Math.max(0, victim.hp - actual);
   rememberWound(victim, wound);
@@ -586,6 +594,9 @@ export function projectileDamage(g: Game, shot: Projectile, at: V3, victim: Sold
   const distance = shot.origin ? Math.hypot(at.x - shot.origin.x, at.y - shot.origin.y, at.z - shot.origin.z) : 0;
   shot.zone = zone;
   if (!stats) return shot.damage ?? 25;
+  const shooter = g.players[shot.actor];
+  if (zone === "stomach" && shooter?.mastery === "lightScope" && scoped(shooter))
+    return lightScopeRules.stomachDamage * (shot.penetrated ? timberPassDamage : 1);
   return damageAt(stats, zone, distance, !g.humanPlayerIds.includes(shot.actor)) * (shot.penetrated ? timberPassDamage : 1);
 }
 

@@ -12,7 +12,10 @@
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
 //                                              real phone has) dies once the battle is drawn
 //
-// --map fort-vaux (or sawmill) picks that battle on the first page; without it, Railhead.
+// --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
+// --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
+// --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
+// --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
 // a real phone is: the simulator uses the Mac's own chips.
@@ -27,6 +30,8 @@ const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
   map = process.argv.includes("--map") ? process.argv[process.argv.indexOf("--map") + 1] : undefined,
+  /** What --settings picks: nothing the page starts with. */
+  chosen = { side: "red", class: "medic", bots: "veteran", size: "10" },
   out = "playtest-artifacts/phone";
 await mkdir(out, { recursive: true });
 const errors = [],
@@ -267,12 +272,15 @@ const state = () =>
   ask(() => ({
     ...window.__matchState(),
     ammo: document.querySelector("#ammo strong")?.textContent ?? "",
-    weapon: document.querySelector("#ammo small")?.textContent ?? "",
+    weapon: document.querySelector("#ammo small:not(.class-line)")?.textContent ?? "",
     rate: document.querySelector(".touch-rate")?.textContent ?? "",
     stick: !document.querySelector(".touch-stick").hidden,
     aiming: !!document.querySelector('[data-press="aim"].lit'),
     place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
     yaw: window.__battle()?.yaw,
+    throwing: !!window.__battle()?.game.localPlayer.throwAction,
+    bombs: window.__battle()?.game.localPlayer.grenades,
+    walking: Math.hypot(window.__battle()?.game.localPlayer.vx, window.__battle()?.game.localPlayer.vz) > 1,
   }));
 const must = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -302,6 +310,23 @@ try {
       must(await phone.run((id) => !!document.querySelector(`[data-map="${id}"][aria-pressed="true"]`), map), `${map} is picked`);
     }
     await phone.shot("1-start");
+    if (process.argv.includes("--settings")) {
+      const inShort = () => phone.run(() => document.querySelector(".phone-settings summary span").textContent);
+      const scrolledTo = (selector) => phone.run((s) => document.querySelector(s).scrollIntoView({ block: "center" }), selector);
+      await scrolledTo(".phone-settings summary");
+      await tap(".phone-settings summary");
+      await delay(300);
+      await phone.shot("1-settings");
+      for (const [set, value] of Object.entries(chosen)) {
+        const at = `[data-set="${set}"][data-value="${value}"]`;
+        await scrolledTo(at);
+        await tap(at);
+        await delay(150);
+        must(await phone.run((s) => document.querySelector(s).getAttribute("aria-pressed") === "true", at), `${set} ${value} is picked`);
+      }
+      facts.settings = await inShort();
+      await phone.shot("1-settings-picked");
+    }
     // What the page hears of a touch, for when one goes astray.
     await phone.run(() => {
       window.__heard = [];
@@ -369,14 +394,80 @@ try {
       );
       must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
     }
+    if (map?.endsWith("-mission")) {
+      const shown = () =>
+        phone.run(() =>
+          [...document.querySelectorAll(".touch-play [data-press]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.press),
+        );
+      const plane = map.startsWith("flanders");
+      await delay(500);
+      const buttons = await shown();
+      must(!(await phone.run(() => document.querySelector("[data-auto]").checkVisibility())), "no Auto move in a mission");
+      must(buttons.includes("fire") && buttons.includes("swap"), "Fire and Swap are there");
+      must(!buttons.includes("crouch") && !buttons.includes("melee"), `nothing that does nothing in the air (${buttons.join(", ")})`);
+      if (plane) {
+        const covered = await phone.run(() => {
+          const boxes = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+          return boxes(".fl-dials, .fl-guns").some((a) =>
+            boxes(".touch-main .touch-button").some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+          );
+        });
+        must(!covered, "no button stands on the plane's dials");
+        await tap('[data-press="swap"]');
+        await until("the rear gun", () => !!document.querySelector('[data-press="reload"]')?.checkVisibility(), 15_000);
+        must(true, "Swap goes to the rear gun, which has Reload and Use");
+        await phone.shot("5-rear-gun");
+      }
+      break play;
+    }
+    if (process.argv.includes("--settings")) {
+      const now = await phone.run(() => {
+        const { game } = window.__battle(),
+          p = game.localPlayer;
+        return {
+          side: p.team,
+          class: p.loadout,
+          size: game.players.length / 2,
+          bots: new URLSearchParams(location.search).get("difficulty"),
+        };
+      });
+      must(
+        now.side === chosen.side && now.class === chosen.class && now.size === Number(chosen.size) && now.bots === chosen.bots,
+        `the battle is the one set (${facts.settings}: ${JSON.stringify(now)})`,
+      );
+      // The controls are the other runs' work: against hard bots he may fall while they are tried.
+      break play;
+    }
     let was = await state();
+    if (process.argv.includes("--auto")) {
+      const signed = () => phone.run(() => document.querySelector(".touch-auto-on").checkVisibility());
+      await delay(1500);
+      was = await state();
+      must(!was.walking && !(await signed()), "Auto move starts off");
+      await tap("[data-auto]");
+      must(await signed(), "switched on, the screen says so");
+      await until("him to set off by himself", () => {
+        const p = window.__battle().game.localPlayer;
+        window.__from ??= { x: p.x, z: p.z };
+        return Math.hypot(p.x - window.__from.x, p.z - window.__from.z) > 5;
+      });
+      must(true, "he walks with no thumb on the stick");
+      await phone.shot("5-auto");
+      await tap("[data-auto]");
+      await delay(1500);
+      was = await state();
+      await delay(1500);
+      must((await state()).walking === false && was.walking === false, "switched off, he stands");
+      break play;
+    }
     // A shot first, while he is sure to be on his feet.
     await tap('[data-press="fire"]', 150);
     await delay(700);
     let now = await state();
     must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
     was = now;
-    await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
+    // From where the right thumb rests, which no button may cover.
+    await phone.slide([w - 100, h - 100], [w - 210, h - 100], 100);
     await delay(400);
     must((await state()).yaw !== was.yaw, "the right thumb turns the view");
     was = await state();
@@ -385,12 +476,28 @@ try {
     must(now.place !== was.place, "the left thumb walks");
     must(!now.stick, "the stick goes when the thumb lifts");
     await phone.shot("5-walked");
+    const bomb = await middle('[data-press="grenade"]');
+    if (bomb) {
+      was = await state();
+      await phone.slide(bomb, [bomb[0] - 90, bomb[1] - 20], 100);
+      await delay(400);
+      now = await state();
+      must(now.yaw !== was.yaw, "a thumb that lands on a button and slides turns the view");
+      must(!now.throwing && now.bombs === was.bombs, "and doesn't press it");
+    }
     if (await middle('[data-press="aim"]')) {
       was = await state();
       await tap('[data-press="swap"]');
       await delay(900);
       now = await state();
-      if (await middle('[data-press="aim"]')) must(now.weapon !== was.weapon, `Swap draws the other gun (${was.weapon} -> ${now.weapon})`);
+      if (await middle('[data-press="aim"]')) {
+        // Some classes have no pistol (src/soldier-classes.ts): the button then says so.
+        const none = await ask(() => document.body.innerText.includes("NO PISTOL"));
+        must(
+          none || now.weapon !== was.weapon,
+          none ? "Swap says this class has no pistol" : `Swap draws the other gun (${was.weapon} -> ${now.weapon})`,
+        );
+      }
       await tap('[data-press="swap"]');
       await delay(900);
     }

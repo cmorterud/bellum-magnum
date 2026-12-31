@@ -11,6 +11,7 @@ import { splashReport } from "../mortar";
 import { tankNotice } from "../tank-hud";
 import { sectionNotice } from "./section-view";
 import { playWhistle, playChargeYell, playStandToRattle } from "../charge-audio";
+import { spyNotices } from "./spy-view";
 import { burstSounds } from "../burst-sound";
 import { missionNotice } from "./mission-view";
 import { ironNotice } from "./iron-view";
@@ -63,14 +64,18 @@ import {
   setTankHit,
   setDamageUntil,
   gasAudio,
+  last,
 } from "./battle-state";
 import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
+import { overUnseen } from "./battle-goes-on";
 import { wakeId } from "../round-wakes";
 import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
 import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
+import { clipKeeper } from "./clip-keeper";
+import { countDeeds } from "./mastery-view";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
 
@@ -80,18 +85,27 @@ export function handle(e: Event) {
   firstVisit.event(e, game.localPlayer);
   battleNotes?.event(game, e);
   padPlay?.event(e);
+  clipKeeper.event(game, e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
   if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
+  countDeeds(e);
   reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
   jobNotices.event(game, e, performance.now());
+  spyNotices.event(game, e, performance.now());
+  // A spy found out: whoever knew him cries out.
+  if (e.type === "spy" && e.phase === "off" && e.why !== "own" && audio && dist(game.localPlayer, e.at) < 60) {
+    const by = e.by === undefined ? undefined : game.players[e.by];
+    playChargeYell(audio, by ? { x: by.x, y: by.y + 1.6, z: by.z } : e.at, 1);
+  }
+  if (e.type === "spy" && e.actor === game.localPlayerId) sound(e.phase === "off" ? 300 : 660, 0.4, 0.05);
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     setResupplyNoticeUntil(performance.now() + 2500);
     setResupplyNoticeText(
-      `${e.grenade ? (e.rounds ? "AMMO AND A GRENADE" : "A GRENADE") : "AMMO"} FROM ${shownName(game, game.players[e.by]).toUpperCase()}`,
+      `${[e.rounds && "AMMO", e.grenade && "A GRENADE", e.supplies && "SUPPLIES"].filter(Boolean).join(" AND ")} FROM ${shownName(game, game.players[e.by]).toUpperCase()}`,
     );
   }
   if (e.type === "periscope" && e.owner === 0) {
@@ -122,7 +136,7 @@ export function handle(e: Event) {
   // His own hits, gathered into one beat for the next picture. One felt as it
   // arrived from the room has had its puff: only the round's streak ends here.
   if (hitFeel.event(e) && e.type === "impact") renderer.battle().core.wakes.end(wakeId.round(e.projectile), e.at);
-  else renderer.effect(e);
+  else if (!coopMode || !overUnseen(e.type, performance.now() - last)) renderer.effect(e);
   battlefield.event(game, e);
   if (e.type === "drill") hearDrill(e);
   if (soundCues.enabled) {
@@ -281,6 +295,9 @@ export function handle(e: Event) {
       window.setTimeout(() => audio && playWhistle(audio, null, 0.08, e.phase === "next"), e.phase === "next" ? 900 : 0);
     if (e.phase === "laid" || e.phase === "pulled") sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
   }
+  // A flag's job (src/flag-jobs.ts): a short call as each step of it is done.
+  if (e.type === "flagJob" && ["begun", "cleared", "set", "stopped"].includes(e.phase))
+    sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
   // A squad's job (src/squad-job.ts): the field telephone brings it, a short call at the bomb or when the men are found, and our whistle when it is done.
   if (e.type === "job") {
     if (e.phase === "offered") audio?.fieldTelephone("ready", 0.05);

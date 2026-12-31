@@ -207,6 +207,24 @@ const cases = {
     await press(page);
     await runs(page, "railhead", false);
   },
+  /** An ad blocker stops the script that our host adds to every page to count visits: the battle is none the worse. */
+  async blocker(page) {
+    let stopped = false;
+    await page.route("https://static.cloudflareinsights.com/**", (route) => {
+      stopped ||= route.request().frame() !== page.mainFrame();
+      return route.abort();
+    });
+    await page.route(`${home.split("?")[0]}?*`, async (route) => {
+      if (route.request().frame() === page.mainFrame()) return route.continue();
+      const response = await route.fetch(),
+        script = '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>';
+      return route.fulfill({ response, body: (await response.text()).replace("</body>", script) });
+    });
+    await read(page, built(page));
+    if (!stopped) throw Error("the counting script was never asked for");
+    await press(page);
+    await runs(page, "railhead", true);
+  },
   async back(page) {
     await read(page, built(page));
     await press(page);

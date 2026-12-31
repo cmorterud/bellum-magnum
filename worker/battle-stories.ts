@@ -15,6 +15,8 @@ export interface BattleRow {
   deaths: number;
   flags: number;
   calls: number;
+  map?: string;
+  os?: string;
 }
 
 const moments = ["died", "back", "kill", "flag", "called"];
@@ -50,6 +52,8 @@ export function readNotes(text: string): BattleNotes | null {
       .slice(-8)
       .map((m) => [count(m[0]), m[1], word(m[2])] as BattleMoment),
     now: (["down", "dead", "over"] as const).find((s) => s === x.now) ?? "up",
+    page: (["open", "away", "closed"] as const).find((s) => s === x.page),
+    took: count(x.took),
   };
 }
 
@@ -64,6 +68,7 @@ const causes: Record<string, string> = {
   flame: "a flamethrower",
   burn: "fire",
   collapse: "a falling building",
+  wagon: "a moving wagon",
   fall: "a fall",
   gas: "gas",
   unknown: "something unknown",
@@ -83,6 +88,12 @@ const used: Record<BattleGear, string> = {
   mortar: "manned a mortar",
   fieldGun: "manned a field gun",
 };
+// How a battle left before its end was left. Pages from before 31 December 2026 don't say.
+const parting = {
+  open: "The page stopped without a word: it crashed, or the phone or browser ended it.",
+  away: "Went to another app or tab, and didn't come back.",
+  closed: "Closed the page, or went on to another one.",
+};
 const happened = ([at, what, how]: BattleMoment) =>
   `${{ died: `died to ${cause(how || "unknown")}`, back: "came back", kill: "killed somebody", flag: "took a flag", called: "called artillery" }[what]} at ${clock(at)}`;
 
@@ -100,7 +111,7 @@ export function deathsInARow(last: BattleMoment[]) {
 export function battleStory(row: BattleRow): string[] {
   const notes = readNotes(row.text);
   const lines = [
-    `In ${clock(row.seconds)} of battle${notes?.cls ? ` as a ${notes.cls}` : ""}: ${list([
+    `In ${clock(row.seconds)} of battle${notes?.cls ? ` as ${/^[aeiou]/.test(notes.cls) ? "an" : "a"} ${notes.cls}` : ""}: ${list([
       some(row.shots, "shot"),
       some(row.hits, "hit"),
       some(row.kills, "kill"),
@@ -118,6 +129,7 @@ export function battleStory(row: BattleRow): string[] {
   if (by.length) lines.push(`Killed by ${list(by.map(([k, n]) => cause(k) + (n > 1 ? ` (${times(n)})` : "")))}.`);
   const gear = Object.entries(notes.gear).map(([k, n]) => used[k as BattleGear] + (n! > 1 ? ` ${times(n!)}` : ""));
   if (gear.length) lines.push(`${list(gear).replace(/^./, (c) => c.toUpperCase())}.`);
+  if (notes.took) lines.push(`Picked up the enemy's flag ${times(notes.took)}.`);
   if (row.calls) lines.push(`Called artillery ${times(row.calls)}.`);
   else if (notes.ready >= 10) lines.push(`Artillery was ready for ${clock(notes.ready)} and was never called.`);
   if (notes.now !== "over") {
@@ -127,6 +139,7 @@ export function battleStory(row: BattleRow): string[] {
       lines.push(
         `Last: ${notes.last.map(happened).join(", ")}${notes.now === "dead" ? ", and was waiting to come back" : notes.now === "down" ? ", and lay wounded" : ""}.`,
       );
+    if (notes.page) lines.push(parting[notes.page]);
   }
   return lines;
 }
@@ -137,6 +150,72 @@ export interface BattleSummary {
   battles: number;
   /** Battles in which it happened, of those in which it could; and half of them had done it by then, in seconds. */
   did: { what: string; times: number; of: number; by?: number }[];
+}
+
+/** What the battles on one map were like for the people who played them. */
+export interface MapBattles {
+  map: string;
+  battles: number;
+  phones: number;
+  /** Half of them lasted at least this long, in seconds. */
+  seconds: number;
+  stayed: number;
+  /** Of the others: whose page stopped without a word, and who went to another app or tab. */
+  stopped: number;
+  away: number;
+  /** Deaths and kills in ten minutes of battle. */
+  deaths: number;
+  kills: number;
+  /** Battles with a kill and with a flag, and when half of those had it, in seconds. */
+  killed: number;
+  killBy: number | null;
+  flagged: number;
+  flagBy: number | null;
+  /** What killed them most, with how often. */
+  by: [string, number][];
+  /** Those who left before the end, the latest first. */
+  left: { os: string; story: string[] }[];
+}
+const mostLeft = 12;
+const middle = (of: number[]) => (of.length ? [...of].sort((a, b) => a - b)[Math.floor((of.length - 1) / 2)] : null);
+
+/** The same battles, each map on its own, the most played first. `rows` come with the latest first. */
+export function battlesByMap(rows: BattleRow[]): MapBattles[] {
+  const maps = new Map<string, (BattleRow & { notes: BattleNotes })[]>();
+  for (const row of rows) {
+    const notes = row.seconds >= tellingSeconds && row.map ? readNotes(row.text) : null;
+    if (notes) maps.set(row.map!, [...(maps.get(row.map!) ?? []), { ...row, notes }]);
+  }
+  return [...maps]
+    .map(([map, of]): MapBattles => {
+      const tens = of.reduce((n, b) => n + b.seconds, 0) / 600,
+        total = (key: "deaths" | "kills") => Math.round((of.reduce((n, b) => n + b[key], 0) / tens) * 10) / 10,
+        by = new Map<string, number>();
+      for (const b of of) for (const [k, n] of Object.entries(b.notes.by)) by.set(cause(k), (by.get(cause(k)) ?? 0) + n);
+      const killed = of.filter((b) => b.kills > 0),
+        flagged = of.filter((b) => b.flags > 0);
+      return {
+        map,
+        battles: of.length,
+        phones: of.filter((b) => b.os === "android" || b.os === "ios").length,
+        seconds: middle(of.map((b) => b.seconds))!,
+        stayed: of.filter((b) => b.notes.now === "over").length,
+        stopped: of.filter((b) => b.notes.now !== "over" && b.notes.page === "open").length,
+        away: of.filter((b) => b.notes.now !== "over" && b.notes.page === "away").length,
+        deaths: total("deaths"),
+        kills: total("kills"),
+        killed: killed.length,
+        killBy: middle(killed.map((b) => b.notes.kill)),
+        flagged: flagged.length,
+        flagBy: middle(flagged.map((b) => b.notes.flag)),
+        by: [...by].sort((a, b) => b[1] - a[1]).slice(0, 5),
+        left: of
+          .filter((b) => b.notes.now !== "over")
+          .slice(0, mostLeft)
+          .map((b) => ({ os: b.os ?? "", story: battleStory(b) })),
+      };
+    })
+    .sort((a, b) => b.battles - a.battles);
 }
 
 export function battleSummary(rows: BattleRow[]): BattleSummary {

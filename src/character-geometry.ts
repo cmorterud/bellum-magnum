@@ -3,6 +3,8 @@ import {
   adrianShell,
   ankleBoot,
   brodieShell,
+  hoodShell,
+  ringShape,
   noseShape,
   putteeWrap,
   sculptedHead,
@@ -41,6 +43,8 @@ export type CharacterShape =
   | "adrianCrest"
   | "stahlhelm"
   | "brodie"
+  | "hood"
+  | "ring"
   | "pouch"
   | "slouchCrown"
   | "lemonSqueezer"
@@ -49,7 +53,7 @@ export type CharacterShape =
   | "pickelhaube";
 type Ring = [number, number, number];
 const profiles: Record<
-  Exclude<CharacterShape, "sculptHead" | "nose" | "adrianCrest" | "coat" | "throat" | "puttee" | "strap" | "ankleBoot">,
+  Exclude<CharacterShape, "sculptHead" | "nose" | "adrianCrest" | "coat" | "throat" | "puttee" | "strap" | "ankleBoot" | "hood" | "ring">,
   Ring[]
 > = {
   coatHem: [
@@ -284,6 +288,8 @@ const figures: Partial<Record<CharacterShape, (detail: "near" | "far") => Figure
   adrian: adrianShell,
   adrianCrest: adrianCrest,
   brodie: brodieShell,
+  hood: hoodShell,
+  ring: ringShape,
 };
 const clothShapes = new Set<CharacterShape>(["sleeve", "foresleeve", "trouser", "breech"]);
 export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh {

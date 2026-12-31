@@ -39,15 +39,30 @@ export function giveUpAhead() {
   window.frameElement?.remove();
 }
 
+/**
+ * Whether what went wrong is the game's. Our host adds a script that counts visits, which ad blockers stop, and
+ * extensions run their own code in every page: the battle does without either.
+ */
+export function ofTheGame({ target, filename, message }: { target?: unknown; filename?: string; message?: string }, origin: string) {
+  const { src, href } = (target ?? {}) as { src?: unknown; href?: unknown },
+    from = [src, href, filename].find((at): at is string => typeof at === "string" && at !== "");
+  // A browser hides where another site's error came from, and says only this.
+  return from ? from.replace(/^blob:/, "").startsWith(`${origin}/`) : message !== "Script error.";
+}
+
+const troubled = (event: Event) => {
+  if (ofTheGame(event, location.origin)) giveUpAhead();
+};
+
 /** In the frame: works in the background until the website calls `go`, then does this. */
 export function waitForPlay(pressed: () => void) {
   behind.on = true;
-  for (const trouble of ["error", "unhandledrejection", "webglcontextlost"]) addEventListener(trouble, giveUpAhead, true);
+  for (const trouble of ["error", "unhandledrejection", "webglcontextlost"]) addEventListener(trouble, troubled, true);
   ahead.played = new Promise((done) => {
     window.battleAhead = {
       go() {
         ahead.waiting = behind.on = false;
-        for (const trouble of ["error", "unhandledrejection", "webglcontextlost"]) removeEventListener(trouble, giveUpAhead, true);
+        for (const trouble of ["error", "unhandledrejection", "webglcontextlost"]) removeEventListener(trouble, troubled, true);
         pressed();
         // He may not have the mouse back from the website for the battle; it then asks for a click.
         void document

@@ -1,0 +1,266 @@
+name: Go back to an earlier release
+
+# The quick way back when a release broke the site: puts the website, the live
+# Worker and the battle servers of an earlier release live again, together, in
+# about three minutes (docs/DEPLOY.md, "Going back"). Nothing is tested first:
+# that release was, when it went out. Battles that are running go on. The
+# nightly release then waits until somebody starts Production deploy by hand.
+run-name: >-
+  ${{ inputs.rehearse && '⏪ Rehearse going back' || '⏪ Go back' }} · ${{ inputs.release || 'the release before' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Commit of the release to put back, as in the game's corner (blank = the one before the live one)
+        default: ""
+      rehearse:
+        description: Only rehearse (does everything but changing what is live)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-back
+  cancel-in-progress: false
+
+env:
+  PAGES_SITE_URL: https://bellummagnum.com/
+
+jobs:
+  # One job, so that it waits for a free machine only once: on a night of many
+  # pull requests each wait took minutes, and the work itself takes one.
+  site:
+    name: Website and live Worker
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    # Never in the middle of a release's own deploy.
+    concurrency:
+      group: pages-publication
+      queue: max
+    outputs:
+      head: ${{ steps.which.outputs.head }}
+      snapshot: ${{ steps.which.outputs.snapshot }}
+      from: ${{ steps.which.outputs.from }}
+      run: ${{ steps.which.outputs.run }}
+      attempt: ${{ steps.which.outputs.attempt }}
+      url: ${{ steps.which.outputs.url }}
+    permissions:
+      # Records what is live on the pages-content branch.
+      contents: write
+    environment:
+      name: production
+      url: ${{ steps.which.outputs.url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REHEARSE: ${{ inputs.rehearse }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: which
+        env:
+          TARGET: ${{ inputs.release }}
+        run: node tools/go-back.mjs resolve
+      - name: Tell the steps below
+        env:
+          BACK_TO: ${{ steps.which.outputs.head }}
+          LIVE: ${{ steps.which.outputs.from }}
+          SITE: ${{ steps.which.outputs.url }}
+        run: |
+          printf 'HEAD=%s\nFROM=%s\nURL=%s\n' "$BACK_TO" "$LIVE" "$SITE" >> "$GITHUB_ENV"
+          echo "## ⏪ From \`${LIVE:0:7}\` back to \`${BACK_TO:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: That release's source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.which.outputs.head }}
+          path: back
+          persist-credentials: false
+      - name: That release's files
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.which.outputs.snapshot }}
+          path: back-files
+          persist-credentials: false
+      - name: The live files
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.which.outputs.live_snapshot }}
+          path: live-files
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: back/package-lock.json
+      - run: npm ci
+        working-directory: back
+      - run: node tools/go-back.mjs storage
+      - name: Lay out the site and record it as live
+        run: |
+          node tools/go-back.mjs stage
+          cp back/worker/_headers playtest-artifacts/pages-site/_headers
+          [ ! -d playtest-artifacts/pages-first ] || cp back/worker/_headers playtest-artifacts/pages-first/_headers
+      # As ci.yml's "Deploy the site and co-op Worker": tools/go-back.test.mjs
+      # holds the two to the same settings.
+      - name: Deploy the site and co-op Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COOP_TEST_ROOM: ${{ secrets.COOP_TEST_ROOM }}
+          COOP_ORIGIN: ${{ vars.COOP_ORIGIN || 'https://bellummagnum.com,https://codymorterud.com' }}
+          COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
+          COOP_TICK_RATE: ${{ vars.COOP_TICK_RATE || '60' }}
+          COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
+          COOP_SERVERS: ${{ vars.COOP_SERVERS || 'on' }}
+          BUILD: ${{ steps.which.outputs.head }}
+        run: |
+          cd back
+          site=$GITHUB_WORKSPACE/playtest-artifacts
+          extra=()
+          if [ -n "$COOP_MAX_ROOMS" ]; then extra+=(--var "COOP_MAX_ROOMS:$COOP_MAX_ROOMS"); fi
+          if [ "$REHEARSE" = true ]; then extra+=(--dry-run); fi
+          if [ -n "$COOP_TEST_ROOM" ]; then
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ COOP_TEST_ROOM: process.env.COOP_TEST_ROOM }), { mode: 0o600 })' "$RUNNER_TEMP/coop-secrets.json"
+            extra+=(--secrets-file "$RUNNER_TEMP/coop-secrets.json")
+          fi
+          trap 'rm -f "$RUNNER_TEMP/coop-secrets.json"' EXIT
+          deploy() {
+            for attempt in 1 2 3; do
+              if npx wrangler deploy --config worker/wrangler.jsonc --assets "$1" \
+                   --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                   --var "BUILD:${BUILD:0:7}" --var "COOP_SERVERS:$COOP_SERVERS" \
+                   "${extra[@]}"; then return 0; fi
+              echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
+              sleep $((attempt * 5))
+            done
+            grep -q '"binding": "BATTLES"' worker/wrangler.jsonc || return 1
+            echo "::warning title=Deploying without battle servers::Online battles stay on the live Worker. See docs/BATTLE_SERVERS.md."
+            sed -i '/"binding": "BATTLES"/d' worker/wrangler.jsonc
+            deploy "$1"
+          }
+          if [ -d "$site/pages-first" ]; then
+            deploy "$site/pages-first"
+            [ "$REHEARSE" = true ] || (cd .. && node tools/go-back.mjs settle)
+          fi
+          deploy "$site/pages-site"
+      - name: Wait until its files are live
+        if: ${{ !inputs.rehearse }}
+        env:
+          REVIEW_BASE_URL: ${{ steps.which.outputs.url }}
+          EXPECTED_HEAD_SHA: ${{ steps.which.outputs.head }}
+          EXPECTED_PR_NUMBER: ""
+          EXPECTED_CI_RUN: ${{ steps.which.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ steps.which.outputs.attempt }}
+        run: node tools/pages-preview.mjs verify-deployed
+
+  # After the site, never in its way: until these are up, new battles run in the live Worker.
+  battles:
+    name: Battle servers
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    continue-on-error: true
+    concurrency:
+      group: battle-servers
+      queue: max
+    environment:
+      name: room-trial
+      deployment: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ROOM_TRIAL_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
+      COOP_TICK_RATE: ${{ vars.COOP_TICK_RATE || '60' }}
+      COOP_MAX_SERVERS: ${{ vars.COOP_MAX_SERVERS || '' }}
+      COOP_SERVER_HOURS: ${{ vars.COOP_SERVER_HOURS || '' }}
+      BUILD: ${{ needs.site.outputs.head }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.site.outputs.head }}
+          path: back
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: back/package-lock.json
+      - run: npm ci
+        working-directory: back
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ needs.site.outputs.from }}
+        run: node tools/go-back.mjs storage
+      - run: npm run battles:build
+        working-directory: back
+      - name: Deploy the battle servers
+        working-directory: back
+        run: |
+          extra=()
+          if [ "${{ inputs.rehearse }}" = true ]; then extra+=(--dry-run); fi
+          for attempt in 1 2 3; do
+            if npx wrangler deploy --config worker/battles/wrangler.jsonc --var "BUILD:${BUILD:0:7}" \
+                 --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                 --var "COOP_MAX_SERVERS:$COOP_MAX_SERVERS" --var "COOP_SERVER_HOURS:$COOP_SERVER_HOURS" "${extra[@]}"; then exit 0; fi
+            sleep $((attempt * 10))
+          done
+          echo "::warning title=Battle servers not put back::Online battles stay on the live Worker. See docs/BATTLE_SERVERS.md."
+          exit 1
+
+  # That release's own live tests, from its own source.
+  play:
+    name: Play it (solo)
+    needs: site
+    if: ${{ !inputs.rehearse }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.site.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Play the site in Chrome
+        env:
+          REVIEW_BASE_URL: ${{ needs.site.outputs.url }}
+          EXPECTED_HEAD_SHA: ${{ needs.site.outputs.head }}
+          EXPECTED_CI_RUN: ${{ needs.site.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ needs.site.outputs.attempt }}
+        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser
+  play-online:
+    name: Play it (co-op)
+    needs: site
+    if: ${{ !inputs.rehearse }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.site.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Two players raise and join a live co-op squad
+        env:
+          REVIEW_BASE_URL: ${{ needs.site.outputs.url }}
+          EXPECTED_CI_RUN: ${{ needs.site.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ needs.site.outputs.attempt }}
+        run: |
+          # 75: a location still on the other version, as after a release.
+          for attempt in 1 2 3; do
+            result=0
+            node tools/coop-live.mjs playtest-artifacts/coop-live || result=$?
+            if [ "$result" -ne 75 ] || [ "$attempt" -eq 3 ]; then break; fi
+            sleep 45
+          done
+          exit "$result"

@@ -16,6 +16,7 @@ import { garrisonPost } from "./bot-garrison";
 import { nestBotCommand } from "./bot-nest";
 import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-observer";
 import { botWorkRules, dueOn } from "./ai/scheduler";
+import { gunCarBotCommand } from "./bot-gun-car";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
 import { chargeCommand, startLoneCharge, charging, chargingOver, chargeRules } from "./charge";
@@ -27,6 +28,7 @@ import { flagOccupant } from "./domination";
 import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
 import { medicBotCommand } from "./medic";
 import { barricadeBotCommand } from "./barricade-men";
+import { engineerBotCommand } from "./bot-engineer";
 import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
@@ -36,6 +38,7 @@ import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
 import { jobBotCommand, jobPart } from "./bot-job";
+import { flagJobBotCommand, flagJobPart } from "./bot-flag-jobs";
 import { ordersBotCommand, ordersPart } from "./bot-orders";
 import { ironBotCommand, ironPart } from "./iron-trooper";
 import { crewBotCommand, crewPart } from "./missions/crew";
@@ -160,6 +163,7 @@ export function carryCommand(c: Command, keepMoving = true): Command {
     equip: undefined,
     loadout: undefined,
     throwSpeed: undefined,
+    build: undefined,
   };
   // Arriving at the last point of its route, stand rather than step past it.
   if (!keepMoving) {
@@ -193,6 +197,9 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.downed) return downedBotCommand(chooseBotCommand(g, p));
   // In steel plate he comes straight on (src/iron-trooper.ts).
   if (armoured(p)) return ironBotCommand(g, p, () => chooseBotCommand(g, p));
+  // In a gun car on an attack he drives, fires or rides, and nothing else (src/bot-gun-car.ts).
+  const inCar = gunCarBotCommand(g, p);
+  if (inCar) return inCar;
   if (g.mission) return crewBotCommand(g, p, unstick(g, p, chooseBotCommand(g, p)));
   // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
@@ -208,6 +215,7 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         dressBotCommand(g, p) ??
         medicBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         sapperBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        engineerBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         barricadeBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
     elbowRoom(
       g,
@@ -215,7 +223,15 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
       unstick(
         g,
         p,
-        (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : g.orders ? ordersBotCommand : columnBotCommand)(
+        (sectionOf(g, p.id)
+          ? sectionBotCommand
+          : g.hold
+            ? holdBotCommand
+            : g.orders
+              ? ordersBotCommand
+              : g.flagJobs
+                ? flagJobBotCommand
+                : columnBotCommand)(
           g,
           p,
           zeroHourBotCommand(
@@ -338,7 +354,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // A player's section goes where he sends it (src/section.ts), and men he has
   // whistled for come to him (src/muster.ts).
   const part =
-    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p) ?? jobPart(g, p))) ??
+    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p) ?? jobPart(g, p) ?? flagJobPart(g, p))) ??
     sectionPart(g, p) ??
     musterPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.

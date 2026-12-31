@@ -113,7 +113,7 @@ export const chargePromptReady = (g: Game, p: Soldier) => p.mountedGun === undef
 export const chargePromptRules = { range: 25, cone: 0.6 };
 export const someoneToCharge = (g: Game, p: Soldier) =>
   g.players.some((q) => {
-    if (q.team === p.team || q.hp <= 0 || q.downed) return false;
+    if (q.team === p.team || q.hp <= 0 || q.downed || q.coat) return false;
     const d = dist(p, q);
     return d < chargePromptRules.range && Math.abs(q.y - p.y) < 3 && Math.abs(angleDelta(p.yaw, bearing(p, q))) < chargePromptRules.cone;
   });

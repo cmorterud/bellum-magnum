@@ -11,6 +11,7 @@ import type { RenderScene } from "./scene";
 import { profileOf } from "../graphics-quality";
 import { burstRadius } from "../night";
 import { deathStyle, deathStyleRules } from "../death-style";
+import { shadowless } from "./shadow-schedule";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
 import { earthRainStrength } from "../earth-rain";
@@ -71,7 +72,8 @@ export function drawContactBlobs(self: Renderer, g: RenderScene) {
   casters.length = 0;
   // Full soldiers cast real shadows in the near cascades up to the stand-in
   // switch; the blob grows in over the few metres before it.
-  const to = Math.min(self.standInDistance, profileOf(self.quality, self.eased, basicComputer.on).shadowDistance),
+  const shadows = shadowless(self) ? 0 : profileOf(self.quality, self.eased, basicComputer.on).shadowDistance,
+    to = Math.min(self.standInDistance, shadows),
     from = to - 5;
   for (const p of g.players) {
     if (p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) continue;
@@ -99,12 +101,7 @@ export function drawContactBlobs(self: Renderer, g: RenderScene) {
   self.blobSun.x = -up.x;
   self.blobSun.y = -up.y;
   self.blobSun.z = -up.z;
-  self.contactBlobs.draw(
-    casters,
-    self.camera.getPosition(),
-    profileOf(self.quality, self.eased, basicComputer.on).shadowDistance,
-    self.blobSun,
-  );
+  self.contactBlobs.draw(casters, self.camera.getPosition(), shadows, self.blobSun);
 }
 
 // Hot light machine guns in other soldiers' hands shimmer and smoke too.
@@ -370,7 +367,7 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
     // A scope laid on the shoulder, or an observer's field glasses at his eyes.
     const glasses = !!q.command.observing;
     if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined) continue;
-    if (!glasses && (!scoped(q) || aimBlend(q, g.tick) < 0.6)) continue;
+    if (!glasses && (!scoped(q) || q.mastery === "lightScope" || aimBlend(q, g.tick) < 0.6)) continue;
     // From the simulation, not the body: a far soldier is drawn as a stand-in.
     const was = self.previous[q.id] ?? q,
       at = { x: was.x + (q.x - was.x) * alpha, y: was.y + (q.y - was.y) * alpha, z: was.z + (q.z - was.z) * alpha },
@@ -651,9 +648,9 @@ export function effect(self: Renderer, e: Event) {
     else self.battle().core.smoulder(hull, seed);
     return;
   }
-  // A gun blown up in Changing Orders or by a co-op squad: it goes up and burns.
-  if (e.type === "orders" || e.type === "job") {
-    if (e.phase === "blown") {
+  // A gun blown up in Changing Orders, for a flag or by a co-op squad: it goes up and burns.
+  if (e.type === "orders" || e.type === "job" || e.type === "flagJob") {
+    if (e.phase === "blown" && e.at) {
       self.battle().core.wreck(e.at, e.at.x * 3.1 + e.at.z);
       flash(self, e.at, burstRadius(10), self.activeGame?.tick ?? 0);
     }

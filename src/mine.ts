@@ -104,7 +104,7 @@ function blow(g: Game, m: MineState) {
   // Seen from above the ground, where the column stands: a trench or a bank hides a man from it.
   const eye = { ...at, y: at.y + 6 };
   for (const p of g.players) {
-    if (p.hp <= 0 || g.tick < p.protectedUntil) continue;
+    if (p.hp <= 0 || p.aloft || g.tick < p.protectedUntil) continue;
     const d = dist(p, m);
     if (d >= mineRules.shake) continue;
     const inside = d < lethal,

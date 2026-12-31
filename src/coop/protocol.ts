@@ -1,3 +1,4 @@
+import { readMasteries } from "../class-mastery";
 import { basicTeamSize } from "../basic-rules";
 import type { DrillState } from "./drill-view";
 import { holdOffered } from "../hold-offered";
@@ -90,10 +91,13 @@ import { readParty, type Party } from "./party-id";
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on. 130: that map's covered ways.
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts). 131: its bent front (src/ypres-bend.ts).
-// 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
-// 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
-// 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles.
-export const coopProtocol = 134;
+// 126: Basic training for a squad (src/coop/drill.ts), Snapshot.drill and "drill" events. 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
+// 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles. 135: class choices (src/class-mastery.ts).
+// 136: engineers build in any battle (src/engineer-works.ts): Soldier.supplies and .working, DestructionChange.gapFor, and wire that cuts.
+// 137: the doors to Zeppelin's gun towers are open (src/zeppelin-map.ts): boxes both ends walk past.
+// 138: the longer Spring Offensive (src/maps/spring-offensive/layout.ts) and its gun cars (src/gun-cars.ts).
+// 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events. 140: the longer Ypres (src/ypres-layout.ts). 141: two class choices taken out (src/class-mastery.ts). 142: three slots a kit, no pistol for some and no steel shield (src/soldier-classes.ts). 143: engineers repair sandbag walls (src/repair.ts), Soldier.mending. 144: the spy (src/spy.ts): Soldier.coat, .spying and .wary, Grenade.gun, Snapshot.linesCut and "spy" events.
+export const coopProtocol = 144;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -360,6 +364,8 @@ export type Snapshot = Pick<
   | "mine"
   | "job"
   | "moment"
+  | "flagJobs"
+  | "linesCut"
   | "sections"
   | "fires"
   | "offensive"
@@ -454,6 +460,7 @@ export const cardKeys = [
   "teamIndex",
   "faction",
   "loadout",
+  "mastery",
   "unarmed",
   "weapon",
   "weaponId",
@@ -1024,6 +1031,7 @@ export function readClientMessage(
   }
   if (source.equip === "primary" || source.equip === "sidearm") command.equip = source.equip;
   if (typeof source.loadout === "string" && loadoutIds.includes(source.loadout as Loadout)) command.loadout = source.loadout as Loadout;
+  if (source.masteries !== undefined) command.masteries = readMasteries(source.masteries);
   // Fire missions, flares and gas shells called on the tactical map.
   for (const key of ["artillery", "flare", "gasStrike"] as const) {
     const target = source[key];

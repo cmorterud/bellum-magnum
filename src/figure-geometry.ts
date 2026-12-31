@@ -373,6 +373,49 @@ export function brodieShell(detail: "near" | "far"): FigureMesh {
   return lathe(cols, profile, (i, n) => (i > n * 0.6 ? 0.66 : i > n * 0.45 ? 0.85 : 1));
 }
 
+// A sniper's hood: sacking drawn over the head to a soft peak that falls back,
+// open at the face and torn where it lies on the shoulders. Seen from inside
+// too, round the face.
+export function hoodShell(detail: "near" | "far"): FigureMesh {
+  const cols = detail === "near" ? 16 : 10,
+    rows = detail === "near" ? 9 : 5;
+  const mesh = gridMesh(
+    cols,
+    rows,
+    (u, v) => {
+      // Shut over the brow, open below it.
+      const open = 0.8 * smooth(0.8, 0.56, v),
+        a = -Math.PI / 2 + open + (Math.PI * 2 - 2 * open) * u,
+        r = through(hoodWide, v) * (1 + 0.05 * Math.sin(a * 5 + v * 7)),
+        torn = 0.05 * Math.sin(u * 41) * smooth(0.15, 0, v);
+      return [r * Math.cos(a), v - 0.5 + torn, r * Math.sin(a) + 0.3 * smooth(0.62, 1, v)];
+    },
+    (u, v) => 0.86 + 0.14 * Math.sin(u * 31 + v * 7),
+  );
+  const { indices } = mesh;
+  for (let i = 0, n = indices.length; i < n; i += 3) indices.push(indices[i], indices[i + 2], indices[i + 1]);
+  return mesh;
+}
+const hoodWide = [
+  [0, 0.5],
+  [0.22, 0.4],
+  [0.5, 0.44],
+  [0.72, 0.4],
+  [0.9, 0.2],
+  [1, 0.03],
+] as const;
+
+// A ring facing front: a coil of wire, or laid flat, a fleece collar.
+export function ringShape(detail: "near" | "far"): FigureMesh {
+  const [cols, rows] = detail === "near" ? [7, 18] : [4, 11];
+  return gridMesh(cols, rows, (u, v) => {
+    const a = v * Math.PI * 2,
+      b = u * Math.PI * 2,
+      r = 0.36 + 0.14 * Math.cos(b);
+    return [r * Math.cos(a), r * Math.sin(a), -0.5 * Math.sin(b)];
+  });
+}
+
 // An ankle boot: a thick sole with a heel, a rounded toe and the upper rising
 // behind it to the top of the boot.
 export function ankleBoot(detail: "near" | "far"): FigureMesh {
@@ -508,7 +551,7 @@ export function strapBand(detail: "near" | "far"): FigureMesh {
 
 // Shapes whose meshes carry a baked shade; only these are merged into the
 // torso mesh, where vertex colour is used.
-export const shadedFigureShapes = new Set(["sculptHead", "nose", "coat", "throat", "stahlhelm", "adrian", "brodie"]);
+export const shadedFigureShapes = new Set(["sculptHead", "nose", "coat", "throat", "stahlhelm", "adrian", "brodie", "hood"]);
 
 // Baked ambient occlusion for a merged kit mesh. Each part is taken as its
 // unit box (shrunk to 80%, as the shapes are round), placed by its matrix

@@ -1,14 +1,15 @@
 // The cloak's shader: bends one shared cloth along each wearer's strings
 // (src/cloak-motion.ts), and lays weave, seams, wear and the map's mud on it.
 import { cloakChain } from "./cloak-motion";
-import { printClothPS } from "./model-wear";
+import { clothLight, printClothPS } from "./model-wear";
+import { soldierClassIds } from "./soldier-classes";
 
 /** Floats an instance takes: nine vec4s, laid out as below. */
 export const cloakStride = 36;
 // 0-11   the upper body's matrix, three rows
 // 12-29  the strings: left 1, 2, 3 then right 1, 2, 3
 // 30-32  the dye's fade, how much mud, how hard it flutters
-// 33     a phase of his own; 34 the patch (1 the player's side, 0 the enemy); 35 metres of cloth between points
+// 33     a phase of his own; 34 the patch (1 the player's side, 0 the enemy) plus twice his class (src/class-dress.ts), and 64 more for no patch at all (a spy, src/spy.ts); 35 metres of cloth between points
 
 export const cloakInstancingVS = `
 attribute vec4 cloak_a;
@@ -35,6 +36,7 @@ mat4 getModelMatrix() {
 export const cloakTransformVS = `
 attribute vec4 cloak_skin;
 uniform vec4 wind_state;
+uniform float cloakWidth[${soldierClassIds.length}];
 varying vec4 vCloak;
 mat3 cloakFrame;
 vec3 cloakString(vec3 p0, vec3 p1, vec3 p2, vec3 p3, vec3 up, float s, out vec3 along) {
@@ -62,7 +64,7 @@ vec4 cloakPosition(vec3 rest, mat4 m) {
     vec3 tl, tr;
     vec3 onLeft = cloakString(left, l1, l2, l3, up, s, tl);
     vec3 onRight = cloakString(right, r1, r2, r3, up, s, tr);
-    float across = cloak_skin.y;
+    float across = 0.5 + (cloak_skin.y - 0.5) * mix(1.0, cloakWidth[int(cloak_i.z * 0.5 + 0.1)], smoothstep(0.0, 1.5, s));
     vec3 side = normalize(onRight - onLeft);
     vec3 down = normalize(mix(tl, tr, clamp(across, 0.0, 1.0)));
     vec3 out_ = normalize(cross(down, side));
@@ -110,6 +112,8 @@ export const cloakDiffusePS = `
 uniform vec3 material_diffuse;
 uniform vec3 cloakLining;
 uniform vec3 cloakMetal;
+// Each class's own dye; w: 0 his army's, 1 his own, 2 in blotches, 3 with fleece on the shoulders.
+uniform vec4 cloakDye[${soldierClassIds.length}];
 uniform vec3 cloakBlue;
 uniform vec3 cloakRed;
 uniform vec3 wearSoil;
@@ -124,16 +128,29 @@ void getAlbedo() {
   #ifdef STD_DIFFUSE_TEXTURE
     vec2 uv = {STD_DIFFUSE_TEXTURE_UV};
     weave = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, uv, {STD_TEXTURE_BIAS}).r;
-    broad = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, uv * 0.17 + vCloak.w * 0.31, {STD_TEXTURE_BIAS}).a;
+    broad = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, uv * 0.17 + mod(floor(vCloak.w + 0.1), 2.0) * 0.31, {STD_TEXTURE_BIAS}).a;
   #endif
   bool outside = gl_FrontFacing;
-  vec3 dye = (outside ? material_diffuse : cloakLining) * vCloak.y;
+  float side = floor(vCloak.w + 0.1);
+  float bare = step(63.5, side);
+  side -= bare * 64.0;
+  int worn = int(side * 0.5 + 0.1);
+  side -= float(worn) * 2.0;
+  vec4 own = cloakDye[worn];
+  vec3 dye = outside ? material_diffuse : cloakLining;
+  if (own.w > 0.5) dye = outside ? own.rgb : own.rgb * 0.5;
+  if (own.w > 2.5) {
+    if (outside) dye = mix(vec3(0.62, 0.52, 0.34), dye, smoothstep(-0.62, -0.54, vCloak.x + (weave - 0.5) * 0.06));
+  } else if (own.w > 1.5) dye = mix(dye, dye * vec3(0.3, 0.36, 0.24), smoothstep(0.46, 0.52, broad));
+  dye *= vCloak.y;
   // Sun and rain have faded the shoulders and the ridges of the folds.
   float faded = smoothstep(0.6, -0.8, vCloak.x) * 0.16 + (broad - 0.5) * 0.42;
   dye *= 1.0 + faded;
-  if (wearPrint > 0.0) dye = printCloth(dye);
-  float patchOn = 1.0 - smoothstep(0.1, 0.2, abs(kind.a - 0.5));
-  dye = mix(dye, (vCloak.w > 0.5 ? cloakBlue : cloakRed) * (0.72 + broad * 0.4), patchOn);
+  // The poster gives an army's cloth its own strong hue; a class's dye is printed as it is.
+  if (own.w > 0.5) dye *= mix(1.0, ${clothLight.toFixed(2)}, wearPrint);
+  else if (wearPrint > 0.0) dye = printCloth(dye);
+  float patchOn = (1.0 - smoothstep(0.1, 0.2, abs(kind.a - 0.5))) * (1.0 - bare);
+  dye = mix(dye, (side > 0.5 ? cloakBlue : cloakRed) * (0.72 + broad * 0.4), patchOn);
   float cloth = smoothstep(0.1, 0.3, kind.a);
   // The turned edge: worn pale at the fold, a dark seam and its stitches inside.
   float edge = kind.b;

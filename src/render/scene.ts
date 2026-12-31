@@ -57,6 +57,8 @@ export type RenderScene = Pick<
   | "tanks"
   | "sidecars"
   | "aidPosts"
+  | "telephones"
+  | "linesCut"
   | "stretchers"
   | "smokeClouds"
   | "gas"
@@ -80,4 +82,5 @@ export type RenderScene = Pick<
   | "hold"
   | "offensive"
   | "orders"
+  | "flagJobs"
 > & { readonly drawRules: RenderHooks };

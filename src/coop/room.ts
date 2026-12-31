@@ -1,6 +1,7 @@
 import { wireTurn } from "../gunner-turn";
 import { recordShapes, type DestructionChange } from "../destruction";
-import { equipLoadout, kitFor, type Loadout } from "../loadouts";
+import { issue } from "../sim/spawning";
+import type { Loadout } from "../loadouts";
 import { fortVauxMap } from "../fort-vaux-map";
 import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
@@ -277,6 +278,8 @@ export class CoopRoom {
     this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = this.spots[seat] = null;
     this.looks[seat] = look ?? null;
+    // Whoever had the seat before took his picks along.
+    p.masteries = p.mastery = undefined;
     this.handKit(p, kit);
     p.command = idle();
   }
@@ -285,7 +288,7 @@ export class CoopRoom {
   private handKit(p: Soldier, kit: Loadout) {
     this.game.selectLoadout(p, kit);
     if (p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && !p.mantle && !p.unarmed && p.pendingLoadout === kit)
-      equipLoadout(p, kit, kitFor(this.game.map));
+      issue(this.game, p, kit);
   }
 
   /**
@@ -313,6 +316,10 @@ export class CoopRoom {
     }
     this.clearInput(seat);
     this.rallies[seat] = this.spots[seat] = this.looks[seat] = null;
+    // Bots carry the standard kit from their next life on.
+    this.game.players[seat].masteries = undefined;
+    // And none of them is a spy.
+    if (this.game.players[seat].pendingLoadout === "spy") this.game.players[seat].pendingLoadout = undefined;
   }
 
   seated(seat: Seat) {
@@ -710,6 +717,8 @@ export function battleSnapshot(
     ...(g.mine ? { mine: g.mine } : {}),
     ...(g.job ? { job: g.job } : {}),
     ...(g.moment ? { moment: g.moment } : {}),
+    ...(g.flagJobs ? { flagJobs: g.flagJobs } : {}),
+    linesCut: g.linesCut,
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

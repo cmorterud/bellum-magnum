@@ -1,0 +1,2 @@
+Machine guns and mortars on the ground now follow your mouse smoothly.
+Asked by a player: playtest, 25 December (PR 861)

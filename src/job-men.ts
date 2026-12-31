@@ -20,7 +20,7 @@ import {
   type JobMan,
   type SquadJob,
 } from "./job-state";
-import { switchWeapon } from "./loadouts";
+import { equipLoadout, kitFor, switchWeapon } from "./loadouts";
 import { stung } from "./lull";
 import { dist, groundHeight, walkSegment } from "./map";
 import { isPrisoner } from "./prisoner";
@@ -41,7 +41,7 @@ export function menPlaces(g: Game, job: Pick<SquadJob, "team" | "at">, back: Vec
     return home >= menRules.from && home <= menRules.to;
   });
 }
-const pick = (g: Game) => ({ map: g.map, sectors: g.sectors, offensive: g.offensive });
+const pick = (g: Game) => ({ tick: g.tick, map: g.map, sectors: g.sectors, offensive: g.offensive });
 
 /** The squad has said yes: the men are where it will find them. */
 export function sendMen(g: Game, job: SquadJob) {
@@ -65,7 +65,11 @@ export function sendMen(g: Game, job: SquadJob) {
       to = i ? beside(g, at, i, 1.7) : at;
     g.respawn(p);
     Object.assign(p, { x: to.x, z: to.z, y: to.y ?? groundHeight(to.x, to.z, g.map), villagePlan: null, path: [] });
-    if (officer) switchWeapon(p, "sidearm", g.tick);
+    // An officer has his pistol, whatever class he fought as.
+    if (officer) {
+      equipLoadout(p, p.loadout ?? "rifleman", kitFor(g.map));
+      switchWeapon(p, "sidearm", g.tick);
+    }
   });
 }
 // A place round a man where another can walk to from his.

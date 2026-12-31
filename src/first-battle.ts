@@ -3,10 +3,12 @@
 // back to what he needs for it. Everything here reads the battle and changes
 // none of it. The view is src/app/first-battle-view.ts.
 import { angleDelta } from "./awareness";
+import { carriedFlag, flagPosition } from "./ctf";
 import { flagContains } from "./domination";
 import { targetable } from "./downed";
 import { dist } from "./engine/vec";
 import { objectiveOpen } from "./objective-open";
+import { wayTo, type Way } from "./stairways";
 import type { Event, Sector, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 
@@ -33,14 +35,18 @@ export const firstBattleRules = {
 
 /** What to do next. `keys` names the actions whose keys the line shows. */
 export type FirstStep =
-  { do: "move" } | { do: "shoot" } | { do: "wait"; flag: Sector } | { do: "go"; flag: Sector; metres: number; defend: boolean };
+  | { do: "move" }
+  | { do: "shoot" }
+  | { do: "steal"; id: string; metres: number }
+  | { do: "wait"; flag: Sector }
+  | { do: "go"; flag: Sector; metres: number; defend: boolean; stair?: Way["stair"] };
 
 export class FirstBattle {
   private on = false;
   /** For the whole battle, also once the line has left the screen: the death card gives advice. */
   learning = false;
   /** The flag his line is about now, for its marker in the world. */
-  goal?: { flag: Sector; defend: boolean };
+  goal?: { flag: Sector; defend: boolean; stair?: Way["stair"] };
   private last?: { x: number; z: number };
   private metres = 0;
   /** When he had found the keys. */
@@ -63,6 +69,19 @@ export class FirstBattle {
     this.target = undefined;
   }
 
+  /** The nearest enemy flag nobody holds, where the battle is for flags carried home. */
+  private flagToSteal(g: Game) {
+    const p = g.localPlayer;
+    if (!g.ctf || g.mission || carriedFlag(g, p)) return;
+    let best: { id: string; at: { x: number; z: number }; metres: number } | undefined;
+    for (const f of g.ctf.flags) {
+      const at = f.team !== p.team && (f.state === "home" || f.state === "dropped") ? flagPosition(g, f) : undefined,
+        metres = at ? dist(p, at) : Infinity;
+      if (at && metres < (best?.metres ?? Infinity)) best = { id: f.id, at, metres };
+    }
+    return best;
+  }
+
   /** Whether the HUD keeps to what a first battle needs. */
   plain(g: Pick<Game, "tick">) {
     const r = firstBattleRules;
@@ -74,6 +93,8 @@ export class FirstBattle {
     const p = g.localPlayer;
     if (e.type === "damage" && e.source === p.id && e.actor !== p.id) this.hit = true;
     if (e.type === "death" && e.killer === p.id && e.actor !== p.id) this.fought = true;
+    // Picking the enemy's flag up is learning it; from there his own prompt sends him home (src/ctf-hud.ts).
+    if (e.type === "flag" && e.action === "take" && e.actor === p.id) this.flags++;
     if (e.type === "capture" && e.team === p.team && p.hp > 0) {
       const flag = g.sectors.find((s) => s.id === e.sector);
       if (flag && flagContains(g, p, flag)) this.flags++;
@@ -85,7 +106,7 @@ export class FirstBattle {
     const step = this.next(g);
     if (step?.do === "move") {
       const flag = this.toFlags(g) ? this.flagFor(g, g.localPlayer) : undefined;
-      this.goal = flag && { flag, defend: flag.owner === g.localPlayer.team };
+      this.goal = flag && { flag, defend: flag.owner === g.localPlayer.team, stair: wayTo(g.map, g.localPlayer, flag).stair };
     } else if (step?.do !== "shoot") this.goal = step?.do === "go" ? step : undefined;
     return step;
   }
@@ -109,21 +130,29 @@ export class FirstBattle {
       }
       if (g.tick - this.enemySeen < firstBattleRules.shootHoldTicks) return { do: "shoot" };
     }
+    const steal = this.flagToSteal(g);
+    if (steal) return { do: "steal", id: steal.id, metres: Math.max(5, Math.round(steal.metres / 5) * 5) };
     if (!this.toFlags(g)) return;
     const flag = this.flagFor(g, p);
     // On the flag its own prompt says to stay (src/app/hud.ts).
     if (!flag || flagContains(g, p, flag)) return;
     const o = g.offensive;
     if (o?.zeroHour && o.attacker === p.team && g.tick < o.zeroHour.at) return { do: "wait", flag };
-    return { do: "go", flag, metres: Math.max(5, Math.round(dist(p, flag) / 5) * 5), defend: flag.owner === p.team };
+    const { metres, stair } = wayTo(g.map, p, flag);
+    return { do: "go", flag, metres: Math.max(5, Math.round(metres / 5) * 5), defend: flag.owner === p.team, ...(stair ? { stair } : {}) };
   }
 
-  /** Which way to look as he comes back: to the flag he is to go to. He fell looking anywhere, and may come back facing a wall. */
+  /** Which way to look as he comes back: to the flag he is to go to, or the stair that leads to it. He fell looking anywhere, and may come back facing a wall. */
   lookBack(g: Game): number | undefined {
-    if (!this.learning || !this.toFlags(g)) return;
+    if (!this.learning) return;
+    const steal = this.flagToSteal(g);
+    if (steal) return Math.atan2(steal.at.x - g.localPlayer.x, g.localPlayer.z - steal.at.z);
+    if (!this.toFlags(g)) return;
     const p = g.localPlayer,
       flag = this.flagFor(g, p);
-    return flag && Math.atan2(flag.x - p.x, p.z - flag.z);
+    if (!flag) return;
+    const at = wayTo(g.map, p, flag).stair ?? flag;
+    return Math.atan2(at.x - p.x, p.z - at.z);
   }
 
   private toFlags = (g: Game) => g.scoring !== "eliminations" && !g.ctf && !g.mission;
@@ -134,9 +163,11 @@ export class FirstBattle {
     const open = g.sectors.filter((s) => objectiveOpen(g, s)),
       theirs = open.filter((s) => s.owner !== p.team),
       choice = theirs.length ? theirs : open;
-    const near = choice.reduce<Sector | undefined>((best, s) => (!best || dist(p, s) < dist(p, best) ? s : best), undefined),
+    // By the walk there: the flag right over his head may be the farthest of all.
+    const walk = (s: Sector) => wayTo(g.map, p, s).metres;
+    const near = choice.reduce<Sector | undefined>((best, s) => (!best || walk(s) < walk(best) ? s : best), undefined),
       kept = choice.find((s) => s.id === this.target);
-    const flag = near && kept && dist(p, kept) - dist(p, near) < firstBattleRules.switchMetres ? kept : near;
+    const flag = near && kept && walk(kept) - walk(near) < firstBattleRules.switchMetres ? kept : near;
     this.target = flag?.id;
     return flag;
   }

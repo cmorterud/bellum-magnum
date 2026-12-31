@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { entryHeader, playerEntry } from "../battle-place";
+import { serverPlaces } from "../health-report";
 import { cameIn, looked, serverPlace, whereaboutsPoint, type Whereabouts } from "./server-place";
 
 const server = serverPlace({ CLOUDFLARE_LOCATION: "ord", CLOUDFLARE_REGION: "ENAM", CLOUDFLARE_COUNTRY_A2: "US" });
@@ -14,6 +15,17 @@ it("remembers where the server ran, who it was started for and the last round tr
   expect(point.indexes).toEqual(["0123456789abcdef"]);
   expect(point.blobs?.slice(0, 2)).toEqual(["server", "trenches"]);
   expect(JSON.parse(point.blobs?.[3] as string)).toEqual({ server, entries: ["DTW", "EWR"], pings: [31, 44] });
+});
+
+it("shows the owner where each battle ran", () => {
+  const line = whereaboutsPoint("r", { ...looked({ entries: ["DTW"] }, { map: "trenches", pings: [31], server }), object: "ORD" })
+    .blobs![3] as string;
+  expect(
+    serverPlaces([
+      { at: 1, map: "trenches", line },
+      { at: 2, map: "trenches", line: "cut sho" },
+    ]),
+  ).toEqual([{ at: 1, map: "trenches", server: "ord", object: "ORD", entries: ["DTW"], pings: [31] }]);
 });
 
 it("keeps no more than a full battle's arrivals", () => {

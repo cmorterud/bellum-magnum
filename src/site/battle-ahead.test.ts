@@ -9,7 +9,10 @@ test("only a computer with room to spare builds a battle nobody has asked for", 
   expect(roomToBuild(able, false, none)).toBe(true);
   // Safari and Firefox don't say how much memory there is.
   expect(roomToBuild({ hardwareConcurrency: 8, webdriver: false } as Navigator, false, none)).toBe(true);
-  expect(roomToBuild(able, true, none)).toBe(false);
+  // A slow graphics chip lives on the computer's memory.
+  expect(roomToBuild(able, true, none)).toBe(true);
+  expect(roomToBuild({ ...able, deviceMemory: 4 }, true, none)).toBe(false);
+  expect(roomToBuild({ ...able, deviceMemory: 4 }, false, none)).toBe(true);
   expect(roomToBuild({ ...able, hardwareConcurrency: 2 }, false, none)).toBe(false);
   expect(roomToBuild({ ...able, deviceMemory: 2 }, false, none)).toBe(false);
   expect(roomToBuild({ ...able, connection: { saveData: true } } as unknown as Navigator, false, none)).toBe(false);

@@ -2,6 +2,8 @@
 import { ShellShockView, type ShockFrame } from "./shell-shock-view";
 import { deathScreen } from "../death-sequence";
 import { viewFilter } from "../engine/render/view-filter";
+import { ClassView } from "./class-view";
+import { SpyView } from "./spy-view";
 import { MarkHud } from "./mark-hud";
 import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
@@ -13,6 +15,7 @@ import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
 import { shownName } from "../soldier-names";
+import { autoWalk } from "../auto-walk";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
 import { introRules } from "../match-intro";
@@ -33,7 +36,7 @@ import { pads } from "../pads";
 import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
 import { whistleIn } from "../music-situation";
-import { siegeReports } from "../siege-guns";
+import { gunsBlown, siegeReports } from "../siege-guns";
 import { voyageLine } from "../airship-voyage";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
 import { dist } from "../map";
@@ -73,6 +76,7 @@ import {
   gasScreen,
   killerPin,
   jobPin,
+  flagJobPin,
   momentPin,
   ironView,
   sectionView,
@@ -140,9 +144,10 @@ import {
   setUiTime,
 } from "./battle-state";
 import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
-import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
+import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held, padPlay } from "./controls";
 import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
+import { effectSeconds } from "./battle-goes-on";
 import {
   placeRecruit,
   shootHousePage,
@@ -194,6 +199,8 @@ function updateDeathScreen(now: number) {
   } else if (frame.heart === 0) nextHeartbeat = Infinity;
 }
 const markHud = new MarkHud(el("hud"));
+const classView = new ClassView(el("hud")),
+  spyView = new SpyView(el("hud"));
 // A gunner over the field and his friends below (src/missions/eye/plane.ts).
 // Fetched with the first battle that has a plane overhead.
 let eyeHud: import("./eye-hud").EyeHud | undefined, eyeKit: Promise<unknown> | undefined;
@@ -217,6 +224,10 @@ function drawEye(tick: number) {
 let railed = false;
 let gunTurn = { yaw: 0, pitch: 0 };
 let gunClock = 0;
+// How far the gun has come round by itself since the last frame was drawn, and the tick that frame showed: a round
+// goes where the reticle was on it.
+let cameRound = { yaw: 0, pitch: 0 };
+let drawnTick: number | undefined;
 /** The gun of a man in the back seat, and his view with it, as it comes round by itself. */
 function bringGunRound(p: Soldier, own: { turn: number }, dt: number) {
   // By the battle's clock, not the screen's: where the battle falls behind, his view must not run on without her.
@@ -231,14 +242,17 @@ function bringGunRound(p: Soldier, own: { turn: number }, dt: number) {
       : gunComesRound(game, p, { yaw, pitch })) ?? { yaw: own.turn * 30, pitch: 0 },
     ease = 1 - Math.exp(-gone * 9);
   gunTurn = { yaw: gunTurn.yaw + (to.yaw - gunTurn.yaw) * ease, pitch: gunTurn.pitch + (to.pitch - gunTurn.pitch) * ease };
+  const from = pitch;
   setYaw(yaw + gunTurn.yaw * gone);
   setPitch(Math.max(-1.1, Math.min(1.1, pitch + gunTurn.pitch * gone)));
+  cameRound = { yaw: gunTurn.yaw * gone, pitch: pitch - from };
 }
 const takeGun = () => {
   gunTurn = { yaw: 0, pitch: 0 };
   gunClock = game.tick / 30;
 };
 function turnToWatch(p: Soldier, dt: number) {
+  cameRound = { yaw: 0, pitch: 0 };
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
   if (p.aloft) {
     if (intro) return;
@@ -414,11 +428,18 @@ export function stepSimulation() {
       firstPerson: preferredFirstPerson && (!intro || t > intro.plan.length - introRules.drop * 0.35),
     });
   }
+  // At the gun over the field he fires by what he saw, not by what the next frame will show.
+  const overField = !botDriven && !coopState.pilot && !!game.localPlayer.aloft && !game.mission?.air;
+  if (overField) {
+    input.yaw -= cameRound.yaw;
+    input.pitch -= cameRound.pitch;
+  }
   input.redeploy = buttons.pendingRedeploy;
   buttons.pendingRedeploy = false;
   if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
   // The fight is over: he walks and looks about, and his weapon stays down.
   if (closingNow(game)) input = handsDown(input);
+  const walks = !coopMode && !!padPlay?.walksItself && !introHolds() && !sceneShown() && !closingNow(game);
   if (coopMode) {
     const fired = coopState.client?.input(
       input,
@@ -448,12 +469,13 @@ export function stepSimulation() {
     return;
   }
   if (simWorker) {
-    simWorker.input(input, botDriven && !introHolds());
+    simWorker.input(input, botDriven && !introHolds(), walks, overField ? drawnTick : undefined);
     return;
   }
   renderer.remember(game);
   const simStart = battlePerformance.begin();
-  game.step(input);
+  game.screenTick = overField ? drawnTick : undefined;
+  game.step(walks ? autoWalk(game, game.localPlayer, input) : input);
   // ?tank=1: begin in command of your side's tank.
   if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);
   const finaleWasPassed = training?.finalePassed;
@@ -666,8 +688,7 @@ function runFrame(now: number) {
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
-        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, (game.orders ?? game.job)?.blown))
-          audio.siegeGun(delay, level);
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, gunsBlown(game))) audio.siegeGun(delay, level);
       if (game.phase !== "ended")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       // Sledges on the timber slides, the nearest few, half a second at a time.
@@ -782,14 +803,15 @@ function runFrame(now: number) {
     renderer.soldierLead = coopState.client?.lead ?? 0;
     // The worker's soldier takes the mouse's look a frame late: this page's
     // copy turns with it now, where nothing but the mouse turns him.
-    if (simWorker && !autoplay) {
+    // In the back seat of an aeroplane his view comes round between ticks too, wherever the battle runs.
+    if ((simWorker || (!coopMode && game.localPlayer.aloft && !game.mission?.air)) && !autoplay) {
       const p = game.localPlayer;
       if (p.hp > 0 && !p.downed && !p.mantle && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined) {
         p.yaw = yaw;
         p.pitch = Math.max(-1.1, Math.min(1.1, pitch));
       }
     }
-    const drawTick = renderer.drawTick(game, alpha);
+    const drawTick = (drawnTick = renderer.drawTick(game, alpha));
     renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !calm && !paused);
     const drawStart = battlePerformance.begin();
     // Solo, the gun he works follows the mouse on every frame, not only when a tick lays it. Online, predict does it.
@@ -806,7 +828,7 @@ function runFrame(now: number) {
       alpha,
       // A filmed set piece moves only when the review advances it, so its
       // frames don't depend on how long the software GPU took over the last.
-      paused || (renderer.filmCamera && !intro && (reviewManual || !sceneShown())) ? 0 : dt,
+      renderer.filmCamera && !intro && (reviewManual || !sceneShown()) ? 0 : effectSeconds(dt, paused, coopMode),
       !coopMode && params.has("overview"),
       !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
       coopMode ? coopState.salutes : undefined,
@@ -825,6 +847,7 @@ function runFrame(now: number) {
     const pins = !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown();
     momentPin.draw(renderer, game, pins);
     jobPin.draw(renderer, game, pins);
+    flagJobPin.draw(renderer, game, pins, keyLabel(settings.bindings.interact));
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     valourView.draw(game, now);
     drawHold();
@@ -870,6 +893,9 @@ function runFrame(now: number) {
         !(scoped(game.localPlayer) && sighted(game.localPlayer, game.tick, true)) &&
         !periscopeRaised(game.localPlayer),
     );
+    // What his class can work on: wire for an engineer, hurt friends for a medic.
+    spyView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses);
+    classView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses && !buttons.building);
     drawEye(drawTick);
     if (coopHud) {
       const player = game.localPlayer;

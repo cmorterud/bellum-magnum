@@ -11,6 +11,7 @@ import { gunsSilent, jobGun, jobHomes, jobRules, jobWork } from "./job-state";
 import { askJob, createJob, workJob } from "./squad-job";
 import type { Event, Team } from "./sim-types";
 import { Game } from "./simulation";
+import { withFlagJobs } from "./flag-jobs";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 const field = springOffensiveMap;
@@ -55,12 +56,32 @@ function raid(team: Team) {
   askJob(b.g, b.g.players[0]);
   b.clear();
   b.put(0, jobGun(b.g));
-  b.put(2, { x: jobGun(b.g).x, z: jobGun(b.g).z + (team === "red" ? 22 : -22) });
+  b.put(2, { x: jobGun(b.g).x, z: jobGun(b.g).z - 22 });
   b.step(jobRules.setTicks + 2, { 0: { interact: true } });
   return b;
 }
 
 describe.each(["red", "blue"] as const)("a %s squad", (team) => {
+  it("brings nobody home by flying over a flag in the aeroplane, nor joins the raid by flying over the gun", () => {
+    const { g, job, step, put } = raid(team);
+    put(0, { x: jobGun(g).x, z: jobGun(g).z - 27 });
+    step(jobRules.fuseTicks + 1);
+    expect(job.stage).toBe("home");
+    const flier = g.players[0];
+    flier.aloft = true;
+    put(0, jobHomes(g)[0]);
+    step(1);
+    expect(job.home).toEqual([]);
+    flier.aloft = undefined;
+    put(0, jobHomes(g)[0]);
+    step(1);
+    expect(job.home).toEqual([0]);
+    Object.assign(job, { stage: "go", kind: "guns", out: [], until: g.tick + 900 });
+    flier.aloft = true;
+    put(0, jobGun(g));
+    step(1);
+    expect(job.out).not.toContain(0);
+  });
   it("is offered the job when a flag falls, sets the bomb, gets home and silences the guns", () => {
     const { g, job, step, put, phases, kill } = raid(team);
     expect(phases()).toEqual(["offered", "taken", "set"]);
@@ -68,7 +89,7 @@ describe.each(["red", "blue"] as const)("a %s squad", (team) => {
     expect([...job.out].sort()).toEqual([0, 2]);
     const away = jobHomes(g)[0];
     // Off to a safe distance, but not home.
-    put(0, { x: jobGun(g).x, z: jobGun(g).z + (team === "red" ? 27 : -27) });
+    put(0, { x: jobGun(g).x, z: jobGun(g).z - 27 });
     step(jobRules.fuseTicks + 1);
     expect(job).toMatchObject({ stage: "home", sent: 2, blown: [{ gun: jobGun(g).gun }] });
     expect(gunsSilent(g, team === "red" ? "blue" : "red")).toBe(false);
@@ -231,4 +252,25 @@ test("the big gun stands only in the attack, not in the other modes", () => {
   expect(field.siegeGuns).toHaveLength(2);
   expect(dominationMap(field).siegeGuns).toHaveLength(1);
   expect(dominationMap(field).boxes.some((b) => b.id?.startsWith("siege-gun-1-"))).toBe(false);
+});
+
+it("never sends a squad to a gun that a flag falls with", () => {
+  const { flagJobs } = withFlagJobs(field);
+  for (const [team, guns] of [
+    ["red", false],
+    ["blue", true],
+  ] as const) {
+    const kinds = new Set<string>();
+    for (const turn of [0, 0.5, 0.9]) {
+      const b = battle(team);
+      b.g.map.flagJobs = flagJobs;
+      b.g.random = () => turn;
+      b.fall();
+      b.step(2);
+      expect(b.job.stage).toBe("offered");
+      kinds.add(b.job.kind);
+    }
+    expect(kinds.has("guns")).toBe(guns);
+    expect(kinds.size).toBeGreaterThan(1);
+  }
 });

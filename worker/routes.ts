@@ -5,6 +5,7 @@ import { healthRequest } from "./health";
 import { leaderboardRequest } from "./leaderboard";
 import { playingRequest } from "./playing-now";
 import { roomRequest } from "./room-request";
+import { safeCopyRequest } from "./safe-copy";
 import { keepFault } from "./server-faults";
 import { lobbyRequest } from "./squad-lobby";
 import { surveyRequest } from "./survey";
@@ -20,8 +21,9 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
       (await warOfficeRequest(request, env)) ??
       (await fieldReportRequest(request, env, later)) ??
       (await playingRequest(request, env)) ??
-      (await visitRequest(request, env)) ??
+      (await visitRequest(request, env, later)) ??
       (await surveyRequest(request, env)) ??
+      (await safeCopyRequest(request, env)) ??
       (await healthRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??
       (await lobbyRequest(request, env)) ??

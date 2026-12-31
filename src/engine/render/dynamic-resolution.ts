@@ -66,6 +66,8 @@ export const dynamicResolutionRules = {
   // (`lastRatio`). It stays until frames are this short, when the lowest step
   // would do as well. Spells are timed, as 45 frames take ten seconds there, and
   // one frame counts for no more than `crawlMostMs`, so a freeze is not a crawl.
+  // Where frames are still that long after as many spells more, the sun's shadows
+  // go too (`shadeless`), and come back with the picture.
   crawlMs: 50,
   crawlSpellMs: 4000,
   crawlSpells: 2,
@@ -103,6 +105,7 @@ export class DynamicResolution {
   private barMs: number;
   // Below the lowest step, for how many spells frames crawled (or no longer do), and the spell so far.
   private crawling = false;
+  private stillCrawling = false;
   private crawls = 0;
   private spellMs = 0;
   private spellFrames = 0;
@@ -142,6 +145,10 @@ export class DynamicResolution {
   get last() {
     return this.crawling;
   }
+  // Too slow even so: better without shadows.
+  get shadeless() {
+    return this.stillCrawling;
+  }
   // Whether the picture could still be coarser or sharper.
   get room() {
     return { less: this.level > 0, more: this.floor < 1 && this.level < this.rules.steps };
@@ -160,11 +167,15 @@ export class DynamicResolution {
     if (this.spellMs < this.rules.crawlSpellMs) return false;
     const mean = this.spellMs / this.spellFrames;
     this.spellMs = this.spellFrames = 0;
-    this.crawls = (this.crawling ? mean < this.rules.walkMs : mean > this.rules.crawlMs) ? this.crawls + 1 : 0;
-    if (this.crawls < this.rules.crawlSpells) return false;
-    this.crawling = !this.crawling;
+    // Counted up while it is too slow for the step it is on, and down while it is fast enough for the one before.
+    if (mean > this.rules.crawlMs) this.crawls = Math.max(0, this.crawls) + 1;
+    else this.crawls = mean < this.rules.walkMs ? Math.min(0, this.crawls) - 1 : 0;
+    if (Math.abs(this.crawls) < this.rules.crawlSpells) return false;
+    const before = this.crawling;
+    this.stillCrawling = before && this.crawls > 0;
+    this.crawling = this.crawls > 0;
     this.crawls = 0;
-    return true;
+    return this.crawling !== before;
   }
   // One frame's interval. Returns the new scale when it changes. Frames while
   // inactive (menus, pause, review) only teach the refresh interval. `pacedMs`

@@ -18,6 +18,7 @@ export const pages = [
   { path: "co-op/", file: "co-op/index.html" },
   { path: "missions/", file: "missions/index.html" },
   { path: "pvp/", file: "pvp/index.html" },
+  { path: "whats-new/", file: "whats-new/index.html" },
   { path: "armory/", file: "armory/index.html" },
   { path: "map-guide/", file: "map-guide/index.html" },
   { path: "battles/verdun/", file: "battles/verdun/index.html" },

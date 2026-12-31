@@ -245,7 +245,10 @@ export interface KitRuntime {
   fallen: Record<string, number[]>;
 }
 /** Where a side comes back in a phase: along its whole front, or only `half` metres either side of here. */
-export type PhaseSpawn = Vec & { half?: number };
+export type PhaseSpawn = Vec & {
+  half?: number /** Down in the trench there, on a map whose sides come back on open ground. */;
+  trench?: true;
+};
 
 export interface OffensivePlan {
   attacker: "blue" | "red";
@@ -259,6 +262,8 @@ export interface OffensivePlan {
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
+  /** Where the attack stands as the battle starts, until the whistle, when not at its first phase's spawn. */
+  formUp?: PhaseSpawn;
   // The attack goes over together (src/ai/wave.ts), after a quiet when a flag has fallen (src/lull.ts).
   waves?: true;
   lull?: true;
@@ -442,6 +447,8 @@ export interface MapDefinition {
   canal?: Canal;
   // The one great thing players can bring about here (src/moments.ts).
   moment?: MomentPlan;
+  // Jobs that take its flags (src/flag-jobs.ts).
+  flagJobs?: import("./flag-job-state").FlagJobsPlan;
   // The ground goes on past the laid-out terrain, over the same `terrain.hill`:
   // rounds fly over it and men and horses may cross it (src/beersheba-map.ts).
   open?: true;
@@ -517,6 +524,8 @@ export interface MapDefinition {
   woodland?: Woodland;
   // `draw`: metres nearer than it is that bots count this flag while the other side holds it.
   sectors: (Vec & { id: string; name?: string; home?: "blue" | "red"; draw?: number })[];
+  // The stairs between its floors, where flags stand on more than one (src/stairways.ts).
+  stairways?: import("./stairways").Stairway[];
   boxes: Box[];
   vegetation?: Box[];
   destruction?: DestructionState;
@@ -538,7 +547,7 @@ export interface MapDefinition {
     rectangles: TerrainRect[];
     ramps: Ramp[];
     lining: (Vec & { w: number; d: number })[];
-    craters: (Vec & { radius: number; depth?: number })[];
+    craters: (Vec & { radius: number; depth?: number /** No clods drawn round it: a far hole, on a field with plenty. */; bare?: true })[];
     depressions?: Depression[];
     shellScars?: Depression[];
     elevation?: TerrainElevation;
@@ -1150,7 +1159,9 @@ export function inBoundaryWire(x: number, z: number, map: MapDefinition) {
 export type WireSegment = { id: string; team: "blue" | "red"; x: number; z: number; w: number; d: number; broken?: boolean };
 // Inside the boundary belt, or an intact segment of the enemy's belt.
 export function inWire(x: number, z: number, map: MapDefinition, team?: "blue" | "red") {
-  if (inBoundaryWire(x, z, map)) return true;
+  return inBoundaryWire(x, z, map) || enemyWire(x, z, map, team);
+}
+export function enemyWire(x: number, z: number, map: MapDefinition, team?: "blue" | "red") {
   const cut = map.destruction?.wire;
   return !!map.wireBelts?.some((b) => b.team !== team && !cut?.[b.id] && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
 }

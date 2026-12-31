@@ -17,8 +17,11 @@ import { casualtyReturn } from "../soldier-record";
 import { ownThenEnemy } from "../team-colors";
 import { headquartersLink, start } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
+import { bindClip, clipHTML } from "./clip-view";
+import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
+import { masteryReport } from "./mastery-view";
 import { missionReturn } from "./mission-view";
 import { offerNext } from "./next-battle-view";
 import { page } from "./page";
@@ -36,6 +39,8 @@ export function showResults(winner: Game["winner"]) {
     tallyReporter.flush(performance.now());
     setTallyAdded({ ...tallyReporter.battle });
   }
+  const invite = offerInvite(result),
+    clip = clipHTML(true);
   if (game.mission) {
     const told = missionReturn(game);
     keepResume(game);
@@ -48,12 +53,16 @@ export function showResults(winner: Game["winner"]) {
       (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
         told.html +
         next.html +
+        clip +
+        invite.html +
         surveySlot +
         serviceEntry(result, undefined, told.win) +
         otherMaps() +
         table(),
     );
     next.bind();
+    invite.bind();
+    bindClip();
     askSurvey(result);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
@@ -75,17 +84,22 @@ export function showResults(winner: Game["winner"]) {
     next.label,
     next.go,
     next.html +
+      clip +
+      invite.html +
       surveySlot +
       holdRunReport() +
       (ending ? endingPassage(ending) : "") +
       (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
       keepSection() +
       serviceEntry(result, ending?.honour) +
+      masteryReport() +
       otherMaps() +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
   );
   next.bind();
+  invite.bind();
+  bindClip();
   askSurvey(result);
 }
 

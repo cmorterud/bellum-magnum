@@ -150,11 +150,12 @@ export function flagStatus(g: Fought, s: Sector | number): "open" | "taken" | "l
 }
 
 // Where a side deploys now.
-export function teamSpawn(g: Pick<Game, "map" | "offensive"> & { orders?: OrdersState }, team: Team): PhaseSpawn {
+export function teamSpawn(g: Pick<Game, "map" | "offensive" | "tick"> & { orders?: OrdersState }, team: Team): PhaseSpawn {
   if (g.orders) return orderSpawn(g, team);
   const plan = g.map.offensive,
     o = g.offensive;
   if (!plan || !o) return g.map.spawn[team];
+  if (plan.formUp && team === plan.attacker && g.tick <= (o.zeroHour?.at ?? 0)) return plan.formUp;
   return phaseSpawn(g.map, o.phase, team);
 }
 // Where a lane's soldiers come back: behind its own front, or a step further
@@ -166,13 +167,15 @@ export function laneSpawn(g: Pick<Game, "map" | "offensive" | "players">, team: 
   const back = team === g.offensive!.attacker ? -1 : 1,
     last = lane.flags.length - 1,
     step = laneStep(lane);
-  const place = (n: number): Vec => ({
-    x: phaseSpawn(g.map, n, team).x,
-    z: g.map.sectors.find((s) => s.id === g.map.offensive!.lanes!.find((l) => l.name === lane.name)!.flags[n])!.z,
-  });
+  const place = (n: number): Vec => {
+    const flag = g.map.offensive!.lanes!.find((l) => l.name === lane.name)!.flags[n];
+    return g.map.flagJobs?.spawns?.[flag]?.[team] ?? { x: phaseSpawn(g.map, n, team).x, z: g.map.sectors.find((s) => s.id === flag)!.z };
+  };
   const at = place(step),
     other = Math.max(0, Math.min(last, step + back));
-  const hot = g.players.some((q) => q.team !== team && q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);
+  const hot = g.players.some(
+    (q) => q.team !== team && q.hp > 0 && !q.aloft && !q.coat && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear,
+  );
   if (!hot) return at;
   if (other !== step) return place(other);
   // The defence always has the rear of its last line to fall back on.

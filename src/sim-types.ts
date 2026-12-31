@@ -34,6 +34,7 @@ import type { TankEvent } from "./tanks";
 import type { VillagePlan } from "./village-tactics";
 import type { BarrelHeat } from "./weapon-heat";
 import type { HitZone } from "./weapon-stats";
+import type { MasteryId } from "./class-mastery";
 import type { WeaponKind } from "./weapons";
 
 export type Team = "blue" | "red";
@@ -45,6 +46,9 @@ export interface SoldierIdentity {
   faction?: FactionId;
   loadout?: Loadout;
   pendingLoadout?: Loadout;
+  // What his player has picked for each class, and the one this life carries (src/class-mastery.ts).
+  masteries?: MasteryId[];
+  mastery?: MasteryId;
   // Unarmed model for the scripted Training Grounds instructor.
   unarmed?: boolean;
   // A Training Grounds straw sack on its frame (src/training.ts): drawn as a
@@ -88,13 +92,21 @@ export interface SoldierWeapons {
   weaponId?: string;
   weaponChange?: { tick: number; from: WeaponKind; fromId?: string; fromSlot?: WeaponSlot; startLower?: number };
   equippedSlot?: WeaponSlot;
-  inventory?: Record<WeaponSlot, WeaponState>;
+  /** Not every class has a pistol (src/soldier-classes.ts). */
+  inventory?: { primary: WeaponState; sidearm?: WeaponState };
   // The weapon in hand fell at death (src/weapon-drops.ts): draw the body without it.
   weaponDropped?: boolean;
   // Carrying a weapon taken from the ground; the next life brings the chosen kit's own.
   scavenged?: boolean;
   // Carries a trench club, swung with the melee key (src/close-quarters.ts).
   club?: boolean;
+  // A spy (src/spy.ts): the enemy's coat on his back, what his hands are at and that a job is done with
+  // Interact still held, the one bomb of this life spent, and the bots who have doubts about him.
+  coat?: import("./spy").Coat;
+  spying?: { kind: import("./spy").SpyWork; ticks: number; watched?: true };
+  spied?: true;
+  bombed?: boolean;
+  wary?: import("./spy").Doubt[];
   // On a raid: the club is in his fist and the rifle on his back (src/missions/raider.ts).
   slung?: boolean;
   // Players only: valour earned this battle and not yet spent (src/valour.ts).
@@ -132,10 +144,14 @@ export interface SoldierWeapons {
   rifleGrenades?: number;
   // A gunner's ammunition box (src/ammo-box.ts): when it may next hand this man a grenade.
   grenadeResupplyAt?: number;
-  // A sniper's loophole plate is down this life (src/loophole-plate.ts).
-  plateLaid?: boolean;
+  // An engineer putting a broken wall back (src/repair.ts): which, and ticks so far.
+  mending?: { id: string; ticks: number };
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
+  // An engineer's supplies this life, when an ammunition box may next add to them, and what he is putting up (src/engineer-works.ts).
+  supplies?: number;
+  nextSupply?: number;
+  working?: { kind: "sandbags" | "wire"; x: number; z: number; yaw: number; ticks: number };
   // Ticks so far at a sandbag wall, putting it up or pulling it down (src/barricades.ts),
   // or at a great moment's charge (src/moments.ts).
   bagging?: number;
@@ -609,7 +625,7 @@ export type Event = { id: number; tick: number } & (
   | { type: "death"; actor: number; report?: DeathReport; killer?: number; fate?: DownedFate }
   | DownedEvent
   // A gunner's ammunition box filled this man's pouches (src/ammo-box.ts).
-  | { type: "resupplied"; actor: number; by: number; rounds: number; grenade: boolean }
+  | { type: "resupplied"; actor: number; by: number; rounds: number; grenade: boolean; supplies?: true }
   // A sapper cut a length of wire (src/sapper.ts).
   | { type: "wireCut"; actor: number; wire: string }
   | StretcherEvent
@@ -640,6 +656,7 @@ export type Event = { id: number; tick: number } & (
   | import("./hold-line").HoldEvent
   | import("./orders").OrdersEvent
   | import("./job-state").JobEvent
+  | import("./flag-job-state").FlagJobEvent
   | import("./hold-works").WorkEvent
   | import("./barricades").BarricadeEvent
   | import("./fort-lamps").LampEvent
@@ -677,6 +694,7 @@ export type Event = { id: number; tick: number } & (
   | SidecarEvent
   | CtfEvent
   | ValourEvent
+  | import("./spy").SpyEvent
   | IronEvent
   | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
   | GunnerEvent
@@ -714,6 +732,10 @@ export interface Grenade extends V3 {
   // a sapper's bundled charge (src/sapper.ts),
   // or a raider's empty tin, which only makes a noise (src/missions/raider.ts).
   kind?: "smoke" | "rifle" | "charge" | "tin";
+  // The engineer's one big charge (src/class-mastery.ts).
+  big?: true;
+  // A spy's bomb under a gun (src/spy.ts): the gun, by its owner.
+  gun?: number;
   id: number;
   actor: number;
   team: Team;

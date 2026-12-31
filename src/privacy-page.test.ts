@@ -24,7 +24,7 @@ const described: Record<string, readonly string[]> = {
     "uncounted",
     "callsign",
   ],
-  "<b>Your service record:</b>": ["career", "careerOpen", "carried"],
+  "<b>Your service record:</b>": ["career", "careerOpen", "carried", "mastery", "safeCopy"],
   "<b>Your section:</b>": ["section"],
   "<b>Hold the Line:</b>": ["holdBest"],
   "<b>Co-op missions:</b>": ["missions", "flownIn"],

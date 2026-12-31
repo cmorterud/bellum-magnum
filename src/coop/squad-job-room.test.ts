@@ -6,19 +6,20 @@ import { JobNotices, jobMark, prizeNote } from "../job-view";
 import { groundHeight, type MapDefinition } from "../map";
 import { Game } from "../simulation";
 import { jobGun, jobHomes, jobRules } from "../job-state";
-import type { Event } from "../sim-types";
+import type { Event, Team } from "../sim-types";
 import { applyCoopSnapshot } from "./client";
 import { loadCoopBattle } from "./maps";
 import { coopSetup, coopTickRate, type Input } from "./protocol";
 import { CoopRoom } from "./room";
 
 const spring = async () => (await loadCoopBattle("spring-offensive", "map")).map;
-const roomFor = (map: MapDefinition, versus = false) =>
-  new CoopRoom(["rifleman", "rifleman"], undefined, coopSetup("spring-offensive", true, false, "red", "regular", "map", versus), map);
+const roomFor = (map: MapDefinition, versus = false, side: Team = "red") =>
+  new CoopRoom(["rifleman", "rifleman"], undefined, coopSetup("spring-offensive", true, false, side, "regular", "map", versus), map);
 
 it("offers a squad its job, takes a yes from any of them, and tells every page", async () => {
   const map = await spring(),
-    room = roomFor(map),
+    // A German squad has no gun to raid here: Britain's falls with a flag (src/flag-jobs.ts).
+    room = roomFor(map, false, "blue"),
     g = room.game,
     seen: Event[] = [];
   let sequence = 0;
@@ -29,12 +30,13 @@ it("offers a squad its job, takes a yes from any of them, and tells every page",
       seen.push(...room.takeEvents());
     }
   };
-  expect(g.job).toMatchObject({ team: "red", stage: "none" });
+  expect(g.job).toMatchObject({ team: "blue", stage: "none" });
+  g.random = () => 0;
   g.tick = g.offensive!.zeroHour!.at + 300;
   g.offensive!.zeroHour!.whistled = true;
   g.offensive!.zeroHour!.barrages = [];
   for (const p of g.players) if (!g.humanPlayerIds.includes(p.id)) Object.assign(p, { hp: 0, respawnAt: g.tick + 1e6 });
-  const page = new Game(new WorldCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds: [0, 1], humanTeam: "red" });
+  const page = new Game(new WorldCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds: [0, 1], humanTeam: "blue" });
   const read = () => applyCoopSnapshot(page, JSON.parse(JSON.stringify(room.snapshot())), room.localSnapshot(0));
   const front = g.offensive!.lanes![0].flags[0];
   Object.assign(g.sectors[front], { owner: "red", control: -1 });
@@ -61,7 +63,7 @@ it("offers a squad its job, takes a yes from any of them, and tells every page",
   step(2);
   read();
   expect(page.job).toMatchObject({ stage: "none", prize: { fell: false } });
-  expect(g.artillery.readyAt.blue).toBeGreaterThan(g.tick);
+  expect(g.artillery.readyAt.red).toBeGreaterThan(g.tick);
   expect(seen.flatMap((e) => (e.type === "job" ? [e.phase] : []))).toEqual(["offered", "taken", "blown", "home", "won", "done"]);
   expect(jobRules.prizeTicks).toBeGreaterThan(0);
 }, 60_000);

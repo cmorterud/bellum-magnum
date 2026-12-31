@@ -6,7 +6,16 @@ import { watchLoading } from "./loading-steps";
 import { visitId } from "./playing-now";
 import { saveKeys, saveStore, type SaveKey, type SaveStore } from "./save-store";
 import { gameMaps, isGameVisit } from "./visit";
-import { type phoneSteps, textRoom, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
+import {
+  inBackground,
+  type phoneSteps,
+  textRoom,
+  visitPath,
+  visitProblem,
+  type VisitEvent,
+  type VisitPlace,
+  type VisitStep,
+} from "./visit-events";
 
 // What happens in one visit, for the owner's private health page
 // (worker/health.ts): the page opened, Play pressed, how the loading went,
@@ -47,6 +56,9 @@ export function roughly(seconds: number) {
   return Math.ceil(seconds / step) * step;
 }
 
+/** What only a battle that opened sends: it names the loading it came from, in case that one's own last word got lost. */
+const inBattle: readonly VisitStep[] = ["minute", "notes", "end"];
+
 type Clock = { now: () => number; date: () => number };
 const mostWaiting = 20;
 
@@ -55,6 +67,8 @@ export class Visits {
   place: () => Partial<VisitPlace> = () => ({});
   /** What the game has still to say when the page closes. */
   lastWord = () => {};
+  /** What it says when he goes to another tab or app (true), and when he is back. */
+  outOfSight: (hidden: boolean) => void = () => {};
   /** The game reports its own errors from here on. */
   gameReports = false;
   /** When somebody last touched a key, the mouse or a controller. */
@@ -63,6 +77,9 @@ export class Visits {
   private from = cameFrom();
   private waiting: { event: VisitEvent; at: number }[] = [];
   private going?: URLSearchParams;
+  /** The loading that the battle on screen came from. */
+  private opened = 0;
+  private closing = false;
   private loading?: {
     id: number;
     from: number;
@@ -111,7 +128,7 @@ export class Visits {
   }
 
   /** One thing that happened. Never throws. */
-  step(step: VisitStep, text = "", n: number[] = []) {
+  step(step: VisitStep, text = "", n: number[] = [], played?: number) {
     if (!this.send) return;
     try {
       const event: VisitEvent = {
@@ -122,9 +139,10 @@ export class Visits {
           from: this.from,
           ago: 0,
           since: -1,
-          load: this.loading?.id ?? 0,
+          load: inBattle.includes(step) ? this.opened : (this.loading?.id ?? (step === "left" ? this.opened : 0)),
           text: scrub(text, textRoom(step)),
           n: n.map((x) => Math.round(x * 10) / 10),
+          ...(played === undefined ? {} : { played: Math.round(played * 10) / 10 }),
         },
       };
       const kept = step === "here" ? saveKeys.lastHere : step === "minute" ? saveKeys.lastPlayed : undefined;
@@ -148,6 +166,7 @@ export class Visits {
     const now = this.clock.now();
     if (news.what === "up") {
       if (this.loading) return;
+      this.closing = false;
       this.loading = { id: Math.round(this.clock.date() / 1000), from: now, stage: "Fetching the game", steps: watchLoading() };
       this.step(now - this.touchedAt < 1000 ? "press" : "link");
       this.stillLoading(0);
@@ -169,6 +188,7 @@ export class Visits {
       return;
     }
     this.step(news.what === "battle" ? "battle" : "screen", this.steps(loading), [loading.readyMs ?? waited[0]]);
+    this.opened = loading.id;
     this.loading = undefined;
   }
 
@@ -185,16 +205,30 @@ export class Visits {
     if (due > longestLoadingNews) return;
     loading.timer = setTimeout(
       () => {
-        const hidden = globalThis.document?.hidden ? " (tab in the background)" : "";
-        this.step("loading", loading.stage + hidden, [this.clock.now() - loading.from]);
+        this.sayLoading(globalThis.document?.hidden);
         this.stillLoading(i + 1);
       },
       Math.max(0, due * 1000 - (this.clock.now() - loading.from)),
     );
   }
 
+  private sayLoading(hidden = false) {
+    const { stage, from } = this.loading!;
+    this.step("loading", stage + (hidden ? inBackground : ""), [this.clock.now() - from]);
+  }
+
+  /**
+   * He went to another tab or app, or came back. A phone may end a page out of
+   * sight without letting it say so, and that is no crash.
+   */
+  sight(hidden: boolean) {
+    if (!this.closing) this.outOfSight(hidden);
+    if (this.loading && this.loading.readyMs === undefined && !this.closing) this.sayLoading(hidden);
+  }
+
   /** The page is closing. */
   leave() {
+    this.closing = true;
     this.lastWord();
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
   }
@@ -220,6 +254,7 @@ export class Visits {
       page.addEventListener(type, touch, { passive: true, capture: true });
     watchCover((news) => this.cover(news));
     page.addEventListener("pagehide", () => this.leave());
+    page.document?.addEventListener("visibilitychange", () => this.sight(page.document.hidden));
     page.addEventListener("error", (e) => {
       if (!this.gameReports && e.message) this.step("error", e.message, onPage);
     });

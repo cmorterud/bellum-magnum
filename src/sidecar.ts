@@ -35,6 +35,7 @@ import { weaponProfile } from "./weapons";
 import {
   gunPivot,
   type CarRules,
+  type MapMotorcycle,
   rulesOf,
   seatNames,
   seatPlaces,
@@ -261,6 +262,25 @@ function carFits(g: Game, self: Sidecar, x: number, z: number, yaw: number) {
   if (pose.y - ground > 0.35 || Math.abs(pose.pitch) > 0.35 || Math.abs(pose.roll) > sidecarRules.holdRoll) return false;
   return obstacleAt(g, self, x, z, yaw, pose.y) === undefined;
 }
+/**
+ * Ground a car could be driven over at this heading, for planning a route
+ * (src/bot-gun-car.ts): level enough, clear of walls and of wrecked tanks, with
+ * `spare` metres to either side. What moves is met on the way.
+ */
+export function carGround(g: Game, x: number, z: number, yaw: number, spare = 0) {
+  const r = sidecarRules,
+    ground = groundHeight(x, z, g.map),
+    pose = sidecarPose(g.map, x, z, yaw, ground);
+  if (pose.y - ground > 0.35 || Math.abs(pose.pitch) > 0.35 || Math.abs(pose.roll) > r.holdRoll) return false;
+  for (const p of outline(x, z, yaw, r)) if (pointBlocker(g, p, pose.y) !== undefined) return false;
+  if (spare)
+    for (const side of [-r.left - spare, r.right + spare])
+      for (const f of [-r.back, 0, r.front]) {
+        const p = toWorld({ x, z, yaw }, f, side);
+        if (Math.abs(groundHeight(p.x, p.z, g.map) - ground) > 0.9 || pointBlocker(g, p, pose.y) !== undefined) return false;
+      }
+  return !(g.tanks?.list ?? []).some((t) => t.state === "wreck" && Math.hypot(t.x - x, t.z - z) < 6);
+}
 // The nearest clear spot, searched in widening rings, the heading kept
 // (or turned a little) so it eases off rather than spins.
 function nearestFit(g: Game, b: Sidecar) {
@@ -349,8 +369,14 @@ function onRoad(map: MapDefinition, x: number, z: number) {
 
 // ---- Spawning --------------------------------------------------------------
 
+/** Where a shed's machine stands now: on an attack it moves up, or back, with the phase. */
+export function shedAt(g: Game, index: number): MapMotorcycle {
+  const spot = g.map.motorcycles![index],
+    posts = spot.posts;
+  return posts?.length ? { ...spot, ...posts[Math.min(g.offensive?.phase ?? 0, posts.length - 1)] } : spot;
+}
 function spawn(g: Game, index: number) {
-  const spot = g.map.motorcycles![index];
+  const spot = shedAt(g, index);
   const pose = sidecarPose(g.map, spot.x, spot.z, spot.yaw, undefined, rulesOf(spot));
   const faction = factions[factionFor(g.map, spot.team)];
   const weaponId = faction.support ?? faction.rifle;

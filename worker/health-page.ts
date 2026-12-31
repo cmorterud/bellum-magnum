@@ -3,7 +3,9 @@ import { saveKeys } from "../src/save-store";
 import { surveyQuestion } from "../src/survey";
 import { tellingSeconds } from "./battle-stories";
 import { linkDays } from "./health-queries";
+import { inBackground } from "../src/visit-events";
 import { patientSeconds } from "./health-report";
+import { websiteReport } from "./survey-mail";
 
 // The owner's page at /health: how many people play, what happens in their
 // visits, how the game loads and runs for them, and every error reported.
@@ -62,7 +64,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 .list > li { border-top: 1px solid var(--line); padding: 12px 0; }
 .list small, details small { display: block; color: var(--muted); font-size: 15px; }
 .tag { display: inline-block; padding: 0 8px; border-radius: 3px; background: var(--panel); color: var(--text); font-size: 15px; }
-.tag.playing { background: var(--gold); color: #1d1705; } .tag.bad { background: var(--bad); color: #fff; }
+.tag.playing { background: var(--gold); color: #1d1705; } .tag.here, .tag.loading { background: var(--bar); color: #06121f; } .tag.bad { background: var(--bad); color: #fff; }
 summary { cursor: pointer; }
 .list > li > details > summary { list-style-position: outside; margin-left: 18px; }
 .story { margin: 8px 0 4px 18px; padding-left: 14px; border-left: 2px solid var(--line); }
@@ -105,7 +107,7 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
   .pick button { min-height: 32px; padding: 0 8px; }
   .bars { height: 90px; }
   th, td { padding: 5px 0 5px 8px; }
-  .board .tag:not(.playing, .bad) { background: var(--bg); }
+  .board .tag:not(.playing, .here, .loading, .bad) { background: var(--bg); }
   .list > li { padding: 8px 0; }
   .table summary { padding: 6px 0; }
   .story li { font-size: 14px; }
@@ -135,6 +137,17 @@ const fill = (id, rows, none) => el(id).replaceChildren(...(rows.length ? rows :
 const place = (id) => names[id] ?? (id || "");
 const device = (r) => [browsers[r.browser] ?? r.browser, systems[r.os] ?? r.os].filter((s) => s && s !== "other").join(" on ") || "Unknown browser";
 const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many ?? one + "s");
+const fought = (m) => {
+  const had = (n, by, what) => what + " in " + n + " of " + m.battles + (by == null ? "" : ", half by " + secs(by));
+  const box = make("details"), title = make("summary", place(m.map) + ": " + plural(m.battles, "battle"));
+  title.append(make("small", "Half lasted " + secs(m.seconds) + " or more. " + m.stayed + " of " + m.battles + " stayed to the end. " + (m.stopped ? "For " + m.stopped + " the page stopped without a word. " : "") + (m.away ? m.away + " went to another app or tab. " : "") + m.phones + " on a phone."));
+  box.append(title,
+    make("p", m.kills + " kills and " + m.deaths + " deaths in ten minutes. " + had(m.killed, m.killBy, "A kill") + ". " + had(m.flagged, m.flagBy, "A flag") + "."),
+    make("p", m.by.length ? "Killed by " + m.by.map(([k, n]) => k + " (" + n + ")").join(", ") + "." : "Nobody died."));
+  if (m.left.length) box.append(make("p", "Those who left before the end, the latest first:"));
+  for (const l of m.left) box.append(put("p", "", make("small", systems[l.os] ?? ""), l.story.join(" ")));
+  return put("li", "", box);
+};
 const secs = (s) => s < 10 ? Math.round(s * 10) / 10 + " s" : s < 120 ? Math.round(s) + " s" : Math.round(s / 60) + " min";
 const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const ago = (s) => s < 60 ? "just now" : s < 3600 ? plural(Math.floor(s / 60), "minute") + " ago" : s < 172800 ? plural(Math.floor(s / 3600), "hour") + " ago" : Math.floor(s / 86400) + " days ago";
@@ -193,7 +206,7 @@ function chart() {
 }
 const ends = { failed: "Failed", closed: "Gave up", silent: "Went silent", loading: "Still loading", opened: "Opened" };
 const load = (l) => {
-  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? "closed the page after " + secs(l.waited) : secs(l.waited) + " so far";
+  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? (l.stage.endsWith("${inBackground}") ? "went to another tab or app after " : "closed the page after ") + secs(l.waited) : secs(l.waited) + " when last heard";
   return put("li", "", make("span", ends[l.end], "tag bad"), " " + (place(l.map) || "Unknown map") + ", " + (kinds[l.kind] ?? l.kind) + ": " + waited,
     make("small", device(l) + ", " + ago(latest.at / 1000 - l.at) + (l.stage ? ". Last said: " + l.stage : "")));
 };
@@ -234,10 +247,11 @@ function visit(v) {
   return put("li", "", d);
 }
 const sorts = { error: "In the game", lost: "Page crashed", server: "Server", failed: "Did not open", csp: "Blocked by the site's own rules" };
-const old = (e) => e.build && latest.build && !e.build.startsWith(latest.build) && !latest.build.startsWith(e.build);
+const fromNow = (e) => e.current == null || !e.build ? "" : e.current ? e.current + " from the current version" : "None from the current version";
 const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"), " " + e.message,
   make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
-  make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, old(e) ? "last seen in an older version" : ""].filter(Boolean).join(", ")));
+  make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, ].filter(Boolean).join(", ")),
+  make("small", [fromNow(e), e.kind === "lost" ? "A crash is reported on the player's next visit, so it happened before that" : ""].filter(Boolean).join(". ")));
 const answer = (a) => {
   const b = make("button", "Delete");
   b.type = "button";
@@ -252,7 +266,7 @@ const answer = (a) => {
       look();
     } catch { b.disabled = false; b.textContent = "Not deleted, try again"; }
   };
-  return put("li", "", put("div", "", make("span", a.text), make("small", [place(a.map), a.mode, a.result, new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" }), a.build && "version " + a.build].filter(Boolean).join(", "))), b);
+  return put("li", "", put("div", "", make("span", a.text), make("small", [place(a.map), a.mode === ${JSON.stringify(websiteReport)} ? "from the What's new page" : a.mode, a.result, new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" }), a.build && "version " + a.build].filter(Boolean).join(", "))), b);
 };
 const pct = (part, all) => all ? Math.round((100 * part) / all) + "%" : "–";
 function show(r) {
@@ -271,7 +285,7 @@ function show(r) {
   el("loads").textContent = !l ? cannot : !l.presses ? "Nobody has pressed Play in the last 24 hours."
     : "Of " + plural(l.presses, "Play press", "Play presses") + " in the last 24 hours, " + l.opened + " opened the game" +
       (l.median != null ? ". Half took " + secs(l.median) + " or less, and the slowest " + secs(l.slowest.waited) + " (" + (place(l.slowest.map) || "unknown map") + ", " + device(l.slowest) + ")" : "") + "." +
-      (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + " loading now." : "");
+      (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + (l.loading === 1 ? " was" : " were") + " loading when last heard." : "");
   el("phones").replaceChildren(...(!r.phones ? [make("p", cannot)] : [["day", "In the last 24 hours, "], ["week", "In the last 7 days, "]].map(([k, when]) => {
     const n = r.phones[k];
     return make("p", when + (n.all ? plural(n.all, "visitor") + " came on a phone or tablet and " + (n.all === 1 ? "was" : "were") + " told the game needs a computer. " + (n.wanted ? n.wanted + " of them wanted to play" + (n.links ? ", " + n.links + " took the link for a computer" : "") + (n.tried ? ", " + n.tried + " opened the phone version" : "") + "." : "None tapped Play or took the link.") : "nobody came on a phone or tablet."));
@@ -281,15 +295,18 @@ function show(r) {
   el("maps").hidden = !r.maps?.length;
   el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  el("places").hidden = !r.places?.length;
+  el("placerows").replaceChildren(...(r.places ?? []).map((s) => put("tr", "", ...[ago(latest.at / 1000 - s.at), place(s.map), [s.server.slice(0, 3).toUpperCase() || "?", s.object && s.object !== s.server.slice(0, 3).toUpperCase() ? "by way of " + s.object : ""].filter(Boolean).join(" "), s.entries.join(" ") || "–", s.pings.length ? s.pings.join(" ") + " ms" : "–"].map((t) => make("td", t)))));
   el("links").hidden = !r.links?.length;
   el("nolinks").textContent = !r.links ? cannot : r.links.length ? "" : "Nobody has come by a named link yet. Post bellummagnum.com/?from=ig-40-soldiers with a clip, with a name of its own for each clip and site.";
   const t = r.tests;
   el("tests").textContent = "Our own test runs are left out of everything here. " + (!t ? "How many there were can't be read." : t.visits ? plural(t.visits, "visit") + " in the last 24 hours " + (t.visits === 1 ? "was a test" : "were tests") + ", of which " + t.pressed + " pressed Play and " + t.played + " played." : "There were none in the last 24 hours.");
-  el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
+  el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link === "friend" ? "A friend's invite" : l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
   const b = r.battles;
   el("dids").hidden = !b?.battles;
   el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";
   el("didrows").replaceChildren(...(b?.did ?? []).filter((d) => d.of).map((d) => put("tr", "", ...[d.what, d.times + " of " + d.of, d.by == null ? "" : secs(d.by)].map((t) => make("td", t)))));
+  fill("fought", (r.battleMaps ?? []).map(fought), r.battleMaps ? "No battle has been noted yet." : cannot);
   el("saidhow").textContent = !r.answers ? cannot : r.answers.count ? plural(r.answers.count, "answer") + " in the last three months to “${surveyQuestion}”" + (r.answers.count > r.answers.latest.length ? ". These are the latest " + r.answers.latest.length + "." : "") : "Nobody has answered “${surveyQuestion}” yet.";
   el("said").replaceChildren(...(r.answers?.latest ?? []).map(answer));
   const errors = r.errors && [...r.errors].sort((a, b) => b.last - a.last);
@@ -396,11 +413,14 @@ export function healthPage(): Response {
 <h2>How it runs, by map</h2>
 <p id="nomaps"></p>
 <div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
+<details class="table" id="places" hidden><summary>Where online battles ran</summary><p>Each place is a Cloudflare data center, named by its nearest airport. The first player is who the server was started for. Pings are from the last look at the battle.</p><div class="wide"><table><thead><tr><th>Ended</th><th>Map</th><th>Server</th><th>Players came in at</th><th>Pings</th></tr></thead><tbody id="placerows"></tbody></table></div></details>
 </section>
 <section class="does">
 <h2>What players do in a battle</h2>
 <p id="nodids"></p>
 <div class="wide" id="dids"><table><thead><tr><th>They did this</th><th>Battles</th><th>Half had by</th></tr></thead><tbody id="didrows"></tbody></table></div>
+<h3>Map by map</h3>
+<ul class="list" id="fought"></ul>
 </section>
 <section class="errors">
 <h2>Errors</h2>

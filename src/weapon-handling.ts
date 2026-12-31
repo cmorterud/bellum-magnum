@@ -1,4 +1,5 @@
 import type { Soldier } from "./sim-types";
+import { lightScopeRules } from "./class-mastery";
 import { weaponProfile } from "./weapons";
 import { weaponDesign } from "./weapon-design";
 import { lmgRules } from "./lmg-rules";
@@ -44,6 +45,9 @@ export function reloadCue(p: Soldier, tick: number) {
   return crossed(0.2) ? "magazineOut" : crossed(0.68) ? "magazineIn" : crossed(0.85) ? "rack" : null;
 }
 
+/** How long a telescope takes to come up to the eye. */
+export const scopeAimTicks = (p: Pick<Soldier, "mastery">) => (p.mastery === "lightScope" ? lightScopeRules.aimTicks : 15);
+
 // The simulation and renderer share the same timed shoulder pose, so a round
 // leaves the visible barrel during the raise instead of snapping to an ADS origin.
 export function aimBlend(p: Pick<Soldier, "aimMotion" | "command">, tick: number) {
@@ -63,7 +67,7 @@ export function updateAimMotion(p: Soldier, tick: number) {
       to: target,
       duration:
         target && p.loadout === "marksman" && p.weapon === "serviceRifle"
-          ? 15
+          ? scopeAimTicks(p)
           : target && p.weapon === "machineGun"
             ? lmgRules.raiseTicks
             : 6,

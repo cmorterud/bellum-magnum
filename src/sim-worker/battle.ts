@@ -2,6 +2,7 @@
 // (src/sim-worker/sim.worker.ts), or straight in a test. It builds the same
 // Game the page would, steps it on the page's inputs and hands back what the
 // page draws from (src/coop/client.ts applyCoopSnapshot).
+import { autoWalk } from "../auto-walk";
 import { skipClose } from "../battle-close";
 import { skipScene } from "../phase-scenes";
 import { botCommand } from "../bot-brain";
@@ -46,6 +47,7 @@ export class WorkerBattle {
       stepTicks: b.stepTicks,
     });
     this.game.closingTicks = b.closingTicks ?? 0;
+    this.game.selectMasteries(this.game.localPlayer, b.masteries);
     this.game.selectLoadout(this.game.localPlayer, b.loadout);
     if (b.bots) {
       prepareNavigation(this.game.map);
@@ -75,12 +77,15 @@ export class WorkerBattle {
         events.push([]);
         continue;
       }
-      const { command: own, bot } = input,
+      const { command: own, bot, walks } = input,
         command =
           bot && g.localPlayer.hp > 0
             ? { ...(playsItself(g, g.localPlayer) ?? botCommand(g, g.localPlayer)), firstPerson: own.firstPerson, redeploy: own.redeploy }
-            : own;
+            : walks
+              ? autoWalk(g, g.localPlayer, own)
+              : own;
       if (g.tick + g.stepTicks === Math.ceil(g.tick + 0.25)) this.before = posesOf(g);
+      g.screenTick = input.screen;
       g.step(command);
       if (g.tick === 1 && this.battle.tank) takeCommand(g, g.localPlayer);
       events.push(g.events);
@@ -137,8 +142,10 @@ export class WorkerBattle {
   /** The page's changes to the battle between ticks. */
   apply(message: Exclude<PageMessage, { type: "prepare" | "survey" | "start" | "step" }>) {
     const g = this.game;
-    if (message.type === "loadout") g.selectLoadout(g.localPlayer, message.kit);
-    else if (message.type === "shortenStandTo") {
+    if (message.type === "loadout") {
+      g.selectMasteries(g.localPlayer, message.masteries);
+      g.selectLoadout(g.localPlayer, message.kit);
+    } else if (message.type === "shortenStandTo") {
       g.shortenStandTo(message.ticks);
       // The intro's star shell goes out with the stand to.
       if (g.standTo) for (const f of g.flares.flares) f.endsAt = Math.min(f.endsAt, g.standTo);

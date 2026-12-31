@@ -1,6 +1,8 @@
 // Kit, difficulty and battlefield as picked on the briefing or in the pause menu.
 import { saveKeys, saveStore } from "../save-store";
 import { type Loadout, loadoutIds, factionFor, factions } from "../loadouts";
+import type { MasteryId } from "../class-mastery";
+import { readMastery } from "../mastery-record";
 import { LoadoutPicker } from "../loadout-picker";
 import { type Difficulty, difficulties } from "../sim-types";
 import { tankStorageKey } from "../tank-hud";
@@ -24,6 +26,8 @@ export const loadoutStorageKey = saveKeys.loadout;
 const storedLoadout = saveStore.get(loadoutStorageKey);
 export let chosenLoadout: Loadout = (loadoutIds as string[]).includes(storedLoadout ?? "") ? (storedLoadout as Loadout) : "rifleman";
 export const setChosenLoadout = (value: typeof chosenLoadout) => (chosenLoadout = value);
+/** What he has picked for each class (src/class-mastery.ts). */
+export let chosenMasteries: MasteryId[] = readMastery().picked;
 export let loadoutPicker: LoadoutPicker | undefined;
 export const setLoadoutPicker = (value: typeof loadoutPicker) => (loadoutPicker = value);
 const storedDifficulty = saveStore.get(saveKeys.difficulty);
@@ -73,6 +77,10 @@ export function addLoadoutChoice(chosen: Loadout, caption: string) {
   if (slot) slot.replaceChildren(picker.element);
   else el("controls-settings").before(picker.element);
   picker.element.addEventListener("kitchange", updateDeploySummary);
+  picker.element.addEventListener("masterychange", () => {
+    chosenMasteries = readMastery().picked;
+    sendMasteries();
+  });
   updateDeploySummary();
   return picker;
 }
@@ -85,10 +93,27 @@ export function updateDeploySummary() {
     summary.innerHTML = `<b>${map.name}</b>`;
     return;
   }
-  const weapon = kit.carried ? kit.sidearm : kit.primary;
-  const picture = kit.carried ? undefined : weaponPicture(weapon.kind, weapon.id, 150, 44, 1.95);
+  const picture = kit.carried ? undefined : weaponPicture(kit.primary.kind, kit.primary.id, 150, 44, 1.95);
   summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? kit.primary.id}</b></span>`;
 }
+// A class choice picked on the briefing or mid-match comes with the next life too. Online his inputs
+// carry it until the room has it (src/app/input.ts); a paused page sends one at once.
+function sendMasteries() {
+  if (!game) return;
+  if (!coopMode) {
+    game.selectMasteries(game.localPlayer, chosenMasteries);
+    simWorker?.send({ type: "loadout", kit: game.localPlayer.pendingLoadout ?? chosenLoadout, masteries: chosenMasteries });
+  } else if (started && paused && game.phase === "playing") coopState.client?.input({ ...standing(), masteries: chosenMasteries });
+}
+/** What a paused page sends: he stays as he is. */
+const standing = () => ({
+  ...idle(),
+  yaw,
+  pitch,
+  crouch: game.localPlayer.crouched,
+  prone: game.localPlayer.prone,
+  firstPerson: preferredFirstPerson,
+});
 // A kit picked on the briefing or mid-match: it comes with the next life. In
 // co-op the room decides (it refuses a kit the army doesn't issue there), so
 // the next few inputs carry the choice; a paused page sends one at once.
@@ -102,19 +127,10 @@ export function chooseKit(kit: Loadout) {
   if (!game) return;
   if (!coopMode) {
     game.selectLoadout(game.localPlayer, kit);
-    simWorker?.send({ type: "loadout", kit });
+    simWorker?.send({ type: "loadout", kit, masteries: chosenMasteries });
     return;
   }
   if (!started || game.phase !== "playing") return;
   buttons.coopKitSends = 15;
-  if (paused)
-    coopState.client?.input({
-      ...idle(),
-      yaw,
-      pitch,
-      crouch: game.localPlayer.crouched,
-      prone: game.localPlayer.prone,
-      firstPerson: preferredFirstPerson,
-      loadout: kit,
-    });
+  if (paused) coopState.client?.input({ ...standing(), loadout: kit });
 }

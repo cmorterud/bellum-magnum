@@ -18,6 +18,8 @@ const deeds: Record<ValourDeed, string> = {
   rescue: "FRIEND SAVED",
   iron: "ARMOURED SOLDIER BEATEN",
   job: "SQUAD JOB DONE",
+  gap: "FRIEND USED YOUR GAP",
+  spy: "SPY'S WORK DONE",
 };
 export const valourViewRules = {
   popMs: 1800,

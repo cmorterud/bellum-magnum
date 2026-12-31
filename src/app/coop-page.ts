@@ -23,6 +23,7 @@ import { fieldById } from "../site/catalogue";
 import { raiseCover } from "../loading-cover";
 import { coverCard } from "../site/card";
 import { missionReturn } from "./mission-view";
+import { playsAnyway } from "../device-gate";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
 import { mapTraits } from "../map-traits";
@@ -34,6 +35,7 @@ import { honoursHTML } from "../round-honours-ui";
 import { casualtyReturn } from "../soldier-record";
 import { isSquadRoom, newSquadRoom, squadLink } from "../coop/squads";
 import { saveStore } from "../save-store";
+import { bindInvite } from "../friend-invite";
 import { ctfOnly, supportsCtf } from "../ctf";
 import { supportsMission, missionOf } from "../missions/scripts";
 import { missionBriefs } from "../missions/brief";
@@ -46,7 +48,9 @@ import { drill, map, pageCoopMode, trainingPack, headquarters, coopMapFor } from
 import { activeQuality } from "./graphics-choice";
 import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
 import { playerSide, pageVersus, serviceEntry, holdRunReport, keepSection, lives, table } from "./soldier";
+import { masteryReport } from "./mastery-view";
 import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
+import { bindClip, clipHTML } from "./clip-view";
 import { page } from "./page";
 import { passBasic } from "./training-page";
 import { shownName } from "../soldier-names";
@@ -123,6 +127,8 @@ export function openCoopSetup(mapId: string, side: "blue" | "red", message: stri
 export function leaveFor(query: URLSearchParams, eyebrow: string, replace = false) {
   const field = fieldById(query.get("map"));
   if (field) raiseCover(coverCard(eyebrow, field));
+  // Or the next page would tell him once more that he needs a computer.
+  if (params.has(playsAnyway)) query.set(playsAnyway, "1");
   const go = () => (replace ? location.replace(`?${query}`) : location.assign(`?${query}`));
   requestAnimationFrame(() => setTimeout(go));
 }
@@ -147,14 +153,17 @@ export function showCoopDebrief() {
     "Ready to play again",
     () => {},
     musterHTML("coop-rematch-status", battleMode) +
+      clipHTML(true) +
       (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
       entry +
+      masteryReport() +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
   );
   openMuster();
+  bindClip();
 }
 // Basic training is over for the squad: how each did, then the lobby, where
 // the leader takes them all to a battle.
@@ -220,22 +229,12 @@ export function bindMuster() {
   leave.textContent = homeSquad ? "Back to your squad" : battleMode ? "Leave battle" : "Leave squad";
   el("coop-muster").append(leave);
   leave.onclick = leaveRoom;
-  const copy = el("muster-invite") as HTMLButtonElement,
-    field = el("muster-invite-url") as HTMLInputElement,
-    said = el("muster-invite-status");
-  copy.onclick = async () => {
-    field.value = inviteLink(musterLast?.setup);
-    try {
-      await navigator.clipboard.writeText(field.value);
-      field.hidden = true;
-      said.textContent = "Invite link copied.";
-    } catch {
-      field.hidden = false;
-      field.focus();
-      field.select();
-      said.textContent = "Copy the selected link to share it.";
-    }
-  };
+  bindInvite({
+    button: el("muster-invite") as HTMLButtonElement,
+    field: el("muster-invite-url") as HTMLInputElement,
+    said: el("muster-invite-status"),
+    link: () => inviteLink(musterLast?.setup),
+  });
   const listed = el("muster-listed") as HTMLInputElement;
   listed.closest("label")!.hidden = !isSquadRoom(coopRoom!);
   listed.onchange = () => {

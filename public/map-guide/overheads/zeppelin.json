@@ -1,11 +1,11 @@
 {
  "map": "zeppelin",
- "commit": "1619ba1",
- "rendered": "2026-12-29",
+ "commit": "bba880a",
+ "rendered": "2026-12-31",
  "images": [
   {
    "file": "zeppelin.jpg",
-   "ground": "c1bn1o",
+   "ground": "fn96ex",
    "modes": [
     "default"
    ],
@@ -14,7 +14,7 @@
   },
   {
    "file": "zeppelin.mission.jpg",
-   "ground": "10t4qm0",
+   "ground": "9m1mta",
    "modes": [
     "mission"
    ],

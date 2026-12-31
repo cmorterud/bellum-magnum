@@ -24,15 +24,16 @@ import { faqHTML, playInView } from "./coop-page";
 import { escapeHTML, html, type Page, Stops } from "./dom";
 import { coverCard } from "./card";
 import { squadQuery } from "./launch";
-import { battleRowHTML, playersNow, type Front } from "./online";
+import { battleRowHTML, company, playersNow, type Front } from "./online";
+import { sitePath } from "../visit";
 import type { Site } from "./site";
 
-const kits = (["rifleman", "assault", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank"] as Loadout[]).map(
-  (id) => ({
-    id,
-    ...kitNames[id],
-  }),
-);
+const kits = (
+  ["rifleman", "assault", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank", "spy"] as Loadout[]
+).map((id) => ({
+  id,
+  ...kitNames[id],
+}));
 
 const rules: { clip: string; title: string; text: string }[] = [
   {
@@ -95,14 +96,23 @@ function hero(site: Site, stops: Stops) {
       <h1><span class="us">Your side.</span> <span class="them">Theirs.</span></h1>
       <p class="hero-pitch">Fight real players. One click and you're in.</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="quick-match"><b>Quick match</b><small data-now>One click into a battle</small></button><a class="s-text" href="#battles">Or pick a battle</a></div>
+      <p class="hero-quiet" hidden>Nobody is online right now, so you would fight bots until someone joins. <a data-page="home" data-hash="solo" href="${sitePath("home", import.meta.env.BASE_URL)}#solo">Solo runs more smoothly</a></p>
       <p class="hero-say" role="status"></p>
     </div>
   </section>`);
   playInView(box, stops);
   const button = box.querySelector<HTMLButtonElement>("#quick-match")!,
     label = button.querySelector("b")!,
+    quiet = box.querySelector<HTMLElement>(".hero-quiet")!,
     say = box.querySelector(".hero-say")!;
-  stops.add(site.online.watch((front) => (button.querySelector("[data-now]")!.textContent = playersNow(front))));
+  stops.add(
+    site.online.watch((front) => (button.querySelector("[data-now]")!.textContent = playersNow(front, "Bots fill the empty places"))),
+  );
+  stops.add(
+    site.online.watch((front) => {
+      quiet.hidden = front.state !== "live" || company(front).people > 0;
+    }),
+  );
   if (!site.online.endpoint) {
     button.disabled = true;
     say.textContent = "This build has no multiplayer server.";

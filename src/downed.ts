@@ -1,7 +1,7 @@
 import { dist, supportHeight, walkSegment } from "./map";
 import { bodyInReach, isBody } from "./missions/bodies";
 import type { Vec, V3 } from "./engine/vec";
-import { switchWeapon } from "./loadouts";
+import { pistolOnly, switchWeapon } from "./loadouts";
 import type { Game } from "./simulation";
 import { pathfind } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
@@ -107,9 +107,9 @@ export function woundsInstead(
   );
 }
 
-// Can be shot at: on their feet, or down but firing.
+// Can be shot at: on their feet, or down but firing. Nobody shoots at a man in his own army's coat (src/spy.ts).
 export const targetable = (g: Pick<Game, "tick">, q: Soldier) =>
-  q.hp > 0 && q.chute === undefined && !q.aloft && (!q.downed || g.tick - q.lastShotAt < downedRules.shotExposureTicks);
+  q.hp > 0 && q.chute === undefined && !q.aloft && !q.coat && (!q.downed || g.tick - q.lastShotAt < downedRules.shotExposureTicks);
 export const standing = (q: Soldier) => q.hp > 0 && !q.downed;
 // A stretcher bearer bandages faster and comes from further off (src/medic.ts).
 export const bandageTicksOf = (p: { loadout?: string }) => (isMedic(p) ? medicRules.bandageTicks : downedRules.bandageTicks);
@@ -153,8 +153,7 @@ function revive(g: Game, q: Soldier, by: Soldier) {
   by.tending = null;
   by.rescueOf = undefined;
   by.rescueDrag = undefined;
-  if (q.inventory && q.equippedSlot === "sidearm" && q.loadout !== "emplacement" && q.loadout !== "mortar")
-    switchWeapon(q, "primary", g.tick);
+  if (q.inventory && q.equippedSlot === "sidearm" && !pistolOnly(q)) switchWeapon(q, "primary", g.tick);
   g.emit({ type: "revived", actor: q.id, rescuer: by.id });
 }
 
@@ -228,6 +227,10 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   if (!t.dragging && ++t.progress >= bandageTicksOf(p)) revive(g, target, p);
   return true;
 }
+
+/** Whether holding Interact would dress a wound of his own. */
+export const canDress = (g: Game, p: Soldier) =>
+  p.hp > 0 && (isMedic(p) ? p.hp < soldierHealth : !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow));
 
 // Hold Interact with a light wound to dress it yourself, once a life. A
 // stretcher bearer dresses a hurt comrade beside him first, and himself as

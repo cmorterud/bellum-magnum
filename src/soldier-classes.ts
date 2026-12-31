@@ -1,11 +1,11 @@
-// The six classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
+// The seven classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
 // belongs to one class; a class is the role, what it carries besides its gun,
 // and how it looks across a field (src/class-kit-look.ts). The kit ids stay
 // as they were: they go over the co-op wire and into saved settings.
 import type { Loadout } from "./loadouts";
 
-export type SoldierClass = "rifleman" | "assault" | "sniper" | "gunner" | "medic" | "sapper";
-export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "assault", "sniper", "gunner", "medic", "sapper"];
+export type SoldierClass = "rifleman" | "assault" | "sniper" | "gunner" | "medic" | "sapper" | "spy";
+export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "assault", "sniper", "gunner", "medic", "sapper", "spy"];
 
 export const classOfLoadout: Record<Loadout, SoldierClass> = {
   rifleman: "rifleman",
@@ -18,6 +18,7 @@ export const classOfLoadout: Record<Loadout, SoldierClass> = {
   medic: "medic",
   sapper: "sapper",
   assault: "assault",
+  spy: "spy",
 };
 export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadout[p.loadout ?? "rifleman"] ?? "rifleman";
 
@@ -29,25 +30,48 @@ export interface ClassRules {
   grenades: number;
 }
 export const classRules: Record<SoldierClass, ClassRules> = {
-  // The most bombs, to clear a bay.
-  rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 4 },
-  // A self-loading rifle: quick shots, three to a kill.
-  assault: { name: "Assault", role: "Shoots fast up close", grenades: 3 },
-  // Hangs back; one bomb for a man who gets too close.
-  sniper: { name: "Sniper", role: "Kills from far away", grenades: 1 },
+  // Two bombs, as everybody, and three rifle grenades of his own.
+  rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 2 },
+  // A self-loading rifle, three hits to a kill, and a bag with two bombs more than anybody.
+  assault: { name: "Assault", role: "Shoots fast up close", grenades: 4 },
+  sniper: { name: "Sniper", role: "Kills from far away", grenades: 2 },
   gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
-  medic: { name: "Medic", role: "Heals and saves friends", grenades: 1 },
-  sapper: { name: "Engineer", role: "Blows up walls, wire and tanks", grenades: 2 },
+  medic: { name: "Medic", role: "Heals and saves friends", grenades: 2 },
+  sapper: { name: "Engineer", role: "Builds cover, cuts wire, blows up walls", grenades: 2 },
+  // He works by stealth (src/spy.ts): a knife, a pistol and one bomb for a gun.
+  spy: { name: "Spy", role: "Walks among the enemy in their coat", grenades: 2 },
 };
 
 /** The kits on offer under their classes, in the order the menu shows the classes. A class with nothing on offer is left out. */
 export const byClass = (kits: readonly Loadout[]) =>
   soldierClassIds.map((id) => ({ id, kits: kits.filter((kit) => classOfLoadout[kit] === id) })).filter((c) => c.kits.length > 0);
 
-/** Hand grenades a soldier starts a life with (the mortar man carries one: the tube does the rest). */
-export const grenadesFor = (loadout: Loadout | undefined) =>
-  loadout === "mortar" ? 1 : classRules[classOfLoadout[loadout ?? "rifleman"]].grenades;
+/** Hand grenades a soldier starts a life with. */
+export const grenadesFor = (loadout: Loadout | undefined) => classRules[classOfLoadout[loadout ?? "rifleman"]].grenades;
+
+// Three slots a kit (Cody, 2026-12-31): a main weapon, a pistol for some, and
+// one piece of equipment that is the kit's own. The pistol goes to those whose
+// main weapon is slow, heavy or not in hand. Missions and training give everybody one.
+const pistolKits: ReadonlySet<Loadout> = new Set(["marksman", "periscope", "support", "emplacement", "mortar", "medic", "antiTank", "spy"]);
+/** The third slot of each kit, by name. */
+export const equipmentNames: Record<Loadout, string> = {
+  rifleman: "Rifle grenades",
+  assault: "Grenade bag",
+  marksman: "Scope",
+  periscope: "Periscope",
+  support: "Ammo box",
+  emplacement: "Ammo box",
+  mortar: "Ammo box",
+  medic: "Bandages",
+  sapper: "Tool kit",
+  antiTank: "Charges",
+  spy: "Enemy coat",
+};
+export const carriesPistol = (loadout: Loadout) => pistolKits.has(loadout);
+
+/** Besides hand grenades: smoke for everybody, and the rifleman's rifle grenades. */
+export const standardSupply = { grenades: 2, smokes: 1, rifleGrenades: 3 };
 
 // A sniper's hit marks the man he hit for his whole side: a diamond over him
 // on every friendly screen, and his own side's bots know where he is, for a

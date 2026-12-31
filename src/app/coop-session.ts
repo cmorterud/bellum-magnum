@@ -569,6 +569,8 @@ export function renderMuster(host: CoopSessionHost, v: MusterView) {
   const seats = document.getElementById("muster-seats");
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, (seat) => factions[factionFor(host.map, seatSide(v.setup, seat))].name);
+  // With a place still open, the way to fill it stands out.
+  document.getElementById("muster-invite")?.classList.toggle("wanted", v.seated.includes(false));
   const online = document.getElementById("coop-online") as HTMLButtonElement | null;
   if (online)
     online.onclick = () => {

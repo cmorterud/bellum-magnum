@@ -42,7 +42,7 @@ export function pickedOut(g: Game, p: Soldier, look: Look): Soldier[] {
   if (g.tick - lookedAt >= 3 || g.tick < lookedAt) {
     lookedAt = g.tick;
     const foes = g.players.filter(
-      (q) => q.team !== p.team && !q.aloft && Math.abs(angleDelta(look.yaw, Math.atan2(q.x - p.x, p.z - q.z))) < 0.6,
+      (q) => q.team !== p.team && !q.aloft && !q.coat && Math.abs(angleDelta(look.yaw, Math.atan2(q.x - p.x, p.z - q.z))) < 0.6,
     );
     for (const q of inHisEye(g, { x: p.x, y: p.y + eyeHeightOf(p), z: p.z }, look, foes))
       marked.set(q.id, g.tick + gunshipRules.marks.ticks);

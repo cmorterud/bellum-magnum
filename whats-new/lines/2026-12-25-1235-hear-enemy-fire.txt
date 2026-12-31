@@ -1,0 +1,2 @@
+It's easier to hear where enemy fire comes from.
+Asked by a player: playtest, 25 December (PR 871)

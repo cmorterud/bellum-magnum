@@ -134,6 +134,35 @@ weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...), and the conta
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 
+Spring Offensive is built from the numbers in `src/maps/spring-offensive/layout.ts`.
+In its attack each side has a machine-gun car (`src/gun-cars.ts`; bots drive it by
+`src/bot-gun-car.ts`). Eye in the Sky flies over the same field, so a change to the
+layout moves its places too (`src/missions/eye/ground.ts`).
+
+How far back Ypres runs is `ypresRear` in `src/ypres-layout.ts`; `deeperBy` moves the
+farms and villages with it and `src/ypres-rear.ts` fills the ground between. Lights Out
+keeps the shorter, straight ground (`straightYpres`).
+
+The flags of Spring Offensive's south lane fall to a job in place of standing in
+the ring: clear the road, bring up the tank, blow up the railway gun
+(`src/flag-jobs.ts`, its state in `src/flag-job-state.ts`; bots do them and stop
+them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them).
+`tools/offensive-audit.ts` says how each went, and `... rings` plays without them.
+Jobs for the other two lanes are on trial and off for players
+(`?map=spring-offensive&alljobs=1`, laid out in `src/maps/spring-offensive/flag-jobs.ts`):
+what is carried is `src/flag-loads.ts`, drawn by `src/flag-load-view.ts`, and
+`... everylane` plays them in the audit. To give them to everybody: drop the switch
+(`allJobs`, `src/trial-keys.ts`), and raise `coopProtocol`, for `Snapshot.flagJobs` carries more.
+
+### The spy
+
+`src/spy.ts` holds what a spy may do and what gives him away. In the enemy's coat
+(`Soldier.coat`) his `team` stays his own and only his `faction` changes, so every
+rule goes on working by side, and `targetable` (`src/downed.ts`) keeps bots off him.
+Code that picks out an enemy without `targetable` must leave out a man with a `coat`.
+What a page shows as his badge is `badgeOf` in `src/render/shared.ts`; his marks,
+prompts and news are `src/app/spy-view.ts`.
+
 ### The soldier record
 
 `Soldier` is one flat record (snapshots, the renderer and the bots all read it
@@ -166,7 +195,7 @@ a method on one renderer (tests do) still catches every call:
 | `stance-pose.ts`, `head.ts` | how he stands, kneels and braces (`src/stance.ts`) and where he looks (`src/head-turn.ts`; the head turns in the shader, as it is part of the torso mesh) |
 | `first-person.ts` | the first-person rig and death camera |
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
-| `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts` |
+| `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts`, each class's own in `src/class-dress.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
 | `effects.ts` | smoke, artillery, rounds, impacts, muzzle flash; the streaks and the smoke behind them are in `src/round-wakes.ts` |
 | `thrown-bombs.ts` | grenades in flight and in the hand; shapes in `src/bomb-geometry.ts` |
@@ -190,7 +219,7 @@ live in `src/engine/render/`.
 ## The website and the game
 
 `src/boot.ts` starts every visit and `src/visit.ts` decides what it is for.
-The **website** (`src/site/`) is the home page, `/co-op/`, `/missions/` and `/pvp/`: real
+The **website** (`src/site/`) is the home page, `/co-op/`, `/missions/`, `/pvp/` and `/whats-new/`: real
 HTML pages for search engines and shared links, one small script that moves
 between them without a page load. It never builds a battlefield and never
 imports PlayCanvas, the physics engine or `src/main.ts` statically, so nothing

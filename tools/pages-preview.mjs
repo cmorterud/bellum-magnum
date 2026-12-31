@@ -196,7 +196,7 @@ function repositoryName() {
   return repository;
 }
 
-async function api(path, { method = "GET", body, missing = false } = {}) {
+export async function api(path, { method = "GET", body, missing = false } = {}) {
   if (!process.env.GH_TOKEN) throw Error("Missing publication token");
   const response = await fetch(`https://api.github.com/repos/${repositoryName()}/${path}`, {
     method,
@@ -256,7 +256,7 @@ export async function stamp(root = "dist", env = process.env, event = null) {
   return manifest;
 }
 
-function siteURL(repository, pr) {
+export function siteURL(repository, pr) {
   const root = new URL(process.env.PAGES_SITE_URL || `https://${repository.split("/")[0]}.github.io${basePath(repository)}`);
   if (root.protocol !== "https:" || root.username || root.password || root.search || root.hash || !root.pathname.endsWith("/"))
     throw Error("Invalid Pages site URL");
@@ -371,7 +371,7 @@ export async function resolveContext({ poll = () => delay(5000) } = {}) {
   console.log(JSON.stringify(context));
 }
 
-async function readState() {
+export async function readState() {
   const ref = await api(`git/ref/heads/${stateBranch}`, { missing: true });
   if (!ref) return { parent: null, files: new Map() };
   const commit = await api(`git/commits/${ref.object.sha}`),
@@ -391,7 +391,7 @@ async function readState() {
 }
 
 // The saved revision.json of a build in the snapshot, or null if unreadable.
-async function stagedRevision(files, pr) {
+export async function stagedRevision(files, pr) {
   const entry = files.get(`${pr ? `pr-preview/pr-${pr}/` : ""}revision.json`);
   if (!entry) return null;
   if (entry.bytes) return JSON.parse(entry.bytes.toString());
@@ -405,7 +405,7 @@ async function stagedRevision(files, pr) {
 
 // The file list of the build about to be replaced, or none if it has no
 // readable manifest. Retention is a courtesy; it must never block a publish.
-async function previousBuildFiles(files, pr) {
+export async function previousBuildFiles(files, pr) {
   return Object.keys((await stagedRevision(files, pr))?.files ?? {});
 }
 
@@ -589,6 +589,26 @@ async function newerThanLive(head) {
   return compare.status === "ahead";
 }
 
+// Someone put an earlier release back (tools/go-back.mjs). A release that began before that, or that starts
+// by itself at night, would put the faulty one out again: only a run started by hand since then may.
+const wentBack = /^Go back to production [a-f0-9]{40} from [a-f0-9]{40} \(run (\d+)\)/;
+export function heldBack(message, { event, run }) {
+  const at = Number(wentBack.exec(message ?? "")?.[1]);
+  return at > 0 && (event === "schedule" || run < at);
+}
+export async function releaseHeld(env = process.env) {
+  const ref = await api(`git/ref/heads/${stateBranch}`, { missing: true });
+  if (!ref) return false;
+  const { message } = await api(`git/commits/${ref.object.sha}`);
+  return heldBack(message, { event: env.GITHUB_EVENT_NAME, run: Number(env.GITHUB_RUN_ID) });
+}
+const heldReason = "An earlier release was put back. Once main is mended, start Production deploy by hand";
+async function reportHeld() {
+  const held = await releaseHeld();
+  if (held) console.log(`::notice title=Not deployed::${heldReason}`);
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `held=${held}\n`);
+}
+
 // Production publication from inside the CI run that built and checked it
 // (ci.yml's publish job). The build artifact is already downloaded to
 // incomingDir; it must come from this run and this commit. Its attempt is read
@@ -611,6 +631,7 @@ export async function resolveCurrentRun(env = process.env) {
   if (!shaPattern.test(env.GITHUB_SHA) || manifest.run !== Number(env.GITHUB_RUN_ID) || manifest.head !== env.GITHUB_SHA)
     throw Error("Build artifact is not from this run");
   if (env.GITHUB_REF !== "refs/heads/main") context.reason = "Only main is published";
+  else if (await releaseHeld(env)) context.reason = heldReason;
   else if (!(await newerThanLive(env.GITHUB_SHA))) context.reason = "The live site already has this commit or a newer one";
   else Object.assign(context, { head: env.GITHUB_SHA, run: manifest.run, attempt: manifest.attempt, publish: true });
   await mkdir("playtest-artifacts", { recursive: true });
@@ -939,6 +960,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     resolve: resolveContext,
     "resolve-current": () => resolveCurrentRun(),
     stage: stageSite,
+    held: reportHeld,
     "stage-production": () => stageSite({ previews: false }),
     "await-files": awaitNewFiles,
     verify: () => verifyWithRetry(),
@@ -950,7 +972,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   };
   if (!commands[command])
     throw Error(
-      "Expected stamp, resolve, resolve-current, stage, stage-production, await-files, verify, verify-deployed, verify-cleanup, overtaken, report or report-batch",
+      "Expected stamp, resolve, resolve-current, held, stage, stage-production, await-files, verify, verify-deployed, verify-cleanup, overtaken, report or report-batch",
     );
   await commands[command]();
 }

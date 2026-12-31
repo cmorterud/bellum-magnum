@@ -1,4 +1,4 @@
-import { battleSummary, type BattleRow } from "./battle-stories";
+import { battlesByMap, battleSummary, type BattleRow } from "./battle-stories";
 import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { answers, type Kept } from "./health-kept";
@@ -7,6 +7,7 @@ import {
   healthChecks,
   loadList,
   loadSummary,
+  mapPaces,
   sameErrors,
   visitList,
   withoutTests,
@@ -16,14 +17,21 @@ import {
   type LoadRow,
   type LinkRow,
   type MapRow,
+  type PlaceRow,
+  serverPlaces,
 } from "./health-report";
 import { ownerAllowed } from "./owner-only";
 import type { PlayingEnv } from "./playing-now";
 import type { SurveyEnv } from "./survey";
+import type { ErrorWatchEnv } from "./trouble";
 
 // The owner's page at /health and its numbers at /health/data, opened with the
 // same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
-export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW">, Pick<BattlePlaceEnv, "BATTLES">, Pick<SurveyEnv, "PLAYER_ANSWERS"> {
+export interface HealthEnv
+  extends Pick<PlayingEnv, "PLAYING_NOW">,
+    Pick<BattlePlaceEnv, "BATTLES">,
+    Pick<SurveyEnv, "PLAYER_ANSWERS">,
+    Pick<ErrorWatchEnv, "ERROR_WATCH"> {
   ANALYTICS_SQL?: AnalyticsSQLBinding;
   BUILD?: string;
 }
@@ -64,7 +72,7 @@ export async function healthReport(
   memory = new Map<string, Kept>(),
 ): Promise<HealthReply> {
   const now = Math.round(nowMs / 1000);
-  const [playing, servers, said, told] = await Promise.all([
+  const [playing, servers, said, release, told] = await Promise.all([
     Promise.resolve()
       .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
       .catch(() => null),
@@ -74,7 +82,10 @@ export async function healthReport(
     Promise.resolve()
       .then(() => env.PLAYER_ANSWERS!.getByName("answers").report())
       .catch(() => null),
-    answers(env.ANALYTICS_SQL, healthQueries(now, midnight), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
+    Promise.resolve()
+      .then(() => env.ERROR_WATCH!.getByName("errors").watched())
+      .catch(() => undefined),
+    answers(env.ANALYTICS_SQL, healthQueries(now, midnight, env.BUILD), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
   ]);
   const rows = <T>(question: HealthQuestion) => told[question].rows as T[] | null;
   /** When an answer came: a loading in an old one hasn't gone on ever since. */
@@ -84,7 +95,7 @@ export async function healthReport(
     hours = rows<Slot>("hours"),
     events = rows<EventRow>("events"),
     loadRows = rows<LoadRow>("loads"),
-    maps = rows<MapRow>("maps"),
+    maps = mapPaces(rows<MapRow>("maps")),
     links = rows<LinkRow>("links"),
     tests = rows<NonNullable<HealthReply["tests"]>>("tests"),
     battles = rows<BattleRow & Record<string, unknown>>("battles"),
@@ -92,6 +103,7 @@ export async function healthReport(
     pageErrors = rows<ErrorRow>("pageErrors"),
     blocked = rows<ErrorRow & { directive: string; source: string }>("blocked"),
     rooms = rows<{ player_minutes: number; room_minutes: number }>("rooms"),
+    places = rows<PlaceRow>("places"),
     objects = rows<{ requests: number }>("objects");
   const refusals = Object.values(told).filter((k) => k.refused),
     old = refusals.filter((k) => k.rows);
@@ -115,11 +127,12 @@ export async function healthReport(
     days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people, fresh: d.fresh ?? 0 })),
     hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
     visits: events && visitList(withoutTests(events), asOf("events")),
-    loads: loadRows && loadSummary(loadList(withoutTests(loadRows), asOf("loads"))),
+    loads: loadRows && loadSummary(loadList(withoutTests(loadRows), asOf("loads"), rows<{ visit: string; load: number }>("played") ?? [])),
     maps,
     links,
     tests: tests && (tests[0] ?? { visits: 0, played: 0, pressed: 0 }),
     battles: battles && battleSummary(battles),
+    battleMaps: battles && battlesByMap(battles),
     errors: errors &&
       pageErrors &&
       blocked && [
@@ -134,6 +147,8 @@ export async function healthReport(
         roomMinutes: rooms[0]?.room_minutes ?? 0,
       },
     servers,
+    places: places && serverPlaces(places),
+    release,
     answers: said,
     refused: refusals.length ? { why: refusals[0].refused!.why, oldest: old.length ? Math.min(...old.map((k) => k.at)) : null } : null,
   };

@@ -338,7 +338,7 @@ export function artilleryReach(g: Game, p: Soldier, target: { area?: boolean }) 
   return post ? opRules.botReach : artilleryRules.maxRange;
 }
 // A side's observation posts as it deploys now (src/observation-posts.ts).
-export function sidePosts(g: Pick<Game, "map" | "offensive">, team: Team) {
+export function sidePosts(g: Pick<Game, "map" | "offensive" | "tick">, team: Team) {
   return observationPosts(g.map, team, teamSpawn(g, team), teamSpawn(g, team === "blue" ? "red" : "blue"));
 }
 // The post a soldier calls from, if he stands at one of his side's.

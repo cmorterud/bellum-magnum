@@ -1,0 +1,1 @@
+Each class now has its own cloak and colours, so you can tell a medic from a sniper across the field.

@@ -6,6 +6,7 @@
 //   npm run check:drawing -- verdun --groups          and what the triangles are spent on
 //   npm run check:drawing -- verdun --write           sets the limit from what is drawn now
 //   npm run check:drawing -- --dist <dir>             another build
+//   npm run check:drawing -- verdun --with rain=1   with a setting of its address, against today's limit
 //
 // The player stands at each flag with everybody round him and looks four ways
 // (src/app/draw-budget-review.ts), at High, every shadow drawn afresh. The most
@@ -67,7 +68,7 @@ export function judge(measured, limits) {
 
 const facings = { north: 0, east: Math.PI / 2, south: Math.PI, west: -Math.PI / 2 };
 
-async function count(browser, base, map) {
+async function count(browser, base, map, extra) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -87,7 +88,7 @@ async function count(browser, base, map) {
       };
     });
     const options = "view=first&autoplay&playtest&renderReview&profile&video=0&duration=600&quality=high";
-    await page.goto(`${base}?map=${map}&${options}`);
+    await page.goto(`${base}?map=${map}&${options}${extra ? `&${extra}` : ""}`);
     const ready = { timeout: 120_000, polling: 200 };
     await page.waitForFunction(() => document.querySelector("#primary")?.disabled === false && window.sectorProfile, null, ready);
     // Held from its first moment: a second of fighting, more or less by the machine's speed, changes the count.
@@ -169,7 +170,7 @@ async function main() {
         try {
           for (let map = waiting.shift(); map; map = waiting.shift()) {
             const began = Date.now();
-            measured.push(await count(browser, base, map));
+            measured.push(await count(browser, base, map, after("--with")));
             console.log(`${map} counted in ${Math.round((Date.now() - began) / 1000)} s`);
           }
         } finally {

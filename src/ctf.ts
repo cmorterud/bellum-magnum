@@ -749,7 +749,8 @@ function guardToClear(g: Game, p: Soldier, f: CtfFlag) {
   if (g.tick - since > r.patience) return undefined;
   let near: Soldier | undefined;
   for (const q of g.players)
-    if (q.team !== p.team && q.hp > 0 && !q.downed && dist(p, q) < (near ? dist(p, near) : r.hears) && Math.abs(q.y - p.y) < 2.5) near = q;
+    if (q.team !== p.team && q.hp > 0 && !q.downed && !q.coat && dist(p, q) < (near ? dist(p, near) : r.hears) && Math.abs(q.y - p.y) < 2.5)
+      near = q;
   return near;
 }
 // Where a bot's CTF order sends it; undefined leaves it to its usual post.

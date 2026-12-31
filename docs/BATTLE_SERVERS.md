@@ -1,6 +1,6 @@
 # Battle servers
 
-Online battles can run on a server of their own: one Cloudflare Container a room, with a whole processor. Rooms in the live Worker share a machine with other people's programs, and now and then one runs late: players see "Connection uneven". The owner decided on 2026-12-29 to release online play on containers.
+Online battles can run on a server of their own: one Cloudflare Container a room, with processors of its own. Rooms in the live Worker share a machine with other people's programs, and now and then one runs late: players see "Connection uneven". The owner decided on 2026-12-29 to release online play on containers.
 
 Whether players' battles use them is the Actions variable `COOP_SERVERS` (`on` or `off`) from the next deploy. Unset means what `.github/workflows/ci.yml` says beside its name.
 
@@ -24,16 +24,16 @@ Cloudflare picks the place. It usually keeps a room's Durable Object near whoeve
 
 ## What it may cost
 
-A server has one processor and 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.
+A server may use two processors and has 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.
 
 Cloudflare's spending limits don't cover containers, and with this kind (`durable_object` scheduling) it takes no limit on how many run at once. `worker/battles/server-book.ts` keeps both down:
 
 | Variable | Default | What it limits |
 |---|---|---|
-| `COOP_MAX_SERVERS` | 10 | Servers at once |
-| `COOP_SERVER_HOURS` | 100 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
+| `COOP_MAX_SERVERS` | 50 | Servers at once |
+| `COOP_SERVER_HOURS` | 300 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
 
-A hundred hours with every processor fully busy would come to about $8 above the plan, plus data past the first TB. Past either limit, new battles run in the live Worker.
+A room can keep only one of its processors busy. Three hundred hours of that would come to about $24 above the plan. Data comes on top: a full battle sends some 6 to 15 GB an hour, so 300 hours of nothing but full ones would add about $20 to $90. The owner chose both limits on 2026-12-30. Past either limit, new battles run in the live Worker.
 
 ## Deploying
 
@@ -43,7 +43,13 @@ The token is an account API token made from **Edit Cloudflare Workers**, with **
 
 ## Timing it
 
-The workflow **Battle server timing** puts up a copy only it can open and plays battles there, in turn with the live rooms if asked. "Late" is the share of snapshots more than 80 ms behind, for two players with no page (`tools/coop-line.ts`). **Co-op profile (live)** with way `line` times what players get.
+The workflow **Battle server timing** puts up a copy only it can open and plays battles there, in turn with the live rooms if asked. "Late" is the share of snapshots more than 80 ms behind, for two players with no page (`tools/coop-line.ts`). **Co-op profile (live)** with way `line` times what players get. On the copy, `line` also says how long a round trip takes to Cloudflare's edge, on to the battle's Durable Object and on to its server, which is where a ping goes.
+
+## Where a server runs
+
+Cloudflare chooses, and lets us say neither where nor near whom. From Los Angeles on 30 December 2026 some battles ran in San Jose, others in Seattle or Dallas, whose servers are 30 to 40 ms further from the battle's Durable Object. So four servers start for each battle, the nearest to its object is kept, and the others stop within a second or so. Nobody waits for the others once one is within 8 ms. They count towards the limits for as long as they run. The variable `COOP_SERVER_TRIES` sets a lower number, and "Battle server timing" has the same choice as `tries`.
+
+Twenty battles from Portland and Seattle that evening, whose objects were in Los Angeles or San Jose: 17 got a server within 3 ms of the object, where the median ping in the game was 43 to 65 ms. In the other three all that started were in Dallas or Seattle, at 71 to 97 ms. In at least six of the 17, the first server asked for was 13 to 36 ms away. Players were seated after 3 to 8 seconds, against 3 to 14 with one server an hour or so before.
 
 With **players** set, it plays full public battles of up to 32 instead (`tools/crowd-line.ts`), several at once if asked, and with **fallback** each one again in a plain Worker, as players get it when no server is to be had. The copy tells the live game nothing, so these battles never show in its lists or counts.
 
@@ -55,6 +61,15 @@ Before containers, with a room's processor held to a share on a development mach
 | Half | 5% | 14% |
 | A quarter | 54% | 95% |
 | Live rooms, same day (Spring Offensive and Ypres, six each) | 28% | 77% |
+
+On Cloudflare, three full battles of 32 players at once, 60 seconds each (Spring Offensive and Ypres, night of 30 December 2026). A full battle takes about two thirds of a development machine's processor:
+
+| Processors a server | Battles | Steps a second (60 are due) | Late, mean | Late, worst battle |
+|---|---|---|---|---|
+| One | 18 | 56.4 to 60.0 | 24% | 99.8% |
+| Two | 23 | 58.9 to 60.0 | 0.4% | 5.9% |
+
+It depends on the city: with one, San Jose and Los Angeles were slow and Dallas kept up; the worst with two was in San Jose. A 24th battle found no server within its ten seconds, right after a deploy; in the game the live Worker takes that one. In a plain Worker one such battle at a time was 9 to 12% late.
 
 Cloudflare's documentation promises neither that a container's processor is always free nor that it runs near its Durable Object, so it has to be timed.
 

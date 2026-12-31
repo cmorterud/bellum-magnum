@@ -48,6 +48,8 @@ export function flagOccupant(g: Game, p: Soldier, s: Sector): boolean {
     p.hp > 0 &&
     !p.downed &&
     !p.aloft &&
+    // Nobody takes a flag in the enemy's coat (src/spy.ts).
+    !p.coat &&
     p.tank === undefined &&
     !p.mantle &&
     !p.hop &&

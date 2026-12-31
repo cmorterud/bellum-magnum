@@ -4,11 +4,11 @@
 // reach of a living gunner gets a magazine of reserve back for the weapon in
 // his hands, and now and then a grenade (or rifle grenade). A man fed by two
 // gunners at once is fed once.
+import { grenadesCarried, reserveCarried, rifleGrenadesCarried, suppliesCarried, supplyReach } from "./class-mastery";
 import { dist } from "./map";
-import { rifleGrenadeRules, firesRifleGrenades } from "./rifle-grenade";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
-import { classOf, grenadesFor } from "./soldier-classes";
+import { classOf } from "./soldier-classes";
 import { weaponProfile } from "./weapons";
 
 export const ammoBoxRules = {
@@ -17,21 +17,26 @@ export const ammoBoxRules = {
   everyTicks: 3 * 30,
   // A grenade every 30 s.
   grenadeTicks: 30 * 30,
+  // Something for an engineer to build with every 15 s.
+  supplyTicks: 15 * 30,
 };
 
 export const isGunner = (p: Pick<Soldier, "loadout">) => classOf(p) === "gunner";
 
 const fit = (p: Soldier) => p.hp > 0 && !p.downed && p.tank === undefined && p.sidecar === undefined;
 
+/** How far this gunner's box reaches. */
+const boxReach = (p: Pick<Soldier, "mastery">) => (p.mastery === "supplyMan" ? supplyReach : ammoBoxRules.reach);
+
 /** The gunner whose box reaches this man, if any. */
 export function boxInReach(g: Pick<Game, "players">, q: Soldier): Soldier | undefined {
   if (!fit(q)) return undefined;
   let best: Soldier | undefined,
-    bestDistance = ammoBoxRules.reach;
+    bestDistance = Infinity;
   for (const p of g.players) {
     if (p === q || p.team !== q.team || !isGunner(p) || !fit(p)) continue;
     const d = dist(p, q);
-    if (d <= bestDistance && Math.abs(p.y - q.y) < 2.5) {
+    if (d < bestDistance && d <= boxReach(p) && Math.abs(p.y - q.y) < 2.5) {
       best = p;
       bestDistance = d;
     }
@@ -42,20 +47,26 @@ export function boxInReach(g: Pick<Game, "players">, q: Soldier): Soldier | unde
 /** A magazine of reserve back for the weapon in his hands, and a grenade when one is due. */
 export function topUp(g: Pick<Game, "tick">, q: Soldier) {
   const profile = weaponProfile(q);
-  const rounds = Math.max(0, Math.min(profile.magazine, profile.reserve - q.reserve));
+  const rounds = Math.max(0, Math.min(profile.magazine, reserveCarried(q, profile.reserve) - q.reserve));
   q.reserve += rounds;
   let grenade = false;
   if (g.tick >= (q.grenadeResupplyAt ?? 0)) {
-    if (q.grenades < grenadesFor(q.loadout)) {
+    if (q.grenades < grenadesCarried(q)) {
       q.grenades++;
       grenade = true;
-    } else if (firesRifleGrenades(q) && (q.rifleGrenades ?? 0) < rifleGrenadeRules.perLife) {
+    } else if ((q.rifleGrenades ?? 0) < rifleGrenadesCarried(q)) {
       q.rifleGrenades = (q.rifleGrenades ?? 0) + 1;
       grenade = true;
     }
     if (grenade) q.grenadeResupplyAt = g.tick + ammoBoxRules.grenadeTicks;
   }
-  return { rounds, grenade };
+  let supplies: true | undefined;
+  if (g.tick >= (q.nextSupply ?? 0) && (q.supplies ?? 0) < suppliesCarried(q)) {
+    q.supplies = (q.supplies ?? 0) + 1;
+    q.nextSupply = g.tick + ammoBoxRules.supplyTicks;
+    supplies = true;
+  }
+  return { rounds, grenade, supplies };
 }
 
 export function updateAmmoBoxes(g: Game) {
@@ -64,7 +75,8 @@ export function updateAmmoBoxes(g: Game) {
     if (!fit(q) || q.weapon === "flamethrower") continue;
     const gunner = boxInReach(g, q);
     if (!gunner) continue;
-    const { rounds, grenade } = topUp(g, q);
-    if (rounds || grenade) g.emit({ type: "resupplied", actor: q.id, by: gunner.id, rounds, grenade });
+    const { rounds, grenade, supplies } = topUp(g, q);
+    if (rounds || grenade || supplies)
+      g.emit({ type: "resupplied", actor: q.id, by: gunner.id, rounds, grenade, ...(supplies ? { supplies } : {}) });
   }
 }

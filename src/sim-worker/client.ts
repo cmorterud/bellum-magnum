@@ -20,6 +20,8 @@ export const workerQuietMs = {
   build: 120_000,
   ticks: 15_000,
 };
+/** The most that counts as the worker's silence between two looks at it, ms. */
+const longestLookMs = 1000;
 
 export class SimWorkerClient {
   private readonly worker: Worker;
@@ -35,6 +37,8 @@ export class SimWorkerClient {
   failed?: string;
   /** When the worker last answered, or ticks last went out to an idle worker (performance.now()). */
   private heardAt = 0;
+  /** When the page last looked whether the worker is well. */
+  private lookedAt = 0;
   /** The worker has the battle in hand and is building it. */
   private building = false;
   private soldiers = new SoldierUnpacker();
@@ -66,8 +70,8 @@ export class SimWorkerClient {
     };
   }
   /** Lets the worker lay out the battlefield ahead of start(). */
-  prepare(map: SimBattle["map"], mode: SimBattle["mode"]) {
-    this.post({ type: "prepare", map, mode });
+  prepare(map: SimBattle["map"], mode: SimBattle["mode"], allJobs?: boolean) {
+    this.post({ type: "prepare", map, mode, allJobs });
   }
   /** The battle's starting state, or why the worker can't run it. */
   start(battle: SimBattle): Promise<{ snapshot: Snapshot; local: LocalSoldierSnapshot } | string> {
@@ -77,7 +81,7 @@ export class SimWorkerClient {
     this.failed = undefined;
     this.building = false;
     this.soldiers = new SoldierUnpacker();
-    this.heardAt = performance.now();
+    this.heardAt = this.lookedAt = performance.now();
     this.stepTicks = battle.stepTicks;
     this.playout = new SimPlayout(battle.stepTicks);
     this.post({ type: "start", battle });
@@ -89,8 +93,8 @@ export class SimWorkerClient {
     ready?.(value);
   }
   /** One step's input, sent with the frame's others by flush(). */
-  input(command: Command, bot: boolean) {
-    this.inputs.push(bot ? { command, bot } : { command });
+  input(command: Command, bot: boolean, walks = false, screen?: number) {
+    this.inputs.push({ command, ...(bot ? { bot } : walks ? { walks } : {}), ...(screen === undefined ? {} : { screen }) });
   }
   flush() {
     if (!this.inputs.length) return;
@@ -110,6 +114,11 @@ export class SimWorkerClient {
    */
   trouble(now: number): string | undefined {
     if (this.failed) return this.failed;
+    // While the page itself stood still (a laptop that slept, a graphics chip's long work) the answers wait
+    // unread, and its next frame can come before them: that says nothing about the worker.
+    const unseen = now - this.lookedAt - longestLookMs;
+    if (unseen > 0) this.heardAt = Math.min(now, this.heardAt + unseen);
+    this.lookedAt = now;
     const quiet = now - this.heardAt;
     // A starved CI runner once went 6 s between batches (2026-12-19): only a worker silent far longer than
     // that has given out.

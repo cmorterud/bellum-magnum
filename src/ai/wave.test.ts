@@ -91,6 +91,22 @@ test("a few men go after a while rather than wait for a full line, and the run e
   expect(board.waves!.gone.has(p.id)).toBe(false);
 });
 
+test("a line whose other men never come goes with those who did", () => {
+  const { g, team, plan } = attack();
+  g.artillery.readyAt[team] = Infinity;
+  const wave = plan().waves!.forming!;
+  wave.big = { smoked: new Set() };
+  // One short of what a big push wants. The rest hold their places and never reach them.
+  lineUp(g, [...wave.held.keys()].slice(0, waveRules.big.few - 1));
+  plan();
+  g.tick += waveRules.big.waitTicks + 1;
+  expect(plan().waves!.sent).toBe(0);
+  g.tick += waveRules.big.waitTicks;
+  plan();
+  g.tick += waveRules.prepTicks;
+  expect(plan().waves!.sent).toBe(1);
+});
+
 test("only an attack whose plan asks for waves goes in them", () => {
   const { g, team, squads, plan } = attack();
   const board = plan();

@@ -7,19 +7,43 @@
 // onchange), so the briefing, the co-op lobby and the rematch screen drive it
 // the same way.
 import "./loadout-picker.css";
-import { emplacedGunName, equipLoadout, factionFor, factions, kitFor, type FactionId, type Kit, type Loadout } from "./loadouts";
+import {
+  emplacedGunName,
+  equipLoadout,
+  factionFor,
+  factions,
+  kitFor,
+  pistolOnly,
+  type FactionId,
+  type Kit,
+  type Loadout,
+} from "./loadouts";
 import type { MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
 import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
 import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond, type WeaponStats } from "./weapon-stats";
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";
 import { issuedKits } from "./issued-kits";
-import { byClass, classOfLoadout, classRules, grenadesFor, type SoldierClass } from "./soldier-classes";
-import { rifleGrenadeRules } from "./rifle-grenade";
+import { ammoBoxRules } from "./ammo-box";
+import {
+  fitsKit,
+  grenadesCarried,
+  lightScopeRules,
+  masteryIds,
+  masteryOffered,
+  masteryRules,
+  rifleGrenadesCarried,
+  supplyReach,
+  type MasteryId,
+  suppliesCarried,
+} from "./class-mastery";
+import { engineerRules, worksOffered } from "./engineer-works";
+import { deedsDone, isEarned, pickMastery, readMastery } from "./mastery-record";
+import { masteryWords } from "./mastery-words";
+import { byClass, classOfLoadout, classRules, equipmentNames, standardSupply, type SoldierClass } from "./soldier-classes";
 export { issuedKits };
 import { gasMap } from "./gas";
 import { factionGrenade, type GrenadeLook } from "./grenade-look";
-import { smokeRules } from "./smoke";
 import { meleeRules } from "./melee";
 import { weaponPicture } from "./kit-render";
 
@@ -55,7 +79,10 @@ export interface Item {
     | "dressing"
     | "ammo"
     | "cutters"
-    | "plate";
+    | "plate"
+    | "scope"
+    | "bag"
+    | "coat";
   count?: number;
 }
 export interface KitDetail {
@@ -69,10 +96,14 @@ export interface KitDetail {
   description: string;
   /** What the soldier deploys with in hand (the pistol for the set-up kits). */
   primary: CarriedWeapon;
-  sidearm: CarriedWeapon;
+  /** Not every kit has one. */
+  sidearm?: CarriedWeapon;
+  /** The one piece of equipment that is this kit's own. */
+  own: Item;
   /** The emplaced gun or mortar a set-up kit carries packed on its back. */
   carried?: { name: string; kind: "emplacement" | "mortar"; detail: string; stats: Stat[] };
   stats: Stat[];
+  /** What everybody carries. */
   equipment: Item[];
   /** Why the kit can't be taken right now. */
   locked?: string;
@@ -171,19 +202,14 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
 
 // What each class alone brings, beside its gun (src/soldier-classes.ts).
 const signatures: Record<SoldierClass, string[]> = {
-  rifleman: [
-    "Rifle grenades: aim, then press the grenade key to fire one up to 90 m",
-    "Four grenades, the most of any class",
-    "Bayonet charge while running",
+  rifleman: ["Rifle grenades: aim, then press the grenade key to fire one up to 90 m", "Bayonet charge while running"],
+  assault: [
+    "A shot for every click: three chest hits kill, four from far away",
+    "Grenade bag: four grenades, where everybody else has two",
+    "No pistol and no bayonet",
   ],
-  assault: ["A shot for every click: three chest hits kill, four from far away", "Three grenades", "No bayonet and no rifle grenades"],
-  sniper: [
-    "Anyone you wound is marked for your whole side for six seconds",
-    "Steel shield: put it down, lie behind it and fire through the slot",
-    "A cloth cover makes your helmet harder to see",
-    "Only one grenade: stay far away",
-  ],
-  gunner: ["Ammo box: friends within 8 m of you get ammo every 3 s, and a grenade every 30 s", "Two grenades"],
+  sniper: ["Anyone you wound is marked for your whole side for six seconds", "A cloth hood makes you harder to see"],
+  gunner: ["Ammo box: friends within 8 m of you get ammo every 3 s, and a grenade every 30 s"],
   medic: [
     "Saves a downed friend in 1.5 s instead of 4, with 70 health instead of 30",
     "Hold Use beside a hurt friend to heal him to full",
@@ -191,10 +217,26 @@ const signatures: Record<SoldierClass, string[]> = {
     "Medic bots run to downed friends from up to 60 m away",
   ],
   sapper: [
-    "Wire cutters: hold Use at barbed wire to cut through it in 2 s",
-    "Big charges instead of grenades: they break walls and wire, and hurt tanks",
+    "Builds sandbags to shoot over, and barbed wire that slows and cuts the enemy",
+    "Repairs broken sandbag walls: hold Use beside one",
+    "Wire cutters: hold Use at barbed wire to cut a gap in 2 s. It shows on your side's map",
+    "Charges instead of grenades: they break walls and wire, and hurt tanks",
+  ],
+  spy: [
+    "Hold Use beside a dead enemy to put on his coat and take his rifle",
+    "In the coat enemy bots leave you alone, but look twice if you come close, run or crouch",
+    "The coat comes off if you shoot, throw a grenade, are hit or are found out. You can't take flags in it",
+    "Once a life: hold Use at an enemy machine gun or field gun to set a bomb under it",
+    "Hold Use at the enemy's telephone to cut its line: their next artillery comes 30 s late",
+    "Only two spies a side",
   ],
 };
+// The anti-tank man is an engineer who fights tanks: charges, and nothing to build or cut with.
+const antiTankSignature = [
+  "Bullets that go through a tank's armour",
+  "Charges instead of grenades: they hurt tanks, and break walls and wire",
+];
+const signatureOf = (loadout: Loadout) => (loadout === "antiTank" ? antiTankSignature : signatures[classOfLoadout[loadout]]);
 const descriptions: Record<Loadout, { name: string; tagline: string; description: string }> = {
   rifleman: {
     name: "Rifleman",
@@ -240,18 +282,58 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
   },
   sapper: {
     name: "Engineer",
-    tagline: "Cuts wire and blows up walls",
-    description: "A sapper. Cut through barbed wire, and blow open walls and dugouts with big charges. Has a rifle too.",
+    tagline: "Builds cover, cuts wire, blows up walls",
+    description: "A sapper. Put up sandbags and barbed wire, cut the enemy's wire for your side, and blow open walls. Has a rifle too.",
   },
   antiTank: {
     name: "Anti-tank",
     tagline: "Stops tanks",
     description: "Bullets that go through tanks. Hit the vision slits to hurt a tank most. It still works on soldiers.",
   },
+  spy: {
+    name: "Spy",
+    tagline: "Walks among the enemy in their coat",
+    description:
+      "Find a dead enemy, put on his coat and walk behind their lines. Knife men from behind, blow up their guns and cut their telephone. You wear no blue, so other players can spot you.",
+  },
 };
 
 /** A kit's name as the screen shows it ("Machine gunner"). */
 export const kitName = (loadout: Loadout) => descriptions[loadout].name;
+
+function ownItem(map: MapDefinition, p: Soldier, loadout: Loadout, charge: Item): Item {
+  const name = equipmentNames[loadout];
+  switch (loadout) {
+    case "rifleman":
+      return { name, icon: "grenade", count: rifleGrenadesCarried(p), detail: "Aim, then press the grenade key: fired up to 90 m" };
+    case "assault":
+      return { name, icon: "bag", count: grenadesCarried(p) - standardSupply.grenades, detail: "More grenades than anybody else" };
+    case "marksman":
+      return p.mastery === "lightScope"
+        ? { name: "Light scope", icon: "scope", detail: "Up twice as fast, half the zoom" }
+        : { name, icon: "scope", detail: "See and hit enemies from far away" };
+    case "periscope":
+      return { name, icon: "scope", detail: "Aim over the trench with your head below it" };
+    case "medic":
+      return { name, icon: "dressing", detail: "Save downed friends in 1.5 s, heal hurt ones to full" };
+    case "sapper":
+      return {
+        name,
+        icon: "cutters",
+        detail: `Hold Use at barbed wire to cut it${worksOffered(map) ? `, or at broken sandbags to repair them for 1. Set-up key: build with ${suppliesCarried(p)} supplies. Sandbags cost ${engineerRules.cost.sandbags}, barbed wire ${engineerRules.cost.wire}` : ""}`,
+      };
+    case "spy":
+      return { name, icon: "coat", detail: "Hold Use beside a dead enemy: his coat, and his rifle with it" };
+    case "antiTank":
+      return { ...charge, detail: "Thrown like a grenade: hurts tanks, breaks walls" };
+    default:
+      return {
+        name,
+        icon: "ammo",
+        detail: `Friends within ${p.mastery === "supplyMan" ? supplyReach : ammoBoxRules.reach} m get ammo every 3 s and a grenade every 30 s`,
+      };
+  }
+}
 
 /** Everything the screen says about one kit, read from the game's own data. */
 export function kitDetail(
@@ -260,59 +342,40 @@ export function kitDetail(
   tanksOn = true,
   faction = factionFor(map, "blue"),
   kit: Kit = kitFor(map),
+  masteries: MasteryId[] = [],
 ): KitDetail {
-  const soldier = { faction } as Soldier;
-  equipLoadout(soldier, loadout, kit);
+  const soldier = { faction, masteries } as Soldier;
+  equipLoadout(soldier, loadout, kit, !masteryOffered(map));
   const inventory = soldier.inventory!;
   const primary = carried(inventory.primary.kind, inventory.primary.id),
-    sidearm = carried(inventory.sidearm.kind, inventory.sidearm.id);
-  const setUp = loadout === "emplacement" || loadout === "mortar";
+    sidearm = inventory.sidearm && carried(inventory.sidearm.kind, inventory.sidearm.id);
+  primary.reserve = inventory.primary.reserve;
+  if (soldier.mastery === "lightScope" && primary.stats)
+    primary.stats = { ...primary.stats, damage: { ...primary.stats.damage, stomach: lightScopeRules.stomachDamage } };
+  // In his hands is the pistol: his gun stands on the ground, or is an enemy's yet (src/spy.ts).
+  const setUp = pistolOnly(soldier);
   const grenade: GrenadeLook = factionGrenade(faction);
-  const grenades = grenadesFor(loadout),
+  const grenades = grenadesCarried(soldier),
     cls = classOfLoadout[loadout];
   const bayonet = primary.kind === "serviceRifle" && !setUp;
+  const charge: Item = {
+    name: soldier.mastery === "bigCharge" ? "Big charge" : "Bundled charge",
+    icon: "grenade",
+    count: grenades,
+    detail: "Thrown like a grenade: breaks walls and timber, cuts wire wide, hurts tanks",
+  };
+  const own: Item = ownItem(map, soldier, loadout, charge);
+  // The bag's are counted with the bag.
+  const bagged = cls === "assault" ? grenades - standardSupply.grenades : 0;
   const equipment: Item[] = [
-    { name: sidearm.id, icon: "pistol", detail: `${sidearm.role} · ${sidearm.magazine} rounds · ${sidearm.damage} damage` },
-    {
-      name: cls === "sapper" ? "Bundled charge" : grenade.name,
-      icon: "grenade",
-      count: grenades,
-      detail:
-        cls === "sapper"
-          ? "Grenade heads wired round one: breaks walls and timber, cuts wire wide, hurts tanks"
-          : loadout === "mortar"
-            ? "One bomb; the mortar does the rest"
-            : grenades === 1
-              ? "One bomb, for a man who gets too close"
-              : "Thrown over cover to clear a bay",
-    },
-    { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Hides you for a few seconds" },
-    ...(cls === "rifleman" && primary.kind === "serviceRifle"
-      ? [
-          {
-            name: "Rifle grenades",
-            icon: "grenade" as const,
-            count: rifleGrenadeRules.perLife,
-            detail: "Sights up and the grenade key: fired from the muzzle cup to about 90 m",
-          },
-        ]
-      : []),
-    ...(cls === "medic"
-      ? [{ name: "Bandages", icon: "dressing" as const, detail: "Save downed friends in 1.5 s; heal hurt ones to full" }]
-      : []),
-    ...(cls === "gunner"
-      ? [{ name: "Ammo box", icon: "ammo" as const, detail: "Friends within 8 m get ammo every 3 s and a grenade every 30 s" }]
-      : []),
-    ...(cls === "sniper"
-      ? [
-          {
-            name: "Steel shield",
-            icon: "plate" as const,
-            detail: "Set-up key: a steel plate with a firing slit, once a life; shells and bombs knock it over",
-          },
-        ]
-      : []),
-    ...(cls === "sapper" ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Use at barbed wire to cut it in 2 s" }] : []),
+    ...(loadout === "antiTank"
+      ? []
+      : [
+          cls === "sapper"
+            ? charge
+            : { name: grenade.name, icon: "grenade" as const, count: grenades - bagged, detail: "Thrown over cover to clear a bay" },
+        ]),
+    { name: "Smoke grenade", icon: "smoke", count: standardSupply.smokes, detail: "Hides you for a few seconds" },
     ...(gasMap(map) ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on in gas. You can't aim down the sights in it" }] : []),
     ...(map.artillery !== false
       ? [
@@ -365,17 +428,27 @@ export function kitDetail(
     id: loadout,
     ...about,
     group: classRules[cls].name,
-    signature: signatures[cls],
+    // A choice says what it gives and takes; the standard kit's numbers would contradict it.
+    signature: soldier.mastery
+      ? [
+          masteryWords[soldier.mastery].gain,
+          masteryWords[soldier.mastery].cost,
+          ...signatureOf(loadout).filter((line) => !/grenade|ammo box/i.test(line)),
+        ]
+      : signatureOf(loadout),
     description:
       loadout === "rifleman" && primary.stats?.role === "carbine"
         ? "Goes forward with the squad and takes the flags. Indoors the army issues a short carbine: quick to work in corridors, weaker across open ground. Bayonet and grenades clear a room."
         : loadout === "rifleman" && primary.kind === "rifle"
           ? "Goes forward with the squad and takes the points with a semi-automatic training rifle."
-          : about.description,
+          : soldier.mastery === "lightScope"
+            ? about.description.replace("head, chest or stomach", "head or chest")
+            : about.description,
     primary,
     sidearm,
+    own,
     carried: carriedKit,
-    stats: weaponBars(setUp ? sidearm : primary),
+    stats: weaponBars(setUp && sidearm ? sidearm : primary),
     equipment,
     ...(loadout === "antiTank" && !tanksOn ? { locked: "Turn tanks on to take the anti-tank kit" } : {}),
   };
@@ -417,6 +490,18 @@ export function itemIcon(icon: Item["icon"] | "emplacement" | "mortar" | "rifle"
     case "plate":
       return svg(
         `<rect x="8" y="12" width="32" height="28" rx="2" fill="#3b403c"/><rect x="13" y="24" width="22" height="4" rx="1" fill="#111"/><circle cx="12" cy="16" r="1.4" fill="#6b706a"/><circle cx="36" cy="16" r="1.4" fill="#6b706a"/><path d="M14 40l-4 6M34 40l4 6" stroke="#4a3f35" stroke-width="3"/>`,
+      );
+    case "scope":
+      return svg(
+        `<rect x="6" y="20" width="36" height="8" rx="2" fill="#3d4644"/><rect x="4" y="17" width="9" height="14" rx="2" fill="#4a5452"/><rect x="36" y="18" width="8" height="12" rx="2" fill="#4a5452"/><rect x="21" y="15" width="6" height="6" rx="1" fill="#6f7466"/><path d="M16 28v7M32 28v7" stroke="#6f7466" stroke-width="4"/><path d="M5 19v10" stroke="#a9d3d8" stroke-width="2"/>`,
+      );
+    case "bag":
+      return svg(
+        `<path d="M14 18c0-14 20-14 20 0" stroke="#8a7650" stroke-width="3" fill="none"/><rect x="8" y="17" width="32" height="24" rx="4" fill="#8d8058"/><path d="M8 21h32v8c-10 5-22 5-32 0z" fill="#a3956a"/><rect x="21" y="28" width="6" height="7" rx="1" fill="#5a4a32"/>`,
+      );
+    case "coat":
+      return svg(
+        `<path d="M17 6l7 4 7-4 9 6 3 15-7 2-2-7v21H14V22l-2 7-7-2 3-15z" fill="#7d8468"/><path d="M17 6l7 8 7-8" stroke="#4a5140" stroke-width="2.5" fill="none"/><path d="M24 14v29" stroke="#4a5140" stroke-width="2"/><path d="M27 20v.1M27 27v.1M27 34v.1" stroke="#d6b45e" stroke-width="3" stroke-linecap="round"/><path d="M14 30h20" stroke="#4a3a28" stroke-width="3"/>`,
       );
     case "cutters":
       return svg(
@@ -464,28 +549,46 @@ function picture(w: CarriedWeapon, size: "large" | "thumb" | "item") {
   return url ? `<img src="${url}" alt="${escape(w.id)}" draggable="false">` : itemIcon(w.kind === "pistol" ? "pistol" : "rifle");
 }
 
+/** The kit in its three slots: main weapon, pistol, equipment. */
+function slotsMarkup(kit: KitDetail, grenade: GrenadeLook) {
+  const slot = (label: string, art: string, name: string, detail = "", none = false) =>
+    `<li${none ? ' class="none"' : ""}><small class="slot-label">${label}</small><span class="slot-art">${art}</span><b>${name}</b>${detail ? `<small>${escape(detail)}</small>` : ""}</li>`;
+  const main = kit.carried ?? kit.primary,
+    spy = kit.id === "spy";
+  return `<ol class="kit-slots" aria-label="What you carry">${slot(
+    "Main weapon",
+    kit.carried ? itemIcon(kit.carried.kind) : spy ? itemIcon("rifle") : picture(kit.primary, "thumb"),
+    spy ? "An enemy's rifle" : escape("name" in main ? main.name : main.id),
+    kit.carried ? "Set it up to fire" : spy ? "Comes with his coat" : kit.primary.role,
+  )}${kit.sidearm ? slot("Pistol", picture(kit.sidearm, "item"), escape(kit.sidearm.id)) : slot("Pistol", "", "None", "", true)}${slot(
+    "Equipment",
+    itemIcon(kit.own.icon, grenade),
+    `${escape(kit.own.name)}${kit.own.count ? ` <em>×${kit.own.count}</em>` : ""}`,
+    kit.own.detail,
+  )}</ol>`;
+}
+
 export function detailMarkup(kit: KitDetail, faction: FactionId) {
   const grenade = factionGrenade(faction);
   const hero = kit.carried
-    ? `<div class="kit-hero carried">${itemIcon(kit.carried.kind)}<div class="kit-hero-sidearm">${picture(kit.sidearm, "large")}<small>In hand: ${escape(kit.sidearm.id)}</small></div></div>`
-    : `<div class="kit-hero">${picture(kit.primary, "large")}</div>`;
-  const inHand = kit.carried ? kit.sidearm : kit.primary;
-  return `<div class="kit-col"><div class="kit-title"><div class="eyebrow">${kit.group.toUpperCase()} · ${escape(factions[faction].name.toUpperCase())}</div><h3>${kit.name}</h3><p class="kit-tagline">${kit.tagline}</p></div>
+    ? `<div class="kit-hero carried">${itemIcon(kit.carried.kind)}${kit.sidearm ? `<div class="kit-hero-sidearm">${picture(kit.sidearm, "large")}<small>In hand: ${escape(kit.sidearm.id)}</small></div>` : ""}</div>`
+    : `<div class="kit-hero">${kit.id === "spy" ? itemIcon("coat") : picture(kit.primary, "large")}</div>`;
+  const inHand = ((kit.carried || kit.id === "spy") && kit.sidearm) || kit.primary;
+  return `${slotsMarkup(kit, grenade)}<div class="kit-col"><div class="kit-title"><div class="eyebrow">${kit.group.toUpperCase()} · ${escape(factions[faction].name.toUpperCase())}</div><h3>${kit.name}</h3><p class="kit-tagline">${kit.tagline}</p></div>
     ${hero}
     <p class="kit-description">${kit.description}</p>${kit.signature.length ? `<ul class="kit-signature">${kit.signature.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}</div><div class="kit-col">
     ${kit.carried ? `<section class="kit-gun"><h4><span>Carried</span>${escape(kit.carried.name)}</h4><p>${escape(kit.carried.detail)}</p>${bars(kit.carried.stats)}</section>` : ""}
-    <section class="kit-gun"><h4><span>${kit.carried ? "In hand" : inHand.role}</span>${escape(inHand.id)}${inHand.stats ? `<small>${escape(inHand.stats.round)}</small>` : ""}</h4>${inHand.stats ? `<p>${escape(inHand.stats.summary)}</p>` : ""}${bars(kit.stats)}</section>
-    <section class="kit-equipment"><h4><span>Equipment</span></h4><ul>${kit.equipment
-      .filter((i) => !(kit.carried && i.icon === "pistol"))
+    <section class="kit-gun"><h4><span>${kit.carried || kit.id === "spy" ? "In hand" : inHand.role}</span>${escape(inHand.id)}${inHand.stats ? `<small>${escape(inHand.stats.round)}</small>` : ""}</h4>${inHand.stats ? `<p>${escape(inHand.stats.summary)}</p>` : ""}${bars(kit.stats)}</section>
+    <section class="kit-equipment"><h4><span>Everybody also carries</span></h4><ul>${kit.equipment
       .map(
         (i) =>
-          `<li>${i.icon === "pistol" ? `<span class="item-art wide">${picture(kit.sidearm, "item")}</span>` : `<span class="item-art">${itemIcon(i.icon, grenade)}</span>`}<div><b>${escape(i.name)}${i.count ? ` <em>×${i.count}</em>` : ""}</b><small>${escape(i.detail)}</small></div></li>`,
+          `<li><span class="item-art">${itemIcon(i.icon, grenade)}</span><div><b>${escape(i.name)}${i.count ? ` <em>×${i.count}</em>` : ""}</b><small>${escape(i.detail)}</small></div></li>`,
       )
       .join("")}</ul></section></div>`;
 }
 
-// Two classes carry the same rifle as the rifleman: their tool says more on their card.
-const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dressing", sapper: "cutters" };
+// Three classes have the rifleman's rifle or none: their tool says more on their card.
+const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dressing", sapper: "cutters", spy: "coat" };
 
 // Number keys pick a class while the briefing shows it, and the same key again
 // its next gun (the death card's own number keys only work in battle, with the
@@ -549,6 +652,7 @@ export class LoadoutPicker {
         .map((c, i) => this.card(c.id, c.kits, i))
         .join("")}</div>
       <div class="kit-list" role="radiogroup" aria-label="Gun">${this.kits.map((kit) => this.tile(kit)).join("")}</div>
+      <div class="mastery" role="radiogroup" aria-label="Class mastery" hidden></div>
       <article class="kit-detail" aria-live="polite"></article></div>`;
     for (const input of Array.from(el.querySelectorAll<HTMLInputElement>('input[name="loadout"]')))
       input.addEventListener("change", () => {
@@ -595,13 +699,17 @@ export class LoadoutPicker {
   }
   private detail(id: Loadout) {
     let d = this.details.get(id);
-    if (!d) this.details.set(id, (d = kitDetail(this.setup.map, id, this.tanksOn, this.faction, this.setup.kit ?? kitFor(this.setup.map))));
+    if (!d)
+      this.details.set(
+        id,
+        (d = kitDetail(this.setup.map, id, this.tanksOn, this.faction, this.setup.kit ?? kitFor(this.setup.map), this.picked)),
+      );
     return d;
   }
   private card(id: SoldierClass, kits: Loadout[], index: number) {
     const { name, role } = classRules[id],
       emblem = classEmblems[id];
-    return `<label class="class-card" data-class="${id}"><input type="radio" name="soldier-class" value="${id}"><span class="kit-index">${index + 1}</span><span class="class-art"${emblem ? "" : ` data-thumb="${kits[0]}"`}>${emblem ? itemIcon(emblem) : ""}</span><span class="class-name">${name}</span><span class="class-role">${role}</span>${kits.length > 1 ? `<span class="class-guns">${kits.length} guns</span>` : ""}</label>`;
+    return `<label class="class-card" data-class="${id}"><input type="radio" name="soldier-class" value="${id}"><span class="kit-index">${index + 1}</span><span class="class-art"${emblem ? "" : ` data-thumb="${kits[0]}"`}>${emblem ? itemIcon(emblem) : ""}</span><span class="class-name">${name}</span><span class="class-role">${role}</span><span class="class-own">${equipmentNames[kits[0]]}</span>${kits.length > 1 ? `<span class="class-guns">${kits.length} guns</span>` : ""}</label>`;
   }
   private tile(id: Loadout) {
     const d = this.detail(id);
@@ -620,6 +728,56 @@ export class LoadoutPicker {
       idle(next);
     };
     idle(next);
+  }
+  /** What the class he has can be made into (src/class-mastery.ts): each choice, what it gives and takes, or what earns it. */
+  private showMastery() {
+    const box = this.element.querySelector<HTMLElement>(".mastery")!,
+      cls = classOfLoadout[this.current],
+      ids = this.masteries ? masteryIds.filter((id) => masteryRules[id].soldierClass === cls) : [];
+    // Not every class has a choice.
+    box.hidden = !ids.length;
+    if (!ids.length) return box.replaceChildren();
+    const record = readMastery(),
+      had = document.activeElement !== null && box.contains(document.activeElement);
+    const card = (id: MasteryId | "", on: boolean, open: boolean, body: string) =>
+      `<label class="mastery-card${on ? " selected" : ""}${open ? "" : " locked"}"><input type="radio" name="mastery" value="${id}"${on ? " checked" : ""}${open && !this.disabled ? "" : " disabled"}>${body}</label>`;
+    const taken = ids.find((id) => record.picked.includes(id) && fitsKit(id, this.current));
+    box.innerHTML = `<h3>${classRules[cls].name} mastery <small>Swap one thing for another</small></h3><div>${card("", !taken, true, `<b>Standard</b><span>The usual kit</span>`)}${ids
+      .map((id) => {
+        const { name, gain, cost, deed, only } = masteryWords[id],
+          { need } = masteryRules[id],
+          done = deedsDone(record, id),
+          earned = isEarned(record, id),
+          fits = fitsKit(id, this.current);
+        const foot = !earned
+          ? `<span class="mastery-deed">${deed} · ${done} of ${need}</span><i class="mastery-bar" style="--done:${done / need}"></i>`
+          : fits
+            ? ""
+            : `<span class="mastery-deed">${only}</span>`;
+        return card(
+          id,
+          id === taken,
+          earned && fits,
+          `<b>${name}</b><span class="mastery-gain">${gain}</span><span class="mastery-cost">${cost}</span>${foot}`,
+        );
+      })
+      .join("")}</div>`;
+    for (const input of Array.from(box.querySelectorAll<HTMLInputElement>("input")))
+      input.addEventListener("change", () => {
+        if (!input.checked) return;
+        pickMastery(cls, (input.value || undefined) as MasteryId | undefined);
+        this.details.clear();
+        this.pick(this.current, false);
+        this.element.dispatchEvent(new CustomEvent("masterychange", { bubbles: true }));
+      });
+    if (had) box.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+  }
+  /** The training camp lends its own kit, and so do the missions. */
+  private get masteries() {
+    return !this.setup.kits && masteryOffered(this.setup.map);
+  }
+  private get picked() {
+    return this.masteries ? readMastery().picked : [];
   }
   private input(id: string) {
     return this.element.querySelector<HTMLInputElement>(`input[name="loadout"][value="${id}"]`);
@@ -642,6 +800,7 @@ export class LoadoutPicker {
     for (const tile of Array.from(this.element.querySelectorAll<HTMLElement>(".kit-tile")))
       tile.hidden = !guns.includes(tile.dataset.kit as Loadout);
     this.element.querySelector<HTMLElement>(".kit-list")!.hidden = guns.length < 2;
+    this.showMastery();
     this.element.querySelector(".kit-detail")!.innerHTML = detailMarkup(this.detail(id), this.faction);
     this.element.dispatchEvent(new CustomEvent("kitchange", { bubbles: true, detail: this.detail(id) }));
     if (fromUser) this.onchange?.(new Event("change"));
@@ -660,9 +819,21 @@ export class LoadoutPicker {
     for (const input of Array.from(this.element.querySelectorAll<HTMLInputElement>('input[name="loadout"]')))
       input.disabled = off || (input.value === "antiTank" && !this.tanksOn);
     for (const input of this.classInputs()) input.disabled = off;
+    this.showMastery();
   }
   get selected(): KitDetail {
     return this.detail(this.current);
+  }
+  /** A side has only so many spies (src/spy.ts); one who is a spy already keeps his place. */
+  setSpies(full: boolean) {
+    const input = this.classInputs().find((i) => i.value === "spy"),
+      card = input?.closest<HTMLElement>(".class-card");
+    if (!input || !card) return;
+    input.disabled = full || this.disabled;
+    this.input("spy")!.disabled = input.disabled;
+    card.classList.toggle("locked", full);
+    card.querySelector(".class-own")!.textContent = full ? "Your side has two spies already" : equipmentNames.spy;
+    if (full && this.current === "spy") this.pick("rifleman", true);
   }
   /** The anti-tank kit is only issued where tanks fight. */
   setTanks(on: boolean) {

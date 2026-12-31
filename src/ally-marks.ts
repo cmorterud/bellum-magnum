@@ -30,7 +30,7 @@ export function allyMarks(
   const own = new Set(g.sections?.[g.localPlayerId]?.men.map((m) => m.id));
   if (mapShowsEnemy(g))
     for (const p of g.players)
-      if (p.team !== team && p.hp > 0 && !p.away) bots.push({ x: p.x, z: p.z, y: p.y, human: false, id: p.id, hostile: true });
+      if (p.team !== team && p.hp > 0 && !p.away && !p.coat) bots.push({ x: p.x, z: p.z, y: p.y, human: false, id: p.id, hostile: true });
   for (const p of g.players) {
     if (p.id === g.localPlayerId || p.team !== team || p.hp <= 0) continue;
     const mark = {

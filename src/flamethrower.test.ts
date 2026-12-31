@@ -190,3 +190,14 @@ test("sustained flame burns wooden cover without deforming earth or damaging con
   expect(g.map.destruction!.craters).toHaveLength(0);
   expect(p.ammo).toBe(0);
 });
+test("a man whose class has no pistol gets his own gun back when he drops the kit", () => {
+  const { g, p, issuedPrimary } = field();
+  delete p.inventory!.sidearm;
+  p.ammo = 0;
+  g.step(idle());
+  g.step({ ...idle(), interact: true });
+  expect(p.flameKit).toBeUndefined();
+  expect(p).toMatchObject({ weapon: issuedPrimary.kind, weaponId: issuedPrimary.id, ammo: 12, reserve: 39, equippedSlot: "primary" });
+  g.step({ ...idle(), equip: "sidearm" });
+  expect(p.weapon).toBe(issuedPrimary.kind);
+});

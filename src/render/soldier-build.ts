@@ -4,8 +4,6 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { basicComputer } from "../basic-computer";
-import { profileOf } from "../graphics-quality";
 import { mudLook } from "../uniform-mud";
 import { maskKindFor } from "../gas-mask-look";
 import {
@@ -33,6 +31,7 @@ import { finish, type Work } from "../engine/sliced-work";
 import { settleSoldierShadows } from "./soldier-shadows";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
+import { classDress } from "../class-dress";
 import { classKitLook } from "../class-kit-look";
 import { dress, earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
@@ -47,21 +46,7 @@ import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
-import {
-  actorBody,
-  actorKit,
-  color,
-  cornerSphere,
-  farModel,
-  shadowCascadeCovers,
-  shadowCascadeDue,
-  shadowCascadeEvery,
-  shadowCascadeReuse,
-  rifleShown,
-  showRifle,
-  wornClass,
-  type SoldierRig,
-} from "./shared";
+import { actorBody, actorKit, badgeOf, color, farModel, rifleShown, showRifle, wornClass, type SoldierRig } from "./shared";
 import { bareLeg, trouserLeg } from "./soldier-legs";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
@@ -174,7 +159,10 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   // the training figures keep their chunkier pattern.
   const fit = bodyFit(refined);
   part("pelvis", 0, -0.015, 0, ...fit.pelvis, trousers, hips);
-  part("torso", 0, 0.25, 0, ...fit.torso, shirt, upper, "tunic");
+  // His class's jerkin, smock or apron, over his army's sleeves (src/class-dress.ts). Only what merges
+  // into the torso's mesh takes the class's colour: on the hips each colour would be a draw of its own.
+  const { chest = shirt, leather: hide } = refined ? classDress[worn] : { chest: shirt };
+  part("torso", 0, 0.25, 0, ...fit.torso, chest, upper, "tunic", false, hide ? "leather" : undefined);
   if (!refined) part("vest", 0, 0.27, -0.166, 0.39, 0.34, 0.035, equipment, upper, "tunic");
   // The national armies carry their own back kit (soldier-kit.ts backKit). A
   // cloak (src/render/cloaks.ts) hangs where a pack would be, so its wearer has none.
@@ -197,8 +185,10 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   const helmetTint = faction.helmet;
   const brodie = p.faction === "british" && refined;
   // Hats and the kabalak are kit parts (src/soldier-kit.ts), not a shaped helmet.
-  const hat = wearsHat(p.faction, self.map.era);
-  if (hat) {
+  const hat = wearsHat(p.faction, self.map.era),
+    // A sniper's hood goes over his bare head.
+    hooded = refined && worn === "sniper";
+  if (hat || hooded) {
     /* drawn with the faction kit below */
   } else if (brodie) part("helmet", 0, 0.79, -0.008, 0.47, 0.19, 0.5, helmetTint, upper, "helmet");
   else
@@ -228,7 +218,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
       "disc",
     );
   if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
-  if (p.faction === "french") {
+  if (p.faction === "french" && !hooded) {
     if (refined) part("Adrian helmet crest", 0, 0.781, 0, 0.036, 0.37, 0.386, helmetTint, upper, "adrianCrest");
     else part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
   }
@@ -287,6 +277,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
       ...faceParts(look, p.faction),
     ]) {
       if (self.cloaksOn && underCloak(kit)) continue;
+      if (hooded && kit.parent !== "hips" && onTop(kit.at[1])) continue;
       const e = part(
         kit.name,
         ...kit.at,
@@ -344,7 +335,8 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
     const shoulder = self.joint("shoulder", upper, support ? -0.27 : 0.29, 0.41, support ? -0.12 : 0);
     part("shoulder cap", refined ? side * -0.02 : 0, refined ? 0.005 : 0, 0, ...fit.shoulder, shirt, shoulder);
     part("upper arm", 0, -armLengths.upper / 2, 0, fit.upperArm[0], armLengths.upper + 0.045, fit.upperArm[1], shirt, shoulder, "limb");
-    part("team armband", 0, -0.12, 0, ...fit.armband, self.shownTeam(p) === "blue" ? "#428fae" : "#b45e4c", shoulder, "disc");
+    const badge = badgeOf(self, p);
+    part("team armband", 0, -0.12, 0, ...fit.armband, badge === "blue" ? "#428fae" : badge ? "#b45e4c" : shirt, shoulder, "disc");
     const elbow = self.joint("elbow", shoulder, 0, -armLengths.upper);
     if (anzac)
       part("rolled sleeve", 0, -armLengths.upper + 0.035, 0, fit.upperArm[0] * 1.1, 0.075, fit.upperArm[1] * 1.1, shirt, shoulder, "pouch");
@@ -1266,70 +1258,6 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
       if (hasFar) merged.tags.add(`model-far:rigid-far:${signature}`);
       for (const part of parts) part.destroy();
     }
-  }
-}
-
-// Far cascades are fitted on a sphere `shadowCascadeReuse.margin` larger
-// than their slice (the engine asks the camera for the slice's corners only
-// to fit cascades), so they can be reused for a while as the view turns.
-// `first`: the nearest one is reused too.
-function widenFarCascades(camera: pc.Camera, first: boolean) {
-  const tagged = camera as pc.Camera & { cascadeWidened?: boolean; reusesFirst?: boolean };
-  tagged.reusesFirst = first;
-  if (tagged.cascadeWidened) return;
-  tagged.cascadeWidened = true;
-  const corners = camera.getFrustumCorners.bind(camera);
-  const centre = new pc.Vec3();
-  camera.getFrustumCorners = (near = camera.nearClip, far = camera.farClip) => {
-    const points = corners(near, far);
-    if (near <= camera.nearClip && !tagged.reusesFirst) return points;
-    centre.set(0, 0, 0);
-    for (let i = 0; i < 8; i++) centre.add(points[i]);
-    centre.mulScalar(1 / 8);
-    const k = shadowCascadeReuse.margin;
-    for (let i = 0; i < 8; i++) {
-      const p = points[i];
-      p.set(centre.x + (p.x - centre.x) * k, centre.y + (p.y - centre.y) * k, centre.z + (p.z - centre.z) * k);
-    }
-    return points;
-  };
-}
-
-const sliceCorners = Array.from({ length: 8 }, () => new pc.Vec3());
-export function scheduleShadowCascades(self: Renderer) {
-  const light = self.sun?.light;
-  const camera = self.camera?.camera?.camera;
-  // One cascade alone is drawn every frame, but on a basic computer.
-  const alone = light?.numCascades === 1 ? profileOf(self.quality, self.eased, basicComputer.on).shadowEvery : undefined;
-  if (!light?.castShadows || (light.numCascades < 2 && !alone) || !self.camera || !camera) {
-    if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
-    self.cascadeViews.length = 0;
-    return;
-  }
-  widenFarCascades(camera, !!alone);
-  const overrides = (light.shadowUpdateOverrides ??= []);
-  const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
-  const distances = engineLight?._shadowCascadeDistances;
-  const world = self.camera.getWorldTransform();
-  // Paused frames and hitches say nothing about the rate.
-  if (self.frameDt > 0 && self.frameDt < 0.1) self.smoothFrameDt += (self.frameDt - self.smoothFrameDt) * 0.05;
-  const every = shadowCascadeEvery(self.smoothFrameDt);
-  for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    let due = alone
-      ? !distances || self.drawCount % alone === 0
-      : cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount, every);
-    let sphere: ReturnType<typeof cornerSphere> | undefined;
-    if ((cascade > 0 || alone) && distances) {
-      // The slice as the engine will fit it this frame, unwidened.
-      const near = cascade ? distances[cascade - 1] : camera.nearClip,
-        far = distances[cascade];
-      const points = (pc.Camera.prototype.getFrustumCorners as (n: number, f: number) => pc.Vec3[]).call(camera, near, far);
-      for (let i = 0; i < 8; i++) world.transformPoint(points[i], sliceCorners[i]);
-      sphere = cornerSphere(sliceCorners);
-      if (!shadowCascadeCovers(self.cascadeViews[cascade], sphere, light.shadowResolution)) due = true;
-    }
-    overrides[cascade] = due ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
-    if (due) self.cascadeViews[cascade] = sphere && { ...sphere, radius: sphere.radius * shadowCascadeReuse.margin };
   }
 }
 

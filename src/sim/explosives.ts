@@ -15,6 +15,7 @@ import { explosionOnSidecars } from "../sidecar";
 import { grenadeLook } from "../grenade-look";
 import { stanceDrop, hitCentres } from "../crouch";
 import { smokeRules, type SmokeCloud } from "../smoke";
+import { blowGun } from "../spy";
 import { burstRadius } from "../night";
 import { groundHeight } from "../map";
 import { deformExplosion, grenadeExplosionProfile, proneShare, type ExplosionProfile } from "../destruction";
@@ -32,7 +33,8 @@ import {
 } from "../combat-rules";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
-import { chargeExplosionProfile, isSapper } from "../sapper";
+import { blastRoad, strikePillbox } from "../flag-jobs";
+import { bigChargeExplosionProfile, chargeExplosionProfile, isSapper } from "../sapper";
 
 // Sweep the center and six points on the grenade shell, including during release.
 export function grenadeSweep(g: Game, from: V3, to: V3) {
@@ -136,7 +138,13 @@ export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: numb
     vz: -Math.cos(p.yaw) * Math.cos(elevation) * speed,
     bornAt: g.tick,
     explodeAt: g.tick + (tin ? 180 : smoke ? smokeRules.fuse : grenadeFuseTicks),
-    ...(tin ? { kind: "tin" as const } : smoke ? { kind: "smoke" as const } : isSapper(p) ? { kind: "charge" as const } : {}),
+    ...(tin
+      ? { kind: "tin" as const }
+      : smoke
+        ? { kind: "smoke" as const }
+        : isSapper(p)
+          ? { kind: "charge" as const, ...(p.mastery === "bigCharge" && { big: true as const }) }
+          : {}),
   };
   if (smoke) {
     p.smokes--;
@@ -218,6 +226,7 @@ export function advanceGrenades(g: Game) {
 }
 
 export function explodeGrenade(g: Game, grenade: Grenade) {
+  if (grenade.gun !== undefined) return blowGun(g, grenade);
   if (grenade.kind === "tin") {
     g.emit({ type: "mission", phase: "tin", actor: grenade.actor, at: { x: grenade.x, y: grenade.y, z: grenade.z } });
     return;
@@ -245,26 +254,27 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
     return;
   }
   const at = { x: grenade.x, y: grenade.y, z: grenade.z };
+  const charge = grenade.kind === "charge" && (grenade.big ? bigChargeExplosionProfile : chargeExplosionProfile);
   const hits = g.explode(
     at,
     grenade.actor,
     grenade.team,
-    grenade.kind === "charge"
-      ? chargeExplosionProfile
-      : { ...grenadeExplosionProfile, label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name },
+    charge || { ...grenadeExplosionProfile, label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name },
   );
+  if (charge) blastRoad(g, at, grenade.actor);
   g.emit({
     type: "grenadeExplosion",
     actor: grenade.actor,
     grenade: grenade.id,
     at,
-    radius: grenade.kind === "charge" ? chargeExplosionProfile.radius : grenadeBlastRadius,
+    radius: charge ? charge.radius : grenadeBlastRadius,
     hits,
   });
 }
 
 export function explode(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {
   const hits: { target: number; damage: number }[] = [];
+  strikePillbox(g, at, actor, profile);
   blowOutLamps(g, at, profile.radius);
   // At night the flash shows the ground around it for a moment (src/night.ts).
   if (g.map.night) {

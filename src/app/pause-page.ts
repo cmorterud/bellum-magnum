@@ -5,6 +5,7 @@
 import { comicLook } from "../art-look";
 import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { coopState } from "./coop-state";
+import { bindInvite } from "../friend-invite";
 import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type BriefingHost } from "./briefing";
 import { matchFigures } from "./hud";
 import { waveName } from "../hold-hud";
@@ -22,6 +23,7 @@ import { jobLine } from "../job-view";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
+import { flagJobLine, flagJobTask } from "../flag-jobs-view";
 import { ordersLine } from "../orders-hud";
 import { objectiveVerb } from "../objective-markers";
 import { playerSquad } from "../player-squads";
@@ -34,6 +36,7 @@ import { slowBattle } from "../slow-watch";
 import { phoneVisit } from "../phone-visit";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
+import { spiesFull } from "../spy";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
 import type { TrainingSession } from "../training";
 
@@ -91,7 +94,7 @@ export function battleOrders(g: Game): string {
       open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
     const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
     return g.offensive.lanes
-      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${jobLine(g)}`.trim()
+      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${flagJobLine(g)} ${jobLine(g)}`.replace(/ +/g, " ").trim()
       : `Part ${phase} of ${phases}: ${job}`;
   }
   if (g.orders) return ordersLine(g);
@@ -100,6 +103,7 @@ export function battleOrders(g: Game): string {
   return "Beat the enemy in the trenches. Every kill counts.";
 }
 
+const sentence = (s: string) => `${s[0]}${s.slice(1).toLowerCase()}`;
 type Row = { id: string; name: string; note: string; tone: string };
 /** Every flag or job of the battle and how it stands. */
 export function objectiveRows(g: Game): Row[] {
@@ -136,11 +140,13 @@ export function objectiveRows(g: Game): Row[] {
             : `${held} · opens later`
           : status === "taken"
             ? "Taken for good"
-            : verb
-              ? `${held} · ${verb[0]}${verb.slice(1).toLowerCase()}`
-              : age === undefined
-                ? held
-                : `${held} · seen ${agoText(age)}`,
+            : flagJobTask(g, i)
+              ? `${held} · ${sentence(flagJobTask(g, i)!)}`
+              : verb
+                ? `${held} · ${sentence(verb)}`
+                : age === undefined
+                  ? held
+                  : `${held} · seen ${agoText(age)}`,
       tone: `${s.contested && status === "open" ? "contested" : s.owner ? hue(g, s.owner) : "neutral"}${status === "open" ? "" : " shut"}`,
     };
   });
@@ -314,6 +320,8 @@ export interface PauseHost {
   readonly reported: Set<number>;
   readonly report: (seat: number, reason: string) => boolean;
   readonly invite: () => string;
+  /** Saves what just happened as a video (clip-view.ts). */
+  readonly clip?: { html: () => string; bind: (page: ParentNode) => void };
   readonly table: () => string;
   readonly battlefields: () => string;
   readonly kitCaption: string;
@@ -388,7 +396,7 @@ export function pausePage(host: PauseHost) {
         action("restart", "Restart battle", "Lose this battle? Press again") +
         action("headquarters", "Leave battle", "Leave now? Press again");
   const panels: Partial<Record<PauseTab, () => string>> = {
-    battle: () => `<div data-live="battle">${battleHTML(g, host.table())}</div>`,
+    battle: () => `${host.clip?.html() ?? ""}<div data-live="battle">${battleHTML(g, host.table())}</div>`,
     camp: () => briefing.trainingPack!.trainingMenu(training!, true),
     squad: () => `${inviteHTML(host, "Your squad", "Send the link to a friend. They join you right away.")}<div data-live="squad"></div>`,
     players: () =>
@@ -435,6 +443,7 @@ export function pausePage(host: PauseHost) {
   current = { page, host };
   bindTabs(page, tab);
   bindActions(page, host);
+  host.clip?.bind(page);
   bindSettings(briefing);
   bindOwnSettings(page, host);
   if (training) {
@@ -460,13 +469,14 @@ export function pausePage(host: PauseHost) {
     const picker = briefing.addLoadoutChoice(briefing.chosenLoadout, host.kitCaption);
     picker.onchange = () => briefing.chooseKit(picker.value);
     if (online) picker.setTanks(g.tanks.enabled);
+    if (online) picker.setSpies(spiesFull(g, g.localPlayer));
     else {
       briefing.chosenLoadout = picker.value;
       addMatchOptions(briefing, picker);
     }
   }
   if (online) {
-    bindInvite(page, host);
+    bindPauseInvite(page, host);
     page.addEventListener("click", (e) => {
       const button = (e.target as Element).closest<HTMLButtonElement>(".report-button");
       if (!button || !host.report(Number(button.dataset.seat), button.dataset.reason ?? "")) return;
@@ -597,24 +607,14 @@ function bindActions(page: HTMLElement, host: PauseHost) {
 
 const inviteHTML = (host: PauseHost, title: string, about: string) =>
   `<div class="pause-invite"><div><h2 class="pause-head">${title}${host.kind === "squad" ? ` <small>${escape(squadCode(host.room ?? "") ?? "")}</small>` : ""}</h2><p>${about}</p></div>
-    <button type="button" id="pause-invite">Copy invite link</button><input id="pause-invite-url" type="text" aria-label="Invite link" readonly hidden><span id="pause-invite-status" role="status"></span></div>`;
-function bindInvite(page: HTMLElement, host: PauseHost) {
-  const field = page.querySelector<HTMLInputElement>("#pause-invite-url")!,
-    said = page.querySelector<HTMLElement>("#pause-invite-status")!;
-  page.querySelector<HTMLButtonElement>("#pause-invite")!.onclick = async () => {
-    field.value = host.invite();
-    try {
-      await navigator.clipboard.writeText(field.value);
-      field.hidden = true;
-      said.textContent = "Copied";
-    } catch {
-      field.hidden = false;
-      field.focus();
-      field.select();
-      said.textContent = "Copy the selected link";
-    }
-  };
-}
+    <button type="button" id="pause-invite">Invite a friend</button><input id="pause-invite-url" type="text" aria-label="Invite link" readonly hidden><span id="pause-invite-status" role="status"></span></div>`;
+const bindPauseInvite = (page: HTMLElement, host: PauseHost) =>
+  bindInvite({
+    button: page.querySelector<HTMLButtonElement>("#pause-invite")!,
+    field: page.querySelector<HTMLInputElement>("#pause-invite-url")!,
+    said: page.querySelector<HTMLElement>("#pause-invite-status")!,
+    link: host.invite,
+  });
 
 /** How long the battle stays in view after an arrow key moves the slider. */
 const lookMs = 900;

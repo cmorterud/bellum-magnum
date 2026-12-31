@@ -76,6 +76,10 @@ export class PadPlay implements PadPlayer {
   /** Walking, as the keys give it: right and forward, up to 1 together. */
   readonly move = { x: 0, z: 0 };
   sprinting = false;
+  /** The soldier walks by himself for now (src/auto-walk.ts): a phone's switch, while no thumb is on the stick. */
+  walksItself = false;
+  /** That switch is on, for the next battle to start as this one ended. */
+  autoMove = false;
   private readonly presses = new PadPresses((action, begins) => this.act(action, begins));
   private slow = { until: 0, on: false };
   private shotFelt = 0;
@@ -189,7 +193,7 @@ export class PadPlay implements PadPlayer {
     let best: { x: number; y: number; z: number } | undefined,
       least = Infinity;
     for (const q of g.players) {
-      if (q.team === p.team || q.hp <= 0 || q.tank !== undefined) continue;
+      if (q.team === p.team || q.hp <= 0 || q.coat || q.tank !== undefined) continue;
       const at = { x: q.x, y: q.y + eyeHeightOf(q) * 0.75, z: q.z };
       const flat = Math.hypot(at.x - eye.x, at.z - eye.z);
       if (flat > r.reach || flat < 0.5) continue;

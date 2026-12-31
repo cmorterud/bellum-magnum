@@ -21,6 +21,7 @@ test("each army is offered only the kits it issues on that front", () => {
     "mortar",
     "medic",
     "sapper",
+    "spy",
     "antiTank",
   ]);
   // Gallipoli, 1915: a periscope rifle, no light machine gun, no tanks.
@@ -33,9 +34,19 @@ test("each army is offered only the kits it issues on that front", () => {
     "mortar",
     "medic",
     "sapper",
+    "spy",
   ]);
   // Fort Vaux has no artillery, so no mortar; no tanks either.
-  expect(issuedKits(map("fort-vaux"), "french")).toEqual(["rifleman", "assault", "marksman", "support", "emplacement", "medic", "sapper"]);
+  expect(issuedKits(map("fort-vaux"), "french")).toEqual([
+    "rifleman",
+    "assault",
+    "marksman",
+    "support",
+    "emplacement",
+    "medic",
+    "sapper",
+    "spy",
+  ]);
 });
 
 test("the screen shows what the soldier actually spawns with", () => {
@@ -48,8 +59,10 @@ test("the screen shows what the soldier actually spawns with", () => {
       game.respawn(p);
       const kit = kitDetail(m, loadout, true, p.faction);
       expect(kit.primary.id, `${m.id} ${loadout}`).toBe(p.inventory!.primary.id);
-      expect(kit.sidearm.id, `${m.id} ${loadout}`).toBe(p.inventory!.sidearm.id);
-      expect(kit.equipment.find((i) => i.icon === "grenade")?.count, `${m.id} ${loadout} grenades`).toBe(p.grenades);
+      expect(kit.sidearm?.id, `${m.id} ${loadout}`).toBe(p.inventory!.sidearm?.id);
+      const thrown = [...kit.equipment, ...(loadout === "assault" || loadout === "antiTank" ? [kit.own] : [])];
+      const count = thrown.reduce((n, i) => n + (i.icon === "grenade" || i.icon === "bag" ? (i.count ?? 0) : 0), 0);
+      expect(count, `${m.id} ${loadout} grenades`).toBe(p.grenades);
     }
   }
   // A battle on every battlefield, each building its route graph as it places
@@ -73,7 +86,7 @@ test("stats come from the weapon tables", () => {
 test("set-up kits show the packed gun and the pistol in hand", () => {
   const gun = kitDetail(map("trenches"), "emplacement");
   expect(gun.carried?.name).toBe("Vickers");
-  expect(gun.stats[0].value).toBe(`${gun.sidearm.damage}`);
+  expect(gun.stats[0].value).toBe(`${gun.sidearm!.damage}`);
   const mortar = kitDetail(map("gallipoli"), "mortar");
   expect(mortar.carried?.name).toBe("Garland trench mortar");
   expect(mortar.carried?.stats.find((s) => s.label === "Bombs")?.value).toBe(`${mortarRules.bombs}`);
@@ -100,9 +113,9 @@ test("every hand weapon on offer has a model to draw", () => {
     }
 });
 
-test("the menu shows six classes and puts every kit inside one", () => {
+test("the menu shows seven classes and puts every kit inside one", () => {
   const classes = byClass(issuedKits(map("trenches"), "british"));
-  expect(classes.map((c) => c.id)).toEqual(["rifleman", "assault", "sniper", "gunner", "medic", "sapper"]);
+  expect(classes.map((c) => c.id)).toEqual(["rifleman", "assault", "sniper", "gunner", "medic", "sapper", "spy"]);
   expect(classes.flatMap((c) => c.kits).sort()).toEqual([...issuedKits(map("trenches"), "british")].sort());
   expect(classes.find((c) => c.id === "gunner")!.kits).toEqual(["support", "emplacement", "mortar"]);
   // No light machine gun at Gallipoli: the gunner has the other two.

@@ -1,3 +1,4 @@
+import { carriesPistol } from "./soldier-classes";
 import { expect, it } from "vitest";
 import { equipLoadout, factions, kitFor, riflemanWeapon, switchWeapon } from "./loadouts";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -94,7 +95,7 @@ it("sends Support out with a rifle in an army without a light machine gun", () =
   expect(p.weaponId).toBe("Mauser 1903");
   p.faction = "anzac";
   equipLoadout(p, "emplacement");
-  expect(p.inventory!.sidearm.id).toBe("Webley Mk VI");
+  expect(p.inventory!.sidearm!.id).toBe("Webley Mk VI");
 });
 
 it("follows the damage design rules", () => {
@@ -406,7 +407,7 @@ it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => 
   // Marksmen, for the open roof, keep their scoped rifles.
   expect(fort.players.some((p) => p.weaponId === "Scoped Lebel")).toBe(true);
   for (const p of fort.players) {
-    expect(p.inventory!.sidearm.id).toBe(p.team === "blue" ? "Ruby" : "P08 Luger");
+    if (carriesPistol(p.loadout!)) expect(p.inventory!.sidearm!.id).toBe(p.team === "blue" ? "Ruby" : "P08 Luger");
   }
   const trench = new Game(new WorldCollision(trenchMap), true, 600, 12345, undefined, {
     wounds: false,

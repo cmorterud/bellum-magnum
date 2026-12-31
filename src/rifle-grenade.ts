@@ -7,13 +7,13 @@
 import type { Command } from "./command";
 import type { Game } from "./simulation";
 import type { Grenade, Soldier } from "./sim-types";
-import { classOf } from "./soldier-classes";
+import { classOf, standardSupply } from "./soldier-classes";
 import { grenadeGravity, grenadeSpeed } from "./combat-rules";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 
 export const rifleGrenadeRules = {
-  perLife: 3,
+  perLife: standardSupply.rifleGrenades,
   // Launch speed: about 90 m at the best angle, against 40 m for a throw.
   speed: grenadeSpeed * 1.5,
   // The cup throws a little above the line of the sights.

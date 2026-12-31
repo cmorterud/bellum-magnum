@@ -3,7 +3,9 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { testYard, type MapDefinition } from "./map";
 import { canNotice } from "./awareness";
+import { classDress } from "./class-dress";
 import { classKitLook } from "./class-kit-look";
+import { cloakPatch } from "./cloak-look";
 import { classOf, classRules, grenadesFor, markRules, markedFor, soldierClassIds } from "./soldier-classes";
 import { loadoutIds } from "./loadouts";
 import { weaponStats } from "./weapon-stats";
@@ -22,9 +24,8 @@ function scene() {
 
 it("puts every kit in a class, and each class carries its own grenades and wears its own kit", () => {
   for (const id of loadoutIds) expect(soldierClassIds).toContain(classOf({ loadout: id }));
-  expect(grenadesFor("rifleman")).toBeGreaterThan(grenadesFor("support"));
-  expect(grenadesFor("marksman")).toBe(1);
-  expect(grenadesFor("mortar")).toBe(1);
+  // Two grenades each, and the Assault man's bag holds two more.
+  for (const id of loadoutIds) expect(grenadesFor(id), id).toBe(id === "assault" ? 4 : 2);
   const names = soldierClassIds.map((c) =>
     classKitLook(c, "british", false)
       .map((part) => part.name)
@@ -33,6 +34,20 @@ it("puts every kit in a class, and each class carries its own grenades and wears
   expect(new Set(names).size).toBe(soldierClassIds.length);
   for (const c of soldierClassIds) expect(classRules[c].name).toBeTruthy();
   expect(classKitLook("sniper", "german", false).some((part) => part.name === "sniper sacking hood")).toBe(true);
+});
+
+it("dresses each class so that he is told apart from behind, and never in a side's colour", () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    apart = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  const own = soldierClassIds.filter((c) => classDress[c].cloak);
+  expect(own).toEqual(soldierClassIds.filter((c) => c !== "rifleman"));
+  for (const [i, a] of own.entries()) {
+    for (const side of Object.values(cloakPatch)) expect(apart(classDress[a].cloak!, side), a).toBeGreaterThan(45);
+    for (const b of own.slice(i + 1)) {
+      const [x, y] = [classDress[a], classDress[b]];
+      expect(apart(x.cloak!, y.cloak!) + 150 * Math.abs(x.length - y.length), `${a} and ${b}`).toBeGreaterThan(60);
+    }
+  }
 });
 
 it("marks a man a sniper wounds for the sniper's side: their bots notice him anywhere, and the mark goes to co-op pages", () => {

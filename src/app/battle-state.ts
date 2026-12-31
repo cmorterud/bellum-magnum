@@ -131,7 +131,8 @@ export const setSimWorkerReady = (value: typeof simWorkerReady) => (simWorkerRea
 export let simWorkerSpan = 1;
 export const setSimWorkerSpan = (value: typeof simWorkerSpan) => (simWorkerSpan = value);
 // Set once a worker has failed this page: every battle after runs on the page.
-export let simWorkerBroken = false;
+/** Why the simulation worker was given up; "" while it is well. */
+export let simWorkerBroken = "";
 export const setSimWorkerBroken = (value: typeof simWorkerBroken) => (simWorkerBroken = value);
 export let trainingReset = false;
 export const setTrainingReset = (value: typeof trainingReset) => (trainingReset = value);

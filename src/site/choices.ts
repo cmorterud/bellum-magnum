@@ -8,6 +8,7 @@ import { loadoutIds, type Loadout } from "../loadouts";
 import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
 import { fieldById, fields, firstVisitField, lightSize, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
+import { trialKeys } from "../trial-keys";
 
 export interface Choices {
   field: Field;
@@ -15,6 +16,8 @@ export interface Choices {
   side: Side;
   size: number;
   kit: Loadout;
+  /** Class choices picked here (src/mastery-record.ts keeps them): a change to them is another battle. */
+  masteries: string;
   difficulty: Difficulty;
   tanks: boolean;
   rain: boolean;
@@ -58,6 +61,7 @@ export class ChoiceStore {
         (side === "red" || side === "blue" ? side : this.sideAt(field)),
       size: sizeIn(field, modeOf(field, params.get("mode") ?? undefined).id),
       kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
+      masteries: store.get(saveKeys.mastery) ?? "",
       difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
       tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
       rain: params.has("rain") ? params.get("rain") !== "0" : store.flag(saveKeys.rain, true),
@@ -135,7 +139,8 @@ export function deployQuery(c: Choices, extra?: URLSearchParams) {
   // On a basic computer an address without a size means the smallest, so there it always says.
   if ((c.light || c.size !== sizeIn(c.field, c.mode)) && c.mode !== "mission") query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
-  for (const key of ["quality", "view", "tanks", "rain", "chip", "style"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["quality", "view", "tanks", "rain", "chip", "style", ...trialKeys])
+    if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");
   return query;
 }

@@ -1,3 +1,5 @@
+import { withFlagJobs } from "../flag-jobs";
+import { withGunCars } from "../gun-cars";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
 import { forgetRoutes } from "../navigation";
@@ -32,13 +34,14 @@ export const loadCoopMap = (id: CoopMapId) => {
  * The battlefield laid out for a co-op mode, and the mode it really plays:
  * capture the flag only where the map lays it out, domination only where it
  * differs from the map's own mode (src/ctf-hud.ts modeChoice offers the same).
+ * `allJobs` gives every flag a job (src/flag-jobs.ts); no room has it.
  */
-export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
+export async function loadCoopBattle(id: CoopMapId, mode: CoopMode, allJobs = false): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const { withLayoutPatch } = await import("../map-layout-patch");
-  const battle = await laidOut(id, mode);
+  const battle = await laidOut(id, mode, allJobs);
   return { ...battle, map: withLayoutPatch(battle.map) };
 }
-async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
+async function laidOut(id: CoopMapId, mode: CoopMode, allJobs: boolean): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const base = await loadCoopMap(id);
   // Built before a mode is laid out on it. A copy of an unbuilt map keeps its fields in another
   // order, and the room then refused every page as a different version (coopMapRevision).
@@ -72,7 +75,8 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     const { dominationMap } = await import("../offensive");
     return { map: dominationMap(base), mode };
   }
-  return { map: base, mode: "map" };
+  // An attack has its gun cars, and the jobs that take its flags.
+  return { map: withFlagJobs(withGunCars(base), allJobs), mode: "map" };
 }
 
 /** The battlefields fought on since this server started: what each was built from stays in memory for good. */

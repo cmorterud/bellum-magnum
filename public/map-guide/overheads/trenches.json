@@ -1,17 +1,17 @@
 {
  "map": "trenches",
- "commit": "1619ba1",
- "rendered": "2026-12-29",
+ "commit": "bba880a",
+ "rendered": "2026-12-31",
  "images": [
   {
    "file": "trenches.jpg",
-   "ground": "1ybt8yo",
+   "ground": "4anq9k",
    "modes": [
     "default",
     "domination",
     "ctf"
    ],
-   "width": 1283,
+   "width": 1640,
    "height": 900
   }
  ]

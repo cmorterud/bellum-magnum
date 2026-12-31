@@ -1,6 +1,7 @@
 import { asOneProp } from "./prop-settle";
 import type { BackdropBox } from "./backdrop";
 import { factionFor } from "./loadouts";
+import { deeperBy } from "./ypres-layout";
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { dugouts, rearWallIntact, trenchStretches, type TrenchStretch } from "./trench-dressing";
@@ -24,11 +25,13 @@ export const germanLineRules = {
   landmarkClear: 9,
   // ...and one more on a stretch twice the length.
   mebuSpacing: 18,
-  // The narrow-gauge line runs north to south this far behind the German front.
+  // The narrow-gauge line runs north to south here, behind the German support line (railwayX).
   railX: 96,
   sleeperSpacing: 0.75,
   gauge: 0.6,
 };
+
+const railwayX = (map: MapDefinition) => germanLineRules.railX + deeperBy(map.layoutRear).railway;
 
 export const germanConcrete = (map: MapDefinition) => !!map.layoutWiden && factionFor(map, "red") === "german";
 
@@ -129,7 +132,7 @@ export function stollenBoxes(map: MapDefinition, { s, z }: { s: TrenchStretch; z
 export function feldbahnTrack(map: MapDefinition): BackdropBox[] {
   if (!germanConcrete(map) || !map.layoutRear) return [];
   const out: BackdropBox[] = [],
-    x = germanLineRules.railX,
+    x = railwayX(map),
     half = map.depth / 2 - 18;
   const blocked = (z: number) =>
     map.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 1.2 && Math.abs(b.z - z) < b.d / 2 + 0.6) ||
@@ -155,7 +158,7 @@ export function feldbahnTrack(map: MapDefinition): BackdropBox[] {
 const wagonSpots = [-34, -32.1, 22];
 export function feldbahnWagons(map: MapDefinition): Box[] {
   if (!germanConcrete(map) || !map.layoutRear) return [];
-  const x = germanLineRules.railX;
+  const x = railwayX(map);
   return wagonSpots.flatMap((z, i) => {
     const y = Math.min(groundHeight(x, z - 0.8, map), groundHeight(x, z + 0.8, map), groundHeight(x, z, map));
     if (map.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 1.5 && Math.abs(b.z - z) < b.d / 2 + 1.5)) return [];

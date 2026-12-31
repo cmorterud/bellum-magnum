@@ -51,7 +51,9 @@ export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
     dist(p, q) < sightLimit(g, q) &&
     !ontoPlayer(g, p, q) &&
     !artilleryTargetReason(g, p, q);
-  const foes = g.players.filter((q) => q.hp > 0 && !q.aloft && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil);
+  const foes = g.players.filter(
+    (q) => q.hp > 0 && !q.aloft && !q.coat && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil,
+  );
   // From that far off he can't pick out men lying flat.
   const up = foes.filter((q) => !q.prone);
   const bunches = up
@@ -83,7 +85,7 @@ export function botGasTarget(g: Game, p: Soldier): Vec | null {
   let best: Vec | null = null,
     most = gasStrikeRules.botCluster - 1;
   for (const q of g.players) {
-    if (q.hp <= 0 || q.aloft || q.team === p.team || g.tick < q.protectedUntil || dist(p, q) < 30 || dist(p, q) > 70) continue;
+    if (q.hp <= 0 || q.aloft || q.coat || q.team === p.team || g.tick < q.protectedUntil || dist(p, q) < 30 || dist(p, q) > 70) continue;
     if (dist(p, q) >= sightLimit(g, q)) continue;
     let enemies = 0,
       friends = 0;

@@ -6,10 +6,11 @@ import type { buttons as Buttons } from "../app/buttons";
 import type { PadHost, PadPlay } from "../app/pad-play";
 import type { ControlAction } from "../controls";
 import type { gasMap } from "../gas";
+import type { crewOf } from "../missions/dawn/state";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
 import type { planMantle } from "../movement";
-import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { ClimbAhead, comeRound, dragged, followRules, promptNames, push, thumbRules, turnFor } from "./thumbs";
 import { takeWholeScreen } from "./whole-screen";
 import "./touch-play.css";
 
@@ -21,6 +22,9 @@ export interface TouchTools {
   setsUpKit: typeof setsUpKit;
   gasMap: typeof gasMap;
   planMantle: typeof planMantle;
+  crewOf: typeof crewOf;
+  /** The switch for walking by himself starts on. */
+  autoMove: boolean;
 }
 interface Button {
   id: Press;
@@ -50,8 +54,17 @@ const more: readonly Button[] = [
   { id: "tactical", name: "MAP" },
   { id: "scoreboard", name: "SCORES" },
 ];
+/** What there is for the hands in an aeroplane, by seat; and hanging on under one, on the way to a mission. */
+const seats: Record<Exclude<Seat, "">, readonly Press[]> = {
+  pilot: ["fire", "grenade", "swap"],
+  gunner: ["fire", "grenade", "swap", "reload", "interact"],
+  aloft: ["fire", "aim", "reload", "mantle", "interact", "swap"],
+};
+type Seat = "" | "pilot" | "gunner" | "aloft";
 /** Down for as long as the thumb is; the others are pressed once. */
 const heldDown: readonly Press[] = ["fire", "interact"];
+/** Pressed as the thumb lands. The others wait for it to lift without having slid: the view is turned from there too, and a thumb that only came to look must not throw a grenade. */
+const atOnce: readonly Press[] = ["fire", "aim"];
 
 interface Touch {
   kind: "walk" | "look" | "button";
@@ -62,6 +75,8 @@ interface Touch {
   since: number;
   far: number;
   button?: Button;
+  /** The button has been pressed. */
+  done?: boolean;
 }
 
 export class TouchPlay {
@@ -73,13 +88,20 @@ export class TouchPlay {
   private wasPlaying = false;
   private frames = { count: 0, since: 0 };
   private checked = 0;
+  /** Where he sits, when not on his feet. */
+  private seat: Seat = "";
+  /** The switch, and when a thumb last walked, and last turned the view or pressed a button. */
+  private auto = false;
+  private walkedAt = -Infinity;
+  private busyAt = -Infinity;
+  private drawn = 0;
   /** Where he stood when last looked at. */
   private stood = { x: 0, z: 0 };
   private readonly climb = new ClimbAhead();
 
   constructor(
     private readonly host: PadHost,
-    private readonly walk: Pick<PadPlay, "move" | "sprinting" | "nameButtons" | "nearEnemy">,
+    private readonly walk: Pick<PadPlay, "move" | "sprinting" | "walksItself" | "autoMove" | "nameButtons" | "nearEnemy">,
     private readonly tools: TouchTools,
   ) {
     const face = (b: Button) => `<button type="button" tabindex="-1" class="touch-button" data-press="${b.id}">${b.name}</button>`;
@@ -88,11 +110,14 @@ export class TouchPlay {
     this.layer.innerHTML = `<div class="touch-stick" hidden><i></i></div>
       <div class="touch-main">${main.map(face).join("")}</div>
       <div class="touch-top"><button type="button" tabindex="-1" class="touch-button" data-press="pause">PAUSE</button><button type="button" tabindex="-1" class="touch-button" data-more aria-expanded="false">MORE</button><span class="touch-rate"></span></div>
+      <button type="button" tabindex="-1" class="touch-button touch-auto" data-auto></button>
+      <div class="touch-auto-on" hidden><i></i><b>AUTO MOVE ON</b><span>Push here to walk yourself</span></div>
       <div class="touch-more" hidden>${more.map(face).join("")}</div>`;
     document.body.append(this.layer);
     this.stick = this.layer.querySelector(".touch-stick")!;
     this.rate = this.layer.querySelector(".touch-rate")!;
     for (const el of Array.from(this.layer.querySelectorAll<HTMLElement>("[data-press]"))) this.shown.set(el.dataset.press as Press, el);
+    this.setAuto(tools.autoMove);
     this.nameButtons();
     // Without this the browser follows each touch with a mouse click of its own, and swipes and zooms the page.
     this.layer.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
@@ -113,7 +138,12 @@ export class TouchPlay {
     for (const b of [...main, ...more])
       if (b.id === "swap") for (const slot of ["primary", "sidearm"] as const) keys.set(bindings[slot], b.name);
       else if (b.id in bindings) keys.set(bindings[b.id as ControlAction], b.name);
-    for (const way of ["forward", "backward", "left", "right"] as const) keys.set(bindings[way], "LEFT THUMB");
+    const flying = this.seat === "pilot";
+    keys.set(bindings.forward, flying ? "LEFT THUMB UP" : "LEFT THUMB");
+    keys.set(bindings.backward, flying ? "LEFT THUMB DOWN" : "LEFT THUMB");
+    keys.set(bindings.left, "LEFT THUMB");
+    // Prompts name left and right one after the other.
+    keys.set(bindings.right, flying ? "" : "LEFT THUMB");
     keys.set(bindings.sprint, "PUSH FURTHER");
     this.tools.inputNames.touch = {
       keys,
@@ -137,7 +167,16 @@ export class TouchPlay {
       this.letGo();
       this.frames = { count: 0, since: now };
     }
-    if (!playing) return;
+    if (!playing) {
+      this.walk.walksItself = false;
+      return;
+    }
+    this.walkItself(now);
+    for (const t of this.touches.values())
+      if (t.button?.id === "interact" && !t.done && t.far < thumbRules.slid && now - t.since > thumbRules.hold) {
+        t.done = true;
+        this.press("interact");
+      }
     this.frames.count++;
     if (now - this.frames.since >= 1000) {
       this.rate.textContent = `${Math.round((this.frames.count * 1000) / (now - this.frames.since))} FPS`;
@@ -148,6 +187,7 @@ export class TouchPlay {
       // His own speed figure is the one he wants, also against a wall.
       speed = (Math.hypot(p.x - this.stood.x, p.z - this.stood.z) * 1000) / (now - this.checked);
     this.checked = now;
+    this.sit();
     this.stood = { x: p.x, z: p.z };
     this.layer.classList.toggle("map-open", this.host.map.open);
     this.layer.classList.toggle("down", p.hp <= 0);
@@ -172,6 +212,50 @@ export class TouchPlay {
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
     for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
   }
+  /** Only the buttons that do something where he sits. */
+  private sit() {
+    const { game } = this.host,
+      p = game.localPlayer,
+      crew = this.tools.crewOf(game.mission, p.id),
+      seat: Seat = crew ? (crew.pilot === p.id ? "pilot" : "gunner") : p.aloft ? "aloft" : "";
+    // Missions have no flags to walk to (src/auto-walk.ts); the switch keeps its place for the next battle.
+    this.layer.classList.toggle("on-mission", !!game.mission);
+    if (seat === this.seat) return;
+    this.seat = seat;
+    this.layer.classList.toggle("in-plane", !!crew);
+    document.documentElement.classList.toggle("phone-flying", !!crew);
+    for (const b of main) this.shown.get(b.id)!.hidden = !!seat && !seats[seat].includes(b.id);
+    this.nameButtons();
+  }
+  private setAuto(on: boolean) {
+    this.auto = this.walk.autoMove = on;
+    const face = this.layer.querySelector<HTMLElement>("[data-auto]")!;
+    face.setAttribute("aria-pressed", String(on));
+    face.innerHTML = `<span>AUTO MOVE <b>${on ? "ON" : "OFF"}</b></span>`;
+    this.signAuto();
+  }
+  /** While he walks by himself, where the left thumb would be says so. */
+  private signAuto() {
+    const sign = this.layer.querySelector<HTMLElement>(".touch-auto-on")!,
+      hide = !this.auto || !this.stick.hidden || !!this.host.game.mission;
+    if (sign.hidden !== hide) sign.hidden = hide;
+  }
+  /** With the switch on and no thumb on the stick he goes by himself, and the view comes round to where he goes while it is left alone. */
+  private walkItself(now: number) {
+    const seconds = Math.min(0.1, (now - this.drawn) / 1000),
+      p = this.host.game.localPlayer;
+    this.drawn = now;
+    this.signAuto();
+    if (!this.auto || this.host.game.mission) return void (this.walk.walksItself = false);
+    for (const t of this.touches.values())
+      if (t.kind === "walk") this.walkedAt = now;
+      else this.busyAt = now;
+    this.walk.walksItself = now - this.walkedAt > 350 && !this.host.map.open;
+    if (!this.walk.walksItself || now - this.busyAt < followRules.quiet || p.hp <= 0 || p.downed || p.mantle) return;
+    if (this.tools.buttons.aim || Math.hypot(p.vx, p.vz) < 1.5 || this.walk.nearEnemy(now)) return;
+    const { look } = this.host;
+    this.host.turn(comeRound(Math.atan2(p.vx, -p.vz) - look.yaw, seconds), -look.pitch * Math.min(1, seconds * 1.5));
+  }
   /** Whether what he is pushed against can be climbed. Lying down, or with something on, he stays as he is. */
   private ledgeAhead() {
     const { game, look } = this.host,
@@ -179,6 +263,7 @@ export class TouchPlay {
       { x, z } = this.walk.move;
     if (p.hp <= 0 || p.downed || p.prone || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined)
       return false;
+    if (this.seat) return false;
     // Aiming over a wall, he means to stay behind it.
     if (this.tools.buttons.aim || this.host.map.open) return false;
     const way = {
@@ -203,12 +288,16 @@ export class TouchPlay {
     const el = (e.target as Element).closest<HTMLElement>(".touch-button"),
       at = { x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, since: e.timeStamp, far: 0 };
     if (el && "more" in el.dataset) return this.openMore();
+    if (el && "auto" in el.dataset) {
+      return this.setAuto(!this.auto);
+    }
     if (el) {
       const id = el.dataset.press as Press,
         button = [...main, ...more].find((b) => b.id === id) ?? { id, name: "" };
-      this.touches.set(e.pointerId, { kind: "button", button, ...at });
+      const done = atOnce.includes(id);
+      this.touches.set(e.pointerId, { kind: "button", button, done, ...at });
       el.classList.add("pressed");
-      this.press(id);
+      if (done) this.press(id);
       return;
     }
     this.openMore(false);
@@ -235,8 +324,11 @@ export class TouchPlay {
       this.place(middle.x, middle.y);
       return this.walkTo(t.x - t.fromX, t.y - t.fromY);
     }
-    // The thumb on Fire or Aim goes on turning the view, once it clearly slides.
-    if (t.kind === "button" && ((t.button!.id !== "fire" && t.button!.id !== "aim") || t.far < 8)) return;
+    // The thumb on a button turns the view as well, once it clearly slides.
+    if (t.kind === "button") {
+      if (t.far < thumbRules.slid) return;
+      if (!t.done) this.shown.get(t.button!.id)!.classList.remove("pressed");
+    }
     const { settings } = this.host;
     const by = turnFor(dx, dy, {
       aiming: this.tools.buttons.aim,
@@ -261,7 +353,11 @@ export class TouchPlay {
     } else if (t.kind === "button") {
       const { id } = t.button!;
       this.shown.get(id)!.classList.remove("pressed");
-      if (heldDown.includes(id)) this.let(id);
+      if (!t.done && whole && t.far < thumbRules.slid) {
+        this.press(id);
+        t.done = true;
+      }
+      if (t.done && heldDown.includes(id)) this.let(id);
     }
     if (whole && t.kind !== "button" && e.timeStamp - t.since < thumbRules.tap.ms && t.far < thumbRules.tap.px) this.tapped();
   }
@@ -320,7 +416,7 @@ export class TouchPlay {
     for (const t of this.touches.values())
       if (t.button) {
         this.shown.get(t.button.id)!.classList.remove("pressed");
-        if (heldDown.includes(t.button.id)) this.let(t.button.id);
+        if (t.done && heldDown.includes(t.button.id)) this.let(t.button.id);
       }
     this.touches.clear();
     this.stick.hidden = true;
@@ -346,6 +442,8 @@ export class TouchPlay {
 /** The lines on screen that may ask for a button, hidden ones too. */
 const promptText = () =>
   Array.from(
-    document.querySelectorAll("#capture small, #health small, #capture p, .hud-news > *, .hud-prompts > :not(#capture)"),
+    document.querySelectorAll(
+      "#capture small, #health small, #capture p, .fl-prompt:not([hidden]), .hud-news > *, .hud-prompts > :not(#capture)",
+    ),
     (el) => el.textContent,
   ).join("\n");

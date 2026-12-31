@@ -148,7 +148,8 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
 
 test("a tank's first route is warmed in the respawn wait, so the plan it makes on arrival finds its checks cached", async () => {
   const { springOffensiveMap } = await import("./spring-offensive-map");
-  const { activeTank, advanceTanks, damageTank, tankFits, tankObjective, tankRules } = await import("./tanks");
+  const { activeTank, advanceTanks, damageTank, tankFits, tankRules } = await import("./tanks");
+  const { tankObjective } = await import("./tank-objective");
   const map = springOffensiveMap;
   const g = new Game(new WorldCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
   advanceTanks(g);
@@ -184,7 +185,8 @@ test("a tank's first route is warmed in the respawn wait, so the plan it makes o
 
 test("the opening tanks' first routes are warmed while the map loads", async () => {
   const { springOffensiveMap } = await import("./spring-offensive-map");
-  const { activeTank, advanceTanks, tankFits, tankObjective, tankRules, warmTankRoutes } = await import("./tanks");
+  const { activeTank, advanceTanks, tankFits, tankRules, warmTankRoutes } = await import("./tanks");
+  const { tankObjective } = await import("./tank-objective");
   const map = springOffensiveMap;
   const g = new Game(new WorldCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
   warmTankRoutes(g);

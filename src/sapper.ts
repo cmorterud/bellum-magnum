@@ -8,6 +8,7 @@ import { crushWire, grenadeExplosionProfile, type ExplosionProfile } from "./des
 import type { WireSegment } from "./map";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
+import { gapCut } from "./engineer-works";
 import { classOf } from "./soldier-classes";
 
 export const sapperRules = {
@@ -34,10 +35,29 @@ export const chargeExplosionProfile: ExplosionProfile = {
   label: "Bundled charge",
 };
 
+/**
+ * One charge in place of two (src/class-mastery.ts), for walls and wire. Against men it is no better than
+ * one of the two: at 9 m and 190 damage bots with it killed a quarter more a life than bots with two.
+ */
+export const bigChargeExplosionProfile: ExplosionProfile = {
+  ...chargeExplosionProfile,
+  radius: 7,
+  damage: 140,
+  structuralRadius: 8,
+  structuralDamage: 420,
+  craterRadius: 3.2,
+  craterDepth: 1.1,
+  terrainReach: 4.8,
+  bankDepth: 1.7,
+  wireReach: 5.5,
+  label: "Big charge",
+};
+
 export const isSapper = (p: Pick<Soldier, "loadout">) => classOf(p) === "sapper";
 
-/** A sapper always has them; a raiding party (src/missions/) carries a pair each. */
-const hasCutters = (g: Pick<Game, "map">, p: Soldier) => isSapper(p) || (!!g.map.mission?.cutters && p.team === g.map.mission.team);
+/** An engineer always has them (the anti-tank man, of the same class, only the charges); a raiding party (src/missions/) carries a pair each. */
+const hasCutters = (g: Pick<Game, "map">, p: Soldier) =>
+  p.loadout === "sapper" || (!!g.map.mission?.cutters && p.team === g.map.mission.team);
 
 const gap = (p: { x: number; z: number }, b: WireSegment) =>
   Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.w / 2), Math.max(0, Math.abs(p.z - b.z) - b.d / 2));
@@ -78,8 +98,9 @@ export function updateWireCutting(g: Game, p: Soldier, c: Command): boolean {
   c.fire = c.aim = c.sprint = c.grenade = c.smoke = false;
   if (p.wireCut.ticks >= sapperRules.cutTicks) {
     p.wireCut = undefined;
-    const change = crushWire(g.map, [segment.id], { x: segment.x, y: p.y, z: segment.z }, "cut");
+    const change = crushWire(g.map, [segment.id], { x: segment.x, y: p.y, z: segment.z }, p.team);
     if (change) g.applyDestruction(p.id, change);
+    gapCut(g, p, segment.id);
     g.emit({ type: "wireCut", actor: p.id, wire: segment.id });
   }
   return true;
@@ -87,7 +108,7 @@ export function updateWireCutting(g: Game, p: Soldier, c: Command): boolean {
 
 // A bot sapper with nobody to shoot cuts the enemy wire in front of him.
 export function sapperBotCommand(g: Game, p: Soldier, base: () => Command): Command | null {
-  if (!isSapper(p) || p.target >= 0 || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) return null;
+  if (p.loadout !== "sapper" || p.target >= 0 || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) return null;
   const segment = wireInReach(g, p, sapperRules.botReach, true);
   if (!segment) return null;
   const c = base();

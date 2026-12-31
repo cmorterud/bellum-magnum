@@ -193,7 +193,7 @@ describe("anti-tank kit", () => {
     for (const team of ["blue", "red"] as const) {
       const list = g.players.filter((p) => p.team === team);
       expect(list.some((p) => p.loadout === "antiTank")).toBe(true);
-      expect(list.filter((p) => p.loadout === "rifleman").length / list.length).toBeGreaterThan(0.6);
+      expect(list.filter((p) => p.loadout === "rifleman").length / list.length).toBeGreaterThanOrEqual(0.6);
     }
     expect(rosterRoles(g.teamSize, false)).not.toContain("antiTank");
   });

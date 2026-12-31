@@ -8,6 +8,8 @@ import {
   loadIsBad,
   loadList,
   loadSummary,
+  type MapRow,
+  mapPaces,
   sameErrors,
   visitList,
   withoutTests,
@@ -71,11 +73,14 @@ describe("/visit", () => {
   it("puts each value where the questions look for it", () => {
     const n = minuteNumbers.map((_, i) => i + 1);
     const point = visitPoint(event({ ago: 5, since: 300, load: 7, n }), "chrome", "windows", now * 1000);
-    expect(point.doubles).toEqual([now - 5, now - 305, 7, 5, ...n]);
+    expect(point.doubles).toEqual([now - 5, now - 305, 7, 5, ...n, 0]);
+    // Its place doesn't move when an event has fewer numbers.
+    expect(visitPoint(event({ n: [60], played: 10 }), "chrome", "windows", now * 1000).doubles![12]).toBe(10);
     expect(point.blobs!.length).toBeLessThanOrEqual(20);
     const { maps, events } = healthQueries(now, now - 3600);
     const double = (name: (typeof minuteNumbers)[number]) => `double${5 + minuteNumbers.indexOf(name)}`;
-    expect(maps.query).toContain(`AVG(${double("fps")}) AS fps`);
+    expect(maps.query).toContain(`THEN ${double("fps")} * double13 ELSE ${double("fps")} * 60.0 END) AS pictures`);
+    expect(events.query).toContain("double13 AS played");
     expect(maps.query).toContain(`SUM(${double("freezes")}) AS freezes`);
     expect(maps.query).toContain(`THEN ${double("unevenPct")} ELSE 0.0 END) AS uneven`);
     expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
@@ -121,11 +126,45 @@ describe("loads", () => {
       stage: "Waiting for the soldiers",
     });
     expect(end(load("press", 0), load("loading", 30, 30))).toMatchObject({ end: "silent", waited: 30 });
-    expect(end(load("press", 0), load("loading", 540, 540))).toMatchObject({ end: "loading", waited: 600 });
+    expect(end(load("press", 0), load("loading", 540, 540))).toMatchObject({ end: "loading", waited: 540 });
     expect(end(load("press", 0), load("failed", 5, 5, { text: "No connection" }), load("left", 9, 9))).toMatchObject({
       end: "failed",
       stage: "No connection",
     });
+  });
+  it("doesn't call a loading long when its news is only late", () => {
+    // Opened after 17 s, but 72 s after the press only the word at 10 s had come.
+    const at = (seconds: number, ...said: number[]) =>
+      loadList([load("press", 0), ...said.map((s) => load("loading", s, s))], now - 600 + seconds)[0];
+    expect(at(72, 10)).toMatchObject({ end: "loading", waited: 10 });
+    expect(loadIsBad(at(72, 10))).toBe(false);
+    expect(loadIsBad(at(75, 10, 20, 30, 60))).toBe(true);
+    expect(loadIsBad(at(75, 10, 20, 30, 59.99))).toBe(true);
+    expect(at(200, 10).end).toBe("silent");
+  });
+  it("counts a battle as opened when he was heard playing it, though its own word got lost", () => {
+    const rows = [load("press", 0), load("loading", 10, 10), load("battle", 5, 5, { visit: "b" })];
+    expect(loadSummary(loadList(rows, now)).bad).toMatchObject([{ visit: "a", end: "silent" }]);
+    const all = loadSummary(loadList(rows, now, [{ visit: "a", load: now - 600 }]));
+    // How long it took isn't known, so it stays out of the usual time.
+    expect(all).toMatchObject({ presses: 2, opened: 2, median: 5, bad: [] });
+  });
+  it("takes a page put in the background for closed, unless it came back", () => {
+    const away = load("loading", 12, 12, { text: "Adding the soldiers (tab in the background)" });
+    expect(end(load("press", 0), away)).toMatchObject({ end: "closed", waited: 12 });
+    expect(end(load("press", 0), away, load("loading", 14, 14, { text: "Adding the soldiers" })).end).toBe("silent");
+    expect(end(load("press", 0), away, load("ready", 30, 30)).end).toBe("opened");
+  });
+  it("counts a press that opens another page once", () => {
+    const next = (at: number) => ({ load: now - 600 + at }),
+      press = [load("press", 0), load("left", 0.2, 0.2, { text: "Fetching the game" })];
+    expect(loadSummary(loadList([...press, load("link", 1, 0, next(1)), load("battle", 9, 8, next(1))], now))).toMatchObject({
+      presses: 1,
+      opened: 1,
+      changedMind: 0,
+    });
+    expect(loadSummary(loadList([...press, load("link", 90, 0, next(90)), load("battle", 99, 8, next(90))], now)).presses).toBe(2);
+    expect(loadSummary(loadList([...press, load("battle", 9, 8, { ...next(1), visit: "b" })], now)).presses).toBe(2);
   });
   it("doesn't blame the game for a change of mind", () => {
     expect(loadIsBad(end(load("press", 0), load("left", 3, 3)))).toBe(false);
@@ -178,6 +217,18 @@ it("tells each visit's story in order and whether it is still going", () => {
   expect(visits[2].uneven).toBeNull();
 });
 
+it("weighs a visit's and a map's pace by the time played", () => {
+  // An RTX 4060 (30 December 2026): one freeze in the first ten seconds, then a minute at 60.
+  const minutes = [row("minute", -80, { n0: 35.6, played: 10 }), row("minute", -20, { n0: 59.8, played: 60 })];
+  expect(visitList(minutes, now)[0].fps).toBeCloseTo(56.3, 1);
+  // A page from before doesn't say.
+  expect(visitList([row("minute", -80, { n0: 30 }), row("minute", -20, { n0: 60 })], now)[0].fps).toBe(45);
+  expect(visitList([row("battle", -80)], now)[0].fps).toBeNull();
+  const of = { map: "verdun", fps: 48 } as MapRow;
+  expect(mapPaces([{ ...of, pictures: 4200, seconds: 70 }, of])!.map((m) => m.fps)).toEqual([60, 48]);
+  expect(mapPaces(null)).toBeNull();
+});
+
 it("counts the same error once, whatever build it came from", () => {
   const error = { kind: "error", build: "", map: "", browser: "", os: "", reports: 2, today: 1 };
   const rows = [
@@ -189,6 +240,19 @@ it("counts the same error once, whatever build it came from", () => {
     [9, 4, 2],
     [7, 2, 1],
   ]);
+});
+
+it("counts the reports that come from the release that is live", () => {
+  const ask = (build?: string) => healthQueries(now, now - 3600, build).errors.query;
+  expect(ask("5bda14d")).toContain("SUM(CASE WHEN blob2 LIKE '5bda14d%' THEN 1 ELSE 0 END) AS current");
+  for (const none of [undefined, "", "' OR 1"]) expect(ask(none)).toContain("0 AS current");
+  const row = { kind: "lost", message: "The page closed", place: "", build: "124d243", map: "", browser: "", os: "", reports: 2, today: 1 };
+  expect(
+    sameErrors([
+      { ...row, last: 1, current: 1 },
+      { ...row, last: 2, current: 2 },
+    ])[0].current,
+  ).toBe(3);
 });
 
 describe("the page", () => {
@@ -285,9 +349,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 14 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 42);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 42);
+      // Three tries of each of the 16 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 48);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 48);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VisitMinutes, type Link } from "./visit-minutes";
+import { type Freeze, freezeText, type Link, VisitMinutes } from "./visit-minutes";
 import { placeOf, roughly, Visits } from "./visits";
 import { visitProblem, type VisitEvent } from "./visit-events";
 
@@ -86,7 +86,40 @@ describe("visits", () => {
     visits.leave();
     expect(steps(sent)).toEqual(["link", "ready", "battle", "left"]);
     expect(sent[2].n).toEqual([4000]);
-    expect(sent[3]).toMatchObject({ load: 0, n: [] });
+    // Named, so that its battle counts as opened even if "ready" and "battle" got lost.
+    expect(sent[3]).toMatchObject({ load: sent[2].load, text: "", n: [] });
+  });
+
+  it("names the loading a battle came from, and not the next one", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.cover({ what: "up" });
+    wait(4000);
+    visits.cover({ what: "battle" });
+    wait(10_000);
+    visits.step("minute");
+    visits.cover({ what: "up" });
+    visits.step("notes", "{}");
+    const [press, , minute, next, notes] = sent;
+    expect([minute.load, notes.load]).toEqual([press.load, press.load]);
+    expect(next.load).not.toBe(press.load);
+  });
+
+  it("says when a loading page goes out of sight, but not one that closes or has loaded", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.sight(true);
+    visits.cover({ what: "up" });
+    wait(3000);
+    visits.sight(true);
+    visits.sight(false);
+    expect(sent.slice(1)).toMatchObject([
+      { step: "loading", text: "Fetching the game (tab in the background)", n: [3000] },
+      { step: "loading", text: "Fetching the game" },
+    ]);
+    visits.leave();
+    visits.sight(true);
+    expect(steps(sent)).toEqual(["press", "loading", "loading", "left"]);
   });
 
   it("says that it failed", () => {
@@ -166,6 +199,36 @@ describe("minutes of play", () => {
     minutes.end(80_000);
     expect(sent[2][2]).toBe(1500);
     expect(sent[2][4]).toBe(1);
+  });
+  it("says how long each covers, and what the longest freeze was made of", () => {
+    const told: [number, Freeze | undefined][] = [];
+    const windows: number[][] = [];
+    const minutes = new VisitMinutes(
+      (_n, _work, seconds, freeze) => told.push([seconds, freeze]),
+      () => true,
+      { between: (from, to) => (windows.push([from, to]), 150) },
+    );
+    let t = 0;
+    const frames = (count: number, ms = 20, work = 7) => {
+      for (let i = 0; i < count; i++) minutes.frame(ms, true, (t += ms), undefined, work);
+    };
+    minutes.begin(0);
+    frames(200);
+    frames(1, 3100, 12);
+    frames(3150);
+    expect(told[0]).toEqual([10, { ms: 3100, at: 4, gameMs: 12, pageMs: 150 }]);
+    expect(windows).toEqual([[4000, 7100]]);
+    expect(told[1]).toEqual([60, undefined]);
+    // In a later minute, and another battle: from that battle's beginning.
+    minutes.begin(t);
+    frames(500);
+    frames(100);
+    frames(1, 1500, 1400);
+    frames(300);
+    minutes.end(t);
+    expect(told.at(-1)![1]).toMatchObject({ at: 12, gameMs: 1400 });
+    expect(freezeText(told[0][1]!)).toBe("froze 3.1 s at 4 s: game 0.0 s, page 0.1 s");
+    expect(freezeText({ ms: 1500, at: 12, gameMs: 1400 })).toBe("froze 1.5 s at 12 s: game 1.4 s");
   });
   it("leaves out a battle nobody is at", () => expect(play(false).sent).toEqual([]));
   it("measures an uneven connection, but not while the page itself stood still", () => {

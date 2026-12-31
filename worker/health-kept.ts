@@ -27,11 +27,13 @@ const servesMs: Record<HealthQuestion, number> = {
   people: minute,
   events: minute,
   loads: minute,
+  played: minute,
   maps: 2 * minute,
   hours: 5 * minute,
   battles: 5 * minute,
   links: 5 * minute,
   errors: 5 * minute,
+  places: 5 * minute,
   pageErrors: 5 * minute,
   days: 15 * minute,
   tests: 15 * minute,
@@ -79,7 +81,7 @@ export function likeliest<T extends Row>(answers: T[][]): T[] | undefined {
 const filled = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? 0]));
 
 /** One question's answer, or what Cloudflare said when it refused any of the tries: the rest may all be from a bad copy. */
-async function answer(sql: AnalyticsSQLBinding, { query, params }: Ask): Promise<{ rows: Row[] } | { why: string }> {
+export async function answer(sql: AnalyticsSQLBinding, { query, params }: Ask): Promise<{ rows: Row[] } | { why: string }> {
   const answers: Row[][] = [];
   let why: string | undefined;
   const again = (times: number) =>

@@ -1,35 +1,35 @@
 {
  "map": "spring-offensive",
- "commit": "1619ba1",
- "rendered": "2026-12-29",
+ "commit": "bba880a",
+ "rendered": "2026-12-31",
  "images": [
   {
    "file": "spring-offensive.jpg",
-   "ground": "15jtl6o",
+   "ground": "1o4jfqc",
    "modes": [
     "default",
     "orders"
    ],
-   "width": 1321,
+   "width": 1585,
    "height": 900
   },
   {
    "file": "spring-offensive.domination.jpg",
-   "ground": "1hpjvzc",
+   "ground": "1a69ogo",
    "modes": [
     "domination",
     "ctf"
    ],
-   "width": 1321,
+   "width": 1585,
    "height": 900
   },
   {
    "file": "spring-offensive.mission.jpg",
-   "ground": "1r9hpl",
+   "ground": "17n38rg",
    "modes": [
     "mission"
    ],
-   "width": 1321,
+   "width": 1585,
    "height": 900
   }
  ]

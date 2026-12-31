@@ -574,6 +574,10 @@ button span {
   background: #344947;
   color: #ddd;
 }
+/* Its pale words need a dark ground under the mouse too. */
+.secondary:hover {
+  background: #4b645e;
+}
 .other-maps { margin:18px 0; }
 /* The Armory link opens a page, so it is a link styled as a button. */
 a.armory-link,
@@ -1413,6 +1417,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .ctf-label { padding: 2px 6px; border: 1px solid currentColor; background: #142323b8; font-size: 11px; letter-spacing: .08em; line-height: 1.25; }
 .ctf-label b { font-size: 14px; letter-spacing: 0; }
 .ctf-label small { display: block; }
+.ctf-label.wanted { opacity: .95; }
 .ctf-label.carried { font-size: 12px; border-width: 2px; }
 .ctf-label.carried b { font-size: 16px; }
 .mode-tag.ctf-mode { font-size: 13px; letter-spacing: .06em; border-bottom: 2px solid #e9c46a; }
@@ -1676,6 +1681,7 @@ b.behind, span.behind { color: #e0907e; }
 @media (max-width: 560px) { .round-honours .podium {grid-template-columns:1fr;} }
 .service-entry ul {margin:6px 0; padding:0; list-style:none; font-size:13px; line-height:1.9;}
 .service-entry ul .ribbon {margin-right:6px;}
+.mastery-entry .mastery-bar {display:block; height:5px; max-width:260px; background:linear-gradient(90deg, #f3d49a calc(var(--done) * 100%), #ffffff1c 0);}
 .service-entry .promotion b {color:#f3d49a; font-size:15px;}
 .service-entry > p {margin:4px 0 0 !important; font-size:12px !important; color:#cfc6b0 !important;}
 
@@ -1790,6 +1796,7 @@ b.behind, span.behind { color: #e0907e; }
 .muster-code small {display:block;font-size:11px;color:#7e918a;}
 .muster-share {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
 .muster-share input {width:260px;font-size:12px;}
+.muster-share .wanted {background:#ecd6a2;border-color:#ecd6a2;color:#1c302e;font-weight:700;}
 .muster-share [role=status] {font-size:12px;color:#aabbb5;}
 .muster-listed {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:13px;color:#cfdcd6;}
 .muster-listed:has(input:disabled) {color:#7e918a;}
@@ -1939,6 +1946,11 @@ b.behind, span.behind { color: #e0907e; }
 .build-shape { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .build-shape path { fill: #7fc4b32e; stroke: #a6e3d3; stroke-width: 2; stroke-linejoin: round; }
 .build-shape.refused path { fill: #c8613a2e; stroke: #e98d7b; }
+/* What a class can work on (src/app/class-view.ts): the enemy's wire, the length in reach, and a cross over hurt friends. */
+.class-shape .wire { fill: #f3d49a14; stroke: #f3d49a99; stroke-width: 1.5; }
+.class-shape .reach { fill: #f3d49a26; stroke: #ffe9b0cc; stroke-width: 2; }
+.class-shape .hurt { fill: #eafff0; stroke: #1d5a35; stroke-width: 1.5; }
+#ammo .class-line b { color: #f3d49a; }
 .hold-lines small { display: flex; gap: 3px; margin-top: 4px; }
 .hold-lines i { width: 16px; height: 4px; background: #dff1f255; }
 .hold-lines i.now { background: #8fd0ea; }
@@ -2055,6 +2067,11 @@ b.behind, span.behind { color: #e0907e; }
 .doubt-mark { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: linear-gradient(0deg, #efd07b var(--doubt), #101a1acc var(--doubt)); border: 1px solid #ede5c8; color: #ede5c8; }
 .doubt-mark b { font-size: 14px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .doubt-mark.sure { background: #d8583f; }
+/* What a spy looks for (src/app/spy-view.ts). */
+.spy-marks > * { position: absolute; left: 0; top: 0; pointer-events: none; }
+.spy-marks .doubt-mark.looks { background: linear-gradient(0deg, #d8583f var(--doubt), #101a1acc var(--doubt)); }
+.spy-mark { padding: 2px 6px; border-bottom: 2px solid #efd07b; background: #101a1a99; color: #f4f1e6; font-size: 11px; letter-spacing: .4px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.spy-mark.coat { border-color: #a9c08a; }
 /* A gunner over the field and the men below him (src/app/eye-hud.ts). */
 .eye-pin { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .eye-pin[hidden], .bomb-ring[hidden] { display: none; }

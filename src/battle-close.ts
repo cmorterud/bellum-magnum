@@ -12,7 +12,7 @@ import { advanceArtillery } from "./artillery";
 import { idle, type Command } from "./command";
 import { dismount } from "./emplacements";
 import { dist } from "./engine/vec";
-import { switchWeapon } from "./loadouts";
+import { pistolOnly, switchWeapon } from "./loadouts";
 import { cancelMelee } from "./melee";
 import { isPrisoner } from "./prisoner";
 import type { Soldier } from "./sim-types";
@@ -125,8 +125,7 @@ function beginClose(g: Game) {
     if (p.downed && g.humanPlayerIds.includes(p.id)) {
       p.downed = null;
       p.hp = Math.max(p.hp, closeRules.helpedUp);
-      if (p.equippedSlot === "sidearm" && p.inventory && p.loadout !== "emplacement" && p.loadout !== "mortar")
-        switchWeapon(p, "primary", g.tick);
+      if (p.equippedSlot === "sidearm" && p.inventory && !pistolOnly(p)) switchWeapon(p, "primary", g.tick);
     }
     if (p.tending) {
       const q = g.players[p.tending.target];
@@ -180,7 +179,7 @@ function nearestVictor(g: Game, p: Soldier) {
   let near: Soldier | undefined,
     far = 60;
   for (const q of g.players) {
-    if (q.team === p.team || q.hp <= 0) continue;
+    if (q.team === p.team || q.hp <= 0 || q.coat) continue;
     const d = dist(p, q);
     if (d < far) [near, far] = [q, d];
   }

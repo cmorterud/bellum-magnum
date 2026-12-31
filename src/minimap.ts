@@ -1,5 +1,6 @@
 import { reportAge, shownFlags } from "./flag-reports";
 import { mineLethal } from "./mine";
+import { flagJobOnMap } from "./flag-jobs-view";
 import { jobOnMap } from "./job-view";
 import { momentOnMap } from "./moment-view";
 import { mineMarked } from "./mine-view";
@@ -80,9 +81,9 @@ export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
 
 type Mark = { x: number; y: number; rim: boolean };
 
-/** The great moment, or a squad's job: the mark in play. */
+/** The great moment, a squad's job or a flag's: the mark in play. */
 const markedOnMap = (g: Game): { x: number; z: number; r?: number } | undefined =>
-  momentOnMap(g, g.localPlayer.team) ?? jobOnMap(g, g.localPlayer.team);
+  momentOnMap(g, g.localPlayer.team) ?? jobOnMap(g, g.localPlayer.team) ?? flagJobOnMap(g);
 
 export class Minimap {
   private face = document.createElement("canvas");
@@ -316,7 +317,7 @@ export class Minimap {
     const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
     if (level !== this.level || (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))) {
       this.level = level;
-      drawTacticalTerrain(this.relief, map, undefined, level);
+      drawTacticalTerrain(this.relief, map, undefined, level, this.viewer);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;
       this.layGround();

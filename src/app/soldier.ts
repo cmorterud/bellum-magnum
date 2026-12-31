@@ -53,6 +53,8 @@ export const setCareer = (value: typeof career) => (career = value);
 // A new soldier (or one enlisted before names) gets his drawn name kept now,
 // so the next page load shows the same man.
 if (!nameIsStored(browserStorage)) saveRecord(career, browserStorage);
+// The safety copy came back after this page had read an emptied storage (src/safe-copy.ts).
+addEventListener("progress-back", () => (career = loadRecord(browserStorage)));
 {
   // A battle left unfinished last time goes on the record now.
   const settled = settleOpenBattle(career, browserStorage);
@@ -229,6 +231,8 @@ export function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: str
   });
   career = entry.record;
   saveRecord(career, browserStorage);
+  // Fetched late: the copy can wait (src/safe-copy.ts).
+  void import("../safe-copy").then(({ keepCopy }) => keepCopy()).catch(() => {});
   Object.assign(viewInsignia, insigniaFor(career));
   wearEarnedKit(game.localPlayerId);
   return entryReport(entry, factionFor(map, p.team), preferredFirstPerson, honour);

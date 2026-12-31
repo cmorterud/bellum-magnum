@@ -66,6 +66,10 @@ export interface BattleNotes {
   last: BattleMoment[];
   /** How he is now: on his feet, wounded on the ground, dead, or the battle is over. */
   now: "up" | "down" | "dead" | "over";
+  /** Where the page is: still open, out of sight in another tab or app, or closed by him. The latest saying "open" means the page stopped without a word. */
+  page?: "open" | "away" | "closed";
+  /** Enemy flags he picked up, in capture the flag; `flags` counts those brought home. */
+  took?: number;
 }
 
 export interface VisitPlace {
@@ -86,11 +90,16 @@ export interface VisitEvent extends VisitPlace {
   since: number;
   /** The link that brought him (src/came-from.ts); pages from before 2026-12-30 don't say. */
   from?: string;
-  /** The loading it belongs to: when it began, in seconds since 1970; 0 for none. */
+  /** The loading it belongs to, or that its battle came from: when it began, in seconds since 1970; 0 for none. */
   load: number;
   text: string;
   n: number[];
+  /** "minute": the seconds it covers, 10 for a battle's first and fewer for a last one; pages from before 2026-12-31 don't say. */
+  played?: number;
 }
+
+/** Ends the text of a "loading" when the page is out of sight. */
+export const inBackground = " (tab in the background)";
 
 export const maxVisitBytes = 2048;
 /** The longest text of an event. */
@@ -114,6 +123,7 @@ export function visitProblem(e: unknown): string | null {
   ] as const)
     if (typeof x[key] !== "string" || x[key].length > most) return `Bad ${key}`;
   if (x.from !== undefined && (typeof x.from !== "string" || !fromPattern.test(x.from))) return "Bad from";
+  if (x.played !== undefined && !num(x.played, 0, 3600)) return "Bad played";
   if (!num(x.ago, 0, 3600)) return "Bad ago";
   if (!num(x.since, -1, 1e9)) return "Bad since";
   if (!num(x.load, 0, 1e11)) return "Bad load";

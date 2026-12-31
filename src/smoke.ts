@@ -3,6 +3,7 @@ import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { V3, Vec } from "./engine/vec";
 import { groundHeight, type MapDefinition } from "./map";
+import { standardSupply } from "./soldier-classes";
 import { dustBetween, dustClouds } from "./shell-dust";
 
 export interface SmokeCloud extends V3 {
@@ -13,7 +14,7 @@ export interface SmokeCloud extends V3 {
   expiresAt: number;
 }
 export const smokeRules = {
-  perSpawn: 1,
+  perSpawn: standardSupply.smokes,
   botSpawnDelay: 10 * 30,
   fuse: 75,
   lifetime: 20 * 30,

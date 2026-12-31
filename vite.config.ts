@@ -5,18 +5,17 @@ import { buildVersion } from "./tools/build-version";
 import { bootRetryPlugin } from "./tools/boot-retry-plugin.mjs";
 import { localPolicy } from "./tools/site-headers.mjs";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
-import { readDespatches } from "./tools/despatches.mjs";
+import { readWhatsNew, whatsNewPlugin } from "./tools/whats-new.mjs";
 import { gameFilesPlugin } from "./tools/game-files-plugin";
 import { lineCountPlugin } from "./tools/line-count-plugin";
 import { bundleBudgetPlugin, vendorChunk } from "./tools/bundle-budget-plugin";
 
-// The website's four pages (home, co-op, missions and PvP, all booted by src/boot.ts, which also opens the game), the
+// The website's five pages (home, co-op, missions, PvP and what's new, all booted by src/boot.ts, which also opens the game), the
 // Armory weapon reference, the co-op engineering note, the battle pages (battles/) and the privacy page. The map guide and the
 // map editor are built in their own pass (mapGuideBuild below).
 // SECTOR_PROFILE_BUILD=1 (npm run profile) links PlayCanvas's profiler build,
 // which counts draw calls by kind, triangles, shadow/cull/sort time per frame.
 const profileBuild = process.env.SECTOR_PROFILE_BUILD === "1";
-// The landing page's despatches: the latest release stamps, read once here.
 // The map guide (map-guide/index.html) and the map editor
 // (map-editor/index.html) read every battlefield, so built beside the game
 // they would split the game's code into different shared chunks. They get
@@ -86,12 +85,14 @@ function mapLayoutSave(): Plugin {
   };
 }
 
-export default defineConfig(async () => {
-  const define = { __BUILD_VERSION__: JSON.stringify(buildVersion()), __DESPATCHES__: JSON.stringify(await readDespatches()) };
+export default defineConfig(() => {
+  const whatsNew = readWhatsNew();
+  const define = { __BUILD_VERSION__: JSON.stringify(buildVersion()), __WHATS_NEW__: JSON.stringify(whatsNew) };
   return {
     ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
     plugins: [
       seoPlugin(),
+      whatsNewPlugin(whatsNew),
       bootRetryPlugin(),
       gameFilesPlugin(),
       lineCountPlugin(),
@@ -115,6 +116,7 @@ export default defineConfig(async () => {
           coop: resolve(__dirname, "co-op/index.html"),
           missions: resolve(__dirname, "missions/index.html"),
           pvp: resolve(__dirname, "pvp/index.html"),
+          whatsNew: resolve(__dirname, "whats-new/index.html"),
           armory: resolve(__dirname, "armory/index.html"),
           engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
           battleVerdun: resolve(__dirname, "battles/verdun/index.html"),

@@ -43,6 +43,16 @@ on:
         description: With players, play each battle a second time in a plain Worker, as when no server is to be had
         type: boolean
         default: false
+      processors:
+        description: Processors each server on the copy may use
+        type: choice
+        options: ["1", "2", "4"]
+        default: "2"
+      tries:
+        description: Servers started for a battle, of which the nearest is kept
+        type: choice
+        options: ["1", "2", "3", "4"]
+        default: "4"
       redeploy:
         description: Deploy the copy again a minute into the first battle, to see that the battle goes on
         type: boolean
@@ -93,6 +103,8 @@ jobs:
       - name: Put the copy up
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.ROOM_TRIAL_TOKEN }}
+          PROCESSORS: ${{ inputs.processors }}
+          TRIES: ${{ inputs.tries }}
         run: |
           # A new key each run, known to this run alone: afterwards nobody can start a battle there.
           key=$(openssl rand -hex 24)
@@ -101,7 +113,7 @@ jobs:
           # The same Worker under another name, with an address of its own and its own count of servers.
           node tools/battles-timing-config.mjs
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/trial-deploy.ndjson"
-          npx wrangler deploy --config worker/battles/timing.jsonc --var "BUILD:$(git rev-parse --short=7 HEAD)" --var COOP_SQUADS:on --var COOP_TICK_RATE:60 \
+          npx wrangler deploy --config worker/battles/timing.jsonc --var "BUILD:$(git rev-parse --short=7 HEAD)" --var COOP_SQUADS:on --var COOP_TICK_RATE:60 --var "COOP_SERVER_CPUS:$PROCESSORS" --var "COOP_SERVER_TRIES:$TRIES" \
             --secrets-file "$RUNNER_TEMP/trial-secrets.json"
           url=$(jq -r 'select(.type == "deploy") | .targets[] | select(startswith("https://"))' "$WRANGLER_OUTPUT_FILE_PATH" | head -1)
           [ -n "$url" ] || { echo "::error::Wrangler gave no address for the copy."; exit 1; }

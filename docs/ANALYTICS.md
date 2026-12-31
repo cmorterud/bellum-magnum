@@ -114,6 +114,8 @@ The Worker also **emails** the owner within a few minutes (`worker/error-watch.t
 by the same rules (`src/error-pattern.ts`), at most once every 15 minutes and 12
 times a day. It needs the Worker's secret `OWNER_EMAIL`
 ([PLAYING_NOW.md](PLAYING_NOW.md#emails)); without it nothing is sent.
+For a day after a release it also compares the release with the week before
+([HEALTH.md](HEALTH.md#after-a-release)).
 
 GitHub starts scheduled runs when it has room, hours apart at times, so the
 check also runs after PR checks, production deploys and a few other workflows.

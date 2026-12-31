@@ -1,4 +1,3 @@
-import { springPlaces } from "./job-places";
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -13,6 +12,7 @@ import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house
 import type { OrderPlan } from "./orders";
 import { siegeGunBoxes } from "./siege-guns";
 import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
+import { springLayout as layout, type SpringLayout } from "./maps/spring-offensive/layout";
 
 // Spring Offensive: the St. Quentin front on the morning of 21 March 1918,
 // authored for play rather than reconstructed. Britain (blue, west) holds its
@@ -20,18 +20,17 @@ import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
 // line west of the ruined village, the battle-zone trench and a rear switch
 // line. Imperial Germany (red, east) holds its jump-off trench and a support
 // line. The open chalk plain to the south is the tank lane, with filled
-// crossings left in every line at z 57 to 67. Every mode is played on this
-// same ground: attack and defend and its nine flags, domination with ten.
+// crossings left in every line. Every mode is played on this same ground:
+// attack and defend and its nine flags, domination with ten. Where those stand,
+// and what goes with them, is src/maps/spring-offensive/layout.ts.
 //
-// The fought-over 288 x 176 m area sits inside a 16 m dead zone like Verdun's.
+// The fought-over area, 352 x 176 m, sits inside a 16 m dead zone like Verdun's.
 // Terrain patches are 8 m and start at whole multiples of 8, so both half
 // extents stay multiples of 8.
-const playWidth = 288,
-  playDepth = 176,
+const playDepth = 176,
   deadZone = 16,
   bankHeight = 2.4;
-const width = playWidth + deadZone * 2,
-  depth = playDepth + deadZone * 2;
+const depth = playDepth + deadZone * 2;
 const halfPlayZ = playDepth / 2;
 type Team = "blue" | "red";
 const sideOf = (team: Team) => (team === "blue" ? -1 : 1);
@@ -41,8 +40,6 @@ const sideOf = (team: Team) => (team === "blue" ? -1 : 1);
 // few metres toward and away from the enemy, joined by short cross floors.
 // `gaps` are stretches of z left undug: the tank crossings, and on the British
 // outpost line the open ground between posts.
-const tankLane = { z0: 57, z1: 67 };
-const crossings: [number, number][] = [[tankLane.z0, tankLane.z1]];
 type LineSpec = {
   team: Team;
   x: number;
@@ -58,68 +55,19 @@ type LineSpec = {
   // can be held against men who have come round behind it.
   allRound?: boolean;
 };
-// The forward-zone redoubts, the brickworks and the brigade HQ.
-const sites = {
-  quarry: { x: 46, z: -48 },
-  hill: { x: 40, z: 0 },
-  lane: { x: 46, z: 46 },
-  brickworks: { x: -6, z: -50 },
-  hq: { x: -90, z: -6 },
-  shellDump: { x: 113, z: -34 },
-  kitchen: { x: 113, z: 46 },
-  howitzer: { x: 115, z: 24 },
-};
 const lineEnd = halfPlayZ + 12; // lines run on into the dead zone, closed by sandbags at the boundary
-// Covered ways (src/covered-ways.ts), east to west: cuts deep enough to hide a
-// walking man, each leading an attack round behind the flags of its lane. The
-// north hollow passes the quarry and the brickworks and comes into the
-// battle-zone trench; the hollow road passes the hill and the sunken lane and
-// comes out between the village and the windmill, behind both; the old railway
-// cutting leaves the sunken lane and runs behind the windmill into the
-// battle-zone trench. From that trench the north and south ways go on by the
-// communication trenches to a slope up beside the keep and the railhead.
+// The covered ways (src/covered-ways.ts) are cuts deep enough to hide a walking
+// man, each leading an attack round behind the flags of its lane.
 const coveredFloor = bankHeight - 1.7;
-const northHollow: Vec[] = [
-  { x: 80, z: -76 },
-  { x: 20, z: -77 },
-  { x: -28, z: -75 },
-  { x: -50, z: -68 },
-  { x: -71, z: -72 },
-];
-const hollowRoad: Vec[] = [
-  { x: 78, z: 30 },
-  { x: 32, z: 30 },
-  { x: 12, z: 34 },
-  { x: -10, z: 36 },
-  { x: -24, z: 34 },
-];
-const oldCutting: Vec[] = [
-  { x: 44, z: 78 },
-  { x: -66, z: 78 },
-];
-// On from there, along trenches that are dug anyway.
-const toKeep: Vec[] = [
-  { x: -74.5, z: -72 },
-  { x: -74.5, z: -66 },
-  { x: -71, z: -66 },
-  { x: -71, z: -62 },
-  { x: -89, z: -62 },
-  { x: -89, z: -58 },
-];
-const toRailhead: Vec[] = [
-  { x: -73, z: 78 },
-  { x: -73, z: 76 },
-  { x: -92, z: 76 },
-];
-const lineSpecs: LineSpec[] = (() => {
-  const { quarry, hill, lane } = sites;
+const linesOf = ({ along, tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] => {
+  const crossings: [number, number][] = [[tankLane.z0, tankLane.z1]];
   return [
     // The British front line west of the village: four posts that face every
     // way, with open ground between them. As one trench it drew both sides up
     // in facing lines.
     {
       team: "blue",
-      x: -38,
+      x: along(-38),
       role: "front",
       floor: { offset: 1, half: 2.5 },
       step: true,
@@ -127,18 +75,12 @@ const lineSpecs: LineSpec[] = (() => {
       allRound: true,
       lengths: [16],
       jogs: [0, 3, -2, 2],
-      gaps: [
-        [-lineEnd, -62],
-        [-46, -27],
-        [-13, 5],
-        [19, 28],
-        [44, lineEnd],
-      ],
+      gaps: postGaps,
     },
     // The battle-zone trench, a wider floor with its own firing step.
     {
       team: "blue",
-      x: -72,
+      x: along(-72),
       role: "rear",
       floor: { offset: 0.5, half: 1.5 },
       step: true,
@@ -150,7 +92,7 @@ const lineSpecs: LineSpec[] = (() => {
     // The rear switch line, a plain 2 m trench with dugouts.
     {
       team: "blue",
-      x: -110,
+      x: along(-110),
       role: "rear",
       floor: { offset: 0, half: 1 },
       step: false,
@@ -163,26 +105,19 @@ const lineSpecs: LineSpec[] = (() => {
     // three redoubts stand and across the tank lane.
     {
       team: "blue",
-      x: 38,
+      x: along(38),
       role: "front",
       floor: { offset: 1, half: 2 },
       step: true,
       wired: true,
       lengths: [14, 12, 16, 12],
       jogs: [0, -3, 1, -2],
-      gaps: [
-        // The covered ways run through at z -76, 30 and 78.
-        [-81, -71],
-        [quarry.z - 13, quarry.z + 13],
-        [hill.z - 14, hill.z + 14],
-        [24, tankLane.z1],
-        [74, 84],
-      ],
+      gaps: outpostGaps,
     },
     // Germany's jump-off trench, almost unbroken, and the support line behind it.
     {
       team: "red",
-      x: 100,
+      x: along(100),
       role: "front",
       floor: { offset: 1, half: 2 },
       step: true,
@@ -193,7 +128,7 @@ const lineSpecs: LineSpec[] = (() => {
     },
     {
       team: "red",
-      x: 126,
+      x: along(126),
       role: "rear",
       floor: { offset: 0, half: 1 },
       step: false,
@@ -203,7 +138,7 @@ const lineSpecs: LineSpec[] = (() => {
       gaps: [...crossings],
     },
   ];
-})();
+};
 // A line's sections, and its unbroken runs between gaps.
 function lineSections(spec: LineSpec) {
   const s = sideOf(spec.team);
@@ -242,6 +177,9 @@ function lineSections(spec: LineSpec) {
 // phases of three flags (src/offensive.ts).
 // Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
 function* build() {
+  const { playWidth, along, sites, tankLane, northHollow, hollowRoad, oldCutting, toKeep, toRailhead } = layout,
+    lineSpecs = linesOf(layout),
+    width = playWidth + deadZone * 2;
   const heights = new Float32Array(width * depth).fill(bankHeight);
   const terrain: NonNullable<MapDefinition["terrain"]> = {
     bankHeight,
@@ -361,21 +299,10 @@ function* build() {
   // ---------------------------------------------------------------------------
   // Communication trenches join the lines with a dogleg, as on Verdun, and the
   // rear line has ramps up to the spawn ground behind it.
-  const commZ: Record<Team, [number[], number[]]> = {
-    blue: [
-      // The old railway cutting serves the south.
-      [-50, -18, 34],
-      [-62, -20, 24, 76],
-    ],
-    red: [
-      [-52, -12, 28, 76],
-      [-64, -18, 20, 78],
-    ],
-  };
   yield "map";
   for (const team of ["blue", "red"] as const) {
     const s = sideOf(team);
-    for (const [n, zs] of commZ[team].entries()) {
+    for (const [n, zs] of layout.comms[team].entries()) {
       const near = lineOf(team, n),
         far = lineOf(team, n + 1);
       if (!near || !far) continue;
@@ -388,14 +315,14 @@ function* build() {
     }
     // Ramps out of the rear line toward the spawn ground.
     const rear = (lineOf(team, 2) ?? lineOf(team, 1))!;
-    for (const target of [-44, 0, 40]) {
+    for (const target of layout.rearRamps) {
       const { x, z } = fit(rear, target);
       ramp(x + s * 5.5, z, 9, 3, 0, bankHeight, s as 1 | -1);
     }
     // Sally ramps out of the first and second lines toward the enemy.
     for (const [n, zs] of [
-      [0, team === "blue" ? [-52, -20, 40] : [-40, 8, 44]],
-      [1, [-36, 12, 48]],
+      [0, layout.sallies[team]],
+      [1, layout.secondSallies[team]],
     ] as const) {
       const line = lineOf(team, n)!;
       for (const target of zs) {
@@ -406,8 +333,8 @@ function* build() {
     }
     // Dugout bays behind the second and third lines.
     for (const [n, zs] of [
-      [1, [-48, 6, 52]],
-      [2, [-28, 22, 70]],
+      [1, layout.dugouts[0]],
+      [2, layout.dugouts[1]],
     ] as const) {
       const line = lineOf(team, n);
       if (!line) continue;
@@ -458,14 +385,14 @@ function* build() {
   // battle-zone trench, the battle zone (D-F) round the village, and the
   // forward-zone redoubts (G-I) in front of Germany's jump-off trench. In
   // domination each side's home flags are its own end's three.
-  const { quarry, hill, lane, brickworks, hq, shellDump, kitchen, howitzer } = sites;
+  const { keep, railhead, windmill, quarry, hill, lane, brickworks, hq, shellDump, kitchen, howitzer } = sites;
   const sectors: MapDefinition["sectors"] = [
-    { id: "A", name: "Battle-zone keep", x: -88, z: -44, home: "blue" },
+    { id: "A", name: "Battle-zone keep", ...keep, home: "blue" },
     { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
-    { id: "C", name: "Railhead", x: -88, z: 48, home: "blue" },
+    { id: "C", name: "Railhead", ...railhead, home: "blue" },
     { id: "D", name: "Brickworks", ...brickworks },
     { id: "E", name: "Ruined village", x: 0, z: 0 },
-    { id: "F", name: "Windmill crossroads", x: 4, z: 52 },
+    { id: "F", name: "Windmill crossroads", ...windmill },
     { id: "G", name: "Chalk quarry", ...quarry, home: "red" },
     { id: "H", name: "Hill Redoubt", ...hill, home: "red" },
     { id: "I", name: "Sunken lane", ...lane, home: "red" },
@@ -486,6 +413,8 @@ function* build() {
     { id: "J", name: "Field kitchen", ...kitchen, home: "red" },
   ];
 
+  // Where the railway leaves the field.
+  const railEnd = along(-140);
   // Every place kept clear of scattered trees, craters and cover.
   const places = [...sectors, shellDump, kitchen];
 
@@ -506,12 +435,12 @@ function* build() {
   // C: Railway cutting. The line from the British railhead runs east in a
   // shallow cutting; a derailed wagon and the stores stand at its east end.
   {
-    const { z } = flag("C");
-    dig(-111, z, 58, 6, 1.3);
-    ramp(-80, z, 4, 6, 1.3, bankHeight, 1);
-    // Inside the cutting's west end (it is dug from x -140), so the British
+    const { x, z } = railhead;
+    dig((railEnd + x + 6) / 2, z, x + 6 - railEnd, 6, 1.3);
+    ramp(x + 8, z, 4, 6, 1.3, bankHeight, 1);
+    // Inside the cutting's west end, so the British
     // spawn ground beside it has a way down and back up.
-    ramp(-138, z, 4, 6, 1.3, bankHeight, -1);
+    ramp(railEnd + 2, z, 4, 6, 1.3, bankHeight, -1);
   }
   // H: Hill Redoubt. A square ring trench around a ruined blockhouse, open in
   // the middle of each face so soldiers can walk in over the top, on a chalk
@@ -558,15 +487,15 @@ function* build() {
   const sunkenRoad: Vec[] = [];
   {
     for (let k = 0; k <= 8; k++) {
-      const zk = 34 + k * 8,
+      const zk = lane.z - 12 + k * 8,
         x = lane.x - 1.8 + k * 1.2;
       dig(x, zk + 4, 5, 8 + 0.01, 1.2);
       if (k) dig(x - 0.6, zk, 6.2, 2, 1.2);
       sunkenRoad.push({ x, z: zk + 4 });
     }
     // Ramps up either bank: east toward the German lines, west to the outposts.
-    ramp(48.2, 38, 4, 4, 1.2, bankHeight, 1);
-    ramp(43.5, 52, 4, 4, 1.2, bankHeight, -1);
+    ramp(lane.x + 2.2, lane.z - 8, 4, 4, 1.2, bankHeight, 1);
+    ramp(lane.x - 2.5, lane.z + 6, 4, 4, 1.2, bankHeight, -1);
   }
   // The covered ways: a flat floor between steep banks, with a slope up at
   // each open end and ways out to the flags on the way.
@@ -599,26 +528,14 @@ function* build() {
       });
     cut(northHollow, 4);
     end(northHollow[0], 1, 4);
-    for (const [x, z] of [
-      [58, -76.5],
-      // Behind the quarry, then behind the brickworks.
-      [31, -77],
-      [6, -76.5],
-      [-22, -75],
-      [-54, -69],
-    ])
-      out(x, z, 1, 2);
+    for (const way of layout.northOuts) out(...way);
     cut(hollowRoad, 4);
     end(hollowRoad[0], 1, 4);
     end(hollowRoad.at(-1)!, -1, 4);
-    out(26, 31, -1, 2);
-    out(20, 32.5, 1, 2);
-    // Into the orchard behind the village, and behind the windmill.
-    out(-11, 36, -1, 2);
-    out(-14, 35.5, 1, 2);
+    for (const way of layout.roadOuts) out(...way);
     cut(oldCutting, 5);
     // Out of the sunken lane's floor.
-    ramp(46, 78, 4, 5, coveredFloor, 1.2, 1);
+    ramp(oldCutting[0].x + 2, oldCutting[0].z, 4, 5, coveredFloor, 1.2, 1);
     // Down into the battle-zone trench.
     const intoTrench = (from: Vec, w: number) => {
       const wall = fit(lineOf("blue", 1)!, from.z).x + lineOf("blue", 1)!.floor!.half;
@@ -629,12 +546,14 @@ function* build() {
     intoTrench(oldCutting[1], 5);
     // And up out of the communication trenches beyond it: into the keep's own
     // floor, and beside the railhead.
-    terrain.ramps.push({ x: -89, z: -54, w: 3, d: 7, low: 0, high: 1.2, direction: 1, axis: "z" });
-    dig(-89, -53, 3, 7, 1.2);
-    terrain.ramps.push({ x: -92, z: 71, w: 4, d: 8, low: 0, high: bankHeight, direction: -1, axis: "z" });
+    for (const { ramp, floor } of [layout.keepSlope, layout.railheadSlope]) {
+      terrain.ramps.push({ x: ramp.x, z: ramp.z, w: ramp.w, d: ramp.d, low: 0, high: ramp.high, direction: ramp.direction, axis: "z" });
+      if (floor) dig(floor.x, floor.z, floor.w, floor.d, ramp.high);
+    }
+    terrain.ramps.push(...layout.carDips);
     // 2 m off the middle, not 2.5: a lip of bank half a metre thick stood
     // across the foot of each, and nobody could walk out (until 2026-12-29).
-    for (const x of [16, -18, -48]) out(x, 78, -1, 2);
+    for (const x of [16, -18, along(-48)]) out(x, oldCutting[0].z, -1, 2);
   }
 
   // Bake the dug rectangles, then the firing steps on top of them.
@@ -787,6 +706,7 @@ function* build() {
   const villageFootprints = plots.map((p) => ({ x: p.x, z: p.z, ...plotSize(p) }));
 
   let even!: MapDefinition;
+  const laneMiddle = (tankLane.z0 + tankLane.z1) / 2;
   // Its great moment (src/moments.ts): a charge at the foot of the church tower, or
   // enough heavy shells, brings it down across the square, the Virgin before it.
   // What is left shuts the street through the village to tanks and is cover from
@@ -861,7 +781,7 @@ function* build() {
     defaultTeamSize: 64,
     maxTeamSize: 64,
     navigationPoints: [],
-    spawn: { blue: { x: -60, z: 0 }, red: { x: 80, z: 0 } },
+    spawn: { blue: { x: along(-60), z: 0 }, red: { x: along(80), z: 0 } },
     // Attack and defend by default; domination and capture the flag are played
     // on the same ground (src/offensive.ts, src/ctf.ts). 21 March 1918 opened with Bruchmüller's short, crushing
     // bombardment and a Feuerwalze the storm troops followed in. Germany forms
@@ -877,23 +797,23 @@ function* build() {
       teamSize: 40,
       lull: true,
       goRound: 2,
-      jobPlaces: springPlaces,
+      jobPlaces: layout.jobPlaces,
       // The balance: with squads coming round behind each flag Germany won 20 of 24
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
       // even with its men coming back 10 m farther off for the second and third flags of a
       // lane. So it has less time than it had, 510 s and 360 (2026-12-29).
-      phases: [
-        { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 60, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -34, z: 0 } } },
-      ],
+      formUp: layout.formUp,
+      phases: (["GHI", "DEF", "ABC"] as const).map((flags, i) => {
+        const { blue, red } = layout.phaseSpawns[i];
+        return { flags: [...flags], spawn: { blue: { x: blue, z: 0 }, red: { x: red, z: 0 } } };
+      }),
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },
         { name: "Centre", flags: ["H", "E", "B"] },
         { name: "South", flags: ["I", "F", "C"] },
       ],
       pool: { perSoldier: 5.5, perPhase: 3 },
-      clock: { start: 420, perPhase: 260 },
+      clock: layout.clock,
       // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
@@ -905,7 +825,7 @@ function* build() {
       ],
     },
     // The Mark IV and the A7V come up the open plain to the south, on the tank lane.
-    tankDepot: { blue: { x: -130, z: 62 }, red: { x: 130, z: 62 } },
+    tankDepot: { blue: { x: along(-130), z: laneMiddle }, red: { x: along(130), z: laneMiddle } },
     boxes,
     vegetation,
     terrain,
@@ -914,31 +834,25 @@ function* build() {
     streets: [
       {
         points: [
-          { x: -60, z: -3 },
+          { x: along(-60), z: -3 },
           { x: -20, z: -2 },
           { x: 20, z: 2 },
-          { x: 60, z: 3 },
+          { x: along(60), z: 3 },
         ],
         width: 5,
       },
       {
-        points: [
-          { x: 0, z: -30 },
-          { x: 0, z: 0 },
-          { x: 2, z: 30 },
-          { x: 4, z: 52 },
-          { x: 2, z: 86 },
-        ],
+        points: [{ x: 0, z: -30 }, { x: 0, z: 0 }, { x: 2, z: 30 }, windmill, { x: 2, z: 86 }],
         width: 4,
       },
     ],
     landmarks: [
-      { id: "A", name: "Battle-zone keep", kind: "bunker", x: -88, z: -44, radius: 8 },
+      { id: "A", name: "Battle-zone keep", kind: "bunker", ...keep, radius: 8 },
       { id: "B", name: "Brigade HQ", kind: "farmhouse", ...hq, radius: 9 },
-      { id: "C", name: "Railhead", kind: "farmhouse", x: -88, z: 48, radius: 8 },
+      { id: "C", name: "Railhead", kind: "farmhouse", ...railhead, radius: 8 },
       { id: "D", name: "Brickworks", kind: "gunpit", ...brickworks, radius: 10 },
       { id: "E", name: "Ruined village", kind: "farmhouse", x: 0, z: 0, radius: 16 },
-      { id: "F", name: "Windmill crossroads", kind: "relay", x: 4, z: 52, radius: 9 },
+      { id: "F", name: "Windmill crossroads", kind: "relay", ...windmill, radius: 9 },
       { id: "G", name: "Chalk quarry", kind: "gunpit", ...quarry, radius: 11 },
       { id: "H", name: "Hill Redoubt", kind: "bunker", ...hill, radius: 11 },
       { id: "I", name: "Sunken lane", kind: "woodland", ...lane, radius: 8 },
@@ -952,8 +866,8 @@ function* build() {
   // So do the tall landmarks, so each stage of a tower sits square on the one below.
   const landmarkPads = [
     { x: 0, z: -21.4, w: 4.4, d: 4.4 }, // church tower
-    { x: -5, z: 48, w: 4.8, d: 4.8 }, // tower mill
-    { x: -97, z: 40, w: 3.8, d: 3.8 }, // railhead water tower
+    { x: windmill.x - 9, z: windmill.z - 4, w: 4.8, d: 4.8 }, // tower mill
+    { x: railhead.x - 9, z: railhead.z - 8, w: 3.8, d: 3.8 }, // railhead water tower
   ];
   yield "map";
   terrain.elevation = buildTrenchElevation({
@@ -1152,7 +1066,8 @@ function* build() {
     // A sandbag traverse off the door, clear of the trench that comes in from the west.
     add("keep-blast-wall", cx - half - 1.2, cz - 2.1, 0.8, 1.6, 1.2, "sandbag", lm);
     add("keep-bags-0", x + 7.6, z + 1, 0.8, 2.6, 0.75, "sandbag", lm);
-    for (const [i, dx] of [-1, 3.5].entries()) add(`keep-bags-${i + 1}`, x + dx, z + 6.7, 2.6, 0.8, 0.75, "sandbag", lm);
+    for (const [i, dx] of [-1, 3.5].entries())
+      add(`keep-bags-${i + 1}`, x + dx, z + layout.keepSlope.ramp.direction * 6.7, 2.6, 0.8, 0.75, "sandbag", lm);
     add("keep-ammo", x + 3, z + 4.2, 0.9, 0.7, 0.55, "wood", { ...lm, farmProp: "crate" });
     add("keep-crates", x - 1.5, z + 4.6, 1.4, 0.8, 0.6, "wood", { ...lm, farmProp: "barrels" });
   }
@@ -1167,7 +1082,7 @@ function* build() {
     boxes.push(...siegeGunBoxes(map.siegeGuns, map));
     add("rail-sleepers", x + 6, z + 2, 2.4, 1.2, 0.7, "wood", { landmark: "C", farmProp: "timber" });
     add("rail-crates", x + 5, z - 2.2, 1.2, 0.9, 0.8, "wood", { landmark: "C", farmProp: "crate" });
-    add("rail-barrels", x - 3, z + 2.3, 1.2, 0.9, 0.9, "wood", { landmark: "C", farmProp: "barrels" });
+    add("rail-barrels", x + layout.railBarrels, z + 2.3, 1.2, 0.9, 0.9, "wood", { landmark: "C", farmProp: "barrels" });
     add("rail-bags", x + 2, z - 2.4, 2.6, 0.7, 0.7, "sandbag", { landmark: "C" });
     // A signal box on the bank above the cutting.
     ruinedHouse("signal-box", x + 2, z - 9, 1, "C");
@@ -1177,8 +1092,11 @@ function* build() {
     // side of the field.
     const lm = { landmark: "C" };
     for (const side of [-1, 1])
-      add(`rail-${side < 0 ? "north" : "south"}`, -109, z + side * 0.72, 50, 0.12, 0.14, "concrete", { ...lm, walkable: true });
-    add("rail-buffer", -134.6, z, 0.6, 2.2, 1.1, "wood", { ...lm, farmProp: "timber" });
+      add(`rail-${side < 0 ? "north" : "south"}`, (railEnd + x + 10) / 2, z + side * 0.72, x - 2 - railEnd, 0.12, 0.14, "concrete", {
+        ...lm,
+        walkable: true,
+      });
+    add("rail-buffer", railEnd + 5.4, z, 0.6, 2.2, 1.1, "wood", { ...lm, farmProp: "timber" });
     const tx = x - 9,
       tz = z - 8;
     add("water-tower-west", tx - 0.8, tz, 1.4, 3, 5, "masonry", lm);
@@ -1456,11 +1374,11 @@ function* build() {
   }
   // The old cutting's sleepers, stacked where the pioneers left them.
   for (const [i, [x, dz]] of [
-    [30, 1.7],
+    [along(30), 1.7],
     [-4, 1.7],
-    [-34, -1.7],
+    [along(-34), -1.7],
   ].entries())
-    add(`cutting-sleepers-${i}`, x, 78 + dz, 2.4, 1, 0.8, "wood", { farmProp: "timber" });
+    add(`cutting-sleepers-${i}`, x, oldCutting[0].z + dz, 2.4, 1, 0.8, "wood", { farmProp: "timber" });
   // The lane's cart, a wayside shrine and stores in the cut.
   {
     const { x, z } = lane;
@@ -1510,16 +1428,16 @@ function* build() {
   for (const team of ["blue", "red"] as const) {
     const s = sideOf(team),
       back = team === "red" ? 16 : 0;
-    for (const z of [-66, 62 + 12, 14]) add(`${team}-bunker-${z}`, s * (122 + back), z, 8, 3, 1.8, "bunker");
-    add(`${team}-screen-0`, s * (118 + back), -14, 0.25, 2.5, 1.2, "wood");
-    add(`${team}-screen-1`, s * (120 + back), 26, 2.5, 0.25, 1.2, "wood");
+    for (const z of [-66, 62 + 12, 14]) add(`${team}-bunker-${z}`, along(s * (122 + back)), z, 8, 3, 1.8, "bunker");
+    add(`${team}-screen-0`, along(s * (118 + back)), -14, 0.25, 2.5, 1.2, "wood");
+    add(`${team}-screen-1`, along(s * (120 + back)), 26, 2.5, 0.25, 1.2, "wood");
   }
   assaultWorks();
   // Scraps of cover across no-man's land: shallow scrapes and broken pickets.
   yield "map";
-  for (let i = 0; i < 22; i++) {
-    const x = -26 + (i % 6) * 10 + (i % 2) * 3,
-      z = -80 + Math.floor(i / 6) * 44 + ((i * 7) % 11);
+  for (let i = 0; i < layout.scraps.length * 22; i++) {
+    const x = layout.scraps[Math.floor(i / 22)] + ((i % 22) % 6) * 10 + (i % 2) * 3,
+      z = -80 + Math.floor((i % 22) / 6) * 44 + ((i * 7) % 11);
     if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
     if (villageFootprints.some((f) => Math.abs(f.x - x) < f.w / 2 + 3 && Math.abs(f.z - z) < f.d / 2 + 3)) continue;
     if ([...terrain.rectangles, ...terrain.ramps].some((q) => Math.abs(q.x - x) < q.w / 2 + 2 && Math.abs(q.z - z) < q.d / 2 + 1)) continue;
@@ -1539,11 +1457,11 @@ function* build() {
     !terrain.rectangles.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5) &&
     !terrain.ramps.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5);
   yield "map";
-  for (let tries = 0, placed = 0; placed < 64 && tries < 900; tries++) {
-    const x = (rand() * 2 - 1) * (tries % 3 ? 33 : 62),
+  for (let tries = 0, placed = 0; placed < layout.scars.count && tries < 900; tries++) {
+    const x = (rand() * 2 - 1) * (tries % 3 ? layout.scars.near : layout.scars.far),
       z = (rand() * 2 - 1) * (halfPlayZ - 6);
     const r = 2 + rand() * 1.8;
-    if (Math.abs(z - (tankLane.z0 + tankLane.z1) / 2) < 6 && rand() < 0.6) continue;
+    if (Math.abs(z - laneMiddle) < 6 && rand() < 0.6) continue;
     if (!clearOfWork(x, z, r)) continue;
     terrain.shellScars!.push({
       x,
@@ -1650,13 +1568,7 @@ function* build() {
     trees++;
   };
   yield "map";
-  for (const [cx, cz, n] of [
-    [-52, -74, 16],
-    [118, -72, 14],
-    [-124, 74, 10],
-    [60, 80, 10],
-    [-40, 80, 8],
-  ] as const)
+  for (const [cx, cz, n] of layout.copses)
     for (let i = 0; i < n; i++) {
       const a = i * 2.4,
         r = 2 + (i % 5) * 1.9;
@@ -1680,7 +1592,7 @@ function* build() {
     for (const edge of [-1, 1]) {
       const x = p.x + edge * 4.2,
         z = p.z + (edge > 0 ? 2 : -2);
-      if (Math.abs(z - (tankLane.z0 + tankLane.z1) / 2) < 7 || !plantClear(x, z, 0.6)) continue;
+      if (Math.abs(z - laneMiddle) < 7 || !plantClear(x, z, 0.6)) continue;
       vegetation.push({ id: `brush-so-${brush++}`, x, z, w: 1.4, d: 2.2, h: 0.55, kind: "brush", baseY: groundHeight(x, z, map) - 0.025 });
     }
 
@@ -1711,8 +1623,9 @@ function* build() {
   }
   yield "map";
   map.wireBelts = wireBelts;
+  map.fieldGuns = layout.fieldGuns;
   seatCover(map);
-  map.noMansLand = { width: 84, scarPonds: true };
+  map.noMansLand = { width: along(42) * 2, scarPonds: true };
 
   // Fine waypoints through the flag works and the village to the coarse field graph.
   yield "map";
@@ -1740,7 +1653,8 @@ function* build() {
   // the wagons stand across that row: two lanes let soldiers walk round them and
   // out by the east ramp instead of being stranded at the west end.
   yield "map";
-  for (let x = -138; x <= -82; x += 2) for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
+  for (let x = railEnd + 2; x <= railhead.x + 6; x += 2)
+    for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
 
   // Capture the flag: each side has one flag deep in its rear and two well
   // forward, its drop at the front between those two, and its spawn at the far
@@ -1762,8 +1676,8 @@ function* build() {
   const ctf: CtfLayout = {
     pickups: [
       { id: "A", team: "blue", name: "Brigade HQ", x: hq.x, z: hq.z },
-      { id: "B", team: "blue", name: "North post", ...floorNear(front, -48) },
-      { id: "C", team: "blue", name: "South post", ...floorNear(front, 44) },
+      { id: "B", team: "blue", name: "North post", ...floorNear(front, layout.ctfPosts[0]) },
+      { id: "C", team: "blue", name: "South post", ...floorNear(front, layout.ctfPosts[1]) },
       { id: "D", team: "red", name: "Chalk quarry", x: quarry.x, z: quarry.z },
       { id: "E", team: "red", name: "Sunken lane", x: lane.x, z: lane.z },
       { id: "F", team: "red", name: "Jump-off trench", ...floorNear(lineOf("red", 0)!, 2) },
@@ -1772,7 +1686,7 @@ function* build() {
       blue: { name: "Front trench", ...floorNear(front, 2) },
       red: { name: "Hill Redoubt", x: hill.x, z: hill.z },
     },
-    spawn: { blue: { x: -128, z: 0 }, red: { x: 138, z: 0 } },
+    spawn: { blue: { x: along(-128), z: 0 }, red: { x: along(138), z: 0 } },
   };
 
   // A gun is raided from the far side of the field it fires over; its own men
@@ -1780,8 +1694,8 @@ function* build() {
   const raid: OrderPlan = {
     kind: "raid",
     sites: {
-      blue: { flag: "A", spawn: { blue: { x: -130, z: 12, half: 24 }, red: { x: -32, z: 40, half: 34 } } },
-      red: { flag: "F", spawn: { red: { x: 134, z: -44, half: 24 }, blue: { x: 48, z: 20, half: 34 } } },
+      blue: { flag: "A", spawn: layout.gunRaid },
+      red: { flag: "F", spawn: { red: { x: along(134), z: -44, half: 24 }, blue: { x: howitzer.x - 67, z: 20, half: 34 } } },
     },
   };
   map.ctfLayout = ctf;
@@ -1791,10 +1705,10 @@ function* build() {
   map.ordersLayout = {
     teamSize: 24,
     sectors: [
-      { id: "A", name: "Railway gun", x: -124, z: 53, home: "blue" },
+      { id: "A", name: "Railway gun", x: railhead.x - 36, z: railhead.z + 5, home: "blue" },
       { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
       { id: "C", name: "Ruined village", x: 0, z: 0 },
-      { id: "D", name: "Windmill crossroads", x: 4, z: 52 },
+      { id: "D", name: "Windmill crossroads", ...windmill },
       { id: "E", name: "Shell dump", ...shellDump, home: "red" },
       { id: "F", name: "Heavy howitzer", ...howitzer, home: "red" },
     ],
@@ -1807,12 +1721,12 @@ function* build() {
         kind: "defend",
         sites: {
           blue: {
-            blue: { flag: "B", spawn: { blue: { x: -132, z: 3, half: 24 }, red: { x: -36, z: -6, half: 40 } } },
-            red: { flag: "B", spawn: { red: { x: -54, z: -6, half: 34 }, blue: { x: -130, z: 42, half: 24 } } },
+            blue: { flag: "B", spawn: { blue: { x: along(-132), z: 3, half: 24 }, red: { x: hq.x + 54, z: -6, half: 40 } } },
+            red: { flag: "B", spawn: { red: { x: hq.x + 36, z: -6, half: 34 }, blue: { x: along(-130), z: 42, half: 24 } } },
           },
           red: {
-            red: { flag: "E", spawn: { red: { x: 135, z: -8, half: 24 }, blue: { x: 58, z: -30, half: 40 } } },
-            blue: { flag: "E", spawn: { blue: { x: 78, z: -30, half: 34 }, red: { x: 133, z: 6, half: 24 } } },
+            red: { flag: "E", spawn: layout.dumpDefence },
+            blue: { flag: "E", spawn: layout.dumpAttack },
           },
         },
       },
@@ -1824,13 +1738,13 @@ function* build() {
   // Britain and Germany start about as far from the six flags between them. A
   // half metre here decides who takes the first ones: that much further west,
   // Germany won four bot matches in four; that much further east, Britain did.
-  even = { ...ground, sectors: domination, spawn: { blue: { x: -62.5, z: 0 }, red: { x: 89.5, z: 0 } } };
+  even = { ...ground, sectors: domination, spawn: { blue: { x: layout.evenSpawns[0], z: 0 }, red: { x: layout.evenSpawns[1], z: 0 } } };
   // The attack has Germany's howitzer too, for a co-op squad to raid
   // (src/squad-job.ts); the other modes are laid out without it above.
   const heavy = map.ordersLayout.siegeGuns;
   map.siegeGuns = [...map.siegeGuns!, ...heavy];
   map.boxes = [...boxes, ...siegeGunBoxes(heavy, map, 1)];
-  map.offensive!.guns = { blue: { gun: 0, x: -124, z: 50.2 }, red: { gun: 1, x: howitzer.x, z: howitzer.z - 2.3 } };
+  map.offensive!.guns = { blue: { gun: 0, x: railhead.x - 36, z: railhead.z + 2.2 }, red: { gun: 1, x: howitzer.x, z: howitzer.z - 2.3 } };
   return { map, village, ctf };
 }
 

@@ -114,14 +114,6 @@ const plannedSites: Record<string, { team: Team; x: number; z: number }[]> = {
     { team: "red", x: 74, z: -24 },
     { team: "red", x: 74, z: 24 },
   ],
-  // March 1918: the British forward zone round flags G-I, the Germans
-  // behind their jumping-off wire.
-  "spring-offensive": [
-    { team: "blue", x: 28, z: -26 },
-    { team: "blue", x: 28, z: 28 },
-    { team: "red", x: 104, z: -34 },
-    { team: "red", x: 104, z: 34 },
-  ],
 };
 
 // Level open ground clear of trenches, buildings, flags and the spawn, with

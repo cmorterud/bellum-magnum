@@ -137,7 +137,7 @@ export const controlLabels: Record<ControlAction, string> = {
   valour: "Spend valour: the aeroplane's gun",
   order: "Order your section to what you look at (again: form on me)",
   interact: "Interact with equipment",
-  emplace: "Set up / pack machine gun or mortar; sniper's loophole plate",
+  emplace: "Set up / pack machine gun or mortar; engineer's building",
   whistle: "Whistle: squad charge",
   mask: "Gas mask on / off",
   salute: "Co-op salute",

@@ -1,9 +1,9 @@
-// Home: what the game is, and the three ways to play it.
+// Home: what the game is, and the three ways to play it. Solo comes first: it
+// runs best and is always full. Online is pointed to only while people are there.
 import wordmarkURL from "../../docs/brand/wordmark-light.svg?url";
 import { armiesHTML, armyFor, startArmies } from "../armies";
 import { takeAboutGame } from "../about-game";
 import { recordCard } from "../career-ui";
-import { builtDespatches, despatchCards } from "../despatches";
 import { warDate, warDayFor } from "../great-war-calendar";
 import { toggleKit } from "../kit-unlocks";
 import { featureRowsHTML, startFeatureRows } from "../landing-clips";
@@ -15,12 +15,14 @@ import { runWarOffice, warOfficeHTML } from "../war-office-board";
 import { TallyClient } from "../war-tally";
 import { trainingDone } from "../onboarding";
 import { saveStore } from "../save-store";
+import { builtNews, updated } from "../whats-new";
 import { armyOf, fieldById, forces, kitNames, modeOf } from "./catalogue";
 import { html, type Page, Stops, escapeHTML } from "./dom";
 import { filmReel } from "./film";
-import { playersNow, squadsNow } from "./online";
+import { company, onlineNow, playersNow, squadsNow } from "./online";
 import { missionsTeaser } from "./missions-page";
 import type { Site } from "./site";
+import { newsSection } from "./whats-new-page";
 import { showInWarRoom, soloSection } from "./solo";
 
 const base = import.meta.env.BASE_URL;
@@ -34,12 +36,14 @@ function hero(site: Site, stops: Stops) {
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <p class="hero-pitch">${pitch}</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="hero-deploy"><b></b><small></small></button>
-        <a class="s-text" href="${base}?map=training">${trained ? "Training" : "New? Learn to play in 7 minutes"}</a></div>
+        <a class="s-text" href="${base}?map=training">${trained ? "Training" : "New? Learn to play in 8 minutes"}</a></div>
+      <p class="hero-online" role="status" hidden><span></span> <a data-page="pvp" href="${sitePath("pvp", base)}">Join them</a></p>
+      ${latestChange()}
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
       <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Pick a map and play.</span><i>Choose a map</i></span></a>
       <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Up to 4 friends</small><b>Co-op</b><span>Send a link. Fight on the same side.</span><i data-now="squads">Play with friends</i></span></a>
-      <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Jump into a battle that is already going.</span><i data-now="players">Find a battle</i></span></a>
+      <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Real players on both sides. Bots fill the empty places.</span><i data-now="players">Find a battle</i></span></a>
     </div>
   </section>`);
   box.prepend(filmReel(["charge", "zerohour", "tanks", "gas", "collapse", "rain"], stops));
@@ -52,12 +56,22 @@ function hero(site: Site, stops: Stops) {
   say();
   stops.add(choices.listen(say));
   deploy.onclick = () => site.deploy();
+  const now = box.querySelector<HTMLElement>(".hero-online")!,
+    join = now.querySelector("a")!;
   if (online.endpoint)
     stops.add(
       online.watch((front) => {
         if (front.state !== "live") return;
+        const text = onlineNow(front),
+          { page } = company(front);
+        now.hidden = !text;
+        if (now.firstElementChild!.textContent !== text) now.firstElementChild!.textContent = text;
+        join.dataset.page = page;
+        join.href = sitePath(page, base) + (page === "co-op" ? "#squads" : "");
+        if (page === "co-op") join.dataset.hash = "squads";
+        else delete join.dataset.hash;
         box.querySelector('[data-now="squads"]')!.textContent = squadsNow(front);
-        box.querySelector('[data-now="players"]')!.textContent = playersNow(front);
+        box.querySelector('[data-now="players"]')!.textContent = playersNow(front, "Find a battle");
       }),
     );
   return box;
@@ -126,14 +140,11 @@ function serviceSection(site: Site, stops: Stops) {
   return box;
 }
 
-function despatchSection() {
-  const latest = builtDespatches();
-  if (!latest.length) return;
-  const box = html(
-    `<section class="s-section" id="despatches" aria-labelledby="despatches-title">${head("NEWS", "What's new", "The game changes most days. These are the latest updates.", "despatches-title")}</section>`,
-  );
-  box.append(despatchCards(latest));
-  return box;
+/** Beside Play: when the game last changed, and what. The date goes when it is old. */
+function latestChange() {
+  const [latest] = builtNews();
+  if (!latest) return "";
+  return `<p class="hero-new"><b>${updated(latest.date) ?? "New"}:</b> ${escapeHTML(latest.text)} <a data-page="whats-new" href="${sitePath("whats-new", base)}">See what's new</a></p>`;
 }
 
 /** The page's own article (index.html). A visit that began on another page fetches it from there. */
@@ -172,8 +183,8 @@ export function homePage(site: Site): Page {
     frontSection(site),
     serviceSection(site, stops),
   );
-  const despatches = despatchSection();
-  if (despatches) element.append(despatches);
+  const news = newsSection();
+  if (news) element.append(news);
   element.append(aboutSection());
   // The address keeps up with the battlefield, so the page can be shared or refreshed as it stands.
   stops.add(

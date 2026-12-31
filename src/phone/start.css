@@ -14,12 +14,29 @@
 .phone-start .phone-lost { padding: 10px 14px; border-left: 3px solid #e7a46b; background: #4a2a1c; font-size: 15px; }
 .phone-start .phone-turn { font-size: 15px; color: #c3cdc6; }
 .phone-start .phone-go { display: block; width: 100%; margin: 6px 0; text-align: center; min-height: 56px; border: 0; background: #edf0e7; color: #142323; font: 700 20px/1 Inter, Arial, sans-serif; touch-action: manipulation; }
-.phone-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.phone-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .phone-maps button { display: flex; flex-direction: column; margin: 0; padding: 0 0 8px; border: 3px solid #3f524b; background: #1a2a29; color: #edf0e7; font: 400 13px/1.25 Inter, Arial, sans-serif; letter-spacing: 0; text-align: left; text-transform: none; touch-action: manipulation; }
 .phone-maps button[aria-pressed="true"] { border-color: #f3d49a; background: #33372a; }
-.phone-maps img { display: block; width: 100%; height: auto; margin-bottom: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
+.phone-maps img { display: block; width: 100%; height: auto; margin-bottom: 5px; aspect-ratio: 5 / 2; object-fit: cover; }
 .phone-maps :is(strong, small) { padding: 0 7px; }
 .phone-maps strong { font-size: 15px; }
 .phone-maps small { font-size: 13px; line-height: 1.3; letter-spacing: 0; color: #c3cdc6; }
+.phone-settings { width: 100%; }
+.phone-settings summary { display: grid; gap: 2px; box-sizing: border-box; min-height: 48px; padding: 8px 40px 8px 12px; border: 2px solid #3f524b; background: #1a2a29; cursor: pointer; list-style: none; position: relative; touch-action: manipulation; }
+.phone-settings summary::-webkit-details-marker { display: none; }
+.phone-settings summary::after { content: "+"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
+.phone-settings[open] summary::after { content: "\2212"; }
+.phone-settings summary b { font-size: 16px; }
+.phone-settings summary span { font-size: 14px; line-height: 1.35; color: #c3cdc6; }
+.phone-settings summary i { font-style: normal; white-space: nowrap; }
+.phone-settings > div { display: grid; gap: 14px; padding: 14px 0 4px; }
+.phone-setting > b { display: block; margin-bottom: 6px; font-size: 15px; }
+.phone-setting > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.phone-setting:is([aria-label="Game mode"], [aria-label="Your class"]) > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone-setting button { margin: 0; min-height: 46px; padding: 8px 10px; border: 2px solid #3f524b; background: #1a2a29; color: #edf0e7; font: 700 15px/1.25 Inter, Arial, sans-serif; letter-spacing: 0; text-align: left; text-transform: none; touch-action: manipulation; }
+.phone-setting button[aria-pressed="true"] { border-color: #f3d49a; background: #33372a; }
+.phone-setting small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: #c3cdc6; }
+.phone-start .phone-go { position: sticky; bottom: 0; box-shadow: 0 0 0 8px #142222, 0 40px 0 #142222; }
+.phone-start:has(.phone-settings[open]) .phone-start-body { align-items: start; }
 .phone-go:active { background: #f6e7b4; }
-@media (orientation: landscape) { .phone-start .phone-turn { display: none; } .phone-start-body { grid-template-columns: 2fr 3fr; align-items: center; gap: 24px; width: min(900px, 100%); } }
+@media (orientation: landscape) { .phone-start .phone-turn { display: none; } .phone-start-body { grid-template-columns: 2fr 3fr; align-items: center; gap: 24px; width: min(900px, 100%); } .phone-maps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .phone-maps button { padding-bottom: 5px; } .phone-maps img { aspect-ratio: 3 / 1; margin-bottom: 4px; } .phone-start { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); } }

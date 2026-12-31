@@ -1,0 +1,25 @@
+// What the menus and the results say about each class choice (src/class-mastery.ts).
+import type { MasteryId } from "./class-mastery";
+
+export const masteryWords: Record<MasteryId, { name: string; gain: string; cost: string; deed: string; only?: string }> = {
+  lightScope: {
+    name: "Light scope",
+    gain: "Aims twice as fast, and its glass never glints",
+    cost: "Half the zoom, and stomach hits don't kill",
+    deed: "Kill 5 enemies with the scoped rifle",
+    only: "Only with the scoped rifle",
+  },
+  supplyMan: {
+    name: "Supply man",
+    gain: "Your ammo box reaches 16 m instead of 8",
+    cost: "A third less ammo for your own gun",
+    deed: "Give friends ammo 10 times",
+    only: "Only with the light machine gun",
+  },
+  bigCharge: {
+    name: "Big charge",
+    gain: "One charge that breaks far more wall and wire",
+    cost: "1 charge instead of 2",
+    deed: "Break walls 5 times with charges",
+  },
+};

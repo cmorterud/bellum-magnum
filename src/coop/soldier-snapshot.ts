@@ -47,6 +47,10 @@ const identityAndBody = {
   teamIndex: sendAsIs,
   faction: sendAsIs,
   loadout: sendAsIs,
+  // His choice for his class: the charge he throws, the scope at his eye (src/class-mastery.ts).
+  mastery: orNothing("mastery"),
+  // An enemy's coat on a spy (src/spy.ts): what he shows of his side.
+  coat: orNothing("coat"),
   unarmed: sendAsIs,
   x: sendAsIs,
   y: sendAsIs,
@@ -154,14 +158,22 @@ export type SoldierSnapshot = Pick<Soldier, Steady> & Partial<Pick<Soldier, Pass
 const local = [
   "command",
   "inventory",
+  // What the room has of his picks, so the page sends them until they agree.
+  "masteries",
   "reserve",
   "grenades",
   "rifleGrenades",
   // Holding Interact at wire or beside a hurt man, for the progress bar (src/downed-hud.ts).
   "wireCut",
+  // What an engineer has to build with, and what he is building (src/engineer-works.ts).
+  "supplies",
+  "working",
+  "mending",
   "bagging",
-  // Whether this life's loophole plate is down (src/loophole-plate.ts).
-  "plateLaid",
+  // A spy's work, his bomb and who has doubts about him (src/spy.ts).
+  "spying",
+  "bombed",
+  "wary",
   "dressing",
   "dressingOf",
   "smokes",

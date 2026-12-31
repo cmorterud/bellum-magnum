@@ -1,10 +1,13 @@
+import { type Release, releaseCheck } from "./release-watch";
 import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
-import { battleStory, type BattleSummary } from "./battle-stories";
+import { battleStory, type BattleSummary, type MapBattles } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
+import { inBackground } from "../src/visit-events";
 import type { PlayingReply } from "../src/playing-now";
 import type { KeptAnswer } from "./survey";
+import type { Whereabouts } from "./battles/server-place";
 
 // Turns what was recorded (worker/health-queries.ts) into what the owner's
 // page shows: each visit's story, how each loading ended, and a verdict.
@@ -31,6 +34,8 @@ export interface EventRow {
   n5: number;
   n6: number;
   n7: number;
+  /** Seconds a "minute" covers, 0 where the page didn't say. */
+  played?: number;
 }
 export interface LoadRow {
   visit: string;
@@ -50,6 +55,9 @@ export interface MapRow {
   minutes: number;
   visits: number;
   fps: number;
+  /** What `fps` comes from (mapPaces): the database isn't asked to divide. An answer kept from before has none. */
+  pictures?: number;
+  seconds?: number;
   hitches: number;
   freezes: number;
   frozen: number;
@@ -72,8 +80,37 @@ export interface ErrorRow {
   os: string;
   reports: number;
   today: number;
+  /** Of `reports`, those from the release that is live; the site's own rules (csp) don't say. */
+  current?: number;
   /** Seconds since 1970. */
   last: number;
+}
+
+export interface PlaceRow {
+  at: number;
+  map: string;
+  /** What worker/battles/server-place.ts wrote. */
+  line: string;
+}
+export interface ServerWhere {
+  at: number;
+  map: string;
+  /** Data centres, as airports' codes: the server's, that of the object its players' lines pass through, and where they came in (the first is who it was started for). */
+  server: string;
+  object: string;
+  entries: string[];
+  pings: number[];
+}
+/** The battles on servers of their own, the latest first. */
+export function serverPlaces(rows: PlaceRow[]): ServerWhere[] {
+  return rows.flatMap(({ at, map, line }) => {
+    try {
+      const { server, object, entries = [], pings = [] } = JSON.parse(line) as Whereabouts;
+      return [{ at, map, server: server?.location ?? "", object: object ?? "", entries, pings }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** A page still at it says so at least this often: once a minute, and a little for the road. */
@@ -89,6 +126,8 @@ export interface Load {
   end: LoadEnd;
   /** Seconds from the press to the battle, or for as long as we know he waited. */
   waited: number;
+  /** The page said how long it took. */
+  timed: boolean;
   stage: string;
   kind: string;
   map: string;
@@ -103,27 +142,43 @@ export function withoutTests<T extends { visit: string; os: string; gpu?: string
   const tests = new Set(rows.filter((r) => isTestMachine(r.os, r.gpu ?? "")).map((r) => r.visit));
   return rows.filter((r) => !tests.has(r.visit));
 }
-export function loadList(rows: LoadRow[], now: number): Load[] {
+/** Of a Play press that opens another page: the new page's loading begins within this many seconds and is the one that counts. */
+const handOverSeconds = 5;
+/** `played`: loadings whose battle was heard from. */
+export function loadList(rows: LoadRow[], now: number, played: { visit: string; load: number }[] = []): Load[] {
+  const heard = new Set(played.map((p) => `${p.visit}:${p.load}`));
   const loads = new Map<string, LoadRow[]>();
   for (const row of rows) {
     const key = `${row.visit}:${row.load}`;
     (loads.get(key) ?? loads.set(key, []).get(key)!).push(row);
   }
-  return [...loads.values()]
+  const list = [...loads.values()]
     .map((steps): Load => {
       steps.sort((a, b) => a.at - b.at || a.waited - b.waited);
       const last = steps.at(-1)!,
         of = (...names: string[]) => steps.find((s) => names.includes(s.step));
-      const opened = of("battle", "screen") ?? of("ready"),
+      const told = of("battle", "screen") ?? of("ready"),
+        opened = !!told || heard.has(`${last.visit}:${last.load}`),
         failed = of("failed"),
         left = of("left"),
         quiet = now - last.at > quietSeconds;
-      const end: LoadEnd = opened ? "opened" : failed ? "failed" : left ? "closed" : quiet ? "silent" : "loading";
+      const end: LoadEnd = opened
+        ? "opened"
+        : failed
+          ? "failed"
+          : left || (quiet && last.text.endsWith(inBackground))
+            ? "closed"
+            : quiet
+              ? "silent"
+              : "loading";
       const longest = Math.max(...steps.map((s) => s.waited)) / 1000;
       return {
         at: last.load,
         end,
-        waited: opened ? (of("ready") ?? opened).waited / 1000 : end === "loading" ? Math.max(longest, now - last.load) : longest,
+        // Only what the page itself said: events show up to a minute or more late,
+        // so silence since the press may be a battle that opened long ago.
+        waited: told ? (of("ready") ?? told).waited / 1000 : longest,
+        timed: !!told,
         stage: (failed ?? [...steps].reverse().find((s) => s.text))?.text ?? "",
         kind: last.kind,
         map: last.map,
@@ -133,6 +188,11 @@ export function loadList(rows: LoadRow[], now: number): Load[] {
       };
     })
     .sort((a, b) => b.at - a.at);
+  const handedOver = (l: Load) =>
+    l.end === "closed" &&
+    l.waited < handOverSeconds &&
+    list.some((next) => next !== l && next.visit === l.visit && next.at >= l.at && next.at <= l.at + l.waited + handOverSeconds);
+  return list.filter((l) => !handedOver(l));
 }
 
 /** Whether this is the loading that goes on for ever, or as good as. */
@@ -140,7 +200,7 @@ export const loadIsBad = (l: Load) =>
   l.end === "failed" ||
   l.end === "silent" ||
   (l.end === "closed" && l.waited >= patientSeconds) ||
-  (l.end === "loading" && l.waited >= longLoadSeconds);
+  (l.end === "loading" && Math.round(l.waited) >= longLoadSeconds);
 
 export interface LoadSummary {
   presses: number;
@@ -153,11 +213,11 @@ export interface LoadSummary {
   bad: Load[];
 }
 export function loadSummary(loads: Load[]): LoadSummary {
-  const opened = loads.filter((l) => l.end === "opened").sort((a, b) => a.waited - b.waited),
+  const opened = loads.filter((l) => l.end === "opened" && l.timed).sort((a, b) => a.waited - b.waited),
     bad = loads.filter(loadIsBad);
   return {
     presses: loads.length,
-    opened: opened.length,
+    opened: loads.filter((l) => l.end === "opened").length,
     changedMind: loads.filter((l) => l.end === "closed" && !loadIsBad(l)).length,
     loading: loads.filter((l) => l.end === "loading" && !loadIsBad(l)).length,
     median: opened.length ? opened[Math.floor((opened.length - 1) / 2)].waited : null,
@@ -190,6 +250,16 @@ export interface Visit {
 const mostVisits = 25,
   mostStory = 60;
 const mean = (of: number[]) => (of.length ? of.reduce((a, b) => a + b, 0) / of.length : null);
+
+/** Pictures a second over all he played: a battle's first "minute" is only ten seconds, and one freeze in it is much of that. */
+function pace(minutes: EventRow[]) {
+  const seconds = (e: EventRow) => e.played || 60,
+    all = minutes.reduce((sum, e) => sum + seconds(e), 0);
+  return all ? minutes.reduce((sum, e) => sum + e.n0 * seconds(e), 0) / all : null;
+}
+
+/** Each map's pictures a second over all the time played there. */
+export const mapPaces = (maps: MapRow[] | null) => maps && maps.map((m) => (m.seconds ? { ...m, fps: m.pictures! / m.seconds } : m));
 
 /** One entry a visit, the latest heard from first, each with what happened in it. */
 export function visitList(rows: EventRow[], now: number): Visit[] {
@@ -234,7 +304,7 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
         quality: known("quality"),
         build: last.build,
         minutes: minutes.length,
-        fps: mean(minutes.map((e) => e.n0)),
+        fps: pace(minutes),
         freezes: minutes.reduce((sum, e) => sum + e.n4, 0),
         worstMs: Math.max(0, ...minutes.map((e) => e.n2)),
         ping: mean(pings.map((e) => e.n5)),
@@ -275,14 +345,24 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
   for (const row of [...rows].sort((a, b) => b.last - a.last)) {
     const key = pattern(row.kind, row.message, row.place),
       known = problems.get(key);
-    problems.set(key, known ? { ...known, reports: known.reports + row.reports, today: known.today + row.today } : row);
+    problems.set(
+      key,
+      known
+        ? {
+            ...known,
+            reports: known.reports + row.reports,
+            today: known.today + row.today,
+            current: (known.current ?? 0) + (row.current ?? 0),
+          }
+        : row,
+    );
   }
   return [...problems.values()];
 }
 
 export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
 export interface Check {
-  id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers";
+  id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers" | "release";
   level: Level;
   text: string;
 }
@@ -313,9 +393,14 @@ export interface HealthReply {
   loads: LoadSummary | null;
   maps: MapRow[] | null;
   battles: BattleSummary | null;
+  /** The same week of battles, map by map. */
+  battleMaps: MapBattles[] | null;
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
+  places: ServerWhere[] | null;
+  /** How the latest release does with players; undefined when it can't be read. */
+  release?: Release | null;
   /** What players answered after a battle, the latest first. */
   answers: { count: number; latest: KeptAnswer[] } | null;
   /** Cloudflare refuses some of the questions: what it said, and when the oldest answer still shown came. */
@@ -328,7 +413,7 @@ const unknown = (id: Check["id"], what: string): Check => ({ id, level: "unknown
 
 /** What went well and what did not in the last 24 hours, and what online play has used this month. What can't be read never counts as fine. */
 export function healthChecks(
-  r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers"> & Partial<Pick<HealthReply, "refused">>,
+  r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers"> & Partial<Pick<HealthReply, "refused" | "release">>,
   nowMs = 0,
 ): Check[] {
   const checks: Check[] = [];
@@ -340,6 +425,7 @@ export function healthChecks(
       text: `Cloudflare refuses some questions about the records just now. ${oldest === null ? "" : `Some of what is shown is ${plural(Math.max(1, Math.round((nowMs - oldest) / 60_000)), "minute")} old. `}The page asks again by itself. It said: ${why}`,
     });
   }
+  if (r.release !== undefined) checks.push({ id: "release", ...releaseCheck(r.release) });
   if (!r.loads) checks.push(unknown("loads", "How games load"));
   else if (!r.loads.presses) checks.push({ id: "loads", level: "quiet", text: "Nobody has pressed Play in the last 24 hours." });
   else {

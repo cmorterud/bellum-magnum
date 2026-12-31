@@ -22,6 +22,10 @@ const sizes = [
   [1920, 1080],
 ];
 const scales = [1, 1.25, 1.5];
+// How long a battle may take to open: patience, not a test of speed. Two start
+// at a time on a software renderer, and on a slow machine Ypres has needed more
+// than the 150 s this once was.
+const openingMs = 480_000;
 
 // Every part of the HUD that says something. World markers (flag labels, names
 // over heads) move with the view and are left out.
@@ -295,6 +299,21 @@ const stages = {
     query: "map=zeppelin&mode=mission",
     run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
   },
+  // An engineer about to build, with his supplies and the ghost of a sandbag wall before him.
+  engineer: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(2); valour(); assist(); callout(); r.engineer.stand(p.x, p.z, 0);
+      if (!document.querySelector("#ammo").textContent.includes("SUPPLIES")) throw Error("No supplies shown to an engineer");
+      r.engineer.stand(p.x, p.z, 0, "sandbags");`,
+  },
+  // A spy in the enemy's coat (src/spy.ts), at work on their telephone line, looked at by an enemy, with news of a line cut.
+  spy: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `Object.assign(p, { hp: 100, downed: undefined, loadout: "spy", coat: { own: p.faction, at: g.tick }, protectedUntil: 1e9 }); r.advance(1);
+      kill(1); assist(); callout(); r.tell({ type: "spy", phase: "line", actor: p.id, team: p.team, at: { x: p.x, y: p.y, z: p.z } });
+      p.spying = { kind: "line", ticks: 45 }; p.wary = [[foe.id, 0.6, g.tick]]; r.advance(0);
+      for (const words of ["CUTTING THE LINE", "LINE CUT"]) if (!document.querySelector("#ui").textContent.includes(words)) throw Error("A spy is not told: " + words);`,
+  },
   // The aeroplane's gun earned: its prompt in the guns' place (src/app/valour-view.ts). Last of this battle's: he stays up there.
   "plane-gun": {
     query: "map=spring-offensive&teamSize=8",
@@ -388,11 +407,9 @@ async function check(query, names) {
   let at = query;
   try {
     await page.goto(`${url}?${query}&view=first&renderReview&autoplay&playtest&video=0&quality=low&zerohour=0&intro=0`);
-    await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: 150_000 });
+    await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: openingMs });
     await page.evaluate(() => document.querySelector("#primary").click());
-    // As patient as the load above: two battles start at a time on a software
-    // renderer, and Ypres then took 18 to 55 s to its first frame.
-    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: 150_000 });
+    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: openingMs });
     for (const name of names) {
       at = name;
       const { html, css } = await page.evaluate(async (code) => {

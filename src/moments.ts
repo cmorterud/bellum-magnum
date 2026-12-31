@@ -197,7 +197,7 @@ function tilesOf(map: MapDefinition) {
 function strike(g: Game, m: MomentState, plan: MomentPlan) {
   const weapon = plan.words.weapon;
   for (const p of g.players) {
-    if (p.hp <= 0) continue;
+    if (p.hp <= 0 || p.aloft) continue;
     const from = { ...nearestTo(plan, p), y: plan.middle.y },
       d = Math.hypot(p.x - from.x, p.z - from.z);
     if (d >= plan.danger.r + momentRules.shake) continue;
@@ -290,7 +290,7 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
     for (const q of g.players) {
       if (q.hp <= 0) continue;
       const away = fromDanger(plan, q);
-      if (q.team !== p.team) about += Number(away < pressed.within);
+      if (q.team !== p.team && !q.coat) about += Number(away < pressed.within);
       else if (away < plan.danger.r) ours++;
     }
     // Nor under more of his own than he can bear.

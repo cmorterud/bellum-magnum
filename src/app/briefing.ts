@@ -26,6 +26,7 @@ import { tankChoice, tankStorageKey } from "../tank-hud";
 import { mapTraits } from "../map-traits";
 import { saveKeys, saveStore } from "../save-store";
 import { freshControls } from "../controls";
+import { bindInvite, friendLink } from "../friend-invite";
 
 // What these read and write of the page's state (src/main.ts).
 export interface BriefingHost {
@@ -121,7 +122,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
       "afterend",
       `
       <div class="coop-invite">
-        <button type="button" class="secondary" id="coop-copy-invite">Copy invite link</button>
+        <button type="button" class="secondary" id="coop-copy-invite">Invite a friend</button>
         <input id="coop-invite-url" type="text" aria-label="Room invite link" readonly hidden>
         <span id="coop-invite-status" role="status"></span>
       </div>`,
@@ -416,24 +417,14 @@ export function bindCoopInvite(host: BriefingHost, room: string) {
     if (host.pageVersus) invite.searchParams.set("versus", "1");
     return invite;
   };
-  const copy = host.el("coop-copy-invite") as HTMLButtonElement;
   const field = host.el("coop-invite-url") as HTMLInputElement;
-  const status = host.el("coop-invite-status");
-  field.value = link().href;
-  copy.onclick = async () => {
-    const invite = link();
-    field.value = invite.href;
-    try {
-      await navigator.clipboard.writeText(invite.href);
-      field.hidden = true;
-      status.textContent = "Invite link copied.";
-    } catch {
-      field.hidden = false;
-      field.focus();
-      field.select();
-      status.textContent = "Copy the selected link to share it.";
-    }
-  };
+  field.value = friendLink(link());
+  bindInvite({
+    button: host.el("coop-copy-invite") as HTMLButtonElement,
+    field,
+    said: host.el("coop-invite-status"),
+    link: () => link().href,
+  });
 }
 
 // The way to the drill ground, to the weapons and back to the website.
@@ -441,6 +432,6 @@ export function heroLinksHTML(host: BriefingHost) {
   const training =
     mapTraits(host.map).practice || host.coopMode
       ? ""
-      : `<a class="secondary training-link${host.trained || host.started ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New? Learn to play in 7 minutes"}</a>`;
+      : `<a class="secondary training-link${host.trained || host.started ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New? Learn to play in 8 minutes"}</a>`;
   return `${training}<a class="secondary armory-link" href="${publicAsset("armory/")}" target="_blank" rel="noopener">Weapons</a>${host.started ? "" : `<a class="secondary headquarters-link" href="${publicAsset(host.battleMode ? "pvp/" : host.coopMode ? "co-op/" : "")}">Back to home page</a>`}`;
 }

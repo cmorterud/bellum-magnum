@@ -2,6 +2,7 @@
 // simulation (?simworker). The page draws a copy of the battle fed from the
 // worker's snapshots, the way a co-op page draws the server's
 // (src/coop/client.ts applyCoopSnapshot).
+import type { MasteryId } from "../class-mastery";
 import type { Command } from "../command";
 import type { CoopMapId, CoopMode, Snapshot } from "../coop/protocol";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snapshot";
@@ -17,6 +18,8 @@ import type { PackedSoldiers } from "./packed-soldiers";
 export type SimBattle = {
   map: CoopMapId;
   mode: CoopMode;
+  /** On trial: a job at every flag (src/flag-jobs.ts). */
+  allJobs?: boolean;
   bots: boolean;
   durationTicks: number;
   seed: number;
@@ -37,6 +40,7 @@ export type SimBattle = {
   missionFrom?: MissionResume;
   wounds?: boolean;
   loadout: Loadout;
+  masteries: MasteryId[];
   /** ?tank=1: the player begins in command of their side's tank. */
   tank: boolean;
   /** Milliseconds of navigation rebuild each batch of ticks may spend. */
@@ -48,17 +52,19 @@ export type SimBattle = {
 /**
  * One step's input. bot: an autoplaying soldier, whose bot decides in the
  * worker (where the battle is) and keeps the page's view and redeploy.
+ * walks: the player's own command, with the walking filled in there (src/auto-walk.ts).
+ * screen: the tick the page was drawing when it was given.
  */
-export type SimInput = { command: Command; bot?: boolean };
+export type SimInput = { command: Command; bot?: boolean; walks?: boolean; screen?: number };
 
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
-  | { type: "prepare"; map: CoopMapId; mode: CoopMode }
+  | { type: "prepare"; map: CoopMapId; mode: CoopMode; allJobs?: boolean }
   /** No battle: only what its ground is made from, for the website's workers (src/site/draw-ahead.ts). */
   | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }
   | { type: "step"; inputs: SimInput[] }
-  | { type: "loadout"; kit: Loadout }
+  | { type: "loadout"; kit: Loadout; masteries: MasteryId[] }
   | { type: "shortenStandTo"; ticks: number }
   | { type: "skipScene" }
   | { type: "skipClose" }

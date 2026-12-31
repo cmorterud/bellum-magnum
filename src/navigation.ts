@@ -284,7 +284,7 @@ export function pathfind(
   b: Vec,
   map: MapDefinition = testYard,
   deferred = false,
-  extra?: (a: Vec, b: Vec) => number,
+  extra?: ((a: Vec, b: Vec) => number) & { bars?: (a: Vec, b: Vec) => boolean },
   limit = Infinity,
   pull = 1,
 ): Vec[] {

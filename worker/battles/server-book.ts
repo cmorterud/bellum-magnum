@@ -2,9 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 import type { ServerHours } from "../plan-use";
 import type { BattlesEnv } from "./env";
 
-/** Servers that may run at once, and the hours of them in a month, unless the deploy says otherwise. */
-export const defaultServers = 10,
-  defaultHours = 100;
+/** Servers that may run at once, and the hours of them in a month, unless the deploy says otherwise (Cody, 2026-12-30). */
+export const defaultServers = 50,
+  defaultHours = 300;
 // A server that stopped without saying so gives its place up after this.
 export const serverExpiryMs = 3 * 60_000;
 const limit = (value: string | undefined, fallback: number) => {

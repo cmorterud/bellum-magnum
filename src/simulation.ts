@@ -1,7 +1,7 @@
 import { advanceReports, createReports, type FlagReports } from "./flag-reports";
 import { renderHooks } from "./render-hooks";
 import { fallOffSlide, rideSlide } from "./timber-slides";
-import { advanceBarricades, createBarricades, workBarricade, type BarricadeState } from "./barricades";
+import { advanceBarricades, createBarricades, type BarricadeState } from "./barricades";
 import { advanceVoyage, mindTheFire } from "./airship-voyage";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
@@ -11,7 +11,7 @@ import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type E
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
-import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
+import { advanceDowned, restrainDowned, canDress, updateDressing, standing, updateTending, type DownedFate } from "./downed";
 import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
@@ -46,6 +46,7 @@ import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from 
 import { createWeaponDrops, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, evadeFlame, type FlameState } from "./flamethrower";
 import { advancePeriscope } from "./periscope";
+import type { MasteryId } from "./class-mastery";
 import { lightMachineGuns, switchWeapon, factionFor, type Loadout } from "./loadouts";
 import { BotScheduler, botWorkRules } from "./ai/scheduler";
 import { observeStands } from "./ai/stand";
@@ -65,9 +66,12 @@ import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
-import { advanceJob, workJob } from "./squad-job";
+import { handWork } from "./hand-work";
+import { advanceSpies } from "./spy";
+import { layTelephones, type Telephone } from "./telephones";
+import { advanceJob } from "./squad-job";
 import { jobWork, ledBy, type SquadJob } from "./job-state";
-import { advanceMoment, createMoment, workMoment } from "./moments";
+import { advanceMoment, createMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { earnValour, observeValour, spendValour } from "./valour";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
@@ -95,9 +99,10 @@ import {
 import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
 import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
-import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
+import { advanceCtf, createCtf, ctfRules, type CtfState } from "./ctf";
 import { crewGuns } from "./hold-men";
-import { build } from "./hold-works";
+import { advanceGunCars, crewCarOnRespawn } from "./bot-gun-car";
+import { fieldWork } from "./engineer-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
 import {
   advanceMission,
@@ -111,7 +116,7 @@ import {
 } from "./missions/director";
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
-import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState, workGun } from "./orders";
+import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState } from "./orders";
 import type { MissionResume, MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -124,7 +129,7 @@ import { clamp, type V3 } from "./engine/vec";
 import { type Command, foldCommands, idle } from "./command";
 import type { StepTicks } from "./engine/tick";
 import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
-import { advanceSoldierStride, afoot, burdenedCommand, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
+import { advanceSoldierStride, afoot, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
@@ -133,30 +138,24 @@ import { capture, resolveTeamSize } from "./combat-rules";
 import { mapTraits } from "./map-traits";
 import type { AiHooks } from "./ai/world";
 import { gameAiHooks } from "./ai-hooks";
-import { selectLoadout, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
+import { selectLoadout, selectMasteries, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
 import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
+import { bothHandsCommand } from "./both-hands";
+import { ringShut, type FlagJobsState } from "./flag-job-state";
+import { advanceFlagJobs, createFlagJobs } from "./flag-jobs";
+import { nearestFlags } from "./flag-order";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 import { shapedSoldier } from "./sim/soldier-shape";
 import { updateAmmoBoxes } from "./ammo-box";
+import { updateRepair } from "./repair";
 import { updateWireCutting } from "./sapper";
-import { botWantsPlate, isSniper, layPlate } from "./loophole-plate";
 
 const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
 export type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id" | "tick"> : never) : never;
-// A team's flags from its own spawn outward. Aboard the airship each side's
-// soldiers start on flags in this order, so the team at the other end is
-// sent soldier for soldier to the same places, turned about.
-function nearestFlags(map: MapDefinition, team: Team) {
-  const s = map.spawn[team];
-  return map.sectors
-    .map((f, i) => ({ i, d: dist(f, s) }))
-    .sort((a, b) => a.d - b.d || a.i - b.i)
-    .map((f) => f.i);
-}
 export class Game {
   // Optional scenario director; ordinary matches always use the same bot AI.
   commandOverride?: (game: Game, soldier: Soldier) => Command | undefined;
@@ -234,6 +233,8 @@ export class Game {
   // server each player's screen is (src/lag-compensation.ts).
   hitHistory?: HitHistory;
   viewLag = new Map<number, number>();
+  /** Alone: the tick the player's screen was drawing when he gave this step's command (src/gunship.ts planeOnScreen). */
+  screenTick?: number;
   // Co-op only: players whose input for this tick hasn't arrived, who take no
   // step until it does (src/coop/room.ts).
   walkHeld = new Set<number>();
@@ -245,6 +246,7 @@ export class Game {
   gunnerSequence = 0;
   mine?: MineState; // under this field (src/mine.ts)
   job?: SquadJob; // a co-op squad's raid (src/squad-job.ts)
+  flagJobs?: FlagJobsState; // jobs that take flags (src/flag-jobs.ts)
   moment?: MomentState; // the battlefield's great moment (src/moments.ts)
   // Each player's section of bots, by his id (src/section.ts).
   sections: Record<number, Section> = {};
@@ -296,6 +298,8 @@ export class Game {
   wounds: boolean;
   // Where hurt men are patched up near the front (src/aid-posts.ts).
   aidPosts: AidPost[];
+  telephones: Telephone[];
+  linesCut: Partial<Record<Team, number>> = {};
   // Stretcher parties out fetching casualties (src/stretcher.ts).
   stretchers: StretcherState = createStretchers();
   // In big battles each bot decides on every other tick, half of them on
@@ -409,6 +413,7 @@ export class Game {
     this.barricades = createBarricades(this.map);
     this.offensive = createOffensive(this.map, this.sectors);
     this.aidPosts = layAidPosts(this);
+    this.telephones = layTelephones(this);
     this.hold = createHold(this.map);
     this.orders = createOrders(this);
     this.mission = createMission(this.map, options.attempt, seed, options.missionFrom);
@@ -546,6 +551,7 @@ export class Game {
     this.reinforcements = createReinforcements(this);
     this.mine = createMine(this);
     this.moment = createMoment(this);
+    this.flagJobs = createFlagJobs(this);
     readyScenes(this, options.scenes !== false);
     this.lulls = options.lulls !== false;
     if (options.standTo && options.standTo > 0 && !this.offensive?.zeroHour) {
@@ -604,6 +610,7 @@ export class Game {
       ...(this.mine ? { mine: this.mine } : {}),
       ...(this.job ? { job: this.job } : {}),
       ...(this.moment ? { moment: this.moment } : {}),
+      ...(this.flagJobs ? { flagJobs: this.flagJobs } : {}),
       sections: this.sections,
       bursts: this.bursts,
       flames: this.flames,
@@ -643,6 +650,9 @@ export class Game {
   }
   selectLoadout(p: Soldier, loadout: Loadout) {
     return selectLoadout(this, p, loadout);
+  }
+  selectMasteries(p: Soldier, picked: readonly MasteryId[]) {
+    return selectMasteries(this, p, picked);
   }
   respawn(p: Soldier) {
     return respawn(this, p);
@@ -741,8 +751,7 @@ export class Game {
       if (maskBlocksAim(p)) c.aim = false;
       if (p.slung) c.fire = c.aim = c.reload = false;
       ironCommand(p, c);
-      burdenedCommand(p, c);
-      ctfCommand(this, p, c);
+      bothHandsCommand(this, p, c);
       if (swimming(this.map, p)) c.fire = c.aim = c.sprint = c.crouch = c.prone = c.mantle = c.reload = false;
       p.command = c;
       this.weaponStep(p, c, true);
@@ -896,6 +905,7 @@ export class Game {
         advanceSections,
         advanceIron,
         crewGuns,
+        advanceGunCars,
       ])
         plan(this);
     advanceGunners(this);
@@ -908,6 +918,7 @@ export class Game {
       const input = playerControlled ? commandFor(p.id) : undefined;
       // A kit change counts dead, downed or alive: it waits for the next life
       // (a co-op player picks theirs on the pause menu while they wait).
+      if (input?.masteries) this.selectMasteries(p, input.masteries);
       if (input?.loadout) this.selectLoadout(p, input.loadout);
       if (input?.callWave) callWave(this, p);
       if (p.hp <= 0 || p.downed) fallOffSlide(this, p);
@@ -917,6 +928,7 @@ export class Game {
           const meleeHeld = p.meleeHeld;
           this.respawn(p);
           crewOnRespawn(this, p);
+          crewCarOnRespawn(this, p);
           if (playerControlled) {
             p.triggerHeld = held;
             p.meleeHeld = meleeHeld;
@@ -966,8 +978,7 @@ export class Game {
       // masked commander can still fire it.
       if (maskBlocksAim(p) && p.tank === undefined) c.aim = false;
       ironCommand(p, c);
-      burdenedCommand(p, c);
-      ctfCommand(this, p, c);
+      bothHandsCommand(this, p, c);
       if (this.mission) raiderCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
       if (swimming(this.map, p)) {
@@ -1007,7 +1018,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workGun(this, p, c) || workJob(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c)) rescuing = true;
+      else if (handWork(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1021,12 +1032,6 @@ export class Game {
         operateTank(this, p, tank, c);
         continue;
       }
-      // A sniper's set-up key props up his loophole plate (src/loophole-plate.ts).
-      if (!playerControlled && botWantsPlate(this, p)) c.deployGun = true;
-      if (c.deployGun && isSniper(p)) {
-        layPlate(this, p);
-        c.deployGun = false;
-      }
       const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);
       if (gun) {
@@ -1035,7 +1040,7 @@ export class Game {
         continue;
       }
       if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this, p)) pickUpWeapon(this, p);
-      if (!rescuing && !updateWireCutting(this, p, c)) updateDressing(this, p, c);
+      if (!rescuing && !updateWireCutting(this, p, c) && !(!canDress(this, p) && updateRepair(this, p, c))) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
@@ -1045,7 +1050,7 @@ export class Game {
       this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
       if (c.whistle) pressWhistle(this, p, c);
       if (c.valour && spendValour(this, p)) continue;
-      if (c.build && playerControlled) build(this, p, c.build);
+      fieldWork(this, p, c, playerControlled);
       if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.nameSeed !== undefined && playerControlled) takeName(this, p, c.nameSeed);
       if (c.order) giveOrder(this, p);
@@ -1115,6 +1120,7 @@ export class Game {
     }
     for (const p of this.players) advancePeriscope(this, p);
     advanceKicks(this);
+    advanceSpies(this);
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",
@@ -1174,10 +1180,11 @@ export class Game {
     advanceFlares(this);
     advanceMine(this);
     advanceMoment(this);
+    advanceFlagJobs(this);
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
-      if (!objectiveOpen(this, s) || (this.orders && !orderCaptures(this))) {
+      if (!objectiveOpen(this, s) || ringShut(this, this.sectors.indexOf(s)) || (this.orders && !orderCaptures(this))) {
         s.contested = false;
         continue;
       }
@@ -1187,7 +1194,7 @@ export class Game {
         return this.offensive || this.orders?.kind === "defend" ? Math.min(1, n) : n;
       };
       const occupants = this.players.filter((p) =>
-          this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && !p.aloft && dist(p, s) <= 8,
+          this.scoring === "domination" ? flagOccupant(this, p, s) : standing(p) && !p.mantle && !p.aloft && !p.coat && dist(p, s) <= 8,
         ),
         was = s.contested,
         owner = s.owner;

@@ -20,8 +20,9 @@ import {
 import type { Vec } from "./engine/vec";
 import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { cutHanebeek, hanebeek } from "./ypres-flood";
-import { stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
+import { deeperBy, stretchOf, widenBy, widenedBy, straightRear, ypresFront, ypresWiden } from "./ypres-layout";
 import type { YpresBend } from "./ypres-bend";
+import { rearGround, rearStanding } from "./ypres-rear";
 import { hinge } from "./ypres-bend-point";
 import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, bentLanes, ypresLanes } from "./ypres-field";
 
@@ -527,6 +528,9 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
       )
     : undefined;
   if (field) trenchMap.terrain!.craters.push(...field.craters);
+  // The ground won back there on the longer Ypres is shelled too.
+  const behind = rear > straightRear ? rearGround(plotsOf(rear)) : undefined;
+  if (behind) trenchMap.terrain!.craters.push(...behind.craters);
   trenchMap.terrain!.shellScars = [
     ...trenchMap.terrain!.craters.map((crater, i) => ({
       ...crater,
@@ -556,6 +560,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
         phase: i * 1.73,
       })),
     ...(field?.scars ?? []),
+    ...(behind?.scars ?? []),
   ];
   // Hollows reach to three metres short of the front parapets, which stand
   // `ypresWiden` further out than the layout this was tuned on.
@@ -563,16 +568,16 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
   trenchMap.terrain!.relief = buildTrenchRelief(
     trenchMap,
     [...trenchMap.terrain!.shellScars, ...trenchMap.terrain!.depressions!],
-    16 + gap,
+    behind ? behind.reach : 16 + gap,
     field ? 1.3 : undefined,
-    bend?.insideFronts,
+    behind ? (x, z) => (Math.abs(x) > behind.from ? Infinity : bend!.insideFronts(x, z)) : bend?.insideFronts,
   );
   yield "map";
   trenchMap.terrain!.elevation = buildTrenchElevation(
     trenchMap,
     30 + gap,
-    rear ? (bend ? bentRise : ypresRise) : undefined,
-    rear ? [...depthPlots, ...(bend?.plots ?? [])] : [],
+    rear ? riseOf(rear, !!bend) : undefined,
+    rear ? [...plotsOf(rear), ...(bend?.plots ?? [])] : [],
   );
 
   // The Hanebeek floods the middle of the wider no man's land (src/ypres-flood.ts).
@@ -646,6 +651,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
     trenchMap.boxes.push(...standing.boxes);
     trenchMap.wireBelts!.push(...standing.wire);
     trenchMap.derelicts = field.derelicts;
+    if (behind) trenchMap.boxes.push(...rearStanding(trenchMap));
   }
   yield "map";
   trenchMap.vegetation = vegetationFor(trenchMap);
@@ -666,12 +672,16 @@ const germanPlots = [
   { x: 81, z: 46, w: 24, d: 24 },
   { x: 110, z: -4, w: 30, d: 66 },
 ];
-const depthPlots = [...germanPlots, ...germanPlots.map((p) => ({ ...p, x: -p.x, z: -p.z }))];
+const plotsOf = (rear: number) => {
+  const { farms, villages } = deeperBy(rear),
+    german = germanPlots.map((p, i) => ({ ...p, x: p.x + (i < 2 ? farms : villages) }));
+  return [...german, ...german.map((p) => ({ ...p, x: -p.x, z: -p.z }))];
+};
 const smoothStep = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Frezenberg stands on a low rise, and Wieltje on its twin behind the British line.
 const villageRise = (x: number, z: number) =>
   2.4 * smoothStep((x - 84) / 14) * smoothStep((134 - x) / 12) * smoothStep((90 - Math.abs(z)) / 20);
-export const frezenbergRise = (x: number, z: number) => villageRise(x, z) + villageRise(-x, -z);
+const rises = (back: number) => (x: number, z: number) => villageRise(x - back, z) + villageRise(-x - back, -z);
 // The railway embankment across no man's land (src/ypres-field.ts
 // ypresLanes) stands proud of the mud, a bank a man can shelter behind from
 // fire down its length.
@@ -681,15 +691,18 @@ const embankment = (r: typeof ypresLanes.railway) => (x: number, z: number) => {
   const ends = smoothStep((t * length) / 6) * smoothStep(((1 - t) * length) / 6);
   return r.height * smoothStep((r.top + r.slope - distance) / r.slope) * ends;
 };
-export const railwayRise = embankment(ypresLanes.railway);
+const railwayRise = embankment(ypresLanes.railway);
 export const bentRailwayRise = embankment(bentLanes.railway);
-const bentRise = (x: number, z: number) => frezenbergRise(x, z) + bentRailwayRise(x, z);
-export const ypresRise = (x: number, z: number) => frezenbergRise(x, z) + railwayRise(x, z);
+const riseOf = (rear: number, bend: boolean) => {
+  const village = rises(deeperBy(rear).villages),
+    railway = bend ? bentRailwayRise : railwayRise;
+  return (x: number, z: number) => village(x, z) + railway(x, z);
+};
 
 // Ypres as played: no man's land about 90 m across, and the German rear
 // reaching back to Frezenberg.
-export const layYpres = function* (bend?: YpresBend) {
-  const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear, bend)) };
+export const layYpres = function* (bend?: YpresBend, rear = straightRear) {
+  const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, rear, bend)) };
   // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
   // Potsdam, Vampir): attack and defend opens on the German pair.
   const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));

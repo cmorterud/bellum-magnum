@@ -1,4 +1,4 @@
-import { switchPose, aimBlend } from "./weapon-handling";
+import { switchPose, aimBlend, scopeAimTicks } from "./weapon-handling";
 import { sightHeight, weaponDesign } from "./weapon-design";
 import { scoped } from "./loadouts";
 import { eyeHeightOf } from "./crouch";
@@ -7,7 +7,10 @@ import type { Soldier } from "./sim-types";
 import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
-export const scopeFov = (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / 4) * 180) / Math.PI;
+const zoomed = (times: number) => (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / times) * 180) / Math.PI;
+/** Four times through the telescope, twice through the light one (src/class-mastery.ts). */
+export const scopeZoom = (p: Pick<Soldier, "mastery">) => (p.mastery === "lightScope" ? 2 : 4);
+export const scopeFov = (p: Pick<Soldier, "mastery">) => zoomed(scopeZoom(p));
 export { sightHeight };
 export const firstPersonView = (p: Soldier, playerControlled = p.id === 0) =>
   playerControlled && p.hp > 0 && !!(p.command.firstPerson || p.command.aim);
@@ -20,7 +23,7 @@ export const sighted = (p: Soldier, tick: number, playerControlled = p.id === 0)
   !p.melee &&
   p.throwUntil <= tick &&
   aimBlend(p, tick) >= 0.99999 &&
-  (!scoped(p) || tick - (p.aimSince ?? tick) >= 15);
+  (!scoped(p) || tick - (p.aimSince ?? tick) >= scopeAimTicks(p));
 
 export function viewDirection(yaw: number, pitch: number): V3 {
   return {

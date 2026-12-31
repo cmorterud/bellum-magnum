@@ -1,11 +1,17 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { phoneAsked, phoneFov, phoneMaps, phoneVisit } from "../phone-visit";
-import { fieldById, lightSize } from "../site/catalogue";
+import { phoneAsked, phoneFov, phoneMaps, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
+import { difficultyNames } from "../coop/squads";
+import { issuedKits } from "../issued-kits";
+import { mapTraits } from "../map-traits";
+import { armyName, armyOf, asKitMap, fieldById, lightSize, onlySide, roleOf } from "../site/catalogue";
+import { ChoiceStore } from "../site/choices";
+import { byClass, classOfLoadout, classRules } from "../soldier-classes";
 import { nextBattles } from "../next-battle";
 import { lightBattle } from "../light-battle";
+import { inShort, type Setting, settingsFor } from "./settings";
 import { lostBattle, phoneQuery } from "./start";
 import { takeWholeScreen } from "./whole-screen";
-import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { ClimbAhead, comeRound, dragged, followRules, promptNames, push, thumbRules, turnFor } from "./thumbs";
 
 afterEach(() => {
   phoneVisit.on = false;
@@ -36,20 +42,80 @@ it("starts the small battle, and lets the address ask for another", () => {
   expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
 });
 
-it("offers three small battles, the lightest first, and never a big one", () => {
+it("offers a few small battles, the lightest first, and never a big one", () => {
   expect(phoneMaps[0]).toBe(lightBattle.map);
-  expect(phoneMaps).toHaveLength(3);
+  expect(phoneMaps).toHaveLength(4);
   for (const id of phoneMaps) expect(lightSize(fieldById(id)!)).toBeLessThanOrEqual(8);
 });
 
 it("offers the phone's other battles after each of them", () => {
-  const fields = phoneMaps.map((id) => fieldById(id)!);
+  const fields = [...new Set([...phoneMaps, ...phoneMissions])].map((id) => fieldById(id)!);
   for (const field of fields)
     for (const won of [true, false]) {
       const offers = nextBattles({ fields, field, mode: field.modes[0], won, log: [{ map: field.id }] });
-      expect(offers.map((o) => o.field.id).sort()).toEqual([...phoneMaps].sort());
+      expect(offers).toHaveLength(4);
       expect(offers[0].field === field).toBe(!won);
     }
+});
+
+const settingTools = { difficultyNames, mapTraits, armyName, onlySide, roleOf, byClass, classOfLoadout, classRules, phoneSizes };
+/** A phone's choices as its page makes them, with a store of its own. */
+const phoneChoices = (map: string) => {
+  const kept = new Map<string, string>(),
+    choices = new ChoiceStore(new URLSearchParams({ map, difficulty: "recruit" }), {
+      get: (key) => kept.get(key) ?? null,
+      set: (key, value) => void kept.set(key, value),
+      flag: (_key, fallback) => fallback,
+    });
+  choices.set({ light: true });
+  return choices;
+};
+
+it("starts small and easy, and lets the player change the battle", () => {
+  const choices = phoneChoices("railhead"),
+    set = (id: Setting["id"], value: string) =>
+      choices.set(
+        settingsFor(choices.now, settingTools)
+          .find((s) => s.id === id)!
+          .options.find((o) => o.value === value)!.pick,
+      );
+  const short = () => inShort(settingsFor(choices.now, settingTools));
+  expect(short()).toBe("Domination · Britain · Rifleman · Easy bots · 6 v 6");
+  set("mode", "ctf");
+  set("side", "red");
+  set("class", "medic");
+  set("bots", "veteran");
+  set("size", "10");
+  expect(short()).toBe("Capture the flag · Imperial Germany · Medic · Hard bots · 10 v 10");
+  // His class and the bots go with him to the next map, which starts at its own smallest size.
+  choices.set({ field: "fort-vaux" });
+  expect(short()).toContain("Medic · Hard bots · 6 v 6");
+});
+
+it("offers two missions, and asks of them only how hard", () => {
+  for (const id of phoneMissions) {
+    const field = fieldById(id)!,
+      choices = phoneChoices(id);
+    choices.set({ mode: field.modes.find((m) => m.mission)!.id });
+    expect(inShort(settingsFor(choices.now, settingTools))).toBe("Easy");
+    expect(settingsFor(choices.now, settingTools).map((s) => s.name)).toEqual(["How hard"]);
+  }
+  // The battle on the same field doesn't list its mission among its modes.
+  expect(settingsFor(phoneChoices("zeppelin").now, settingTools).some((s) => s.id === "mode")).toBe(false);
+});
+
+it("offers a phone only classes that both armies issue, and no battle larger than its memory allows", () => {
+  for (const id of phoneMaps) {
+    const field = fieldById(id)!,
+      settings = settingsFor(phoneChoices(id).now, settingTools);
+    for (const side of ["blue", "red"] as const)
+      for (const { pick } of settings.find((s) => s.id === "class")!.options)
+        if (pick?.kit) expect(issuedKits(asKitMap(field), armyOf(field, side)), `${id} ${side}`).toContain(pick.kit);
+    expect(phoneSizes(field)).toContain(lightSize(field));
+    for (const { options } of settings) expect(options.filter((o) => o.on)).toHaveLength(1);
+  }
+  expect(phoneSizes(fieldById("sawmill")!)).toEqual([8]);
+  expect(phoneSizes(fieldById("railhead")!)).toEqual([6, 10]);
 });
 
 it("says so when the last battle was closed by the browser", () => {
@@ -108,6 +174,14 @@ it("climbs what he is pushed against, once, and only when it stops him", () => {
   expect(climb.step(later + ms - 1, 1, 3, ledge)).toBe(false);
   expect(climb.step(later + ms, 1, 0, ledge)).toBe(false);
   expect(climb.step(later + 2 * ms, 1, 0, () => false)).toBe(false);
+});
+
+it("brings the view round to where he walks, the short way and without a jump", () => {
+  expect(comeRound(followRules.free * 0.9, 1)).toBe(0);
+  expect(comeRound(3, 1 / 60)).toBeCloseTo(followRules.most / 60);
+  expect(comeRound(Math.PI * 2 - 1, 1 / 60)).toBeLessThan(0);
+  // A slow frame doesn't carry it past.
+  expect(comeRound(0.2, 5)).toBeCloseTo(0.2 - followRules.free);
 });
 
 it("turns the view with the right thumb, finer in the sights", () => {

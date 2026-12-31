@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { battleStory, battleSummary, deathsInARow, readNotes, type BattleRow } from "../worker/battle-stories";
+import { battlesByMap, battleStory, battleSummary, deathsInARow, readNotes, type BattleRow } from "../worker/battle-stories";
 import { BattleNotebook } from "./battle-notes";
+import { wagonDeath } from "./rolling-stock";
 import type { Event } from "./sim-types";
 import type { Game } from "./simulation";
 import { battleNumbers, maxVisitBytes, visitProblem, type BattleNotes } from "./visit-events";
@@ -160,6 +161,60 @@ describe("a week of battles", () => {
     expect(of("Killed somebody")).toMatchObject({ times: 2, of: 3, by: 20 });
     expect(of("Called artillery")).toMatchObject({ times: 1, of: 2 });
     expect(of("Left dead or wounded")).toMatchObject({ times: 1, of: 2 });
+  });
+  it("adds up each map on its own, with the stories of those who left", () => {
+    const [railhead, fort, ...others] = battlesByMap([
+      {
+        ...notes({ kill: 40, now: "over", by: { collapse: 2, melee: 1 } }, { seconds: 300, kills: 5, deaths: 3 }),
+        map: "railhead",
+        os: "android",
+      },
+      { ...notes({ now: "dead", by: { collapse: 1 } }, { seconds: 30, deaths: 1 }), map: "railhead", os: "windows" },
+      { ...notes({}, { seconds: 5 }), map: "railhead", os: "windows" },
+      { ...notes({ flag: 20 }, { seconds: 60, flags: 1 }), map: "fort-vaux", os: "ios" },
+      notes({}),
+    ]);
+    expect(others).toEqual([]);
+    expect(railhead).toMatchObject({ map: "railhead", battles: 2, phones: 1, seconds: 30, stayed: 1, deaths: 7.3, kills: 9.1 });
+    expect(railhead).toMatchObject({
+      killed: 1,
+      killBy: 40,
+      flagged: 0,
+      flagBy: null,
+      by: [
+        ["a falling building", 3],
+        ["a blade", 1],
+      ],
+    });
+    expect(railhead.left).toEqual([{ os: "windows", story: expect.arrayContaining([expect.stringContaining("In 0:30 of battle")]) }]);
+    expect(fort).toMatchObject({ map: "fort-vaux", battles: 1, phones: 1, flagBy: 20 });
+  });
+  it("tells a man run down by a wagon from one under a falling house", () => {
+    const { event, book, told } = battle();
+    event(death("collapse", wagonDeath));
+    book.tell();
+    expect(told[0].notes.by).toEqual({ wagon: 1 });
+    expect(battleStory(row(told[0])).join(" ")).toContain("Killed by a moving wagon.");
+  });
+  it("tells a page that stopped without a word from one that was closed or put away", () => {
+    const { event, book, told } = battle();
+    event({ type: "flag", action: "take", team: "red", flag: "B", actor: 3 } as never);
+    book.tell();
+    book.tell(false, "away");
+    book.tell(false, "closed");
+    expect(told.map((t) => t.notes.page)).toEqual(["open", "away", "closed"]);
+    expect(told[0].notes.took).toBe(1);
+    const stories = told.map((t) => battleStory(row(t)).join(" "));
+    expect(stories[0]).toContain("The page stopped without a word");
+    expect(stories[0]).toContain("Picked up the enemy's flag once.");
+    expect(stories[1]).toContain("another app or tab");
+    expect(stories[2]).toContain("Closed the page");
+    const [map] = battlesByMap([
+      { ...notes({ page: "open" }), map: "railhead" },
+      { ...notes({ page: "away" }), map: "railhead" },
+      { ...notes({ page: "open", now: "over" }), map: "railhead" },
+    ]);
+    expect(map).toMatchObject({ battles: 3, stayed: 1, stopped: 1, away: 1 });
   });
   it("makes nothing of a made-up note", () => {
     for (const text of ["", "{", "null", "[1]", '"x"']) expect(readNotes(text)).toBeNull();

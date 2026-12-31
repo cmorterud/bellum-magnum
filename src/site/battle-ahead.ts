@@ -12,14 +12,27 @@ import { drawnAhead, leavePictures, onDrawnAhead } from "./draw-ahead";
 /** How long a new pick stands before its battle is begun, ms. */
 const settleMs = 1500;
 /** What a battle reads from the browser besides its address: another answer is another battle. */
-const readAtStart = ["controls", "quality", "look", "difficulty", "loadout", "side", "tanks", "rain", "career", "missions"] as const;
+const readAtStart = [
+  "controls",
+  "quality",
+  "look",
+  "difficulty",
+  "loadout",
+  "side",
+  "tanks",
+  "rain",
+  "career",
+  "missions",
+  "mastery",
+] as const;
 /** Everything the battle at `query` is made from. */
 export const madeFrom = (query: URLSearchParams, store: Pick<SaveStore, "get"> = saveStore) =>
   JSON.stringify([query.toString(), ...readAtStart.map((key) => store.get(saveKeys[key] as SaveKey))]);
 
 /**
  * Whether this visitor's computer has the room: a second battle's worth of work beside
- * the page he reads. A weak one, or a connection that counts its bytes, waits for Play.
+ * the page he reads. One with few cores, or a connection that counts its bytes, waits for Play. A slow graphics chip
+ * gains the most and draws both smoothly, a few shaders at a time, but shares the computer's memory: it needs 8 GB.
  */
 export function roomToBuild(
   { hardwareConcurrency, deviceMemory, connection, webdriver }: Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } },
@@ -29,7 +42,7 @@ export function roomToBuild(
   if (params.get("ahead") === "0") return false;
   // The checks that press Play mean the page they opened, unless they ask for this (tools/ahead-check.mjs).
   if (params.has("ahead")) return true;
-  return !webdriver && !basic && (hardwareConcurrency ?? 2) >= 4 && (deviceMemory ?? 8) >= 4 && !connection?.saveData;
+  return !webdriver && (hardwareConcurrency ?? 2) >= 4 && (deviceMemory ?? 8) >= (basic ? 8 : 4) && !connection?.saveData;
 }
 
 let frame: HTMLIFrameElement | undefined,

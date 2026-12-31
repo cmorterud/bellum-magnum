@@ -7,6 +7,7 @@
 // Traits are read from the id alone, so they work on a lazy map
 // (src/lazy-map.ts) without building it.
 import type { FactionId } from "./loadouts";
+import type { MapDefinition } from "./map";
 import { traitsById } from "./maps/traits";
 import type { ImpactMaterial } from "./impact-surface";
 
@@ -27,6 +28,10 @@ export interface MapTraits {
   mortars?: false;
   /** Rain can fall (src/weather.ts). */
   rain?: true;
+  /** Where a machine-gun car a side stands on the attack (src/gun-cars.ts). */
+  gunCars?: import("./gun-cars").GunCarPlan;
+  /** Jobs to do at its flags in place of standing in the ring, while that is on trial (src/flag-jobs.ts). */
+  flagJobs?: (map: MapDefinition, everyLane?: boolean) => import("./flag-job-state").FlagJobsPlan;
   /** Morning fog that hides men (src/morning-fog.ts): where it starts and ends at the whistle and once it has lifted, metres, and how long it takes to lift. */
   fog?: { from: { start: number; end: number }; to: { start: number; end: number }; seconds: number };
   /** The gas shells are phosgene, not mustard (names and colour only). */

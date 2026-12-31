@@ -2,10 +2,8 @@
 
 /** Short commit SHA, plus the PR number on previews; set by vite.config.ts. */
 declare const __BUILD_VERSION__: string | undefined;
-/** The latest release stamps for the landing page (tools/despatches.mjs). */
-declare const __DESPATCHES__:
-  | { tag: string; date: string; url: string; changes: { title: string; pr: number; url: string }[] }[]
-  | undefined;
+/** What's new for players, the newest first (tools/whats-new.mjs). */
+declare const __WHATS_NEW__: import("./whats-new").NewLine[] | undefined;
 
 interface ImportMetaEnv {
   /** Co-op Worker URL for the production build. */

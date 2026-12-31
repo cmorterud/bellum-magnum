@@ -21,6 +21,10 @@ export const thumbRules = {
   steady: 0.6,
   /** A touch shorter and stiller than this is a tap. */
   tap: { ms: 260, px: 12 },
+  /** A thumb that has slid this far from where it landed on a button is turning the view, and the button isn't pressed. */
+  slid: 8,
+  /** Use has to be held for some things: a thumb still on it this long begins (ms). */
+  hold: 140,
   /** Pushed on against a ledge for `ms`, slower than `speed` metres a second, he climbs it; not again for `rest` ms. */
   climbing: { push: 0.75, speed: 0.8, ms: 250, rest: 900 },
 } as const;
@@ -73,6 +77,22 @@ export function turnFor(dx: number, dy: number, s: { aiming: boolean; scoped: bo
   const r = thumbRules,
     k = r.look * s.speed * (s.aiming ? (s.scoped ? r.scope : r.sights) : 1) * (s.steady ? r.steady : 1);
   return { yaw: dx * k, pitch: -dy * k * r.climb * (s.invert ? -1 : 1) };
+}
+
+export const followRules = {
+  /** The view comes round by itself only this long after a thumb last turned it or fired (ms). */
+  quiet: 900,
+  /** Radians either side of ahead that are left alone, so that he may look about a little. */
+  free: 0.12,
+  /** Share of the way made each second, and the most, in radians a second. */
+  share: 2.4,
+  most: 1.7,
+} as const;
+/** How far the view turns by itself in `seconds` towards where he walks: `off` is the way to it, in radians. */
+export function comeRound(off: number, seconds: number, r = followRules) {
+  const turn = Math.atan2(Math.sin(off), Math.cos(off)),
+    far = Math.abs(turn) - r.free;
+  return far <= 0 ? 0 : Math.sign(turn) * Math.min(far, Math.min(r.most, Math.abs(turn) * r.share) * seconds);
 }
 
 /** Whether a prompt on screen asks for the button with this name: "USE · TAKE THE GUN", "HOLD USE". */

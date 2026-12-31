@@ -12,6 +12,7 @@
 // never gives, so riders have their own: the nearest enemy in clear sight,
 // the gun or rifle swung onto him at a turning rate, an aim error that
 // grows with the car's speed, and bursts from the pedestal gun.
+import { fogSight } from "./morning-fog";
 import { smokeHides } from "./smoke";
 import { angleDelta, turnToward } from "./awareness";
 import { eyeHeightOf } from "./crouch";
@@ -69,16 +70,19 @@ export const botSidecarRules = {
 const riderTargets = new WeakMap<Soldier, { id: number; since: number }>();
 
 /** A rider's own shooting from a moving car. */
-function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Command) {
+export function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Command) {
   const gun = seat === "gunner",
     settings = g.settingsOf(p.team);
   const eye = gun ? gunAt(b) : { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   let best: { q: Soldier; at: { x: number; y: number; z: number } } | undefined;
   // From a moving car a rider fires only at the close reach.
-  let reach = gun ? botSidecarRules.gunRange : Math.min(botEngagementCap, settings.engagementRange);
+  let reach = Math.min(
+    gun ? botSidecarRules.gunRange : Math.min(botEngagementCap, settings.engagementRange),
+    fogSight(g.map, g.tick, undefined, g.mission?.fog),
+  );
   const held = riderTargets.get(p);
   for (const q of g.players) {
-    if (q.team === p.team || q.hp <= 0 || q.tank !== undefined) continue;
+    if (q.team === p.team || q.hp <= 0 || q.coat || q.tank !== undefined) continue;
     const d = dist(eye, q);
     // The man already in the sights keeps a little preference.
     const score = held?.id === q.id ? d * 0.8 : d;

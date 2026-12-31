@@ -5,7 +5,7 @@ import { monthStart } from "./plan-use";
 // for sampling; MAX and MIN are refused on these tables, so
 // APPROX_MAX, and both arms of a CASE must be one type (0.0 beside a double).
 // Column order: worker/visits.ts visitPoint, worker/field-reports.ts dataPoint.
-const visits = "events.analyticsEngine.visits";
+export const visits = "events.analyticsEngine.visits";
 const reports = "events.analyticsEngine.field_reports";
 
 // Our own tests (src/test-run.ts), from before the Worker turned them away or
@@ -13,7 +13,7 @@ const reports = "events.analyticsEngine.field_reports";
 // chip, so the lists of events leave a test machine's whole visit out later
 // (withoutTests in worker/health-report.ts).
 const released = "blob2 NOT LIKE '% local'";
-const players = `${released} AND (blob7 != 'linux' OR blob9 NOT LIKE '%SwiftShader%')`;
+export const players = `${released} AND (blob7 != 'linux' OR blob9 NOT LIKE '%SwiftShader%')`;
 
 export type Ask = { query: string; params: Record<string, string | number> };
 export const recentHours = 6;
@@ -36,8 +36,10 @@ const phones = (window: "day" | "week") =>
     )
     .join(", ");
 
-/** `now` and `midnight` in seconds; midnight is the reader's. */
-export function healthQueries(now: number, midnight: number) {
+/** `now` and `midnight` in seconds; midnight is the reader's. `build`: the release that is live. */
+export function healthQueries(now: number, midnight: number, build = "") {
+  const live = /^[0-9a-f]{7}/.exec(build)?.[0],
+    current = live ? `SUM(CASE WHEN blob2 LIKE '${live}%' THEN 1 ELSE 0 END) AS current` : "0 AS current";
   const since = { hour: now - 3600, day: now - day, week: now - 7 * day };
   const dayOf = `FLOOR((double1 - ${midnight}) / 86400)`,
     hourOf = "FLOOR(double1 / 3600)";
@@ -59,15 +61,21 @@ export function healthQueries(now: number, midnight: number) {
       params: { from: iso((Math.floor(now / 3600) - 23) * 3600) },
     },
     events: {
-      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7 FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
+      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
       params: { from: iso(now - recentHours * 3600) },
     },
     loads: {
-      query: `SELECT index1 AS visit, double3 AS load, blob1 AS step, blob3 AS kind, blob4 AS map, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, double1 AS at, double5 AS waited FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND blob1 IN ('press', 'link', 'loading', 'ready', 'battle', 'screen', 'failed', 'left') ORDER BY timestamp DESC LIMIT ${mostLoadRows}`,
+      query: `SELECT index1 AS visit, double3 AS load, blob1 AS step, blob3 AS kind, blob4 AS map, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, double1 AS at, double5 AS waited FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND blob1 IN ('press', 'link', 'loading', 'ready', 'battle', 'screen', 'failed', 'left') AND (blob1 != 'left' OR blob8 != '') ORDER BY timestamp DESC LIMIT ${mostLoadRows}`,
       params: { from: iso(since.day) },
     },
+    // Loadings whose battle was played or left, whatever became of their own last word: about one in twenty gets lost.
+    played: {
+      query: `SELECT index1 AS visit, double3 AS load, COUNT(*) AS events FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND (blob1 IN ('minute', 'notes', 'end') OR (blob1 = 'left' AND blob8 = '')) GROUP BY visit, load ORDER BY events DESC LIMIT ${mostLoadRows}`,
+      params: { from: iso(since.day) },
+    },
+    // A row covers a minute, but for a battle's first and last ones; those from before double13 count as whole.
     maps: {
-      query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, AVG(double5) AS fps, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
+      query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, SUM(CASE WHEN double13 > 0 THEN double5 * double13 ELSE double5 * 60.0 END) AS pictures, SUM(CASE WHEN double13 > 0 THEN double13 ELSE 60.0 END) AS seconds, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
       params: { from: iso(since.week) },
     },
     // How much of the last day was our own tests, which the rest leaves out.
@@ -82,17 +90,17 @@ export function healthQueries(now: number, midnight: number) {
     },
     // The latest note of each battle (src/battle-notes.ts), which holds all of it. Sorted by a total: the database refuses to sort by `battle`, a plain column under another name.
     battles: {
-      query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
+      query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, argMax(blob4, timestamp) AS map, argMax(blob7, timestamp) AS os, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
       params: { from: iso(since.week) },
     },
     // Errors, crashed pages, server errors: one line a message.
     errors: {
-      query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND ${released} AND (blob9 != 'linux' OR blob7 NOT LIKE '%SwiftShader%') AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,
+      query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, ${current}, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND ${released} AND (blob9 != 'linux' OR blob7 NOT LIKE '%SwiftShader%') AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,
       params: { from: iso(since.week) },
     },
     // Before the game's own code is there to report, and loadings that say they failed.
     pageErrors: {
-      query: `SELECT blob1 AS kind, blob8 AS message, '' AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${visits} WHERE timestamp >= $from AND ${players} AND (blob1 = 'failed' OR (blob1 = 'error' AND double5 = 1)) GROUP BY kind, message ORDER BY last DESC LIMIT 50`,
+      query: `SELECT blob1 AS kind, blob8 AS message, '' AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, ${current}, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${visits} WHERE timestamp >= $from AND ${players} AND (blob1 = 'failed' OR (blob1 = 'error' AND double5 = 1)) GROUP BY kind, message ORDER BY last DESC LIMIT 50`,
       params: { from: iso(since.week) },
     },
     blocked: {
@@ -103,6 +111,11 @@ export function healthQueries(now: number, midnight: number) {
     rooms: {
       query: `SELECT SUM(double3) AS player_minutes, COUNT(*) AS room_minutes FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'minute'`,
       params: { from: iso(monthStart(now)) },
+    },
+    // Where each battle's server ran and where its players came in (worker/battles/server-place.ts).
+    places: {
+      query: `SELECT toUnixTimestamp(timestamp) AS at, blob2 AS map, blob4 AS line FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'server' ORDER BY timestamp DESC LIMIT 60`,
+      params: { from: iso(since.week) },
     },
     objects: {
       query: `SELECT COUNT(*) AS requests FROM events.durableObjectsInvocations WHERE timestamp >= $from`,
