@@ -43,13 +43,15 @@ self.onmessage = async ({ data }: MessageEvent<{ map: string; gently: boolean } 
   }
   const { map, gently } = data;
   const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { powerPreference: "high-performance" });
-  if (gl) {
+  // Firefox has no such extension, makes one program after another for all its pages, and keeps none for another
+  // context (measured on Windows, 2026-12-31): the battle would wait for these and then for the same ones again.
+  const parallel = gl?.getExtension("KHR_parallel_shader_compile");
+  if (gl && parallel) {
     for (const name of extensions.split(" ")) gl.getExtension(name);
-    const parallel = gl.getExtension("KHR_parallel_shader_compile"),
-      list = (await (await fetch(listURL)).json()) as ProgramList,
+    const list = (await (await fetch(listURL)).json()) as ProgramList,
       chip = chipOf(gl, navigator.userAgent),
       making: WebGLProgram[] = [];
-    const settled = (program: WebGLProgram) => gl.getProgramParameter(program, parallel ? parallel.COMPLETION_STATUS_KHR : gl.LINK_STATUS);
+    const settled = (program: WebGLProgram) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
     const finish = async (left: number) => {
       while (making.length > left) {
         if (!settled(making[0])) await rest(4);
@@ -58,7 +60,7 @@ self.onmessage = async ({ data }: MessageEvent<{ map: string; gently: boolean } 
     };
     for (const text of programsOf(list, map)) {
       making.push(begin(gl, fitted(text, chip)));
-      if (!gently || hurried) await finish(parallel ? atOnce - 1 : 0);
+      if (!gently || hurried) await finish(atOnce - 1);
       else {
         // The driver goes on with a program that says it is done, and letting go of it, or asking the context
         // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.

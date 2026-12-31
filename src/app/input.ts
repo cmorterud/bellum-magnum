@@ -401,7 +401,8 @@ window.addEventListener("keyup", (e) => {
   if (e.code === "Enter" && started) skipCloseShown();
 });
 window.addEventListener("mousemove", (e) => {
-  if (paused) return;
+  // Over the loading screen there is no battle yet.
+  if (paused || !game) return;
   // Played with a controller, the loose mouse on the desk turns nothing.
   if (pads.active && document.pointerLockElement !== renderer.canvas) return;
   if (tacticalMap.open) {
@@ -422,7 +423,7 @@ window.addEventListener("mousemove", (e) => {
   setPitch(Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1))));
 });
 window.addEventListener("mousedown", (e) => {
-  if (paused) return;
+  if (paused || !game) return;
   if (mouseCaptureNeeded && e.isTrusted && !tacticalMap.open && e.target === renderer.canvas) {
     captureMouse();
     return;

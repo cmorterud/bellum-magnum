@@ -10,6 +10,11 @@ import type { Work } from "../sliced-work";
 // of what was queued, and the work runs at the start of the first frame that
 // finds the fence passed. A busy GPU may never go quiet, so nothing waits
 // longer than `patience` frames.
+//
+// Firefox has no KHR_parallel_shader_compile: it can't say whether a program is
+// done, and asking blocks the page until it and all before it are. Its battles
+// began with 5 to 14 s of nothing for that (2026-12-31). So there each program
+// gets a fence of its own behind it, and nobody asks before that has passed.
 
 export const quietRules = {
   // Frames a job waits at most for the queue to empty.
@@ -30,6 +35,8 @@ export class QuietMoment {
   private waited = 0;
   private resize?: () => void;
   private shaders = new Set<PendingShader>();
+  /** Behind each waiting program, where the driver can't say when it is done. */
+  private behind = new Map<PendingShader, Fence>();
   /** Programs wait for `settle`, however long: behind a loading cover, where the
    * queue is full of uploads and each question holds the page up. */
   holding = false;
@@ -38,6 +45,8 @@ export class QuietMoment {
     private makeFence: () => Fence | undefined,
     private now: () => number = () => performance.now(),
     private rules = quietRules,
+    /** The driver says when a program is done (KHR_parallel_shader_compile). */
+    readonly tells = true,
   ) {}
   get waiting() {
     return !!this.resize || this.shaders.size > 0;
@@ -55,6 +64,8 @@ export class QuietMoment {
   watch(shader: PendingShader) {
     if (shader.ready || shader.failed || this.shaders.has(shader)) return;
     this.shaders.add(shader);
+    const fence = this.tells ? undefined : this.makeFence();
+    if (fence) this.behind.set(shader, fence);
     // The engine would finish a linked program in the middle of the draw.
     shader.impl.isLinked = () => false;
   }
@@ -98,7 +109,12 @@ export class QuietMoment {
   }
   private finish(shader: PendingShader) {
     // The card is away (graphics-reset.ts): there is no program to ask about until it is back.
-    if (this.device.isContextLost?.()) return false;
+    if (this.device.isContextLost?.()) {
+      // Its fences went with it.
+      this.behind.clear();
+      return false;
+    }
+    if (this.behind.get(shader)?.passed() === false) return false;
     const linked = Object.getPrototypeOf(shader.impl).isLinked as Impl["isLinked"];
     if (!shader.ready && !shader.failed) {
       if (!linked.call(shader.impl, this.device)) return false;
@@ -109,6 +125,8 @@ export class QuietMoment {
   }
   private release(shader: PendingShader) {
     this.shaders.delete(shader);
+    this.behind.get(shader)?.drop();
+    this.behind.delete(shader);
     delete (shader.impl as Partial<Impl>).isLinked;
   }
   private dropFence() {
