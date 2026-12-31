@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { healthRequest, type HealthEnv } from "./health";
 import { answerRules, PlayerAnswers, surveyRequest, type SurveyEnv } from "./survey";
+import { surveyLetter } from "./survey-mail";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -115,7 +116,7 @@ describe("answers to the one question", () => {
       await answers.ring(noon);
       expect(sent).toHaveLength(1);
       expect(sent[0].to).toBe("owner@example.com");
-      expect(sent[0].text).toContain('"More tanks"\nVerdun sector, domination, won');
+      expect(sent[0].text).toContain('"More tanks"\nAfter a battle, Verdun sector, domination, won');
       await answers.keep({ ...answer, text: "Second" }, noon + minute);
       await answers.keep({ ...answer, text: "Third" }, noon + 2 * minute);
       expect(state.alarm).toBe(noon + 15 * minute);
@@ -126,6 +127,11 @@ describe("answers to the one question", () => {
       expect(sent[1].text).not.toContain("More tanks");
       // Nothing is left but to delete them in three months.
       expect(state.alarm).toBeGreaterThan(noon + 80 * day);
+    });
+    it("says so when a message came from the website and not from a battle", () => {
+      const { subject, text } = surveyLetter([{ text: "The page is blank", map: "", mode: "website-report", result: "" }]);
+      expect(subject).toBe("A player wrote to you");
+      expect(text.startsWith('"The page is blank"\nFrom the What\'s new page\n')).toBe(true);
     });
     it("leaves out an answer deleted before its email", async () => {
       const sent: Mail[] = [],
