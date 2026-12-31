@@ -333,7 +333,7 @@ export function advanceEmplacements(g: Game) {
   }
 }
 
-function destroyGun(g: Game, gun: Emplacement) {
+export function destroyGun(g: Game, gun: Emplacement) {
   if (isFieldGun(gun)) return knockOutFieldGun(g, gun);
   const operator = gun.operator === undefined ? undefined : g.players[gun.operator];
   if (operator) dismount(g, operator);

@@ -36,6 +36,7 @@ import { slowBattle } from "../slow-watch";
 import { phoneVisit } from "../phone-visit";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
+import { spiesFull } from "../spy";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
 import type { TrainingSession } from "../training";
 
@@ -468,6 +469,7 @@ export function pausePage(host: PauseHost) {
     const picker = briefing.addLoadoutChoice(briefing.chosenLoadout, host.kitCaption);
     picker.onchange = () => briefing.chooseKit(picker.value);
     if (online) picker.setTanks(g.tanks.enabled);
+    if (online) picker.setSpies(spiesFull(g, g.localPlayer));
     else {
       briefing.chosenLoadout = picker.value;
       addMatchOptions(briefing, picker);

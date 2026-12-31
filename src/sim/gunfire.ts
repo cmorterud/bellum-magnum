@@ -29,6 +29,7 @@ import { hipFireOffset } from "../hip-fire";
 import { lmgBrace } from "../lmg-handling";
 import { gunOnRing } from "../gunship";
 import { firstPersonView, viewMuzzle } from "../player-view";
+import { coatStruck } from "../spy";
 import { suppressNearMiss, suppressionRules } from "../suppression";
 import { damageVegetation } from "../destruction";
 import { weaponProfiles, weaponProfile, equippedStats, weaponMount } from "../weapons";
@@ -496,6 +497,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     tick: g.tick,
     damage: actual,
   };
+  coatStruck(g, victim, shooter, wound.kind, wound.weapon);
   const downs = amount >= victim.hp && !clad && woundsInstead(g, victim, amount, wound.kind, wound.zone);
   victim.hp = Math.max(0, victim.hp - actual);
   rememberWound(victim, wound);

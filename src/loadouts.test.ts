@@ -126,7 +126,7 @@ test("a battle gives a pistol only to the kits that carry one, and missions give
     g.respawn(p);
     return p.loadout === kit && !!p.inventory!.sidearm;
   });
-  expect(armed.sort()).toEqual(["antiTank", "emplacement", "marksman", "medic", "mortar", "support"]);
+  expect(armed.sort()).toEqual(["antiTank", "emplacement", "marksman", "medic", "mortar", "spy", "support"]);
   g.selectLoadout(p, "rifleman");
   g.respawn(p);
   expect(switchWeapon(p, "sidearm", g.tick + 100)).toBe(false);

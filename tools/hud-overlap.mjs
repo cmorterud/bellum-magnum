@@ -104,6 +104,17 @@ const stages = {
       kill(1); assist(); callout(); r.advance(1);
       if (!document.querySelector("#ui").textContent.includes("HEAL AND DIG IN")) throw Error("No countdown in the quiet after a flag");`,
   },
+  // A spy in the enemy's coat (src/spy.ts), looked at by an enemy, who cuts their telephone line, with news of it.
+  spy: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `const kit = p.loadout; p.loadout = "spy"; p.coat = { own: p.faction, at: g.tick }; p.wary = [[foe.id, 0.6, g.tick]]; p.spying = { kind: "line", ticks: 45 };
+      kill(1); assist(); callout(); r.tell({ type: "spy", phase: "line", actor: p.id, team: p.team, at: { x: p.x, y: p.y, z: p.z } });
+      r.advance(0);
+      p.spying = { kind: "line", ticks: 45 }; p.loadout = "spy"; p.coat ??= { own: p.faction, at: g.tick };
+      r.advance(0);
+      if (!document.querySelector("#ui").textContent.includes("LINE CUT")) throw Error("No news of the cut telephone line");
+      Object.assign(p, { loadout: kit, coat: undefined, wary: undefined, spying: undefined });`,
+  },
   // The guns ready to call, for someone new who has killed somebody: the banner, his next step and the strip.
   "call-guns": {
     query: "map=spring-offensive&teamSize=8",

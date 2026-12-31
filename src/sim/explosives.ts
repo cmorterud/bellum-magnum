@@ -15,6 +15,7 @@ import { explosionOnSidecars } from "../sidecar";
 import { grenadeLook } from "../grenade-look";
 import { stanceDrop, hitCentres } from "../crouch";
 import { smokeRules, type SmokeCloud } from "../smoke";
+import { blowGun } from "../spy";
 import { burstRadius } from "../night";
 import { groundHeight } from "../map";
 import { deformExplosion, grenadeExplosionProfile, proneShare, type ExplosionProfile } from "../destruction";
@@ -225,6 +226,7 @@ export function advanceGrenades(g: Game) {
 }
 
 export function explodeGrenade(g: Game, grenade: Grenade) {
+  if (grenade.gun !== undefined) return blowGun(g, grenade);
   if (grenade.kind === "tin") {
     g.emit({ type: "mission", phase: "tin", actor: grenade.actor, at: { x: grenade.x, y: grenade.y, z: grenade.z } });
     return;

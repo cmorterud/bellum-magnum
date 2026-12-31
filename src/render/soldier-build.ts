@@ -46,7 +46,7 @@ import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
-import { actorBody, actorKit, color, farModel, rifleShown, showRifle, wornClass, type SoldierRig } from "./shared";
+import { actorBody, actorKit, badgeOf, color, farModel, rifleShown, showRifle, wornClass, type SoldierRig } from "./shared";
 import { bareLeg, trouserLeg } from "./soldier-legs";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
@@ -335,7 +335,8 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
     const shoulder = self.joint("shoulder", upper, support ? -0.27 : 0.29, 0.41, support ? -0.12 : 0);
     part("shoulder cap", refined ? side * -0.02 : 0, refined ? 0.005 : 0, 0, ...fit.shoulder, shirt, shoulder);
     part("upper arm", 0, -armLengths.upper / 2, 0, fit.upperArm[0], armLengths.upper + 0.045, fit.upperArm[1], shirt, shoulder, "limb");
-    part("team armband", 0, -0.12, 0, ...fit.armband, self.shownTeam(p) === "blue" ? "#428fae" : "#b45e4c", shoulder, "disc");
+    const badge = badgeOf(self, p);
+    part("team armband", 0, -0.12, 0, ...fit.armband, badge === "blue" ? "#428fae" : badge ? "#b45e4c" : shirt, shoulder, "disc");
     const elbow = self.joint("elbow", shoulder, 0, -armLengths.upper);
     if (anzac)
       part("rolled sleeve", 0, -armLengths.upper + 0.035, 0, fit.upperArm[0] * 1.1, 0.075, fit.upperArm[1] * 1.1, shirt, shoulder, "pouch");

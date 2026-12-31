@@ -167,4 +167,5 @@ export const kitNames: Record<Loadout, { name: string; tagline: string }> = {
   medic: { name: "Medic", tagline: "Heals and saves friends" },
   sapper: { name: "Engineer", tagline: "Builds cover, cuts wire, blows up walls" },
   antiTank: { name: "Anti-tank", tagline: "Stops tanks" },
+  spy: { name: "Spy", tagline: "Walks among the enemy in their coat" },
 };

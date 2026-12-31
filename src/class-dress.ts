@@ -30,6 +30,8 @@ export const classDress: Record<SoldierClass, ClassDress> = {
   medic: { cloak: "#cdc4ae", length: 0.86, width: 1, chest: "#cbc2ac" },
   // A short yellow oilskin.
   sapper: { cloak: "#c1902f", length: 0.64, width: 1.02, chest: "#967838" },
+  // Narrow and nearly black, collar to ankle: a man of the night. In an enemy's coat he shows none of it (src/spy.ts).
+  spy: { cloak: "#24262b", length: 1.08, width: 0.8, chest: "#2f3136" },
 };
 /** How the shader knows a finish; 0 is the army's own cloak. */
 export const cloakFinish = (d: ClassDress) => (!d.cloak ? 0 : d.finish === "blotched" ? 2 : d.finish === "fleece" ? 3 : 1);

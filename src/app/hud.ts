@@ -32,6 +32,7 @@ import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../side
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
 import { ClassLine } from "./class-view";
+import { spyNotices, spyPrompt } from "./spy-view";
 import { equipmentNames } from "../soldier-classes";
 import { masteryFor, masteryOffered } from "../class-mastery";
 import { masteryWords } from "../mastery-words";
@@ -265,7 +266,8 @@ export function hud(host: HudHost, now: number) {
     meleeReady(host.game, p)
       ? meleeReach(host.game, p)
       : undefined;
-  const meleeTarget = meleeCue?.target ? meleeCue : undefined;
+  // A spy in his own army's coat is not given away by it (src/spy.ts).
+  const meleeTarget = meleeCue?.target && !meleeCue.target.coat ? meleeCue : undefined;
   // A player's charge (src/melee.ts meleeRules.rush): the breath left, the
   // closing vignette and the breathing that quickens as it runs out.
   const charging = playing && p.hp > 0 && p.melee?.kind === "charge" && !p.melee.struck && host.game.humanPlayerIds.includes(p.id);
@@ -284,13 +286,15 @@ export function hud(host: HudHost, now: number) {
       ? "PERISCOPE BROKEN · AIM NORMALLY"
       : now < host.resupplyNoticeUntil
         ? host.resupplyNoticeText
-        : playing && !plain
-          ? classLines.now(host.game, now, {
-              interact: keyLabel(host.settings.bindings.interact),
-              emplace: keyLabel(host.settings.bindings.emplace),
-              grenade: keyLabel(host.settings.bindings.grenade),
-            })
-          : "";
+        : spyNotices.now(now) && playing
+          ? spyNotices.now(now)
+          : playing && !plain
+            ? classLines.now(host.game, now, {
+                interact: keyLabel(host.settings.bindings.interact),
+                emplace: keyLabel(host.settings.bindings.emplace),
+                grenade: keyLabel(host.settings.bindings.grenade),
+              })
+            : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
   const practice = !!host.training || host.drill;
@@ -652,6 +656,11 @@ export function hud(host: HudHost, now: number) {
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
+  else {
+    const spy = spyPrompt(host.game, p, useKey);
+    if (spy)
+      staged.capture = `<small${spy.done === undefined ? ' class="care-prompt"' : ""}>${spy.text}</small>${spy.done === undefined ? "" : `<div class="bar care-bar"><i style="width:${Math.round(spy.done * 100)}%"></i></div>`}`;
+  }
   const mission =
     host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.mantle)) : "";
   if (mission) staged.capture = mission;
@@ -779,7 +788,9 @@ function classLine(host: HudHost, p: Soldier, plain: boolean) {
       ? `${use} · CUT WIRE, REPAIR`
       : p.loadout === "medic"
         ? `${use} · HEAL FRIENDS`
-        : equipmentNames[p.loadout].toUpperCase();
+        : p.coat
+          ? "IN THE ENEMY'S COAT"
+          : equipmentNames[p.loadout].toUpperCase();
   return `<small class="class-line"><b>${kitName(p.loadout).toUpperCase()}</b>${plain ? "" : ` · ${own}`}</small>`;
 }
 function weaponState(g: Game, p: Soldier) {
@@ -915,7 +926,9 @@ export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
         ? "down"
         : map.sky
           ? "aboard"
-          : game.players.some((e) => e.team !== q.team && e.hp > 0 && Math.hypot(e.x - q.x, e.z - q.z) < squadSpawnRules.enemyClear)
+          : game.players.some(
+                (e) => e.team !== q.team && e.hp > 0 && !e.coat && Math.hypot(e.x - q.x, e.z - q.z) < squadSpawnRules.enemyClear,
+              )
             ? "in a fight"
             : "";
     return [{ id: mateDeploy(q.id), label: `${shownName(game, q)}${why ? ` (${why})` : ""}`, open: !why }];

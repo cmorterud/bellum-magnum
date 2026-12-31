@@ -17,7 +17,7 @@ export const respawnSpotRules = {
 // The spot whose nearest living enemy is furthest away. The first listed wins
 // a tie, so an empty yard always gives the main one.
 export function safestSpot(g: Pick<Game, "players">, team: Team, spots: readonly Vec[]): Vec {
-  const enemies = g.players.filter((q) => q.team !== team && q.hp > 0);
+  const enemies = g.players.filter((q) => q.team !== team && q.hp > 0 && !q.coat);
   const room = (s: Vec) => Math.min(Infinity, ...enemies.map((q) => dist(q, s)));
   return spots.reduce((a, b) => (room(b) > room(a) ? b : a));
 }

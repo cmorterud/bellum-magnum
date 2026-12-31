@@ -75,7 +75,7 @@ import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { poseHead } from "./head";
 import { bakeStandInSoon, jointPose, stepStandIn } from "./casualties";
-import { soldierCadence, beaconColors, relightRules, showRifle } from "./shared";
+import { badgeOf, soldierCadence, beaconColors, relightRules, showRifle } from "./shared";
 import { refitSoldier } from "./soldier-build";
 import { jolt } from "./soldier-pose";
 import { struckMen } from "../struck-men";
@@ -224,7 +224,7 @@ export function draw(
     rig.bounds?.center.set(x, y + 1, z);
     // Far enough away, a living soldier is drawn as a stand-in and its
     // jointed model is hidden and left alone (src/soldier-standins.ts).
-    const standKey = `${p.team}|${self.actorKits.get(p.id)}`;
+    const standKey = `${p.team}${badgeOf(self, p) ? "" : "*"}|${self.actorKits.get(p.id)}`;
     if (
       // The end of a battle moves everyone's arms, and at that range nobody sees it.
       (!gesture || g.phase !== "playing") &&

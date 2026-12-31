@@ -133,7 +133,7 @@ export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command 
   // Set the gun down once the bot holds its place (a firing step, a flag, or
   // a halt in a fight) with the enemy inside a bullet's reach.
   const settled = !!m.walkTo || p.mode === "Firing step" || p.mode.endsWith("flag") || (!!target && Math.hypot(p.vx, p.vz) < 1.5);
-  const enemyNear = g.players.some((q) => q.team !== p.team && q.hp > 0 && dist(p, q) < botEmplacementRules.enemyWithin);
+  const enemyNear = g.players.some((q) => q.team !== p.team && q.hp > 0 && !q.coat && dist(p, q) < botEmplacementRules.enemyWithin);
   if (!settled || !enemyNear || p.emplacementLost || g.tick < m.nextTry || p.mantle || p.hop || p.fall) return c;
   if (!m.spot || dist(m.spot, p) > 3) {
     m.spot = { x: p.x, z: p.z };

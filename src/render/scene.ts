@@ -57,6 +57,8 @@ export type RenderScene = Pick<
   | "tanks"
   | "sidecars"
   | "aidPosts"
+  | "telephones"
+  | "linesCut"
   | "stretchers"
   | "smokeClouds"
   | "gas"

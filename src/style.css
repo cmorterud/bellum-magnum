@@ -2067,6 +2067,11 @@ b.behind, span.behind { color: #e0907e; }
 .doubt-mark { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: linear-gradient(0deg, #efd07b var(--doubt), #101a1acc var(--doubt)); border: 1px solid #ede5c8; color: #ede5c8; }
 .doubt-mark b { font-size: 14px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .doubt-mark.sure { background: #d8583f; }
+/* What a spy looks for (src/app/spy-view.ts). */
+.spy-marks > * { position: absolute; left: 0; top: 0; pointer-events: none; }
+.spy-marks .doubt-mark.looks { background: linear-gradient(0deg, #d8583f var(--doubt), #101a1acc var(--doubt)); }
+.spy-mark { padding: 2px 6px; border-bottom: 2px solid #efd07b; background: #101a1a99; color: #f4f1e6; font-size: 11px; letter-spacing: .4px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.spy-mark.coat { border-color: #a9c08a; }
 /* A gunner over the field and the men below him (src/app/eye-hud.ts). */
 .eye-pin { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .eye-pin[hidden], .bomb-ring[hidden] { display: none; }

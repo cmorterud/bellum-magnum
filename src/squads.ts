@@ -474,7 +474,7 @@ export function listen(g: Game, p: Soldier) {
   let best: Soldier | undefined,
     nearest = Infinity;
   for (const q of g.players) {
-    if (q.team === p.team || q.hp <= 0) continue;
+    if (q.team === p.team || q.hp <= 0 || q.coat) continue;
     const d = dist(p, q);
     if (d < nearest && audible(g, p, q)) {
       best = q;

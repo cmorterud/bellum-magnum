@@ -25,10 +25,12 @@ export const valourRules = {
   job: 200,
   // For a friend going through a gap he cut in the enemy's wire (src/engineer-works.ts).
   gap: 20,
+  // For an enemy gun blown up, or their telephone line cut (src/spy.ts).
+  spy: 100,
   // How near a held flag counts as defending it.
   defenceRange: 14,
 };
-export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron" | "job" | "gap";
+export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron" | "job" | "gap" | "spy";
 export type ValourEvent =
   | { type: "valour"; phase: "earn"; actor: number; deed: ValourDeed; points: number; total: number }
   | { type: "valour"; phase: "spend"; actor: number };

@@ -3,6 +3,7 @@
 // army doesn't issue, or the anti-tank rifle with tanks switched off).
 import { factions, lightMachineGuns, type FactionId, type Loadout } from "./loadouts";
 import type { MapDefinition } from "./map";
+import { masteryOffered } from "./class-mastery";
 import { mortarMap } from "./mortar";
 import { supportsTanks } from "./tanks";
 import { mapTraits } from "./map-traits";
@@ -28,6 +29,8 @@ export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">,
     "medic",
     // And its sappers, with wire cutters and charges (src/sapper.ts).
     "sapper",
+    // A spy in the enemy's coat (src/spy.ts), only in battles: not in missions or training.
+    ...(masteryOffered(map as MapDefinition) ? ["spy" as const] : []),
     ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : []),
   ];
 }
