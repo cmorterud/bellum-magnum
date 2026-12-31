@@ -32,6 +32,8 @@ export type ArchitectureMesh = {
   uvs: number[];
   colors: number[];
   indices: number[];
+  /** Fewer triangles between the same corners, drawn from far off (engine/render/far-shapes.ts). */
+  far?: number[];
 };
 export const architecturePalette = (id: string) =>
   (
@@ -859,7 +861,9 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
     middle = (b.baseY ?? 0) + b.h / 2,
     foot = !a?.wallRow && !a?.level ? -b.h / 2 : -Infinity;
   const outer = a?.exterior ?? -1,
-    shaped = !!a?.preset && drawPreset(b, { face: wallPaint(b, outer), inside: wallPaint(b, -outer) }, sheet);
+    shaped = !!a?.preset && drawPreset(b, { face: wallPaint(b, outer), inside: wallPaint(b, -outer) }, sheet),
+    // What drawPreset has a far shape for. The rest of the piece is drawn the same from anywhere.
+    near = new Map([...groups.values()].map((m) => [m, m.indices.length]));
   for (const piece of architecturePieces(b, stage)) {
     if (shaped && piece.name.endsWith(" panel")) continue;
     const mesh = sheet(piece.surface);
@@ -960,6 +964,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
   if (a?.part === "wall" && !a.preset) dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
   if (ends?.open) tornEdges(b, ends.open, sheet, a?.tint ?? "#8f7a5c");
   if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
+  for (const [mesh, count] of near) mesh.far?.push(...mesh.indices.slice(count));
   return [...groups.values()].filter((m) => m.indices.length);
 }
 // A big face in panes of a metre or so, for its weathering to show on.
