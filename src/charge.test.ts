@@ -396,7 +396,10 @@ describe("period balance", () => {
     // can still take a defender each run. With one-thrust kills and the
     // charge's final lunge (bayonet plan PR 6) a few more chargers get in.
     expect(sum(open, "lost")).toBeGreaterThanOrEqual(5);
-    expect(sum(open, "killed")).toBeLessThanOrEqual(2);
+    // Since a bot no longer looks away from an enemy a few steps off
+    // (src/bot-foe-at-hand.ts) those few make a fight of it: over 16 seeds 6
+    // to 8 chargers fall and 3 or 4 of the six defenders, where it was 1.
+    expect(sum(open, "lost")).toBeGreaterThan(sum(open, "killed"));
     // Out of the smoke the charge arrives and takes defenders with it.
     expect(sum(screened, "killed")).toBeGreaterThanOrEqual(3);
     expect(sum(screened, "lost")).toBeLessThan(sum(open, "lost"));

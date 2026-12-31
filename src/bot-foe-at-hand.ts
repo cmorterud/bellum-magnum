@@ -45,7 +45,8 @@ export function foeAtHand(g: Game, p: Soldier): boolean {
 
 /** Whether the man he is fighting is too near for his mind to wander. */
 export function attentive(g: Game, p: Soldier): boolean {
-  if (g.settingsOf(p.team).difficulty === "recruit") return false;
+  // With nothing left to fire he has to get up to him.
+  if (g.settingsOf(p.team).difficulty === "recruit" || p.ammo + p.reserve <= 0) return false;
   const q = g.players[p.target];
   return !!q && q.hp > 0 && p.awareness.visible && dist(p, q) < atHandRules.attentive;
 }
