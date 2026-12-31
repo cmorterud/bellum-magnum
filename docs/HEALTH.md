@@ -66,6 +66,8 @@ Each visit's story has a few sentences for each battle: shots, hits, kills, deat
 
 After a battle played alone, the results ask one question, "What would make this better?" (`src/survey.ts`, a pilot). It is asked after three battles at most in a browser, and never again after an answer or "Don't ask again"; not in training, online or on a phone. `POST /survey` keeps the words, the battlefield, the mode, the result, the version and the hour in one Durable Object (`worker/survey.ts`, `PLAYER_ANSWERS`) for three months, with no id, address or browser. Email addresses, links and long numbers are taken out before anything is kept. "Delete" on the page removes an answer for good, for one that says who somebody is. How many were asked is counted in GoatCounter (`survey/shown`).
 
+Each answer is also emailed to the owner (`worker/survey-mail.ts`), with its map, mode and result, from the sender of the error emails and to the same `OWNER_EMAIL` secret ([PLAYING_NOW.md](PLAYING_NOW.md#emails)). The first goes at once, and those of the next 15 minutes share one. Deleting an answer on the page does not delete the email.
+
 To end the pilot, take the call to `askSurvey` out of `src/app/results.ts`.
 
 ## What online play costs

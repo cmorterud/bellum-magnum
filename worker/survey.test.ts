@@ -15,17 +15,22 @@ const day = 24 * 60 * 60_000,
   noon = Date.UTC(2026, 11, 30, 12, 34);
 const answer = { v: 1 as const, text: "More tanks", map: "verdun", mode: "domination", result: "victory", build: "abc1234" };
 
-function object() {
+type Mail = { to: string; subject: string; text: string };
+function object(mail?: (letter: Mail) => void) {
   const kept = new Map<string, unknown>(),
     state = { alarm: null as number | null };
   const storage = {
+    get: async (k: string) => structuredClone(kept.get(k)),
     list: async ({ prefix }: { prefix: string }) => new Map([...kept].filter(([k]) => k.startsWith(prefix))),
     put: async (k: string, v: unknown) => void kept.set(k, structuredClone(v)),
     delete: async (k: string) => kept.delete(k),
     getAlarm: async () => state.alarm,
     setAlarm: async (at: number) => void (state.alarm = at),
   };
-  const answers = new PlayerAnswers({ storage } as never, {} as never);
+  const answers = new PlayerAnswers(
+    { storage } as never,
+    (mail ? { OWNER_EMAIL: "owner@example.com", OWNER_MAIL: { send: async (m: Mail) => mail(m) } } : {}) as never,
+  );
   return { answers, kept, state, env: { PLAYER_ANSWERS: { getByName: () => answers } } as unknown as SurveyEnv & HealthEnv };
 }
 
@@ -79,10 +84,10 @@ describe("answers to the one question", () => {
     await answers.keep({ ...answer, text: "Later" }, noon + 10 * day);
     const first = state.alarm!;
     expect(first).toBeLessThanOrEqual(noon + answerRules.keepMs);
-    await answers.tidy(first);
+    await answers.ring(first);
     expect([...kept.values()]).toMatchObject([{ text: "Later" }]);
     expect(state.alarm).toBeGreaterThan(first);
-    await answers.tidy(state.alarm!);
+    await answers.ring(state.alarm!);
     expect(kept.size).toBe(0);
   });
   it("shows and deletes them only for the owner", async () => {
@@ -99,5 +104,51 @@ describe("answers to the one question", () => {
     expect(data.answers).toMatchObject({ count: 1, latest: [{ text: "More tanks" }] });
     expect((await ask(forget, "POST", true))!.status).toBe(204);
     expect(kept.size).toBe(0);
+  });
+  describe("emails", () => {
+    const minute = 60_000;
+    it("tells the first at once and those that follow a quarter of an hour later", async () => {
+      const sent: Mail[] = [],
+        { answers, state } = object((m) => sent.push(m));
+      await answers.keep(answer, noon);
+      expect(state.alarm).toBe(noon);
+      await answers.ring(noon);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe("owner@example.com");
+      expect(sent[0].text).toContain('"More tanks"\nVerdun sector, domination, won');
+      await answers.keep({ ...answer, text: "Second" }, noon + minute);
+      await answers.keep({ ...answer, text: "Third" }, noon + 2 * minute);
+      expect(state.alarm).toBe(noon + 15 * minute);
+      await answers.ring(state.alarm!);
+      expect(sent).toHaveLength(2);
+      expect(sent[1].text).toContain("Second");
+      expect(sent[1].text).toContain("Third");
+      expect(sent[1].text).not.toContain("More tanks");
+      // Nothing is left but to delete them in three months.
+      expect(state.alarm).toBeGreaterThan(noon + 80 * day);
+    });
+    it("leaves out an answer deleted before its email", async () => {
+      const sent: Mail[] = [],
+        { answers } = object((m) => sent.push(m));
+      await answers.keep(answer, noon);
+      await answers.forget((await answers.report(noon)).latest[0].id);
+      await answers.ring(noon);
+      expect(sent).toHaveLength(0);
+    });
+    it("tries again when mail is down, and loses no answer", async () => {
+      let down = true;
+      const sent: Mail[] = [],
+        { answers, state } = object((m) => {
+          if (down) throw Error("mail is down");
+          sent.push(m);
+        });
+      await answers.keep(answer, noon);
+      await answers.ring(noon);
+      expect(state.alarm).toBe(noon + 15 * minute);
+      expect((await answers.report(noon)).count).toBe(1);
+      down = false;
+      await answers.ring(state.alarm!);
+      expect(sent).toHaveLength(1);
+    });
   });
 });
