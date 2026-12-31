@@ -6,8 +6,8 @@ import type { GlbPart } from "../glb-read";
 import type { MeshNumbers } from "./materials";
 
 export type GunSurface = "walnut" | "steel";
-/** How much brighter than blued steel each metal's own sheet is (src/weapon-surfaces.ts), red, green and blue. */
-const metals: Record<string, readonly [number, number, number]> = {
+/** How much brighter than its sheet of blued steel each metal is, which the poster would print pale at its own lightness (src/weapon-surfaces.ts), red, green and blue. */
+export const metals: Record<string, readonly [number, number, number]> = {
   steel: [0.55, 0.57, 0.62],
   dark: [0.36, 0.36, 0.38],
   edge: [3.8, 4, 3.5],
