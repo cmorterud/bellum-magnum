@@ -107,13 +107,13 @@ export class ClassLine {
       this.until = 0;
     }
     if (p.hp <= 0 || p.downed || !p.loadout || g.phase !== "playing" || !masteryOffered(g.map)) return "";
-    const life = `${p.deaths} ${p.loadout}`;
+    const life = `${p.deaths} ${p.loadout} ${p.mastery ?? ""}`;
     if (life !== this.life) {
       this.life = life;
       const had = this.lives.get(p.loadout) ?? 0;
       this.lives.set(p.loadout, had + 1);
       this.until = had < classViewRules.lives ? now + classViewRules.lineMs : 0;
     }
-    return now < this.until ? abilityLine(p.loadout, keys) : "";
+    return now < this.until ? abilityLine(p.loadout, keys, p.mastery) : "";
   }
 }

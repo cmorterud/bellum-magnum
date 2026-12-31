@@ -2,6 +2,12 @@
 import type { MasteryId } from "./class-mastery";
 
 export const masteryWords: Record<MasteryId, { name: string; gain: string; cost: string; deed: string; only?: string }> = {
+  trenchGun: {
+    name: "Trench gun",
+    gain: "A shotgun: one shot kills up close",
+    cost: "No rifle, 2 grenades instead of 4, and little use past 25 m",
+    deed: "Shoot 5 enemies within 15 m",
+  },
   lightScope: {
     name: "Light scope",
     gain: "Aims twice as fast, and its glass never glints",

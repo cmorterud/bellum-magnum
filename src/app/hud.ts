@@ -790,7 +790,9 @@ function classLine(host: HudHost, p: Soldier, plain: boolean) {
         ? `${use} · HEAL FRIENDS`
         : p.coat
           ? "IN THE ENEMY'S COAT"
-          : equipmentNames[p.loadout].toUpperCase();
+          : p.mastery === "trenchGun"
+            ? masteryWords.trenchGun.name.toUpperCase()
+            : equipmentNames[p.loadout].toUpperCase();
   return `<small class="class-line"><b>${kitName(p.loadout).toUpperCase()}</b>${plain ? "" : ` · ${own}`}</small>`;
 }
 function weaponState(g: Game, p: Soldier) {

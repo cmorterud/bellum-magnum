@@ -1,4 +1,4 @@
-// Class mastery: a choice that changes how a class plays, for three of the six. Every
+// Class mastery: a choice that changes how a class plays, for some of the classes. Every
 // choice gains one thing and gives up another, so none is simply better, and
 // it is earned by doing the class's own work (src/mastery-deeds.ts), never by
 // score. A player carries at most one for each class, and it comes with a new
@@ -11,14 +11,17 @@ import type { Loadout } from "./loadouts";
 import type { MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
 import type { Soldier } from "./sim-types";
+import type { WeaponKind } from "./weapons";
 import { classOfLoadout, grenadesFor, standardSupply, type SoldierClass } from "./soldier-classes";
 
-export type MasteryId = "lightScope" | "supplyMan" | "bigCharge";
+export type MasteryId = "trenchGun" | "lightScope" | "supplyMan" | "bigCharge";
 
 export interface MasteryRules {
   soldierClass: SoldierClass;
   /** The kits it comes with, where not all of its class's. */
   kits?: readonly Loadout[];
+  /** The gun he carries in place of his class's own, by name (src/weapon-stats.ts). */
+  gun?: { kind: WeaponKind; id: string };
   /** How many of its deeds earn it. */
   need: number;
   grenades?: number;
@@ -26,6 +29,7 @@ export interface MasteryRules {
   reserve?: number;
 }
 export const masteryRules: Record<MasteryId, MasteryRules> = {
+  trenchGun: { soldierClass: "assault", need: 5, grenades: 2, gun: { kind: "shotgun", id: "Trench gun" } },
   lightScope: { soldierClass: "sniper", kits: ["marksman"], need: 5 },
   supplyMan: { soldierClass: "gunner", kits: ["support"], need: 10, reserve: 2 / 3 },
   bigCharge: { soldierClass: "sapper", need: 5, grenades: 1 },
@@ -34,6 +38,8 @@ export const masteryIds = Object.keys(masteryRules) as MasteryId[];
 
 /** The light scope: half the zoom (src/player-view.ts), up in about half the time, no glint, and no kill with one hit to the stomach. */
 export const lightScopeRules = { aimTicks: 8, stomachDamage: 65 };
+/** A kill this near counts towards the trench gun (metres). */
+export const closeKill = 15;
 /** The supply man's box reaches this far (metres), against the 8 of any gunner's. */
 export const supplyReach = 16;
 
@@ -59,6 +65,9 @@ export const masteryOffered = (map: MapDefinition) => !map.mission && !mapTraits
 
 type Kitted = Pick<Soldier, "loadout" | "mastery">;
 const rulesOf = (p: Kitted): Partial<MasteryRules> => (p.mastery ? masteryRules[p.mastery] : {});
+
+/** The gun his choice puts in his hands, in place of the class's. */
+export const gunOf = (p: Kitted) => rulesOf(p).gun;
 
 /** What he starts a life with, and the most an ammunition box fills him up to. */
 export const grenadesCarried = (p: Kitted) => rulesOf(p).grenades ?? grenadesFor(p.loadout);
