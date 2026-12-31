@@ -14,6 +14,7 @@
 //
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
+// --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
 // a real phone is: the simulator uses the Mac's own chips.
@@ -28,6 +29,8 @@ const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
   map = process.argv.includes("--map") ? process.argv[process.argv.indexOf("--map") + 1] : undefined,
+  /** What --settings picks: nothing the page starts with. */
+  chosen = { side: "red", class: "medic", bots: "veteran", size: "10" },
   out = "playtest-artifacts/phone";
 await mkdir(out, { recursive: true });
 const errors = [],
@@ -306,6 +309,23 @@ try {
       must(await phone.run((id) => !!document.querySelector(`[data-map="${id}"][aria-pressed="true"]`), map), `${map} is picked`);
     }
     await phone.shot("1-start");
+    if (process.argv.includes("--settings")) {
+      const inShort = () => phone.run(() => document.querySelector(".phone-settings summary span").textContent);
+      const scrolledTo = (selector) => phone.run((s) => document.querySelector(s).scrollIntoView({ block: "center" }), selector);
+      await scrolledTo(".phone-settings summary");
+      await tap(".phone-settings summary");
+      await delay(300);
+      await phone.shot("1-settings");
+      for (const [set, value] of Object.entries(chosen)) {
+        const at = `[data-set="${set}"][data-value="${value}"]`;
+        await scrolledTo(at);
+        await tap(at);
+        await delay(150);
+        must(await phone.run((s) => document.querySelector(s).getAttribute("aria-pressed") === "true", at), `${set} ${value} is picked`);
+      }
+      facts.settings = await inShort();
+      await phone.shot("1-settings-picked");
+    }
     // What the page hears of a touch, for when one goes astray.
     await phone.run(() => {
       window.__heard = [];
@@ -372,6 +392,24 @@ try {
           ),
       );
       must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
+    }
+    if (process.argv.includes("--settings")) {
+      const now = await phone.run(() => {
+        const { game } = window.__battle(),
+          p = game.localPlayer;
+        return {
+          side: p.team,
+          class: p.loadout,
+          size: game.players.length / 2,
+          bots: new URLSearchParams(location.search).get("difficulty"),
+        };
+      });
+      must(
+        now.side === chosen.side && now.class === chosen.class && now.size === Number(chosen.size) && now.bots === chosen.bots,
+        `the battle is the one set (${facts.settings}: ${JSON.stringify(now)})`,
+      );
+      // The controls are the other runs' work: against hard bots he may fall while they are tried.
+      break play;
     }
     let was = await state();
     if (process.argv.includes("--auto")) {
