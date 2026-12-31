@@ -242,6 +242,8 @@ def posed(points, pull, names, moved):
     return out
 
 
+# Seen from a hand's breadth.
+BITS = 16
 TRIANGLES = 6400
 
 
@@ -330,16 +332,14 @@ def write(groups, path):
     top = np.argsort(-pull, 1)[:, :4]
     share = np.take_along_axis(pull, top, 1)
     share /= share.sum(1, keepdims=True)
-    half = float(np.abs(points).max())
     shade = np.concatenate([shade, np.ones((count, -shade.shape[1] % 4))], 1)
-    whole = np.concatenate([np.rint(points / half * 32767), np.zeros((count, 1))], 1).astype(np.int16)
     byte = lambda a: np.rint(np.clip(a, 0, 1) * 255).astype(np.uint8)
-    attributes = {"POSITION": (whole, True, 3), "COLOR_0": (byte(made["tint"]), True), "JOINTS_0": (top.astype(np.uint8), False), "WEIGHTS_0": (byte(share), True)}
+    attributes = {"POSITION": points.astype(np.float32), "COLOR_0": byte(made["tint"]), "JOINTS_0": top.astype(np.uint8), "WEIGHTS_0": byte(share)}
     for k in range(shade.shape[1] // 4):
-        attributes[f"_SHADE_{k}"] = (byte(shade[:, k * 4 : k * 4 + 4]), True)
+        attributes[f"_SHADE_{k}"] = byte(shade[:, k * 4 : k * 4 + 4])
     bones = {n: [round(float(v), 5) for v in (*made["to"][n][:3, 3], *made["to"][n][:3, 1])] for n in names}
     file = Glb("skin", "Hand from the WebXR Input Profiles, MIT licence, (c) 2019 Amazon")
-    file.mesh("hand", half, attributes, np.array(made["tris"], np.uint16).reshape(-1), {"bones": bones, "poses": list(groups)})
+    file.mesh("hand", attributes, np.array(made["tris"], np.uint16).reshape(-1), {"bones": bones, "poses": list(groups)})
     file.save(path)
 
 

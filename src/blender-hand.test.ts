@@ -5,7 +5,7 @@ import { readGlb } from "./glb-read";
 import { skeleton, type ViewHandPose } from "./view-hand";
 
 const file = readFileSync("public/models/hands.glb"),
-  [hand] = readGlb(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+  [hand] = await readGlb(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
 const poses: ViewHandPose[] = ["trigger", "cradle", "pinch", "press", "grip", "fist", "plant", "grenade", "beckon"];
 
 it.each(poses)("puts the fingertips of the %s hand where the grip expects them", (pose) => {

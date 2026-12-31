@@ -1,6 +1,8 @@
-// Reads a model packed by art/pack.py: glTF's binary form, whole numbers for
-// decimals. Small and free of the engine, so tools and the kit screen can read
-// the same file, and quick enough for the page: a millisecond or two a model.
+// Reads a model packed by art/pack.py, which says how the numbers lie. Free of
+// the engine, so tools and the kit screen can read the same file. The browser
+// unzips it off the page; the rest is 2 to 10 ms a model, done in slices.
+import { runSliced, type Work } from "./engine/sliced-work";
+
 export interface GlbPart {
   /** What it belongs to: "body", "bolt", "magazine". */
   group: string;
@@ -11,93 +13,129 @@ export interface GlbPart {
   uvs: Float32Array;
   /** Linear, four a vertex. */
   colors: Float32Array;
-  indices: Uint16Array | Uint32Array;
-  /** What else the file says a vertex: "JOINTS_0", "_SHADE_0". */
-  others: Record<string, Float32Array>;
-  extras: Record<string, unknown>;
+  indices: Uint16Array;
+  /** What else each vertex carries, in bytes, by its name in the file: JOINTS_0, WEIGHTS_0 (255 is one)... */
+  others: Record<string, Uint8Array>;
+  /** What the script wrote beside the shape. */
+  extras?: Record<string, unknown>;
 }
-interface Doc {
-  nodes: { name: string; mesh?: number; translation?: number[]; scale?: number[] }[];
-  meshes: {
-    primitives: {
-      attributes: Record<string, number>;
-      indices: number;
-      material: number;
-      extras?: { uv?: number; gamma?: number; [more: string]: unknown };
-    }[];
-  }[];
-  materials: { name: string }[];
-  accessors: {
-    bufferView: number;
-    componentType: number;
-    count: number;
-    type: "SCALAR" | "VEC2" | "VEC3" | "VEC4";
-    normalized?: boolean;
-  }[];
-  bufferViews: { byteOffset?: number; byteStride?: number }[];
+interface Packed {
+  group: string;
+  material: string;
+  corners: number;
+  places: number;
+  indices: number;
+  from: number[];
+  unit: number;
+  slope: number;
+  fine: number;
+  tones: number;
+  sheets: number[][];
+  grey?: boolean;
+  clear?: boolean;
+  more?: Record<string, number>;
+  extras?: Record<string, unknown>;
 }
-const kinds = {
-  5120: { Numbers: Int8Array, most: 127 },
-  5121: { Numbers: Uint8Array, most: 255 },
-  5122: { Numbers: Int16Array, most: 32767 },
-  5123: { Numbers: Uint16Array, most: 65535 },
-  5125: { Numbers: Uint32Array, most: 1 },
-  5126: { Numbers: Float32Array, most: 1 },
-} as const;
-const widths = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
-export function readGlb(file: ArrayBuffer): GlbPart[] {
+async function unzip(file: ArrayBuffer): Promise<ArrayBuffer> {
   const head = new DataView(file);
-  if (head.getUint32(0, true) !== 0x46546c67) throw Error("Not a glTF model");
-  const jsonLength = head.getUint32(12, true),
-    doc = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, jsonLength))) as Doc;
-  /** The numbers as they lie in the file, and how far apart. */
-  const raw = (index: number) => {
-    const a = doc.accessors[index],
-      view = doc.bufferViews[a.bufferView],
-      { Numbers, most } = kinds[a.componentType as keyof typeof kinds],
-      width = widths[a.type],
-      step = (view.byteStride ?? width * Numbers.BYTES_PER_ELEMENT) / Numbers.BYTES_PER_ELEMENT;
-    const from = new Numbers(file, 28 + jsonLength + (view.byteOffset ?? 0), (a.count - 1) * step + width);
-    return { from, step, width, count: a.count, most: a.normalized ? most : 1 };
-  };
-  const read = (index: number, scale = 1, add: readonly number[] = []) => {
-    const { from, step, width, count, most } = raw(index),
-      by = scale / most,
-      out = new Float32Array(count * width);
-    for (let k = 0; k < width; k++) {
-      const more = add[k] ?? 0;
-      for (let i = 0; i < count; i++) out[i * width + k] = from[i * step + k] * by + more;
-    }
-    return out;
-  };
-  const paint = (index: number, gamma = 1) => {
-    const { from, step, width, count, most } = raw(index),
-      out = new Float32Array(count * width),
-      level = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** gamma);
-    for (let i = 0; i < count; i++)
-      for (let k = 0; k < width; k++) out[i * width + k] = level[Math.round((from[i * step + k] / most) * 255)];
-    return out;
-  };
-  const none = new Float32Array(0),
-    usual = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"];
-  return doc.nodes.flatMap((node) =>
-    node.mesh === undefined
-      ? []
-      : doc.meshes[node.mesh].primitives.map((p) => ({
-          group: node.name,
-          material: doc.materials[p.material].name,
-          positions: read(p.attributes.POSITION, node.scale?.[0], node.translation),
-          normals: p.attributes.NORMAL === undefined ? none : read(p.attributes.NORMAL),
-          uvs: p.attributes.TEXCOORD_0 === undefined ? none : read(p.attributes.TEXCOORD_0, p.extras?.uv),
-          colors: paint(p.attributes.COLOR_0, p.extras?.gamma),
-          indices: raw(p.indices).from.slice() as Uint16Array | Uint32Array,
-          others: Object.fromEntries(
-            Object.entries(p.attributes)
-              .filter(([name]) => !usual.includes(name))
-              .map(([name, index]) => [name, read(index)]),
-          ),
-          extras: p.extras ?? {},
-        })),
-  );
+  if (file.byteLength < 28 || head.getUint32(0, true) !== 0x46546c67) throw Error("Not a glTF model");
+  const text = new Uint8Array(file, 20, head.getUint32(12, true)),
+    { extensions } = JSON.parse(new TextDecoder().decode(text)) as { extensions?: { BM_packed?: { bytes: number } } };
+  if (!extensions?.BM_packed) throw Error("Not packed by art/pack.py");
+  const zipped = new Uint8Array(file, 28 + text.length, extensions.BM_packed.bytes);
+  return new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
+
+/** Fails where the browser can't unzip (Safari before 16.4): the shape made in code stays. */
+export async function readGlb(file: ArrayBuffer): Promise<GlbPart[]> {
+  return runSliced(unpack(await unzip(file)), { budgetMs: 3 });
+}
+
+/** Stops after every few rows. */
+function* unpack(open: ArrayBuffer): Work<GlbPart[]> {
+  const bytes = new Uint8Array(open),
+    length = new DataView(open).getUint32(0, true);
+  const parts = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length))) as Packed[];
+  let at = 4 + length;
+  /** The next row of whole numbers: its low bytes, then its high ones. */
+  const lay = (count: number) => {
+    const row = new Uint16Array(count);
+    for (let i = 0; i < count; i++) row[i] = bytes[at + i] | (bytes[at + count + i] << 8);
+    at += count * 2;
+    return row;
+  };
+  /** The same, each number written as the way from the last one, round from 65535 to 0. */
+  const steps = (count: number) => {
+    const row = new Int32Array(count);
+    for (let i = 0, last = 0; i < count; i++) {
+      const way = bytes[at + i] | (bytes[at + count + i] << 8);
+      last = (last + (way & 1 ? -(way >> 1) - 1 : way >> 1)) & 65535;
+      row[i] = last;
+    }
+    at += count * 2;
+    return row;
+  };
+  const out: GlbPart[] = [];
+  for (const p of parts) {
+    const n = p.corners,
+      indices = Uint16Array.from(steps(p.indices)),
+      place = lay(n);
+    yield;
+    // Written as how far back from the next new place.
+    for (let i = 0, next = 0; i < n; i++) if ((place[i] = next - place[i]) === next) next++;
+    const positions = new Float32Array(n * 3),
+      normals = new Float32Array(n * 3),
+      uvs = new Float32Array(n * 2),
+      colors = new Float32Array(n * 4);
+    for (let k = 0; k < 3; k++) {
+      const row = steps(p.places);
+      for (let i = 0; i < n; i++) positions[i * 3 + k] = row[place[i]] * p.unit + p.from[k];
+      yield;
+    }
+    for (let k = 0; k < 3; k++) {
+      const row = steps(n);
+      for (let i = 0; i < n; i++) normals[i * 3 + k] = signed(row[i]) / p.slope;
+      yield;
+    }
+    const on = lay(n);
+    let loose = 0;
+    for (let i = 0; i < n; i++) if (!on[i]) loose++;
+    for (let k = 0; k < 2; k++) {
+      const row = steps(loose);
+      for (let i = 0, next = 0; i < n; i++) {
+        const m = p.sheets[on[i] - 1];
+        uvs[i * 2 + k] = m
+          ? positions[i * 3] * m[k] + positions[i * 3 + 1] * m[2 + k] + positions[i * 3 + 2] * m[4 + k] + m[6 + k]
+          : row[next++] / p.fine;
+      }
+      yield;
+    }
+    const green = steps(n),
+      red = p.grey ? undefined : steps(n),
+      blue = p.grey ? undefined : steps(n),
+      clear = p.clear ? steps(n) : undefined;
+    // Colours lie in the steps the eye sees, grey ones as they are.
+    const tone = Float32Array.from({ length: p.tones + 1 }, (_, v) => (v / p.tones) ** (p.grey ? 1 : 2.2));
+    for (let i = 0; i < n; i++) {
+      const g = green[i];
+      colors[i * 4] = tone[red ? g + signed(red[i]) : g];
+      colors[i * 4 + 1] = tone[g];
+      colors[i * 4 + 2] = tone[blue ? g + signed(blue[i]) : g];
+      colors[i * 4 + 3] = clear ? clear[i] / p.tones : 1;
+    }
+    yield;
+    const others: Record<string, Uint8Array> = {};
+    for (const [name, wide] of Object.entries(p.more ?? {})) {
+      const values = (others[name] = new Uint8Array(n * wide));
+      for (let k = 0; k < wide; k++) {
+        const row = steps(n);
+        for (let i = 0; i < n; i++) values[i * wide + k] = row[i];
+        yield;
+      }
+    }
+    out.push({ group: p.group, material: p.material, positions, normals, uvs, colors, indices, others, extras: p.extras });
+  }
+  return out;
+}
+const signed = (v: number) => (v > 32767 ? v - 65536 : v);

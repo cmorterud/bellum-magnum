@@ -9,12 +9,12 @@ Each model is a Python script that Blender runs without its window. Players don'
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
 
-`pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
+`pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. What it needs from the game's own code, `<name>-source.ts` hands it over. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
 
 - `kit.py`: shapes in the game's own axes (metres, -Z forward).
 - `finish.py`: smooth edges, texture positions, and the shade and wear painted on the corners. The surface itself stays the game's.
-- `glbfile.py`: the file written straight from numbers, for a model with its own `write()`, which `pack.py` then leaves alone.
-- `pack.py`: the file in about a third of the bytes; `src/glb-read.ts` reads it.
+- `glbfile.py`: a file written straight from numbers, for a model with its own `write()`.
+- `pack.py`: the file in about a quarter of the bytes, zipped, since the site sends `.glb` as it is; `src/glb-read.ts` reads it. Places are kept to 1 part in 4,096 of the model's length: a millimetre or two on a tank. A model held close may say `BITS = 16` at the start of a line, which costs about a sixth more.
 - `look.py`: pictures from a few sides.
 
 ## A new model

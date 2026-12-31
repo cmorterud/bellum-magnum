@@ -429,24 +429,19 @@ def lit(piece, ob):
 
 def write(groups, path):
     file = Glb("cloth")
-    total = 0
     for name, piece in groups.items():
         for detail in ("near", "far"):
             rows, tris = lit(piece, piece[detail])
-            half = round(float(np.abs(rows[:, :3]).max()), 6)
-            pad = np.zeros((len(rows), 1))
             shade = rows[:, 8:9] if PIECES[name][3] else np.ones((len(rows), 1))
             file.mesh(
                 f"{name}-{detail}",
-                half,
                 {
-                    "POSITION": (np.rint(np.concatenate([rows[:, :3] / half, pad], 1) * 32767).astype(np.int16), True, 3),
-                    "NORMAL": (np.rint(np.concatenate([rows[:, 3:6], pad], 1) * 127).astype(np.int8), True, 3),
-                    "TEXCOORD_0": (np.rint(np.clip(rows[:, 6:8], 0, 1) * 65535).astype(np.uint16), True),
-                    "COLOR_0": (np.rint(np.repeat(np.clip(shade, 0, 1), 4, 1) * 255).astype(np.uint8), True),
+                    "POSITION": rows[:, :3].astype(np.float32),
+                    "NORMAL": rows[:, 3:6].astype(np.float32),
+                    "TEXCOORD_0": np.clip(rows[:, 6:8], 0, 1).astype(np.float32),
+                    "COLOR_0": np.rint(np.repeat(np.clip(shade, 0, 1), 4, 1) * 255).astype(np.uint8),
                 },
                 tris.reshape(-1),
             )
-            total += len(tris)
             print(name, detail, len(tris), "triangles", len(rows), "corners", flush=True)
     file.save(path)

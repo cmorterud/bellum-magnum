@@ -5,7 +5,10 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p out
 python=${PYTHON:-python3}
-npx esbuild tank-source.ts --bundle --platform=node --log-level=error | node > out/mark-iv.json
-npx esbuild hand-source.ts --bundle --platform=node --log-level=error | node > out/hands.json
+bundle() { npx esbuild "$1" --bundle --platform=node --log-level=error | node; }
+if [ "$1" = mark_iv_wreck ]; then bundle tank-source.ts > out/mark-iv.json; fi
+# What the game's own code says about it, for its script to read.
+if [ -f "$1-source.ts" ]; then bundle "$1-source.ts" > "out/$1.json"; fi
 "$python" build.py "$1" "out/$1.glb"
-if grep -q "^def write" "$1.py"; then cp "out/$1.glb" ../public/models/; else "$python" pack.py "out/$1.glb" "../public/models/$1.glb"; fi
+# "BITS = 16" in the script: how finely its places are kept (12 unless it says so).
+"$python" pack.py "out/$1.glb" "../public/models/$1.glb" $(sed -n 's/^BITS = //p' "$1.py")

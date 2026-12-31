@@ -110,7 +110,7 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose): Pac
       y = hand.positions[i * 3 + 1],
       z = hand.positions[i * 3 + 2];
     for (let k = i * 4; k < i * 4 + 4; k++) {
-      const w = weights[k];
+      const w = weights[k] / 255;
       if (!w) continue;
       const m = moves[joints[k]];
       for (let r = 0; r < 3; r++) positions[i * 3 + r] += w * (m[r] * x + m[3 + r] * y + m[6 + r] * z + m[9 + r]);
@@ -138,7 +138,7 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose): Pac
     positions[i * 3] *= flip;
     // How red, how pale and how dark (art/hands.py), under the soil of a trench.
     const [red, pale, dark] = [hand.colors[i * 4], hand.colors[i * 4 + 1], hand.colors[i * 4 + 2]],
-      light = (0.4 + 0.6 * shade[i * 4 + (order & 3)]) * (0.88 + 0.12 * pale) * (1 - 0.55 * dark),
+      light = (0.4 + (0.6 * shade[i * 4 + (order & 3)]) / 255) * (0.88 + 0.12 * pale) * (1 - 0.55 * dark),
       dirt = 1 - (1 - pale * 0.6) * (0.13 * smooth(-0.1, 0.8, grain(p, 210)) + 0.07 * smooth(0, 0.8, grain(p, 640)));
     colors.set([light * dirt, light * dirt * (0.97 - 0.16 * red), light * dirt * (0.95 - 0.2 * red + 0.05 * pale), 1], i * 4);
   }
