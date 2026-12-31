@@ -9,8 +9,8 @@ import random
 
 import bmesh
 
-from kit import bevel, block, cross, loft, mirror_x, oval, plate, rod, turn, turned
-from vehicle import along, clip, finish as lay, inset, paints, rivets, rounded
+from kit import bevel, cross, loft, oval, plate, rod, turn, turned
+from vehicle import along, box, clip, finish as lay, inset, name, paints, rivets, rounded, side
 
 GEAR = json.load(open(os.path.join(os.path.dirname(__file__), "..", "src", "tank-tracks.json")))["mark-iv"]
 LOOP = rounded(GEAR["corners"])
@@ -32,27 +32,6 @@ def colours():
         red=("#9a3527", "solid"),
         white=("#d9d3c2", "solid"),
     )
-
-
-def name(ob, n):
-    ob.name = n
-    return ob
-
-
-def box(n, lo, hi, m, edge=0.0):
-    b = name(block(n, lo, hi, m), n)
-    return bevel(b, edge, 1) if edge else b
-
-
-def side(parts):
-    """The right side's pieces and the same on the left."""
-    out = []
-    for p in parts:
-        q = mirror_x(p)
-        q.name = p.name.split(".")[0] + " left"
-        p.name = p.name.split(".")[0] + " right"
-        out += [p, q]
-    return out
 
 
 def bare(ob, way):

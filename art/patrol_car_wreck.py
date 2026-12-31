@@ -4,49 +4,20 @@ and the gun's post bent over. Built from patrol_car.py, standing on y = 0."""
 import random
 
 import bpy
-from mathutils import Matrix, Vector, noise
+from mathutils import Matrix
 
 import patrol_car as whole
 from kit import block, cut, rod, to_blender, turn, turned
-from mark_iv_wreck import shift
+from wreck import Pieces, copies, crumple, middle, shift
 from vehicle import finish as lay, hole, lips, paints, plate_bent, shell, star
-
-
-def crumple(ob, by, size=3.0, only=None):
-    """Bends a piece about as fire and blast do; the same shake for near points, so it stays in one piece."""
-    for v in ob.data.vertices:
-        k = only(v.co) if only else 1
-        v.co += Vector([noise.noise(v.co * size + Vector((7 * i, 0, 0))) for i in range(3)]) * by * k
 
 
 def build():
     rng = random.Random(5)
     made = whole.build()
     paints(char=("#2b2520", "walnut"), torn=("#8b8069", "metal"), coil=("#5a4a3c", "metal"))
-    parts = made["body"] + made["painted"]
-
-    def named(*names, where=lambda o: True):
-        return [o for o in parts if o.name.split(".")[0] in names and where(o)]
-
-    def middle(o):
-        c = [v.co for v in o.data.vertices]
-        m = [(min(v[k] for v in c) + max(v[k] for v in c)) / 2 for k in range(3)]
-        return (m[0], m[2], -m[1])
-
-    def drop(obs):
-        for o in obs:
-            if o in parts:
-                parts.remove(o)
-            bpy.data.objects.remove(o, do_unlink=True)
-
-    def copies(group):
-        out = []
-        for o in made[group]:
-            c = o.copy()
-            c.data = o.data.copy()
-            bpy.context.scene.collection.objects.link(c)
-            out.append(c)
-        return out
+    parts = Pieces(made["body"] + made["painted"])
+    named, drop = parts.named, parts.drop
 
     # The bonnet: its left half gone, the right half sprung up on its hinge; the engine bare under it.
     drop(named("bonnet", "hinge", "catch"))
@@ -98,7 +69,7 @@ def build():
     drop(named("column", "hand brake", "pedal", "dial", "silencer", "tail pipe", "differential", "collar", "filler", "stay", "stake"))
     drop(named("spring")[1::2])
     parts.append(rod("column", [(-0.36, 0.62, -0.62), (-0.4, 1.12, -0.3)], 0.022, "black", sides=6))
-    ring = copies("steering")
+    ring = copies(made["steering"])
     shift(ring, by=(-0.4, 1.13, -0.29), turns=((52, "x", (0, 0, 0)), (18, "z", (0, 0, 0))))
     parts += ring
     # The bed: planks burnt through, the right rail gone, stores scattered.
@@ -116,7 +87,7 @@ def build():
     # The post bent over to the right, its gun nose down over the side.
     px, pz = whole.GUN_S, -whole.GUN_F
     parts.append(rod("post", [(px, 0.75, pz), (px + 0.03, 1.15, pz), (px + 0.2, 1.5, pz - 0.03), (px + 0.52, 1.62, pz - 0.05)], 0.05, "steel", sides=8, resolution=3))
-    g = copies("gun")
+    g = copies(made["gun"])
     for o in [o for o in g if o.name.startswith("grip")]:
         g.remove(o)
         bpy.data.objects.remove(o, do_unlink=True)
@@ -133,7 +104,7 @@ def build():
     wheels = []
 
     def put(turns, at, tyre=True, mirror=False):
-        w = copies("wheel")
+        w = copies(made["wheel"])
         for o in list(w):
             # The steel band shows only where the tyre has gone.
             if o.name.startswith("band" if tyre else "tyre"):

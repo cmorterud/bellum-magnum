@@ -12,6 +12,8 @@ import type { TankModel } from "../tanks";
 /** Whole, and burst open: there may be one without the other. */
 const files: Partial<Record<TankModel, { whole?: string; wreck?: string }>> = {
   "mark-iv": { whole: "mark_iv", wreck: "mark_iv_wreck" },
+  a7v: { whole: "a7v", wreck: "a7v_wreck" },
+  "saint-chamond": { whole: "saint_chamond", wreck: "saint_chamond_wreck" },
 };
 
 export interface BlenderTank {
@@ -62,11 +64,13 @@ export function trackPath(corners: readonly Corner[], steps = 7): [number, numbe
 
 /** One side's track, `phase` of `trackPhases` steps through a shoe's length. */
 export function runTrack(model: TankModel, side: -1 | 1, phase: number, shoe: GlbPart): TankMeshData {
-  const gear = (tracks as unknown as Record<string, { corners: Corner[]; x: number; pitch: number }>)[model],
+  const gear = (tracks as unknown as Record<string, { corners: Corner[]; x: number; pitch: number; hidden?: number }>)[model],
     { points } = alongLoop(trackPath(gear.corners), gear.pitch, (phase / trackPhases) * gear.pitch),
+    // What runs back inside the hull is not made.
+    seen = points.filter((p) => p.y <= (gear.hidden ?? 9)),
     out: TankMeshData = { positions: [], normals: [], uvs: [], colors: [], indices: [] },
     count = shoe.positions.length / 3;
-  for (const [k, p] of points.entries()) {
+  for (const [k, p] of seen.entries()) {
     // Over the top the path runs aft, along the shoe's own Z; elsewhere the shoe is turned to it.
     const s = p.dy,
       c = p.dz;

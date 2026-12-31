@@ -8,7 +8,7 @@ import bmesh
 import bpy
 from mathutils import Vector, noise
 
-from kit import mesh_object, to_blender
+from kit import bevel, block, mesh_object, mirror_x, to_blender
 
 # Where each surface lies in the game's atlas: modelTiles in src/model-surfaces.ts.
 TILES = {"metal": (0, 1, 1), "walnut": (1, 1, 1), "leather": (2, 0, 1), "webbing": (1, 0, 1), "solid": (3.5, 1, 0.5)}
@@ -22,6 +22,7 @@ def linear(hex_):
 # What a cut leaves behind: raw, burnt edges.
 PAINTS["dark"] = (linear("#2a241d"), "metal")
 PAINTS["torn"] = (linear("#8b8069"), "metal")
+CHAR = Vector(linear("#231d18"))
 
 
 def paints(**named):
@@ -34,6 +35,27 @@ def paints(**named):
 
 
 # ---- Shapes ------------------------------------------------------------------
+
+
+def name(ob, n):
+    ob.name = n
+    return ob
+
+
+def box(n, lo, hi, m, edge=0.0):
+    b = name(block(n, lo, hi, m), n)
+    return bevel(b, edge, 1) if edge else b
+
+
+def side(parts):
+    """The right side's pieces and the same on the left."""
+    out = []
+    for p in parts:
+        q = mirror_x(p)
+        q.name = p.name.split(".")[0] + " left"
+        p.name = p.name.split(".")[0] + " right"
+        out += [p, q]
+    return out
 
 
 def rounded(corners, steps=7):
@@ -300,13 +322,15 @@ def finish(ob, mud="#4d3f2c", mud_height=1.0, reach=0.6, deep=0.42, wear=0.35, f
     dirt = Vector(linear(mud))
     fires = [(to_blender(p), r) for p, r in fires]
     lift = to_blender(at)
+    # Lighter or darker by the piece itself (aeroplane.py); 0 is a piece that says nothing.
+    tint = me.attributes.get("tint")
     for v in me.vertices:
         rgb, surface = PAINTS[paint[v.index] or names[0]]
         p = v.co + lift
         c = Vector(rgb)
         n = noise.noise(p * 1.3) * 0.6 + noise.noise(p * 4.1) * 0.4
         # Each plate was painted, and has weathered, a little apart from its neighbour.
-        c = c * (1 + n * 0.16) * tone[v.index]
+        c = c * (1 + n * 0.16) * tone[v.index] * ((tint.data[v.index].value or 1) if tint else 1)
         k = max(0, min(1, 1 - (p.z + n * 0.35) / mud_height)) ** 1.2 * 0.9 if mud_height else 0
         if round_:
             # A wheel is dirty from its rim in, whichever way it stands.
@@ -322,8 +346,10 @@ def finish(ob, mud="#4d3f2c", mud_height=1.0, reach=0.6, deep=0.42, wear=0.35, f
             # Paint and lime burn off, and plate torn a moment ago still shines.
             soot *= 0.45 if paint[v.index] == "torn" else 1
             rust = max(0, min(1, n * 1.7 + 0.4)) * max(0, min(1, 1.2 - heat * 1.1))
-            c = c * (1 - soot * 0.84)
+            c = c.lerp(CHAR, soot * 0.88)
             c = c.lerp(Vector((0.12, 0.048, 0.018)), rust * 0.68)
+            # The comic look dyes what is greener than it is red slate blue; burnt paint has no side.
+            c.y = min(c.y, c.x * 0.84)
         c = c * (deep + (1 - deep) * min(1, open_[v.index] * 1.12))
         if v.normal.z < -0.5:
             c = c * 0.75

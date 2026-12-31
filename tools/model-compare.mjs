@@ -1,7 +1,7 @@
 // Today's model beside the one made in Blender (art/), in the real game and
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
-//   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle)
+//   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle; qf18, fk96, m1897)
 //   wreck:mark-iv                      the same, destroyed
 //   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
@@ -85,7 +85,7 @@ async function side(query) {
     await settle();
     const at = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]),
       // A car is half a tank's length.
-      near = /car|motorcycle/.test(rest) ? 0.55 : 1;
+      near = /^(car|motorcycle|qf18|fk96|m1897)$/.test(rest) ? 0.55 : 1;
     // Ahead and to its left, then square on its left side and from above.
     const from = (ahead, left, up) => ({
       x: at.x + (Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left) * near,

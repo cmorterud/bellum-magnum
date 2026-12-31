@@ -16,7 +16,7 @@ export function blenderCar(came: () => void) {
   const part = (group: string) => parts.find((p) => p.group === group)!;
   return {
     /** The painted plates are dyed for the side, and the rest is as it is. */
-    body: (team: "blue" | "red") => merged(part("body"), team === "blue" ? part("painted") : dyed(part("painted"))),
+    body: (team: "blue" | "red") => inPaint(part("body"), part("painted"), team),
     steering: part("steering"),
     gun: part("gun"),
     pan: part("pan"),
@@ -38,6 +38,9 @@ export function blenderCarWreck(): GlbPart | undefined {
 const linear = (hex: string) => hexRgb(hex).map((c) => c ** 2.2),
   dye = linear(carPalette.paint.red).map((c, i) => c / linear(carPalette.paint.blue)[i]);
 const dyed = (part: GlbPart): GlbPart => ({ ...part, colors: part.colors.map((v, i) => (i % 4 < 3 ? Math.min(1, v * dye[i % 4]) : v)) });
+
+/** A part and its painted plates, in one mesh and a side's colour. */
+export const inPaint = (part: GlbPart, painted: GlbPart, team: "blue" | "red") => merged(part, team === "blue" ? painted : dyed(painted));
 
 /** Two parts of one material in one mesh. */
 function merged(a: GlbPart, b: GlbPart): GlbPart {

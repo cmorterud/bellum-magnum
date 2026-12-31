@@ -18,6 +18,18 @@ const models: Record<string, keyof typeof limits> = {
   patrol_car_wreck: "vehicle",
   mark_iv: "vehicle",
   mark_iv_wreck: "vehicle",
+  motorcycle: "vehicle",
+  motorcycle_wreck: "vehicle",
+  a7v: "vehicle",
+  a7v_wreck: "vehicle",
+  saint_chamond: "vehicle",
+  saint_chamond_wreck: "vehicle",
+  qf18: "vehicle",
+  qf18_wreck: "vehicle",
+  fk96: "vehicle",
+  fk96_wreck: "vehicle",
+  m1897: "vehicle",
+  m1897_wreck: "vehicle",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

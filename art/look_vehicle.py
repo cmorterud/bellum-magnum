@@ -41,6 +41,8 @@ if "shoe" in obs:
     loop = rounded(gear["corners"])
     places = along(loop, gear["pitch"])
     for i, (z, y) in enumerate(places):
+        if y > gear.get("hidden", 9):
+            continue
         a, b = places[i - 1], places[(i + 1) % len(places)]
         t = math.atan2(b[1] - a[1], -(b[0] - a[0]))
         for x in (-gear["x"], gear["x"]):
@@ -48,7 +50,22 @@ if "shoe" in obs:
             s.collection.objects.link(c)
             c.matrix_world = Matrix.Translation(to_blender((x, y, z))) @ Matrix.Rotation(t + math.pi, 4, "X")
     obs["shoe"].hide_render = True
-if "wheel" in obs:
+if "elevator" in obs:
+    for part, at in (("rudder", (0, 0.35, 4.28)), ("elevator", (0, 0.36, 4.02)), ("propeller", (0, 0.02, -3.28))):
+        obs[part].location = to_blender(at)
+if "slide" in obs:
+    for part in ("cradle", "slide"):
+        obs[part].location = to_blender((0, 1.04, 0))
+if "bars" in obs:
+    # The motorcycle: src/motorcycle-render.ts puts its fork on the head and its wheels on the axles.
+    for part in ("bars", "bars painted"):
+        obs[part].location = to_blender((0, 0.86, -0.47))
+    for z in (-0.7, 0.7):
+        c = obs["wheel"].copy()
+        s.collection.objects.link(c)
+        c.location = to_blender((0, 0.34, z))
+    obs["wheel"].hide_render = True
+elif "wheel" in obs:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import patrol_car
 
@@ -62,14 +79,18 @@ if "wheel" in obs:
     for part, at in (("steering", (-0.36, 1.18, -0.28)), ("gun", (side, 2.02, -f)), ("pan", (side, 2.08, 0.02 - f)), ("handle", (side + 0.0375, 2.02, 0.12 - f))):
         obs[part].location = to_blender(at)
     obs["steering"].rotation_euler = (math.radians(31), 0, 0)
-for name, x in (("gun", 2.15), ("machine gun", 2.05)):
-    if name in obs and "mark_iv" in path:
-        z = -1.25 if name == "gun" else 0.1
-        for k in (-1, 1):
-            c = obs[name].copy()
-            s.collection.objects.link(c)
-            c.matrix_world = Matrix.Translation(to_blender((k * (x + (0.6 if name == "gun" else 0)), 1.25, z))) @ Matrix.Rotation(-k * math.pi / 2, 4, "Z")
-        obs[name].hide_render = True
+# (across, up, along, degrees to the left) of each gun, from machineGunMounts in src/tanks.ts and src/tank-render.ts.
+mounts = {
+    "mark_iv": {"gun": [(k * 2.75, 1.25, -1.25, -k * 90) for k in (-1, 1)], "machine gun": [(0, 1.3, -3.25, 0), (-2.05, 1.25, 0.1, 104), (2.05, 1.25, 0.1, -104), (0, 1.45, 3.3, 180)]},
+    "a7v": {"gun": [(0, 1.45, -4.05, 0)], "machine gun": [(k * s_, y, -f, -k * a) for k in (-1, 1) for f, s_, y, a in ((1.6, 1.62, 1.45, 60), (-0.8, 1.62, 1.45, 101), (-3.35, 0.8, 1.6, 180))]},
+    "saint_chamond": {"gun": [(0, 1.25, -4.7, 0)], "machine gun": [(0.75, 1.6, -3.6, 0), (-1.4, 1.6, -0.5, 90), (1.4, 1.6, -0.5, -90), (0, 1.6, 3.85, 180)]},
+}.get(os.path.basename(path).split(".")[0], {})
+for name, places in mounts.items():
+    for x, y, z, left in places:
+        c = obs[name].copy()
+        s.collection.objects.link(c)
+        c.matrix_world = Matrix.Translation(to_blender((x, y, z))) @ Matrix.Rotation(math.radians(left), 4, "Z")
+    obs[name].hide_render = True
 ground = bpy.data.objects.new("ground", bpy.data.meshes.new("ground"))
 ground.data.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
 g = bpy.data.materials.new("ground")

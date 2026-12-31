@@ -5,7 +5,7 @@ import math
 import random
 
 from kit import bevel, block, cross, loft, mirror_x, plate, rod, turn, turned
-from vehicle import finish as lay, paints, ringed, sweep
+from vehicle import box, finish as lay, name, paints, ringed, sweep
 
 AXLE, TRACK, R = 1.27, 0.71, 0.4  # set from the rules by build()
 BACK = 1.75
@@ -43,16 +43,6 @@ def colours():
         white=("#d3ccb6", "solid"),
         tail=("#8c1e14", "solid"),
     )
-
-
-def name(ob, n):
-    ob.name = n
-    return ob
-
-
-def box(n, lo, hi, m, edge=0.0):
-    b = name(block(n, lo, hi, m), n)
-    return bevel(b, edge, 1) if edge else b
 
 
 def both(p):
