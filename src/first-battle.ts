@@ -7,6 +7,7 @@ import { carriedFlag, flagPosition } from "./ctf";
 import { flagContains } from "./domination";
 import { targetable } from "./downed";
 import { dist } from "./engine/vec";
+import { cloudExposure } from "./gas";
 import { objectiveOpen } from "./objective-open";
 import { wayTo, type Way } from "./stairways";
 import type { Event, Sector, Soldier } from "./sim-types";
@@ -23,6 +24,8 @@ export const firstBattleRules = {
   lookTicks: 10,
   /** The line about shooting stays this long after the enemy is out of sight. */
   shootHoldTicks: 60,
+  /** Gas this near, or he in it: the mask before anything else (metres). */
+  gasNear: 6,
   /** Another flag must be this much nearer before the line turns to it. */
   switchMetres: 15,
   /** The help ends with this many flags taken, */
@@ -37,6 +40,7 @@ export const firstBattleRules = {
 export type FirstStep =
   | { do: "move" }
   | { do: "shoot" }
+  | { do: "mask"; inside: boolean }
   | { do: "steal"; id: string; metres: number }
   | { do: "wait"; flag: Sector }
   | { do: "go"; flag: Sector; metres: number; defend: boolean; stair?: Way["stair"] };
@@ -103,12 +107,21 @@ export class FirstBattle {
 
   /** The one thing to do now, or nothing while the battle speaks for itself. */
   step(g: Game): FirstStep | undefined {
-    const step = this.next(g);
+    const step = this.mask(g) ?? this.next(g);
     if (step?.do === "move") {
       const flag = this.toFlags(g) ? this.flagFor(g, g.localPlayer) : undefined;
       this.goal = flag && { flag, defend: flag.owner === g.localPlayer.team, stair: wayTo(g.map, g.localPlayer, flag).stair };
-    } else if (step?.do !== "shoot") this.goal = step?.do === "go" ? step : undefined;
+    } else if (step?.do !== "shoot" && step?.do !== "mask") this.goal = step?.do === "go" ? step : undefined;
     return step;
+  }
+
+  /** Gas on him or close by, and no mask on: for the whole battle, since the first may come late. */
+  private mask(g: Game): FirstStep | undefined {
+    const p = g.localPlayer;
+    if (!this.learning || !g.gas.clouds.length || g.phase !== "playing" || p.hp <= 0 || p.downed) return;
+    if (p.tank !== undefined || p.mountedGun !== undefined || p.gasMask?.worn) return;
+    if (cloudExposure(g, p)) return { do: "mask", inside: true };
+    return cloudExposure(g, p, firstBattleRules.gasNear) ? { do: "mask", inside: false } : undefined;
   }
 
   private next(g: Game): FirstStep | undefined {

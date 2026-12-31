@@ -360,8 +360,6 @@ export function hud(host: HudHost, now: number) {
     boundaryText = outside ? `TURN BACK · ${countdown || "SHELLS COMING"}` : "";
   if (host.boundaryNotice.textContent !== boundaryText) host.boundaryNotice.textContent = boundaryText;
   const gasLine = host.paused ? { text: "", danger: false } : gasNotice(host.game, p, keyLabel(host.settings.bindings.mask));
-  if (host.gasWarning.textContent !== gasLine.text) host.gasWarning.textContent = gasLine.text;
-  host.gasWarning.classList.toggle("danger", gasLine.danger);
   const canDropFlame = clearHUD && canDropEmptyFlame(host.game, p);
   const emptyFlameText = canDropFlame ? `OUT OF FUEL · PRESS ${keyLabel(host.settings.bindings.interact)} TO DROP` : "";
   if (host.emptyFlameNotice.textContent !== emptyFlameText) host.emptyFlameNotice.textContent = emptyFlameText;
@@ -708,7 +706,12 @@ export function hud(host: HudHost, now: number) {
       }),
   );
   const firstStep = host.firstBattle.step(host.game);
-  host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "");
+  const stepLine = clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "";
+  host.firstBattleView.show(stepLine);
+  // Someone new is told of his mask where he is looking, and once.
+  const gasText = stepLine && firstStep?.do === "mask" ? "" : gasLine.text;
+  if (host.gasWarning.textContent !== gasText) host.gasWarning.textContent = gasText;
+  host.gasWarning.classList.toggle("danger", gasLine.danger);
   const artilleryReady = toCall && !flagLoad(host.game, p) && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
     p.horse
