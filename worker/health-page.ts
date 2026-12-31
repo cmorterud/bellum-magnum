@@ -5,6 +5,7 @@ import { tellingSeconds } from "./battle-stories";
 import { linkDays } from "./health-queries";
 import { inBackground } from "../src/visit-events";
 import { patientSeconds } from "./health-report";
+import { websiteReport } from "./survey-mail";
 
 // The owner's page at /health: how many people play, what happens in their
 // visits, how the game loads and runs for them, and every error reported.
@@ -265,7 +266,7 @@ const answer = (a) => {
       look();
     } catch { b.disabled = false; b.textContent = "Not deleted, try again"; }
   };
-  return put("li", "", put("div", "", make("span", a.text), make("small", [place(a.map), a.mode, a.result, new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" }), a.build && "version " + a.build].filter(Boolean).join(", "))), b);
+  return put("li", "", put("div", "", make("span", a.text), make("small", [place(a.map), a.mode === ${JSON.stringify(websiteReport)} ? "from the What's new page" : a.mode, a.result, new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" }), a.build && "version " + a.build].filter(Boolean).join(", "))), b);
 };
 const pct = (part, all) => all ? Math.round((100 * part) / all) + "%" : "–";
 function show(r) {

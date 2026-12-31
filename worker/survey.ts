@@ -1,14 +1,16 @@
 import { DurableObject } from "cloudflare:workers";
 import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
+import { surveyLetter, surveyMailEveryMs, type SurveyMailEnv } from "./survey-mail";
 import { cleanAnswer, maxSurveyBytes, type SurveyAnswer, surveyPath, surveyProblem } from "../src/survey";
 import { isTestRun } from "../src/test-run";
 import { RateLimit } from "../src/war-tally";
 
 // POST /survey: what a player typed after a battle (src/survey.ts), kept three
 // months in one Durable Object, where the owner can delete one: Analytics
-// Engine, which holds the other reports, can't. Read on /health.
-export interface SurveyEnv {
+// Engine, which holds the other reports, can't. Read on /health, and emailed
+// to the owner (worker/survey-mail.ts).
+export interface SurveyEnv extends SurveyMailEnv {
   PLAYER_ANSWERS?: DurableObjectNamespace<PlayerAnswers>;
   // Shared with the visits, under a key of its own; missing in unit tests.
   VISITS_LIMIT?: globalThis.RateLimit;
@@ -81,9 +83,15 @@ export class PlayerAnswers extends DurableObject<SurveyEnv> {
     const id = crypto.randomUUID();
     const answer: KeptAnswer = { id, at: Math.floor(now / hour) * hour, text: cleanAnswer(text), map, mode, result, build };
     await this.ctx.storage.put(`answer ${id}`, answer);
-    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(answer.at + answerRules.keepMs);
+    // From the alarm, so that nobody's page waits for an email.
+    if (this.mails) await this.ctx.storage.put("unsent", [...(await this.unsent()), id]);
+    await this.wake(now);
     return true;
   }
+  private get mails() {
+    return !!this.env.OWNER_MAIL && !!this.env.OWNER_EMAIL?.trim();
+  }
+  private unsent = async () => (await this.ctx.storage.get<string[]>("unsent")) ?? [];
 
   async report(now = Date.now()): Promise<{ count: number; latest: KeptAnswer[] }> {
     const all = await this.all(now);
@@ -95,14 +103,46 @@ export class PlayerAnswers extends DurableObject<SurveyEnv> {
   }
 
   async alarm(): Promise<void> {
-    await this.tidy(Date.now());
+    await this.ring(Date.now());
   }
-  /** Deletes what is three months old and comes back when the next one will be. */
-  async tidy(now: number): Promise<void> {
+  /** Emails the new ones, deletes what is three months old, and sets the alarm for whichever comes next. */
+  async ring(now: number): Promise<void> {
+    if ((await this.mailDue()) <= now) await this.tell(now);
     const kept = [...(await this.ctx.storage.list<KeptAnswer>({ prefix: "answer " })).values()];
-    const old = kept.filter((a) => a.at <= now - answerRules.keepMs);
-    for (const a of old) await this.forget(a.id);
-    if (kept.length > old.length)
-      await this.ctx.storage.setAlarm(Math.min(...kept.filter((a) => !old.includes(a)).map((a) => a.at)) + answerRules.keepMs);
+    for (const a of kept) if (a.at <= now - answerRules.keepMs) await this.forget(a.id);
+    await this.wake(now);
+  }
+
+  private async mailDue(): Promise<number> {
+    if (!this.mails || !(await this.unsent()).length) return Infinity;
+    return ((await this.ctx.storage.get<number>("mailed")) ?? 0) + surveyMailEveryMs;
+  }
+  private async wake(now: number) {
+    const oldest = Math.min(...(await this.all(now)).map((a) => a.at)),
+      at = Math.max(now, Math.min(await this.mailDue(), oldest + answerRules.keepMs));
+    if (at < Infinity) await this.ctx.storage.setAlarm(at);
+  }
+
+  private async tell(now: number) {
+    // Kept first: an email that fails is tried again in a quarter of an hour, not at once.
+    await this.ctx.storage.put("mailed", now);
+    const ids = await this.unsent(),
+      // One the owner has deleted meanwhile is not sent.
+      answers = (await this.all(now)).filter((a) => ids.includes(a.id));
+    try {
+      if (answers.length)
+        await this.env.OWNER_MAIL!.send({
+          ...{ from: { email: "alerts@bellummagnum.com", name: "Bellum Magnum" }, to: this.env.OWNER_EMAIL!.trim() },
+          ...surveyLetter(answers),
+        });
+      // One may have come in while it was on its way.
+      await this.ctx.storage.put(
+        "unsent",
+        (await this.unsent()).filter((id) => !ids.includes(id)),
+      );
+    } catch (error) {
+      // The code only: the message may name the address.
+      console.warn("Survey email not sent", (error as { code?: unknown } | null)?.code ?? "");
+    }
   }
 }
