@@ -28,7 +28,7 @@ export interface Setting {
 }
 
 /** The first gun of each class; the pause page has the others. A scoped rifle that lies on the field isn't issued there (src/issued-kits.ts). */
-const firstKits = ["rifleman", "assault", "marksman", "support", "medic", "sapper"] as const;
+const firstKits = ["rifleman", "assault", "marksman", "support", "medic", "sapper", "spy"] as const;
 
 /** What can be chosen for the battle as it is set now. A choice of one is no choice, and isn't listed. */
 export function settingsFor(now: Choices, tools: SettingTools): Setting[] {

@@ -1,10 +1,12 @@
-// The aid posts in use (src/aid-posts.ts), drawn: one mesh, one draw for all of
-// them. They sit on the ground as it is now, so a shell hole takes one down
+// The aid posts in use (src/aid-posts.ts) and each side's telephone
+// (src/telephones.ts), drawn: one mesh, one draw for all of them. They sit on the ground as it is now, so a shell hole takes one down
 // with it and none is left in the air.
 import * as pc from "playcanvas";
 import { aidPostsOpen } from "../aid-posts";
 import { aidPostShape } from "../aid-post-shape";
 import { groundHeight } from "../map";
+import { telephoneShape } from "../telephone-shape";
+import { lineCut, telephoneOf } from "../telephones";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
 
@@ -36,8 +38,18 @@ export function aidPostsShape(places: readonly Place[], shape = aidPostShape()) 
   return { positions, normals, colors, indices };
 }
 
+function together(shapes: ReturnType<typeof aidPostsShape>[]) {
+  const all = shapes[0];
+  for (const more of shapes.slice(1)) {
+    const first = all.positions.length / 3;
+    for (const key of ["positions", "normals", "colors"] as const) for (const n of more[key]) all[key].push(n);
+    for (const i of more.indices) all.indices.push(first + i);
+  }
+  return all;
+}
+
 export function drawAidPosts(self: Renderer, g: RenderScene) {
-  if (!g.aidPosts?.length || !self.app.graphicsDevice) return;
+  if (!(g.aidPosts?.length || g.telephones?.length) || !self.app.graphicsDevice) return;
   let kept = drawnFor.get(self.mapRoot);
   if (!kept) {
     const mesh = new pc.Mesh(self.app.graphicsDevice),
@@ -47,12 +59,24 @@ export function drawAidPosts(self: Renderer, g: RenderScene) {
   if (g.tick >= kept.at && g.tick - kept.at < refreshTicks) return;
   kept.at = g.tick;
   const places = aidPostsOpen(g).map(({ x, z }) => ({ x, y: groundHeight(x, z, g.map), z })),
-    as = places.map((p) => `${p.x},${p.y},${p.z}`).join(" ");
+    sets = (["blue", "red"] as const).flatMap((team) => {
+      const set = telephoneOf(g, team);
+      return set ? [{ x: set.x, y: groundHeight(set.x, set.z, g.map), z: set.z, cut: lineCut(g, team) }] : [];
+    }),
+    as = [...places, ...sets].map((p) => `${p.x},${p.y},${p.z}${"cut" in p && p.cut ? "x" : ""}`).join(" ");
   if (as === kept.as) return;
   kept.as = as;
-  kept.entity.enabled = places.length > 0;
-  if (!places.length) return;
-  const shape = aidPostsShape(places),
+  kept.entity.enabled = as !== "";
+  if (!as) return;
+  const shape = together([
+      aidPostsShape(places),
+      ...[false, true].map((cut) =>
+        aidPostsShape(
+          sets.filter((s) => s.cut === cut),
+          telephoneShape(cut),
+        ),
+      ),
+    ]),
     { entity, mesh } = kept;
   mesh.setPositions(shape.positions);
   mesh.setNormals(shape.normals);

@@ -154,6 +154,15 @@ what is carried is `src/flag-loads.ts`, drawn by `src/flag-load-view.ts`, and
 `... everylane` plays them in the audit. To give them to everybody: drop the switch
 (`allJobs`, `src/trial-keys.ts`), and raise `coopProtocol`, for `Snapshot.flagJobs` carries more.
 
+### The spy
+
+`src/spy.ts` holds what a spy may do and what gives him away. In the enemy's coat
+(`Soldier.coat`) his `team` stays his own and only his `faction` changes, so every
+rule goes on working by side, and `targetable` (`src/downed.ts`) keeps bots off him.
+Code that picks out an enemy without `targetable` must leave out a man with a `coat`.
+What a page shows as his badge is `badgeOf` in `src/render/shared.ts`; his marks,
+prompts and news are `src/app/spy-view.ts`.
+
 ### The soldier record
 
 `Soldier` is one flat record (snapshots, the renderer and the bots all read it

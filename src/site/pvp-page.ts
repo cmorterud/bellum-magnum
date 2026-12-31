@@ -28,12 +28,12 @@ import { battleRowHTML, company, playersNow, type Front } from "./online";
 import { sitePath } from "../visit";
 import type { Site } from "./site";
 
-const kits = (["rifleman", "assault", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank"] as Loadout[]).map(
-  (id) => ({
-    id,
-    ...kitNames[id],
-  }),
-);
+const kits = (
+  ["rifleman", "assault", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank", "spy"] as Loadout[]
+).map((id) => ({
+  id,
+  ...kitNames[id],
+}));
 
 const rules: { clip: string; title: string; text: string }[] = [
   {

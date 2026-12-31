@@ -205,7 +205,7 @@ export const wireHurts = (g: Pick<Game, "map" | "wounds">) => g.wounds && master
 function crossWire(g: Game, p: Soldier) {
   if (g.tick % wireCutRules.everyTicks !== p.id % wireCutRules.everyTicks || !g.map.wireBelts || !wireHurts(g)) return;
   if (Math.hypot(p.vx, p.vz) < 0.3 || p.hop || p.mantle) return;
-  if (p.hp > wireCutRules.floor && g.tick >= p.protectedUntil && enemyWire(p.x, p.z, g.map, p.team))
+  if (p.hp > wireCutRules.floor && g.tick >= p.protectedUntil && !p.coat && enemyWire(p.x, p.z, g.map, p.team))
     p.hp = Math.max(wireCutRules.floor, p.hp - wireCutRules.damage);
   const gaps = g.map.destruction?.gaps;
   if (!gaps) return;

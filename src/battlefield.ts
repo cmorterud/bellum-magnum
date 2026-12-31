@@ -672,7 +672,8 @@ export class BattlefieldFeedback {
       } else this.nextDrip = g.tick + 6;
     }
     // The nearest eight, an enemy counted as nearer than he is: comrades never crowd his steps out.
-    const nearness = (p: Vec & { team: string }) => Math.hypot(p.x - listener.x, p.z - listener.z) - (p.team === listener.team ? 0 : 8);
+    const nearness = (p: Vec & { team: string; coat?: unknown }) =>
+      Math.hypot(p.x - listener.x, p.z - listener.z) - (p.team === listener.team || p.coat ? 0 : 8);
     const nearby = g.players
       .filter((p) => p.hp > 0 && Math.hypot(p.x - listener.x, p.z - listener.z) < 18)
       .sort((a, b) => nearness(a) - nearness(b))
@@ -708,7 +709,7 @@ export class BattlefieldFeedback {
             p.id !== g.localPlayerId,
             g.tick + p.id,
             undefined,
-            { hostile: p.team !== listener.team },
+            { hostile: p.team !== listener.team && !p.coat },
           );
           this.stats.footsteps++;
           this.stats[

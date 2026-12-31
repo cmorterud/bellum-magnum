@@ -19,7 +19,7 @@ import { modelWear } from "../model-wear";
 import type { Renderer } from "../rendering";
 import { isKitFaction } from "../soldier-kit";
 import { windStrength } from "../wind";
-import { color, soldierCadence, wornClass, type SoldierRig } from "./shared";
+import { badgeOf, color, soldierCadence, wornClass, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
 
 /** Metres from the eye at which a cloak's full folds give way to the plainer sheet. */
@@ -134,7 +134,7 @@ export class CloakView {
     bucket.data.set(cloak.data, bucket.count++ * cloakStride);
   }
 
-  private cloakOf(id: number, faction: string | undefined, team: "blue" | "red", cls: SoldierClass) {
+  private cloakOf(id: number, faction: string | undefined, badge: "blue" | "red" | undefined, cls: SoldierClass) {
     const army = cloakArmyFor(faction);
     let cloak = this.worn.get(id);
     if (!cloak || cloak.army !== army) {
@@ -152,7 +152,7 @@ export class CloakView {
       cloak.link = cloak.data[35] = link;
       cloak.state.hung = false;
     }
-    cloak.data[34] = (this.self.shownTeam({ team }) === "blue" ? 1 : 0) + 2 * classIndex(worn);
+    cloak.data[34] = (badge === "blue" ? 1 : badge ? 0 : 64) + 2 * classIndex(worn);
     return cloak;
   }
 
@@ -178,9 +178,11 @@ export class CloakView {
    * wind. `key` is the stand-in's kit; `swing` its legs' angle, radians.
    */
   standIn(id: number | undefined, key: string, x: number, y: number, z: number, yaw: number, pace: number, swing: number, drop: number) {
-    const [team, kit] = key.split("|", 2) as ["blue" | "red", string],
+    // A star: a spy, who shows no patch (src/render/shared.ts badgeOf).
+    const [team, kit] = key.split("|", 2) as ["blue" | "red" | "blue*" | "red*", string],
       [army, cls] = kit.split("-", 2) as [string, SoldierClass],
-      cloak = this.cloakOf(id ?? (team === "blue" ? -1 : -2), army, team, cls),
+      badge = team === "blue" || team === "red" ? this.self.shownTeam({ team }) : undefined,
+      cloak = this.cloakOf(id ?? (team === "blue" ? -1 : -2), army, badge, cls),
       m = this.matrix,
       a = (yaw * Math.PI) / 180,
       sin = Math.sin(a),
@@ -317,7 +319,7 @@ export class CloakView {
       const rig = self.soldiers[p.id],
         root = self.people[p.id];
       if (!rig || !root || rig.standIn || root.getLocalScale().x === 0) continue;
-      const cloak = this.cloakOf(p.id, p.faction, p.team, wornClass(p, self.actorKits.get(p.id))),
+      const cloak = this.cloakOf(p.id, p.faction, badgeOf(self, p), wornClass(p, self.actorKits.get(p.id))),
         at = root.getPosition();
       cloak.owed += dt;
       const { every } = soldierCadence(p.id === self.localPlayerId, at.x - eye.x, at.y + 1 - eye.y, at.z - eye.z, look, fov < 45);

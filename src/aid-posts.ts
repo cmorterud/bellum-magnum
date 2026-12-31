@@ -41,7 +41,7 @@ export interface AidPost extends Vec {
 }
 
 /** The best ground within reach: level, clear, and below its surroundings if it can be. */
-function settle(map: MapDefinition, want: Vec): Vec | undefined {
+export function settle(map: MapDefinition, want: Vec): Vec | undefined {
   let best: (Vec & { score: number }) | undefined;
   const r = aidPostRules.search;
   for (let dx = -r; dx <= r; dx += 2)

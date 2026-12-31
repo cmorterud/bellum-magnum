@@ -3,6 +3,7 @@ import { ShellShockView, type ShockFrame } from "./shell-shock-view";
 import { deathScreen } from "../death-sequence";
 import { viewFilter } from "../engine/render/view-filter";
 import { ClassView } from "./class-view";
+import { SpyView } from "./spy-view";
 import { MarkHud } from "./mark-hud";
 import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
@@ -198,7 +199,8 @@ function updateDeathScreen(now: number) {
   } else if (frame.heart === 0) nextHeartbeat = Infinity;
 }
 const markHud = new MarkHud(el("hud"));
-const classView = new ClassView(el("hud"));
+const classView = new ClassView(el("hud")),
+  spyView = new SpyView(el("hud"));
 // A gunner over the field and his friends below (src/missions/eye/plane.ts).
 // Fetched with the first battle that has a plane overhead.
 let eyeHud: import("./eye-hud").EyeHud | undefined, eyeKit: Promise<unknown> | undefined;
@@ -892,6 +894,7 @@ function runFrame(now: number) {
         !periscopeRaised(game.localPlayer),
     );
     // What his class can work on: wire for an engineer, hurt friends for a medic.
+    spyView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses);
     classView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses && !buttons.building);
     drawEye(drawTick);
     if (coopHud) {

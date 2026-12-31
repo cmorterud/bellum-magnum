@@ -122,7 +122,7 @@ export function ironPart(g: Game, p: Soldier): { goal: Vec; press: true; over: b
   if (!armoured(p)) return undefined;
   const nearest = <T extends Vec>(of: T[]) => of.sort((a, b) => dist(a, p) - dist(b, p))[0] as T | undefined;
   const man = nearest(
-    g.humanPlayerIds.map((id) => g.players[id]).filter((q) => q && q.team !== p.team && q.hp > 0 && !q.downed && !q.aloft),
+    g.humanPlayerIds.map((id) => g.players[id]).filter((q) => q && q.team !== p.team && q.hp > 0 && !q.downed && !q.aloft && !q.coat),
   );
   const flag =
     g.scoring === "eliminations" || g.scoring === "ctf"

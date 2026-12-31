@@ -318,6 +318,8 @@ export class CoopRoom {
     this.rallies[seat] = this.spots[seat] = this.looks[seat] = null;
     // Bots carry the standard kit from their next life on.
     this.game.players[seat].masteries = undefined;
+    // And none of them is a spy.
+    if (this.game.players[seat].pendingLoadout === "spy") this.game.players[seat].pendingLoadout = undefined;
   }
 
   seated(seat: Seat) {
@@ -716,6 +718,7 @@ export function battleSnapshot(
     ...(g.job ? { job: g.job } : {}),
     ...(g.moment ? { moment: g.moment } : {}),
     ...(g.flagJobs ? { flagJobs: g.flagJobs } : {}),
+    linesCut: g.linesCut,
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

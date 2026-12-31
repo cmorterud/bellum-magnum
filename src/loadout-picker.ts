@@ -7,7 +7,17 @@
 // onchange), so the briefing, the co-op lobby and the rematch screen drive it
 // the same way.
 import "./loadout-picker.css";
-import { emplacedGunName, equipLoadout, factionFor, factions, kitFor, type FactionId, type Kit, type Loadout } from "./loadouts";
+import {
+  emplacedGunName,
+  equipLoadout,
+  factionFor,
+  factions,
+  kitFor,
+  pistolOnly,
+  type FactionId,
+  type Kit,
+  type Loadout,
+} from "./loadouts";
 import type { MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
 import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
@@ -71,7 +81,8 @@ export interface Item {
     | "cutters"
     | "plate"
     | "scope"
-    | "bag";
+    | "bag"
+    | "coat";
   count?: number;
 }
 export interface KitDetail {
@@ -211,6 +222,14 @@ const signatures: Record<SoldierClass, string[]> = {
     "Wire cutters: hold Use at barbed wire to cut a gap in 2 s. It shows on your side's map",
     "Charges instead of grenades: they break walls and wire, and hurt tanks",
   ],
+  spy: [
+    "Hold Use beside a dead enemy to put on his coat and take his rifle",
+    "In the coat enemy bots leave you alone, but look twice if you come close, run or crouch",
+    "The coat comes off if you shoot, throw a grenade, are hit or are found out. You can't take flags in it",
+    "Once a life: hold Use at an enemy machine gun or field gun to set a bomb under it",
+    "Hold Use at the enemy's telephone to cut its line: their next artillery comes 30 s late",
+    "Only two spies a side",
+  ],
 };
 // The anti-tank man is an engineer who fights tanks: charges, and nothing to build or cut with.
 const antiTankSignature = [
@@ -271,6 +290,12 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
     tagline: "Stops tanks",
     description: "Bullets that go through tanks. Hit the vision slits to hurt a tank most. It still works on soldiers.",
   },
+  spy: {
+    name: "Spy",
+    tagline: "Walks among the enemy in their coat",
+    description:
+      "Find a dead enemy, put on his coat and walk behind their lines. Knife men from behind, blow up their guns and cut their telephone. You wear no blue, so other players can spot you.",
+  },
 };
 
 /** A kit's name as the screen shows it ("Machine gunner"). */
@@ -297,6 +322,8 @@ function ownItem(map: MapDefinition, p: Soldier, loadout: Loadout, charge: Item)
         icon: "cutters",
         detail: `Hold Use at barbed wire to cut it${worksOffered(map) ? `, or at broken sandbags to repair them for 1. Set-up key: build with ${suppliesCarried(p)} supplies. Sandbags cost ${engineerRules.cost.sandbags}, barbed wire ${engineerRules.cost.wire}` : ""}`,
       };
+    case "spy":
+      return { name, icon: "coat", detail: "Hold Use beside a dead enemy: his coat, and his rifle with it" };
     case "antiTank":
       return { ...charge, detail: "Thrown like a grenade: hurts tanks, breaks walls" };
     default:
@@ -325,7 +352,8 @@ export function kitDetail(
   primary.reserve = inventory.primary.reserve;
   if (soldier.mastery === "lightScope" && primary.stats)
     primary.stats = { ...primary.stats, damage: { ...primary.stats.damage, stomach: lightScopeRules.stomachDamage } };
-  const setUp = loadout === "emplacement" || loadout === "mortar";
+  // In his hands is the pistol: his gun stands on the ground, or is an enemy's yet (src/spy.ts).
+  const setUp = pistolOnly(soldier);
   const grenade: GrenadeLook = factionGrenade(faction);
   const grenades = grenadesCarried(soldier),
     cls = classOfLoadout[loadout];
@@ -471,6 +499,10 @@ export function itemIcon(icon: Item["icon"] | "emplacement" | "mortar" | "rifle"
       return svg(
         `<path d="M14 18c0-14 20-14 20 0" stroke="#8a7650" stroke-width="3" fill="none"/><rect x="8" y="17" width="32" height="24" rx="4" fill="#8d8058"/><path d="M8 21h32v8c-10 5-22 5-32 0z" fill="#a3956a"/><rect x="21" y="28" width="6" height="7" rx="1" fill="#5a4a32"/>`,
       );
+    case "coat":
+      return svg(
+        `<path d="M17 6l7 4 7-4 9 6 3 15-7 2-2-7v21H14V22l-2 7-7-2 3-15z" fill="#7d8468"/><path d="M17 6l7 8 7-8" stroke="#4a5140" stroke-width="2.5" fill="none"/><path d="M24 14v29" stroke="#4a5140" stroke-width="2"/><path d="M27 20v.1M27 27v.1M27 34v.1" stroke="#d6b45e" stroke-width="3" stroke-linecap="round"/><path d="M14 30h20" stroke="#4a3a28" stroke-width="3"/>`,
+      );
     case "cutters":
       return svg(
         `<path d="M14 40l12-16M34 40L22 24" stroke="#4a3a28" stroke-width="5" stroke-linecap="round"/><path d="M26 24l-6-14M22 24l6-14" stroke="#7d8478" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="23" r="2.4" fill="#2b3231"/>`,
@@ -521,12 +553,13 @@ function picture(w: CarriedWeapon, size: "large" | "thumb" | "item") {
 function slotsMarkup(kit: KitDetail, grenade: GrenadeLook) {
   const slot = (label: string, art: string, name: string, detail = "", none = false) =>
     `<li${none ? ' class="none"' : ""}><small class="slot-label">${label}</small><span class="slot-art">${art}</span><b>${name}</b>${detail ? `<small>${escape(detail)}</small>` : ""}</li>`;
-  const main = kit.carried ?? kit.primary;
+  const main = kit.carried ?? kit.primary,
+    spy = kit.id === "spy";
   return `<ol class="kit-slots" aria-label="What you carry">${slot(
     "Main weapon",
-    kit.carried ? itemIcon(kit.carried.kind) : picture(kit.primary, "thumb"),
-    escape("name" in main ? main.name : main.id),
-    kit.carried ? "Set it up to fire" : kit.primary.role,
+    kit.carried ? itemIcon(kit.carried.kind) : spy ? itemIcon("rifle") : picture(kit.primary, "thumb"),
+    spy ? "An enemy's rifle" : escape("name" in main ? main.name : main.id),
+    kit.carried ? "Set it up to fire" : spy ? "Comes with his coat" : kit.primary.role,
   )}${kit.sidearm ? slot("Pistol", picture(kit.sidearm, "item"), escape(kit.sidearm.id)) : slot("Pistol", "", "None", "", true)}${slot(
     "Equipment",
     itemIcon(kit.own.icon, grenade),
@@ -539,13 +572,13 @@ export function detailMarkup(kit: KitDetail, faction: FactionId) {
   const grenade = factionGrenade(faction);
   const hero = kit.carried
     ? `<div class="kit-hero carried">${itemIcon(kit.carried.kind)}${kit.sidearm ? `<div class="kit-hero-sidearm">${picture(kit.sidearm, "large")}<small>In hand: ${escape(kit.sidearm.id)}</small></div>` : ""}</div>`
-    : `<div class="kit-hero">${picture(kit.primary, "large")}</div>`;
-  const inHand = (kit.carried && kit.sidearm) || kit.primary;
+    : `<div class="kit-hero">${kit.id === "spy" ? itemIcon("coat") : picture(kit.primary, "large")}</div>`;
+  const inHand = ((kit.carried || kit.id === "spy") && kit.sidearm) || kit.primary;
   return `${slotsMarkup(kit, grenade)}<div class="kit-col"><div class="kit-title"><div class="eyebrow">${kit.group.toUpperCase()} · ${escape(factions[faction].name.toUpperCase())}</div><h3>${kit.name}</h3><p class="kit-tagline">${kit.tagline}</p></div>
     ${hero}
     <p class="kit-description">${kit.description}</p>${kit.signature.length ? `<ul class="kit-signature">${kit.signature.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}</div><div class="kit-col">
     ${kit.carried ? `<section class="kit-gun"><h4><span>Carried</span>${escape(kit.carried.name)}</h4><p>${escape(kit.carried.detail)}</p>${bars(kit.carried.stats)}</section>` : ""}
-    <section class="kit-gun"><h4><span>${kit.carried ? "In hand" : inHand.role}</span>${escape(inHand.id)}${inHand.stats ? `<small>${escape(inHand.stats.round)}</small>` : ""}</h4>${inHand.stats ? `<p>${escape(inHand.stats.summary)}</p>` : ""}${bars(kit.stats)}</section>
+    <section class="kit-gun"><h4><span>${kit.carried || kit.id === "spy" ? "In hand" : inHand.role}</span>${escape(inHand.id)}${inHand.stats ? `<small>${escape(inHand.stats.round)}</small>` : ""}</h4>${inHand.stats ? `<p>${escape(inHand.stats.summary)}</p>` : ""}${bars(kit.stats)}</section>
     <section class="kit-equipment"><h4><span>Everybody also carries</span></h4><ul>${kit.equipment
       .map(
         (i) =>
@@ -554,8 +587,8 @@ export function detailMarkup(kit: KitDetail, faction: FactionId) {
       .join("")}</ul></section></div>`;
 }
 
-// Two classes carry the same rifle as the rifleman: their tool says more on their card.
-const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dressing", sapper: "cutters" };
+// Three classes have the rifleman's rifle or none: their tool says more on their card.
+const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dressing", sapper: "cutters", spy: "coat" };
 
 // Number keys pick a class while the briefing shows it, and the same key again
 // its next gun (the death card's own number keys only work in battle, with the
@@ -790,6 +823,17 @@ export class LoadoutPicker {
   }
   get selected(): KitDetail {
     return this.detail(this.current);
+  }
+  /** A side has only so many spies (src/spy.ts); one who is a spy already keeps his place. */
+  setSpies(full: boolean) {
+    const input = this.classInputs().find((i) => i.value === "spy"),
+      card = input?.closest<HTMLElement>(".class-card");
+    if (!input || !card) return;
+    input.disabled = full || this.disabled;
+    this.input("spy")!.disabled = input.disabled;
+    card.classList.toggle("locked", full);
+    card.querySelector(".class-own")!.textContent = full ? "Your side has two spies already" : equipmentNames.spy;
+    if (full && this.current === "spy") this.pick("rifleman", true);
   }
   /** The anti-tank kit is only issued where tanks fight. */
   setTanks(on: boolean) {

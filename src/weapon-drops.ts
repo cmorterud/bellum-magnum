@@ -15,7 +15,7 @@ import { beginWeaponChange } from "./weapon-handling";
 import { bodyBlocked, supportHeight, type MapDefinition } from "./map";
 import { weaponDesign } from "./weapon-design";
 import { weaponStats } from "./weapon-stats";
-import type { Loadout, WeaponState, FactionId } from "./loadouts";
+import { pistolOnly, type Loadout, type WeaponState, type FactionId } from "./loadouts";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { V3 } from "./engine/vec";
@@ -61,6 +61,8 @@ export interface DroppedWeapon {
   local: DropPoints;
   resting: boolean;
   quiet: number;
+  // Fell from a dead man, who lies by it: a spy can take his coat (src/spy.ts).
+  fallen?: true;
   // A map's waiting weapon (src/map-armoury.ts): its spot, never cleared away.
   pickup?: string;
 }
@@ -254,7 +256,7 @@ function spawn(g: Game, p: Soldier, weapon: WeaponState, toss: Toss, gentle: boo
 
 function primaryToDrop(p: Soldier) {
   if (!p.inventory || p.unarmed || p.tank !== undefined) return;
-  if (p.loadout === "emplacement" || p.loadout === "mortar") return;
+  if (pistolOnly(p)) return;
   const primary = p.flamePrimary ?? p.inventory.primary;
   return !primary || primary.kind === "flamethrower" || primary.kind === "pistol" ? undefined : primary;
 }
@@ -281,7 +283,7 @@ export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
   if (!primary) return;
   const live = dropsHeldWeapon(p);
   const weapon: WeaponState = live ? { ...primary, ammo: p.ammo, reserve: p.reserve } : { ...primary };
-  spawn(g, p, weapon, toss, false);
+  spawn(g, p, weapon, toss, false).fallen = true;
   p.weaponDropped = live;
   g.emit({ type: "weaponDrop", actor: p.id, weaponId: weapon.id });
 }
@@ -406,6 +408,8 @@ export function canTakeWeapons(g: Game, p: Soldier) {
     p.flameKit === undefined &&
     p.loadout !== "emplacement" &&
     p.loadout !== "mortar" &&
+    // In an enemy's coat he keeps the rifle that came with it (src/spy.ts).
+    !p.coat &&
     !p.melee &&
     !p.mantle &&
     g.tick >= p.throwUntil &&
@@ -462,7 +466,7 @@ export function armWith(g: Game, p: Soldier, weapon: WeaponState) {
   const old: WeaponState = inHand
     ? { kind: p.weapon, id: p.weaponId ?? p.weapon, ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt }
     : { ...p.inventory.primary };
-  if (old.kind !== "pistol" && old.kind !== "flamethrower") {
+  if (old.kind !== "pistol" && old.kind !== "flamethrower" && !pistolOnly(p)) {
     const laid = spawn(g, p, old, {}, true);
     laid.team = p.team;
     laid.faction = p.faction;
@@ -483,7 +487,9 @@ export function armWith(g: Game, p: Soldier, weapon: WeaponState) {
   p.triggerHeld = true;
   p.triggerPressed = false;
   p.recoilPitch = p.recoilYaw = p.recoilShots = 0;
-  p.loadout = loadoutForWeapon(next.kind, next.id);
+  const kit = loadoutForWeapon(next.kind, next.id);
+  // A spy with a plain rifle is still a spy.
+  if (p.loadout !== "spy" || kit !== "rifleman") p.loadout = kit;
   p.scavenged = true;
 }
 

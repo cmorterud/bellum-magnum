@@ -18,7 +18,7 @@ import { buckle, deathImpulse, deathStyleTicks } from "../death-style";
 import { bearerPose, downedFallRules, downedPose, limpPose, limpWeights, rescuerPose, stretcherHeight, type RigPose } from "../downed-pose";
 import { partyOf, stretcherPlacement, stretcherRules } from "../stretcher";
 import { weaponDesign } from "../weapon-design";
-import { factions } from "../loadouts";
+import { factions, pistolOnly } from "../loadouts";
 import { RagdollPhysics, type RagdollPart } from "../ragdoll";
 import { armLengths, weaponMount } from "../weapons";
 import { deathFall, casualtyRules } from "../soldier-presentation";
@@ -708,8 +708,7 @@ const willDrop = (p: Soldier) =>
     : !p.unarmed &&
       p.tank === undefined &&
       p.equippedSlot !== "sidearm" &&
-      p.loadout !== "emplacement" &&
-      p.loadout !== "mortar" &&
+      !pistolOnly(p) &&
       p.weapon !== "pistol" &&
       p.weapon !== "flamethrower";
 

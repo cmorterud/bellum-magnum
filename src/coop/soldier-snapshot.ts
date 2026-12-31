@@ -49,6 +49,8 @@ const identityAndBody = {
   loadout: sendAsIs,
   // His choice for his class: the charge he throws, the scope at his eye (src/class-mastery.ts).
   mastery: orNothing("mastery"),
+  // An enemy's coat on a spy (src/spy.ts): what he shows of his side.
+  coat: orNothing("coat"),
   unarmed: sendAsIs,
   x: sendAsIs,
   y: sendAsIs,
@@ -168,6 +170,10 @@ const local = [
   "working",
   "mending",
   "bagging",
+  // A spy's work, his bomb and who has doubts about him (src/spy.ts).
+  "spying",
+  "bombed",
+  "wary",
   "dressing",
   "dressingOf",
   "smokes",

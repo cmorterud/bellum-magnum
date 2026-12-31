@@ -171,12 +171,20 @@ export const actorBatchGroups = 1,
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
 // A player's earned kit (src/personal-kit.ts) is part of his model too.
 export const actorKit = (p: Soldier, worn = classOf(p)) =>
-  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${!p.coat && personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
 /** The class whose kit he wears. Taking up a fallen man's weapon changes his
  * class (src/weapon-drops.ts) but not what he has on: dressing him again made
  * every soldier's batch again, 0.15 to 0.25 s in one frame. */
 export const wornClass = (p: Soldier, builtKit: string | undefined) =>
+  // A spy in an enemy's coat is one of their riflemen to look at (src/spy.ts), and himself again when it is off.
+  p.coat ? "rifleman" : p.loadout === "spy" ? "spy" : wearsStill(p, builtKit);
+const wearsStill = (p: Soldier, builtKit: string | undefined) =>
   (p.scavenged && (builtKit?.split("-", 2)[1] as SoldierClass | undefined)) || classOf(p);
+/** The colour of his armband and of the patch on his cloak. A man in the enemy's coat shows none to them: he can't be told by a false one, only by what is missing. */
+export const badgeOf = (self: Pick<Renderer, "shownTeam">, p: Pick<Soldier, "team" | "coat">) => {
+  const shown = self.shownTeam(p);
+  return p.coat && shown === "red" ? undefined : shown;
+};
 /** The part of an actorKit that a weapon swap leaves as it is. */
 export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>

@@ -93,7 +93,7 @@ const keeps = [
 export function callGunner(g: Game, p: Soldier) {
   const { width, depth } = playArea(g.map),
     foes = g.players
-      .filter((q) => q.team !== p.team && q.hp > 0 && !q.aloft)
+      .filter((q) => q.team !== p.team && q.hp > 0 && !q.aloft && !q.coat)
       .sort((a, b) => dist(a, p) - dist(b, p))
       .slice(0, gunnerRules.about),
     middle = (k: "x" | "z", size: number) =>

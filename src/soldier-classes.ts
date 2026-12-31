@@ -1,11 +1,11 @@
-// The six classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
+// The seven classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
 // belongs to one class; a class is the role, what it carries besides its gun,
 // and how it looks across a field (src/class-kit-look.ts). The kit ids stay
 // as they were: they go over the co-op wire and into saved settings.
 import type { Loadout } from "./loadouts";
 
-export type SoldierClass = "rifleman" | "assault" | "sniper" | "gunner" | "medic" | "sapper";
-export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "assault", "sniper", "gunner", "medic", "sapper"];
+export type SoldierClass = "rifleman" | "assault" | "sniper" | "gunner" | "medic" | "sapper" | "spy";
+export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "assault", "sniper", "gunner", "medic", "sapper", "spy"];
 
 export const classOfLoadout: Record<Loadout, SoldierClass> = {
   rifleman: "rifleman",
@@ -18,6 +18,7 @@ export const classOfLoadout: Record<Loadout, SoldierClass> = {
   medic: "medic",
   sapper: "sapper",
   assault: "assault",
+  spy: "spy",
 };
 export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadout[p.loadout ?? "rifleman"] ?? "rifleman";
 
@@ -38,6 +39,8 @@ export const classRules: Record<SoldierClass, ClassRules> = {
   // The stretcher bearer (src/medic.ts): his work is the wounded.
   medic: { name: "Medic", role: "Heals and saves friends", grenades: 2 },
   sapper: { name: "Engineer", role: "Builds cover, cuts wire, blows up walls", grenades: 2 },
+  // He works by stealth (src/spy.ts): a knife, a pistol and one bomb for a gun.
+  spy: { name: "Spy", role: "Walks among the enemy in their coat", grenades: 2 },
 };
 
 /** The kits on offer under their classes, in the order the menu shows the classes. A class with nothing on offer is left out. */
@@ -50,7 +53,7 @@ export const grenadesFor = (loadout: Loadout | undefined) => classRules[classOfL
 // Three slots a kit (Cody, 2026-12-31): a main weapon, a pistol for some, and
 // one piece of equipment that is the kit's own. The pistol goes to those whose
 // main weapon is slow, heavy or not in hand. Missions and training give everybody one.
-const pistolKits: ReadonlySet<Loadout> = new Set(["marksman", "periscope", "support", "emplacement", "mortar", "medic", "antiTank"]);
+const pistolKits: ReadonlySet<Loadout> = new Set(["marksman", "periscope", "support", "emplacement", "mortar", "medic", "antiTank", "spy"]);
 /** The third slot of each kit, by name. */
 export const equipmentNames: Record<Loadout, string> = {
   rifleman: "Rifle grenades",
@@ -63,6 +66,7 @@ export const equipmentNames: Record<Loadout, string> = {
   medic: "Bandages",
   sapper: "Tool kit",
   antiTank: "Charges",
+  spy: "Enemy coat",
 };
 export const carriesPistol = (loadout: Loadout) => pistolKits.has(loadout);
 

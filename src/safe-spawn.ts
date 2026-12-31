@@ -42,7 +42,7 @@ export function watchers(g: Game, p: Pick<Soldier, "team">, at: Vec, budget = { 
     to = { x: at.x, y: groundHeight(at.x, at.z, g.map) + R.chest, z: at.z };
   let n = 0;
   for (const q of g.players) {
-    if (q.team === p.team || q.hp <= 0 || q.downed || g.tick < q.protectedUntil || dist(q, at) > R.sight) continue;
+    if (q.team === p.team || q.hp <= 0 || q.downed || q.coat || g.tick < q.protectedUntil || dist(q, at) > R.sight) continue;
     budget.rays++;
     if (g.collision.ray({ x: q.x, y: q.y + R.eye, z: q.z }, to) > 0.99 && ++n >= R.crowd) break;
   }
