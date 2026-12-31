@@ -40,6 +40,7 @@ const open = () =>
 
 /** The pictures of one side, as PNG files. */
 async function side(query) {
+  const blender = query === "&blender";
   // A browser each: a page behind another one draws nothing.
   const browser = await open();
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -67,7 +68,7 @@ async function side(query) {
     cost = [],
     shoot = async () => {
       shots.push((await page.screenshot({ timeout: 120_000 })).toString("base64"));
-      console.log(`${query ? "Blender" : "today"}: picture ${shots.length}`);
+      console.log(`${blender ? "Blender" : "today"}: picture ${shots.length}`);
     };
   const film = (s) => page.evaluate((s) => void ((window.filmClock += 200), window.sectorRenderReview.film(s, 6)), s);
   /** Long enough for a model asked for by the last picture to come. */
@@ -89,7 +90,7 @@ async function side(query) {
     };
     await pose(false);
     // The hands were made before the model came: wait for it to take its place.
-    if (query) {
+    if (blender) {
       const costs = () => page.evaluate(() => JSON.stringify(window.sectorRenderReview.range.cost())),
         before = await costs();
       for (let i = 0; i < 20 && (await costs()) === before; i++) await page.waitForTimeout(250);
@@ -176,7 +177,7 @@ async function side(query) {
       await shoot();
     }
     const { triangles } = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]);
-    console.log(`${query ? "Blender" : "today"}: ${triangles} triangles`);
+    console.log(`${blender ? "Blender" : "today"}: ${triangles} triangles`);
   } else {
     const [broken, views] = kind === "break" ? rest.split(";at:") : [undefined, rest];
     const shots = views.split(";").map((v) => v.split(",").map(Number));
@@ -198,7 +199,7 @@ async function side(query) {
 }
 
 try {
-  const [today, blender] = await Promise.all([side(""), side("&blender")]);
+  const [today, blender] = await Promise.all([side("&blender=0"), side("&blender")]);
   const browser = await open(),
     page = await browser.newPage({ viewport: { width: 1932, height: 600 } });
   const cell = (png) => `<img src="data:image/png;base64,${png}">`;
