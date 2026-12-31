@@ -29,23 +29,13 @@ const canvas = "#7f7756",
   steel = "#565c55";
 
 export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolean): KitPart[] {
+  const brodie = faction === "british" || faction === "anzac";
   if (cls === "sniper") {
-    const parts: KitPart[] = [];
-    // A pale sandbag-cloth cover over the steel helmet, which kills its shine
-    // and its outline, and sacking at the nape. A hat (Gallipoli, 1914) gets
-    // the sacking without the cover.
-    if (!hat) {
-      const brodie = faction === "british" || faction === "anzac";
-      parts.push({
-        name: "sniper sacking hood",
-        at: brodie ? [0, 0.797, -0.008] : [0, 0.851, 0],
-        size: brodie ? [0.495, 0.205, 0.525] : [0.432, 0.295, 0.492],
-        tint: hessian[0],
-        shape: faction === "french" ? "adrian" : brodie ? "brodie" : "stahlhelm",
-      });
-    }
-    // The veil: sacking hung down the back of the neck (soft, not a slab).
-    parts.push({ name: "sniper veil", at: [0, 0.6, 0.14], size: [0.34, 0.22, 0.1], tint: hessian[1], shape: "soft" });
+    // A sacking hood over his bare head, which leaves nothing of a helmet's
+    // shine or outline (src/render/soldier-build.ts takes the helmet off).
+    const parts: KitPart[] = [
+      { name: "sniper sacking hood", at: [0, 0.69, 0.02], size: [0.42, 0.56, 0.42], tint: "#8c855d", shape: "hood" },
+    ];
     // The telescope case on the belt.
     parts.push(roll("observer telescope case", [0.2, 0.06, -0.15], [0.24, 0.3, -0.15], 0.06, leather));
     return parts;
@@ -73,14 +63,16 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
       ...[-1, 1].map(
         (side): KitPart => ({
           name: "bomb sack",
-          at: [side * 0.27, 0.04, -0.02],
-          size: [0.13, 0.25, 0.23],
-          tint: hessian[side < 0 ? 0 : 1],
+          at: [side * 0.29, -0.06, 0.02],
+          size: [0.19, 0.34, 0.27],
+          tint: "#c2b083",
           shape: "soft",
         }),
       ),
       chestStrap("bomb sack strap", 0.17, [-0.22, 0.05], 0.05, "#c9b98a", 0.006),
       chestStrap("bomb sack strap", -0.17, [0.22, 0.05], 0.05, "#c9b98a", 0.008),
+      // The same straps over his short cape, the mark of him from behind.
+      ...[-1, 1].map((side) => roll("bomb sack back strap", [side * 0.3, 0.47, 0.24], [side * -0.25, 0.0, 0.33], 0.06, "#c9b98a")),
       ...[-0.1, 0, 0.1].map(
         (x): KitPart => ({ name: "magazine pouch", at: [x, 0.13, -0.205], size: [0.085, 0.13, 0.05], tint: leather, shape: "pouch" }),
       ),
@@ -103,6 +95,9 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
       // A belt of brass rounds over the other shoulder: the gunner's mark at any range.
       roll("ammunition belt cartridge", [0.17, 0.52, -0.175], [-0.22, 0.03, -0.205], 0.06, "#b08d48"),
       roll("ammunition belt cartridge", [0.15, 0.52, 0.17], [-0.22, 0.03, 0.2], 0.06, "#b08d48"),
+      // The drum of rounds on his back, over the cloak.
+      { name: "cartridge drum", at: [0, 0.03, 0.35], size: [0.33, 0.1, 0.33], tint: "#4a4338", shape: "disc", rotation: [90, 0, 0] },
+      { name: "cartridge drum hub", at: [0, 0.03, 0.405], size: [0.13, 0.04, 0.13], tint: "#b08d48", shape: "disc", rotation: [90, 0, 0] },
       { name: "spare parts case", at: [-0.215, -0.06, -0.05], size: [0.08, 0.15, 0.12], tint: leather, shape: "pouch", parent: "hips" },
     ];
   if (cls === "medic")
@@ -131,25 +126,36 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
         small: true,
       },
       chestStrap("dressing haversack strap", -0.17, [0.22, 0.02], 0.045, "#9a9070", 0.006),
-      roll("stretcher pole", [-0.24, -0.05, 0.3], [0.2, 0.75, 0.3], 0.05, "#7a5a36"),
-      roll("stretcher pole", [-0.17, -0.08, 0.33], [0.27, 0.72, 0.33], 0.05, "#7a5a36"),
-      roll("stretcher canvas", [-0.2, 0.06, 0.32], [0.2, 0.6, 0.32], 0.12, "#a39a7a"),
+      // Upright behind his right shoulder and well over his head, clear of the cloak's patch.
+      roll("stretcher pole", [0.17, -0.12, 0.31], [0.21, 0.92, 0.33], 0.05, "#7a5a36"),
+      roll("stretcher pole", [0.24, -0.12, 0.31], [0.28, 0.92, 0.33], 0.05, "#7a5a36"),
+      roll("stretcher canvas", [0.21, -0.02, 0.33], [0.24, 0.76, 0.35], 0.13, "#b8ad8a"),
+      // White on his head too, over the helmet or as the band of his hat.
+      hat
+        ? { name: "white hat band", at: [0, 0.785, -0.006], size: [0.325, 0.05, 0.345], tint: "#e8e4d8", shape: "disc" }
+        : {
+            name: "white helmet cover",
+            at: brodie ? [0, 0.797, -0.008] : [0, faction === "french" ? 0.822 : 0.851, 0],
+            size: brodie ? [0.495, 0.205, 0.525] : [0.432, 0.295, 0.492],
+            tint: "#e8e4d8",
+            shape: faction === "french" ? "adrian" : brodie ? "brodie" : "stahlhelm",
+          },
     ];
-  // Sapper: the entrenching tool on the hip, wire cutters in their frog, and
-  // empty sandbags rolled on the back.
+  // Sapper: a coil of wire on the back over his short oilskin, the spade
+  // standing over his shoulder, wire cutters in their frog.
   return [
     // The spade worn high on the back, blade up, over the pack: a sapper's outline.
     {
       name: "entrenching spade blade",
       // No higher, or it would be drawn with the head: shrunk to its scale and pulled in to the neck.
-      at: [0.06, 0.55, 0.3],
-      size: [0.2, 0.24, 0.03],
+      at: [0.22, 0.6, 0.33],
+      size: [0.21, 0.27, 0.03],
       tint: steel,
       shape: "pouch",
-      rotation: [-8, 0, -12],
+      rotation: [-6, 0, -10],
     },
-    roll("entrenching tool helve", [0.0, 0.08, 0.29], [0.05, 0.5, 0.31], 0.045, "#6b4a2a"),
-    roll("pick head", [-0.17, 0.1, 0.3], [0.13, 0.04, 0.3], 0.04, steel),
+    roll("entrenching tool helve", [0.1, -0.05, 0.32], [0.2, 0.52, 0.33], 0.045, "#6b4a2a"),
+    { name: "wire coil", at: [-0.04, 0.06, 0.4], size: [0.46, 0.46, 0.12], tint: "#3f3c36", shape: "ring" },
     { name: "wire cutter frog", at: [0.205, -0.07, -0.1], size: [0.06, 0.2, 0.05], tint: leather, shape: "pouch", parent: "hips" },
     {
       name: "wire cutter handles",
@@ -160,6 +166,5 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
       parent: "hips",
       small: true,
     },
-    roll("sandbag roll", [-0.2, -0.04, 0.2], [0.2, -0.04, 0.2], 0.1, "#a8946a"),
   ];
 }
