@@ -1,1 +1,0 @@
-import{i as e,r as t}from"./save-store-okXY5sgi.js";var n={comic:`Comic`,poster:`Poster`},r=()=>e.get(t.look)===`poster`?`poster`:`comic`,i=n=>e.set(t.look,n);export{r as n,i as r,n as t};
