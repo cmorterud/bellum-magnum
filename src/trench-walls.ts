@@ -8,6 +8,7 @@
 // it has no back; what hangs loose or lies about is whole.
 //
 // A panel's own axes: x along it, y up from the trench floor, z towards the floor.
+import { clothShift } from "./bag-walls";
 import { scatterHash } from "./ground-scatter";
 import { emptyProp, layPart, linear, type PropMesh, shaded, turned } from "./prop-build";
 import type { PropPart } from "./prop-parts";
@@ -163,7 +164,7 @@ export function trenchWallMeshes(parts: Parts, bags: Parts, panel: TrenchPanel, 
         from: -long / 2 - x,
         to: long / 2 - x,
         tint: shaded(hessian, (0.82 + chance(n, 55) * 0.25) * damp(low)),
-        shift: low > 0.5 ? [0.25, 0.5] : undefined,
+        shift: clothShift("front", chance(n, 56)),
       });
     }
   };
@@ -175,7 +176,7 @@ export function trenchWallMeshes(parts: Parts, bags: Parts, panel: TrenchPanel, 
         turn: turned(chance(i, 63) * 3, 0, (chance(i, 64) - 0.5) * 0.2),
         scale: [1.1, 1, 1.1],
         tint: shaded(hessian, 0.75 + chance(i, 65) * 0.2),
-        shift: [0.25, 0.5],
+        shift: clothShift("burst", chance(i, 67)),
       });
     layPart(onto("bags"), bags.get("sand"), {
       fine,

@@ -86,7 +86,7 @@ it("gives each side its own revetment finishes and textures", () => {
   const ribs = row.filter((v, x) => x > 0 && row[x - 1] < mean && v >= mean).length;
   expect(ribs).toBeGreaterThanOrEqual(8);
   expect(ribs).toBeLessThanOrEqual(10);
-  for (const style of ["wicker", "sandbag"] as const) {
+  for (const style of ["wicker", "concrete"] as const) {
     const maps = revetmentMaps(style);
     expect(maps.diffuse).toHaveLength(revetmentSize.width * revetmentSize.height * 4);
     expect(maps.normal).toHaveLength(maps.diffuse.length);

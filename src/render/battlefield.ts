@@ -59,6 +59,7 @@ import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
 import { layPropDetail } from "./materials";
 import { revetmentSize } from "../revetment-surfaces";
+import { sandbagSize } from "../sandbag-cloth";
 import { TerrainPhysics } from "../physics";
 import { terrainPatchKeys } from "../terrain-geometry";
 import { scarRubble } from "../terrain-relief";
@@ -813,7 +814,9 @@ export function revetmentMaterial(self: Renderer, style: Exclude<RevetmentStyle,
     m = new pc.StandardMaterial();
     // Colour, relief and shine (src/revetment-surfaces.ts), baked together once.
     const [diffuse, normal, gloss] = ["diffuse", "normal", "gloss"].map((channel) => `${key} ${channel}`);
-    finish(bakedTextures(self, `revetment-${style}`, revetmentSize, { diffuse, normal, gloss }));
+    const sacking = sandbagSize(self.weaponBakeSizes?.walnut !== 512);
+    if (style === "sandbag") finish(bakedTextures(self, `sandbag-${sacking.width}`, sacking, { diffuse, normal, gloss }));
+    else finish(bakedTextures(self, `revetment-${style}`, revetmentSize, { diffuse, normal, gloss }));
     m.diffuseMap = self.textures.get(diffuse)!;
     m.diffuseMap.srgb = true;
     m.normalMap = self.textures.get(normal)!;

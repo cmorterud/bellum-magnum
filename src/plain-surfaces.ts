@@ -19,7 +19,6 @@ const averages: Partial<Record<string, string>> = {
   "ground-layers": "7e81a17f",
   earth: "b9aa92|7f7ffb1b|1b1b1b",
   chalk: "e7e3d6|7f7ffb1b|1b1b1b",
-  "revetment-sandbag": "6a5c43|7f7ef9|171717",
   "revetment-corrugated": "7b6e68|8080f0|4c4c4c",
   "revetment-wicker": "5f482c|8080e8|212121",
   wood: "c3bcad||141414",
@@ -35,9 +34,10 @@ const averages: Partial<Record<string, string>> = {
   limewash: "d2cec0||090909",
   glass: "d1d7d7||e0e0e0",
   "fort-concrete": "ada9a3||0c0c0c",
-  "prop-detail": "863420",
+  "prop-detail": "86342080",
   "cloak-wool": "e0e0e073",
   "cloak-canvas": "dfdfdf73",
+  sandbag: "6f6047|7f7fe9|161616",
   "cape-wool": "|80808080",
   "cape-canvas": "|80808080",
   "own-sleeve": "c8c8c8e7|8080fe10",
@@ -45,7 +45,7 @@ const averages: Partial<Record<string, string>> = {
 };
 
 export function plainSurface(kind: BakeKind): SurfaceSet | undefined {
-  const text = averages[kind.replace(/^((?:weapon|own|cape)-\w+)-\d+$/, "$1")];
+  const text = averages[kind.replace(/^((?:weapon|own|cape)-\w+|sandbag)-\d+$/, "$1")];
   if (!text) return undefined;
   const [diffuse, normal, gloss] = [...text.split("|"), "", ""].map((v) =>
     Uint8Array.from([0, 2, 4, 6], (at) => parseInt((v || flat).padEnd(8, "f").slice(at, at + 2), 16)),

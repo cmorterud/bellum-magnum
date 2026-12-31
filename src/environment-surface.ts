@@ -147,7 +147,8 @@ void getAlbedo() {
   // broken into clods by the same noise.
   float spray = smoothstep(clumps * 0.6 + 0.2, clumps * 0.6 + 0.45, vVertexColor.a - 1.0);
   chalky = max(chalky, spray);
-  if (chalky > 0.0) soil = mix(soil, earthTriplanar(chalkDiffuse, far), chalky);
+  // Chalk breaks as the earth does, and is as deep in its cracks.
+  if (chalky > 0.0) soil = mix(soil, earthTriplanar(chalkDiffuse, far) * mix(1.0, clamp(soil.g / 0.45, 0.35, 1.25), 0.8 * smoothstep(0.35, 0.8, 1.0 - abs(dVertexNormalW.y))), chalky);
   soil *= mix(vec3(1.0), cutTint, smoothstep(0.3, 0.75, 1.0 - abs(dVertexNormalW.y)) * (0.75 + clumps * 0.25));
   float depth = gl_FragCoord.z / gl_FragCoord.w;
   vec3 detail = mix(vec3(1.0), soil / vec3(0.50, 0.42, 0.30), 0.5);
