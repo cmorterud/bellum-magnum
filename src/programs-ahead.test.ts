@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /** The worker on a pretend graphics driver that takes `ms` over each program, one after another. */
-async function website(ms: number) {
+async function website(ms: number, parallel = true) {
   let given = 0,
     free = 0;
   const done = new Map<object, number>(),
@@ -11,7 +11,7 @@ async function website(ms: number) {
     get: (_, name) =>
       ({
         createProgram: () => ({}),
-        getExtension: () => ({ COMPLETION_STATUS_KHR: 1 }),
+        getExtension: (name: string) => (name !== "KHR_parallel_shader_compile" || parallel ? { COMPLETION_STATUS_KHR: 1 } : null),
         linkProgram: (program: object) => {
           given++;
           free = Math.max(free, Date.now()) + ms;
@@ -48,4 +48,8 @@ it("never leaves a slow driver more than two programs behind while someone reads
 
 it("gives a quick driver all of them", async () => {
   expect(await website(20)).toEqual({ given: 30, waiting: 0 });
+});
+
+it("makes none in Firefox, which would only make them all again for the battle", async () => {
+  expect((await website(20, false)).given).toBe(0);
 });

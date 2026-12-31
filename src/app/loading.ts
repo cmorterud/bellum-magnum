@@ -85,6 +85,12 @@ export const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&
 // waits for its shaders.
 export const coveredSliceMs = 34,
   coveredWarmUpMs = 12_000;
+/**
+ * The same in Firefox, which makes one shader after another, and shows no new picture meanwhile: what is left over
+ * would stop the battle as it begins (5 to 14 s of it, 2026-12-31). A battlefield's take 11 to 20 s there.
+ */
+const slowlyMs = 40_000;
+const warmUpMs = () => (renderer.quiet?.tells === false ? slowlyMs : coveredWarmUpMs);
 /** Longest the training briefing's button waits for the same. */
 const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
@@ -128,14 +134,14 @@ export async function coveredFrame(patienceMs = 5000) {
  * slow driver has them for the battle: a Chromebook's kept its button 7 s for them (2026-12-30).
  */
 export async function coveredView(spent: number) {
-  const until = ahead.waiting ? Infinity : performance.now() + coveredWarmUpMs - spent;
+  const until = ahead.waiting ? Infinity : performance.now() + warmUpMs() - spent;
   for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() < until; i++) await coveredFrame(600);
 }
 /** A slow graphics card is not kept waiting for ever: the rest compiles in the battle. Nobody waits before Play. */
 export async function patience() {
   await renderer.pictures;
   await ahead.played;
-  await new Promise((done) => setTimeout(done, coveredWarmUpMs));
+  await new Promise((done) => setTimeout(done, warmUpMs()));
 }
 /** The HUD's paint made ready behind the cover, with the minimap of the battle made ahead. */
 export const coveredHud = () =>

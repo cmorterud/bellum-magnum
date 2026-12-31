@@ -162,4 +162,31 @@ describe("quiet moment", () => {
     for (let i = 0; i < 10; i++) frame();
     expect(queue.fences).toBe(0);
   });
+
+  it("never asks early where the driver can't say when a program is done", () => {
+    const made: { done: boolean; drop: ReturnType<typeof vi.fn> }[] = [],
+      fence = () => {
+        const own = { done: false, drop: vi.fn() };
+        made.push(own);
+        return { passed: () => own.done, drop: own.drop };
+      },
+      quiet = new QuietMoment({}, fence, () => 0, quietRules, false),
+      first = program(),
+      second = program();
+    quiet.watch(first);
+    quiet.watch(second);
+    // However long the battle has gone on without them.
+    for (let i = 0; i < 3 * quietRules.patience; i++) {
+      quiet.frameEnd();
+      quiet.frameStart();
+    }
+    expect(first.impl.finalize).not.toHaveBeenCalled();
+    made[0].done = true;
+    for (let i = 0; i <= quietRules.patience; i++) quiet.frameStart();
+    expect([first.ready, second.ready]).toEqual([true, false]);
+    expect(made[0].drop).toHaveBeenCalledTimes(1);
+    made[1].done = true;
+    finish(quiet.settle());
+    expect(quiet.programs).toBe(0);
+  });
 });

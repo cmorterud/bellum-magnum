@@ -783,7 +783,7 @@ export class Renderer {
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
     // skipped for that frame instead of stalling the page until the GPU
-    // driver finishes it (KHR_parallel_shader_compile). The briefing's
+    // driver finishes it. The briefing's
     // backdrop and the shader warm-up then never freeze the menu, and in
     // battle a shader the warm-up missed costs a few blank frames for that
     // one thing instead of a frozen page (see patientInBattle).
@@ -797,14 +797,14 @@ export class Renderer {
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
     // ?quiet=0 finishes them wherever they come up.
     if (onUnlessOff("quiet") && this.app.graphicsDevice.isWebGL2) {
-      this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
+      const tells = !!(device as { extParallelShaderCompile?: unknown }).extParallelShaderCompile;
+      this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice), undefined, undefined, tells);
       this.app.on("frameupdate", () => !this.driven && this.quiet!.frameStart());
     }
-    const background = !!(device as { extParallelShaderCompile?: unknown }).extParallelShaderCompile;
     if (setShader)
       device.setShader = (shader, asyncCompile = false) => {
         const patient = asyncCompile || this.patientShaders;
-        if (patient && (background || this.gathersShaders)) this.quiet?.watch(shader as PendingShader);
+        if (patient) this.quiet?.watch(shader as PendingShader);
         setShader(shader, patient);
       };
     // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
@@ -856,8 +856,7 @@ export class Renderer {
   // not cover (a first explosion, a burning wreck) then skips its draw for a
   // few frames instead of freezing the page while the driver links it
   // (up to 800 ms on an M3). The render review turns it off in battle
-  // (patientInBattle), so its frames are always whole; without
-  // KHR_parallel_shader_compile it makes no difference.
+  // (patientInBattle), so its frames are always whole.
   patientShaders = true;
   patientInBattle = true;
   // Behind the loading cover, with nothing to see: no draw waits for its shader,

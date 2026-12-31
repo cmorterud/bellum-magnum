@@ -1,0 +1,1 @@
+Battles in Firefox no longer stand still for seconds just after they begin.

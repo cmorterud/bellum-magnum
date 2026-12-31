@@ -5,8 +5,9 @@
 // whats-new/README.md says how to write one.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const folder = new URL("../whats-new/lines/", import.meta.url).pathname;
+const folder = fileURLToPath(new URL("../whats-new/lines/", import.meta.url));
 /** The website carries this many, so the page never grows heavy. */
 export const mostLines = 60;
 export const longestLine = 110;
