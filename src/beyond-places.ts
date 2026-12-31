@@ -50,7 +50,7 @@ export function frontPieces(ground: Ground, out: number, edge: number): BeyondPi
   ).map(([name, x, z, yaw], i) => ruin(name, x + west, z, yaw + (hash(i * 4.1) - 0.5) * 0.24, ground, shelled[i % 4]));
   return [
     ...street,
-    ruin("church", -157 + west, 80, Math.PI + 0.06, ground, stone),
+    ruin("church", -163 + west, 80, Math.PI + 0.06, ground, stone),
     ruin("chateau", 186 + east, -60, -quarter + 0.08, ground, { wall: "#7d7565", trim: "#9a927f", roof: "#454c52" }),
     ruin("barn", 206 + east, -28, 0.5, ground, shelled[2]),
     ruin("stub", 176 + east, -88, 1.9, ground, shelled[1]),
@@ -113,10 +113,15 @@ export function polePieces(ground: Ground, from: number, road: (side: number) =>
   return out;
 }
 
-/** A stretch of the trench line's parapet, running on to the horizon. */
-export const bankPiece = (b: { x: number; z: number; h: number; color: string }, y: number, alongZ: boolean): BeyondPiece => ({
+/** A stretch of the trench line's parapet, running on to the horizon: with its bags where it is `near` the field, else only the crest. */
+export const bankPiece = (
+  b: { x: number; z: number; h: number; color: string },
+  y: number,
+  alongZ: boolean,
+  near: boolean,
+): BeyondPiece => ({
   file: "far_ruins",
-  name: "bank",
+  name: near ? "bank" : "ridge",
   x: b.x,
   y,
   z: b.z,

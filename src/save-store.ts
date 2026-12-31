@@ -24,7 +24,7 @@ export const saveKeys = {
   // Settings: what the player chose. Losing them costs a click.
   controls: "sector-control.controls.v1",
   quality: "sector-control-quality",
-  // "poster" for who chose it over the comic look (src/art-look.ts).
+  // "comic" or "poster", for who chose one (src/look-choice.ts).
   look: "bellum-magnum.look",
   difficulty: "sector-control-difficulty",
   loadout: "sector-control-loadout",

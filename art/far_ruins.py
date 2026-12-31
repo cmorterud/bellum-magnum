@@ -440,10 +440,24 @@ def bank():
     return f.parts
 
 
+def ridge():
+    """The same stretch where nobody comes near it: only its crest, uneven against the sky. There are hundreds, so each face counts."""
+    f = Far(43)
+    n = 4
+    v = [
+        (-1.85 + 3.7 * k / (n - 1), y + (0.1 * rough(k * 1.7, 1, 5) if j == 1 else 0), z)
+        for k in range(n)
+        for j, (z, y) in enumerate([(-0.95, -0.15), (0.0, 0.47), (1.0, -0.15)])
+    ]
+    faces = [(k * 3 + j + 3, k * 3 + j + 4, k * 3 + j + 1, k * 3 + j) for k in range(n - 1) for j in range(2)]
+    f.emit("earth", v, faces, [0.78 + 0.14 * j + 0.08 * rough(k * 2.3, j, 3) for k in range(n - 1) for j in range(2)])
+    return f.parts
+
+
 def build():
     out = {"cottage": cottage(), "farmhouse": farmhouse(), "barn": barn(), "stub": stump_wall(), "church": church(), "chateau": chateau(), "mill": mill()}
     out["pole_0"], out["pole_1"] = pole(False), pole(True)
     for i in range(4):
         out[f"trunk_{i}"] = trunk(i)
-    out["wagon"], out["bank"] = wagon(), bank()
+    out["wagon"], out["bank"], out["ridge"] = wagon(), bank(), ridge()
     return out

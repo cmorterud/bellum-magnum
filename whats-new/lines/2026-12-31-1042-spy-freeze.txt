@@ -1,0 +1,1 @@
+On the big maps, the game no longer freezes for a moment when a spy changes his coat.

@@ -26,14 +26,18 @@ it("is made only of stuff that has a paint", () => {
 });
 
 it.each(maps.map((map) => [map.id, map] as const))("stands models past the edge of %s, and none on the field", (_, map) => {
+  const onField: string[] = [];
   for (const piece of fieldScenery(map).models) {
     const { positions } = laid(piece);
     expect(positions.length, `${piece.file} has a ${piece.name}`).toBeGreaterThan(0);
+    // A parapet runs on from the field's own trench and overlaps its end by a step; a bough may hang over the edge.
+    const step = /^(bank|ridge|trunk)/.test(piece.name) ? 2 : 0;
     let inside = 0;
     for (let i = 0; i < positions.length; i += 3)
-      if (Math.abs(positions[i]) < map.width / 2 && Math.abs(positions[i + 2]) < map.depth / 2) inside++;
-    expect(inside, `${piece.name} at ${piece.x}, ${piece.z}`).toBe(0);
+      if (Math.abs(positions[i]) < map.width / 2 - step && Math.abs(positions[i + 2]) < map.depth / 2 - step) inside++;
+    if (inside) onField.push(`${piece.name} at ${piece.x}, ${piece.z}`);
   }
+  expect(onField).toEqual([]);
 });
 
 it("turns and stretches a model with its faces still to the light", () => {

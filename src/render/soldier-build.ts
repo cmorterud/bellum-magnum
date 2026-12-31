@@ -36,7 +36,7 @@ import { classDress } from "../class-dress";
 import { classKitLook } from "../class-kit-look";
 import { helmetCovered, modelledKit } from "../soldier-kit-models";
 import { isKitPiece, type KitPiece } from "../blender-soldier";
-import { dress, earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
+import { earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
 import { crowdingKit, kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -49,7 +49,7 @@ import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
-import { actorBody, actorKit, badgeOf, color, farModel, rifleShown, showRifle, wornClass, type SoldierRig } from "./shared";
+import { badgeOf, color, farModel, rifleShown, showRifle, type SoldierRig } from "./shared";
 import { bareLeg, trouserLeg } from "./soldier-legs";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
@@ -79,9 +79,10 @@ export function easeLocalHandover(self: Renderer, source: string, at: V3, reset:
 
 export const createSoldier = (self: Renderer, p: Soldier, worn = classOf(p)) => finish(soldierWork(self, p, worn));
 
-/** The same in a few steps, for a page that must stay live. */
-export function* soldierWork(self: Renderer, p: Soldier, worn = classOf(p)): Work {
+/** The same in a few steps, for a page that must stay live. `unseen`: over several frames of a battle, so out of every batch until he is whole. */
+export function* soldierWork(self: Renderer, p: Soldier, worn = classOf(p), unseen = false): Work {
   const root = self.joint(`soldier-${p.id}`, self.app.root);
+  if (unseen) root.enabled = false;
   try {
     yield* buildSoldier(self, p, root, worn);
   } finally {
@@ -372,14 +373,16 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   heldGrenade.setLocalScale(0, 0, 0);
   // The weapon is its own piece (buildWeapon) in the soldier-weapons batch:
   // a weapon change swaps only it (swapWeapon), not the whole soldier.
-  const previousGroup = self.batchGroup;
-  if (self.weaponBatches?.length && previousGroup !== -1) self.batchGroup = self.weaponBatchFor(p.id);
+  // A man dressed anew in the battle has both in one small group (src/render/change-clothes.ts).
+  const previousGroup = self.batchGroup,
+    grouped = !!self.weaponBatches?.length && previousGroup !== -1;
+  if (grouped && !self.takenBatches?.includes(previousGroup)) self.batchGroup = self.weaponBatchFor(p.id);
   const { rifle, design, supportHand, bolt, magazine, reloadMagazine } = self.buildWeapon(p, upper, arms, part, refined, skin);
   // As built, so a swap can set this weapon aside and take it up again.
   const heldFresh = freshPose([rifle, supportHand, bolt, magazine, reloadMagazine]);
   // The sidearm too, built now and set aside: the first draw of the pistol
   // then takes it up instead of regenerating the weapon batch (~17 ms).
-  const sidearm = self.batchGroup !== previousGroup ? sidearmOf(p) : undefined;
+  const sidearm = grouped ? sidearmOf(p) : undefined;
   const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
@@ -435,6 +438,9 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
     part.setLocalScale(0, 0, 0);
     return { part, scale };
   });
+  yield "soldiers";
+  // From here to the end in one go: he is in the lists, and his parts join their batch.
+  root.enabled = true;
   self.people.push(root);
   self.soldiers.push({
     woundPatches,
@@ -518,9 +524,9 @@ const isTaken = (self: Renderer, spare: SpareWeapon) =>
 export const spareTag = "spare-weapon";
 // True for a node under a weapon set aside (casualty and stand-in bakes skip it).
 export const isSpareWeapon = (node: pc.GraphNode) => (node as pc.Entity).tags?.has(spareTag) ?? false;
-const spareKey = (p: Soldier) => `${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+export const spareKey = (p: Soldier) => `${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
 // The flamethrower puts its tanks and hose on the back, outside the weapon.
-const keepsSpare = (p: Pick<Soldier, "weapon">) => p.weapon !== "flamethrower";
+export const keepsSpare = (p: Pick<Soldier, "weapon">) => p.weapon !== "flamethrower";
 
 // The pistol a soldier with another weapon in hand can draw. The page's
 // copies of soldiers carry no inventory, so it comes from the army's kit.
@@ -552,36 +558,6 @@ function freshPose(nodes: pc.GraphNode[]): SpareWeapon["fresh"] {
     rotation: node.getLocalRotation().clone(),
     scale: node.getLocalScale().clone(),
   }));
-}
-
-// Gives a soldier who is up the weapon and kit he has now (`visible` holds the
-// old weapon until a change is half done). Only a change of kit, as at a new
-// life, makes his whole model and the soldiers' batch again.
-export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier) {
-  // Dead actors keep the kit actually rendered at death while setup waits.
-  if (p.hp <= 0) return;
-  const previousKit = self.actorKits.get(p.id),
-    worn = wornClass(p, previousKit),
-    kit = actorKit(visible, worn);
-  self.actorKits.set(p.id, kit);
-  if (previousKit === undefined || previousKit === kit) return;
-  if (previousKit.endsWith("-unarmed") === !!visible.unarmed && actorBody(previousKit) === actorBody(kit) && self.weaponBatches?.length)
-    self.swapWeapon(visible);
-  else {
-    const old = self.people[p.id],
-      { downedFrom, lowPose } = self.soldiers[p.id];
-    self.batchGroup = self.actorBatchFor(p.id);
-    dress(p.id);
-    self.actorKits.set(p.id, actorKit(visible, worn));
-    self.createSoldier(visible, worn);
-    self.people[p.id] = self.people.pop()!;
-    self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });
-    old.destroy();
-    self.batchGroup = -1;
-    self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
-    self.boundSoldiers(p.id);
-  }
-  if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
 }
 
 // A new weapon in the same soldier's hands: the old weapon is set aside (or
@@ -1369,7 +1345,7 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
   if (self.raining) material = self.wetKit(material, textured);
   upper.addComponent("render", {
     meshInstances: [new pc.MeshInstance(self.kitMeshes.get(`${key}-near`)!, material, upper)],
-    batchGroupId: textured ? -1 : self.actorBatchFor(p.id),
+    batchGroupId: textured ? -1 : self.takenBatches?.includes(self.batchGroup) ? self.batchGroup : self.actorBatchFor(p.id),
     castShadows: true,
     receiveShadows: true,
   });

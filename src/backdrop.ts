@@ -5,7 +5,6 @@ import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { fleetSmoke } from "./fleet";
 import { dressed } from "./map-traits";
-import { deeperBy } from "./ypres-layout";
 
 // Presentation only: the land beyond a map's terrain edge, out to the horizon.
 // Nothing here collides, navigates or simulates. A ring of rolling ground meets
@@ -432,7 +431,7 @@ export function continuingFront(
             color: s * trench.north > 0 ? "#7d705a" : "#6a5d48",
             standsFor: "far_ruins",
           });
-          models.push(bankPiece(boxes.at(-1)!, ground(x, z), alongZ));
+          models.push(bankPiece(boxes.at(-1)!, ground(x, z), alongZ, Math.abs(z) < hz + 25));
         }
       }
       // Front lines keep a wire belt on their no-man's-land side.
@@ -457,14 +456,17 @@ export function continuingFront(
 function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: number[], models: BeyondPiece[]) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z),
     hx = map.width / 2,
-    // The longer Ypres (src/ypres-layout.ts) reaches over where this stood.
-    out = deeperBy(map.layoutRear).villages,
+    hz = map.depth / 2,
+    // Laid out round a field 288 m long: a longer one pushes it back.
+    out = Math.max(0, hx - 144),
     from = boxes.length;
   // Shattered woods: splintered, leaning trunks with a few broken limbs.
   const wood = (cx: number, cz: number, count: number, spread: number, seed: number) => {
     for (let i = 0; i < count; i++) {
       const x = cx + (hash(seed + i * 3.7) - 0.5) * spread,
         z = cz + (hash(seed + i * 5.3) - 0.5) * spread * 0.7;
+      // Nothing out here stops anybody, so none of it may stand on the field.
+      if (Math.abs(x) < hx + 3 && Math.abs(z) < hz + 3) continue;
       const h = 3.5 + hash(seed + i * 1.9) * 8,
         w = 0.22 + hash(seed + i) * 0.3,
         yaw = hash(seed + i * 9.1) * Math.PI;
