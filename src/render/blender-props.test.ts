@@ -14,6 +14,6 @@ it("keeps today's shapes for good when a model can't be had", async () => {
   const fetched = vi.fn(async () => new Response(null, { status: 404 }));
   vi.stubGlobal("fetch", fetched);
   for (let work = awaitPropModels(), step = work.next(); !step.done; step = work.next()) await step.value;
-  expect(fetched).toHaveBeenCalledTimes(2);
+  expect(fetched).toHaveBeenCalledTimes(3);
   expect(propModel("sandbags")).toBeUndefined();
 });
