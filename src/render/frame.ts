@@ -76,7 +76,7 @@ import type { Renderer } from "../rendering";
 import { poseHead } from "./head";
 import { bakeStandInSoon, jointPose, stepStandIn } from "./casualties";
 import { badgeOf, soldierCadence, beaconColors, relightRules, showRifle } from "./shared";
-import { refitSoldier } from "./soldier-build";
+import { refitSoldier } from "./change-clothes";
 import { jolt } from "./soldier-pose";
 import { struckMen } from "../struck-men";
 
@@ -174,7 +174,11 @@ export function draw(
       continue;
     }
     const visible = visualWeapon(p, self.drawTick(g, alpha));
-    refitSoldier(self, p, visible);
+    // Back as another class: he is seen once he is dressed, a few frames on.
+    if (refitSoldier(self, p, visible)) {
+      self.people[p.id].setLocalScale(pc.Vec3.ZERO);
+      continue;
+    }
     // A tank's crew are out of sight inside it.
     if (p.tank !== undefined && p.hp > 0) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);

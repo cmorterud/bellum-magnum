@@ -218,6 +218,7 @@ import {
   showHeat,
 } from "./render/effects";
 import { drawGrenades } from "./render/thrown-bombs";
+import type { Wardrobe } from "./render/change-clothes";
 import {
   texture,
   prepareSurface,
@@ -595,6 +596,7 @@ export class Renderer {
   // so that adding one makes only the few of its own group again.
   flagpoleBatch = -1;
   takenBatches: number[] = [];
+  wardrobe?: Wardrobe; // clothes changed in the battle
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
   }
