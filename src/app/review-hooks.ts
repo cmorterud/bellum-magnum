@@ -1705,6 +1705,13 @@ export function installReviewHooks(host: ReviewHost) {
           host.advanceReview(Math.round(ticks));
           return { tick: host.game.tick, ...host.renderer.batteries };
         },
+        // The first tank of a model in the field, destroyed where it stands (tools/model-compare.mjs).
+        wreckTank: (model: string) => {
+          const t = host.game.tanks.list.find((t) => t.model === model);
+          if (!t) throw Error(`No ${model} in the field: ${host.game.tanks.list.map((t) => t.model).join(", ") || "no tanks"}`);
+          Object.assign(t, { state: "wreck", hp: 0, speed: 0, driver: undefined });
+          return { x: t.x, z: t.z, yaw: t.yaw };
+        },
         // README set pieces (tools/readme-media.mjs). Put a free camera at
         // (x, y, z) looking at (tx, ty, tz), heights in metres above the ground
         // under each point, then run the battle on `ticks`. With `follow`, x/z
