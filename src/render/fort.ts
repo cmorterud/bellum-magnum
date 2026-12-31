@@ -80,7 +80,10 @@ export function fortStone(
   surface: ArchitectureSurface = "fort-stone",
   inset?: FaceInsets,
 ) {
-  const mesh = self.modelMesh(`fort-block:${w}:${h}:${d}${inset ? `:${inset.join(",")}` : ""}`, () => {
+  // Where it stands on the picture, which covers 2 m: a stair is a block a step, and its wall is one wall.
+  const { x, y, z } = entity.getPosition(),
+    at = [x, y, z].map((v) => Math.round((v - Math.floor(v / 2) * 2) * 100) / 100);
+  const mesh = self.modelMesh(`fort-block:${w}:${h}:${d}:${at.join(",")}${inset ? `:${inset.join(",")}` : ""}`, () => {
     const box = new pc.BoxGeometry();
     // Faces drawn back inside the collider (coplanarInsets), in metres.
     if (inset) {
@@ -92,11 +95,13 @@ export function fortStone(
         positions[i] -= (Math.sign(positions[i]) * inset[face]) / size[axis];
       }
     }
-    const uvs = box.uvs!.map((uv, i) => {
-      const normal = Math.floor(i / 2) * 3;
-      const x = Math.abs(box.normals![normal]) > 0.5;
-      const y = Math.abs(box.normals![normal + 1]) > 0.5;
-      return (uv * (i % 2 ? (y ? d : h) : x ? d : w)) / 2.6;
+    // Courses lie level on every wall: laid by where each corner is, since the engine turns some faces' own.
+    const uvs = box.uvs!.map((_, i) => {
+      const o = Math.floor(i / 2) * 3,
+        [px, py, pz] = [0, 1, 2].map((axis) => at[axis] + box.positions![o + axis] * [w, h, d][axis]),
+        wallX = Math.abs(box.normals![o]) > 0.5,
+        level = Math.abs(box.normals![o + 1]) > 0.5;
+      return (i % 2 ? (level ? pz : py) : wallX ? pz : px) / 2;
     });
     return { positions: box.positions!, indices: box.indices!, normals: box.normals!, uvs };
   });

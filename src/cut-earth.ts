@@ -5,6 +5,7 @@
 // where one bed stands out over the next, clean spade cuts, stones and roots.
 // All neutral brown, so the map's own vertex colour and cut tint still decide
 // what earth it is.
+import { above, pieceTable } from "./engine/render/broken-pieces";
 import { reliefNormals } from "./engine/render/relief-normals";
 import { finish, type Work } from "./engine/sliced-work";
 
@@ -34,76 +35,6 @@ const noiseTable = (period: number) => {
     return (lattice[z0 + x0] * (1 - u) + lattice[z0 + x1] * u) * (1 - v) + (lattice[z1 + x0] * (1 - u) + lattice[z1 + x1] * u) * v;
   };
 };
-
-/** What a point of broken earth belongs to: which piece, how far from its middle and from its edge. */
-interface Piece {
-  id: number;
-  dx: number;
-  dy: number;
-  /** 0 in the crack, growing inwards, in cells. */
-  edge: number;
-}
-/** Earth broken into `cells` pieces a side, flat-faced and angular; `squash` lays them down. */
-const pieceTable = (cells: number, seed: number, squash = 1.35) => {
-  const down = Math.round(cells * squash),
-    table = (a: number, b: number) =>
-      Float32Array.from({ length: cells * down }, (_, i) => hash((i % cells) * 1.7 + a + seed, Math.floor(i / cells) * 2.3 + b, 4099)),
-    ox = table(0, 0),
-    oy = table(39, 17),
-    out: Piece = { id: 0, dx: 0, dy: 0, edge: 0 };
-  return {
-    count: cells * down,
-    /** Something of its own for each piece. */
-    own: (k: number) => table(k * 7 + 3, k * 13 + 5),
-    at(u: number, v: number) {
-      const gx = u * cells,
-        gy = v * down,
-        ix = Math.floor(gx),
-        iy = Math.floor(gy);
-      let near = 9,
-        next = 9;
-      for (let cy = iy - 1; cy <= iy + 1; cy++) {
-        const row = ((cy + down) % down) * cells;
-        for (let cx = ix - 1; cx <= ix + 1; cx++) {
-          const i = row + ((cx + cells) % cells),
-            dx = gx - cx - ox[i],
-            dy = gy - cy - oy[i],
-            d = dx * dx + dy * dy;
-          if (d < near) {
-            next = near;
-            near = d;
-            out.id = i;
-            out.dx = dx;
-            out.dy = dy;
-          } else if (d < next) next = d;
-        }
-      }
-      out.edge = Math.sqrt(next) - Math.sqrt(near);
-      return out;
-    },
-  };
-};
-
-/** Each height less the mean of those within `reach`, on a tile whose edges meet. */
-function above(heights: Float32Array, size: number, reach: number) {
-  const pass = (from: Float32Array, step: number, line: number) => {
-    const to = new Float32Array(from.length),
-      n = reach * 2 + 1;
-    for (let l = 0; l < size; l++) {
-      const o = l * line;
-      let sum = 0;
-      for (let k = -reach; k <= reach; k++) sum += from[o + ((k + size) % size) * step];
-      for (let k = 0; k < size; k++) {
-        to[o + k * step] = sum / n;
-        sum += from[o + ((k + reach + 1) % size) * step] - from[o + ((k - reach + size) % size) * step];
-      }
-    }
-    return to;
-  };
-  const mean = pass(pass(heights, 1, size), size, 1);
-  for (let i = 0; i < mean.length; i++) mean[i] = heights[i] - mean[i];
-  return mean;
-}
 
 interface Root {
   x: number;
@@ -158,6 +89,8 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
     bedTones = Float64Array.from({ length: beds }, (_, n) => (hash(n, 1, 5) - 0.5) * 0.2);
   for (let y = 0; y < size; y++) {
     if (y % 8 === 0) yield;
+    // The roots that hang past this row.
+    const hanging = roots.filter((r) => fract(r.top - y / size + 1) <= r.length);
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v = y / size,
@@ -244,10 +177,9 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       }
       let root = 0,
         thread = 0;
-      for (const r of roots) {
+      for (const r of hanging) {
         let below = r.top - v;
         if (below < 0) below += 1;
-        if (below > r.length) continue;
         const away = fract(u - r.x + 0.5) - 0.5;
         if (away > 0.12 || away < -0.12) continue;
         const along = below / r.length,

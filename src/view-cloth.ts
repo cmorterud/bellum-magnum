@@ -78,8 +78,11 @@ export function sleeveFolds(from: number, edge: number, top: number): ClothField
           along = (a * c + b * s) / (f.long / 2);
         if (Math.abs(along) >= 1) continue;
         const l = along * (f.long / 2),
-          across = b * c - a * s - f.bow * l * l,
-          end = (1 - along * along) ** 1.5,
+          across = b * c - a * s - f.bow * l * l;
+        // Too far off to be felt.
+        if (Math.abs(across) > f.wide * 5) continue;
+        const rest = 1 - along * along,
+          end = rest * Math.sqrt(rest),
           t = across / (f.wide * (0.6 + 0.4 * end));
         // A roll of cloth, and the sharp crease where it turns under.
         h += f.high * end * (bell(t * 1.05) - 0.75 * bell((t + 1.15) * 2.6));
@@ -119,11 +122,13 @@ const noise = (u: number, v: number, n: number, seed: number) => {
     fy = y - iy,
     sx = fx * fx * (3 - 2 * fx),
     sy = fy * fy * (3 - 2 * fy),
-    at = (i: number, j: number) => hash(((i % n) + n) % n, j + seed * 977);
-  const a = at(ix, iy),
-    b = at(ix + 1, iy),
-    c = at(ix, iy + 1),
-    d = at(ix + 1, iy + 1);
+    left = ((ix % n) + n) % n,
+    right = left + 1 === n ? 0 : left + 1,
+    row = iy + seed * 977;
+  const a = hash(left, row),
+    b = hash(right, row),
+    c = hash(left, row + 1),
+    d = hash(right, row + 1);
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 };
 
