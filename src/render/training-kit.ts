@@ -1,7 +1,7 @@
 // The Training Grounds' models, fetched only when somebody goes there
 // (loadYardKit in yard-kits.ts).
 import type { Work } from "../engine/sliced-work";
-import { awaitBeyond, beyondModel } from "./beyond-models";
+import { beyondModel } from "./beyond-models";
 import * as pc from "playcanvas";
 import { figureArt } from "../figure-art";
 import { flagCloth } from "../flag";
@@ -75,7 +75,6 @@ function* plant(self: Renderer): Generator<string> {
 // The Training Grounds' depot (src/training-camp.ts): one painted mesh for
 // the ground, the horses and the railway; carpentry for the rest; and the flags.
 function* build(self: Renderer, material: Surfaces): Work {
-  yield* awaitBeyond(self.map);
   const device = self.app.graphicsDevice,
     root = self.joint("training camp", self.mapRoot);
   const camp = trainingCamp(self.map, beyondModel);

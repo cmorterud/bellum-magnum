@@ -1,4 +1,5 @@
 import { asOneProp } from "./prop-settle";
+import type { BeyondPiece } from "./beyond-models";
 import type { BackdropBox } from "./backdrop";
 import { groundHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
@@ -321,7 +322,7 @@ export function gallipoliLandmarkClearings(sectors: Flag[]) {
   ];
 }
 
-export function landmarkDressing(map: MapDefinition): BackdropBox[] {
+export function landmarkDressing(map: MapDefinition, rock: boolean): BackdropBox[] {
   const out: BackdropBox[] = [],
     s = landmarkSpots,
     flags = map.sectors;
@@ -477,7 +478,7 @@ export function landmarkDressing(map: MapDefinition): BackdropBox[] {
     out.push({ x: t.x + 1.13, y: foot + 2.08, z: t.z, w: 0.02, h: 0.12, d: 0.08, color: "#121210" });
   }
   northDressing(map, out, y);
-  sphinx(map, out);
+  if (rock) sphinx(map, out);
   return out;
 }
 
@@ -485,13 +486,22 @@ export function landmarkDressing(map: MapDefinition): BackdropBox[] {
 // standing up off Plugge's Plateau beyond the edge of the field, a pale
 // layered pinnacle every ANZAC on the beach steered by.
 export const sphinxAt = { x: -62, z: -80 };
-function sphinx(map: MapDefinition, out: BackdropBox[]) {
-  const { x, z } = sphinxAt,
-    yaw = 0.5;
+function sphinxStands(map: MapDefinition) {
+  const { x, z } = sphinxAt;
   // Sunk well into the lowest ground under it, so no edge floats on the slope.
   let foot = Infinity;
   for (let dx = -9; dx <= 9; dx += 3) for (let dz = -7; dz <= 7; dz += 3) foot = Math.min(foot, groundHeight(x + dx, z + dz, map));
-  foot -= 2.5;
+  return { x, y: foot - 2.5, z, yaw: 0.5 };
+}
+/** The same rock made in Blender (art/far_sea.py). */
+export const sphinxPiece = (map: MapDefinition): BeyondPiece => ({
+  file: "far_sea",
+  name: "sphinx",
+  ...sphinxStands(map),
+  paint: { earth: "#93815b", trim: "#c0ac82" },
+});
+function sphinx(map: MapDefinition, out: BackdropBox[]) {
+  const { x, y: foot, z, yaw } = sphinxStands(map);
   const along = (t: number) => ({ x: x + Math.cos(yaw) * t, z: z - Math.sin(yaw) * t });
   // Scree fans round the foot.
   for (const [t, w] of [
@@ -611,10 +621,11 @@ function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z:
 
 // Dugouts and landmark pieces stand built (`fixed`); the dumps' boxes and tins
 // lie loose and settle on shelled ground (src/prop-settle.ts).
-export function gallipoliDressingParts(map: MapDefinition): { fixed: BackdropBox[]; loose: BackdropBox[] } {
+/** `rock`: with the Sphinx, where its model has not come. */
+export function gallipoliDressingParts(map: MapDefinition, rock = true): { fixed: BackdropBox[]; loose: BackdropBox[] } {
   if (!gallipoliDressed(map)) return { fixed: [], loose: [] };
   return {
-    fixed: [...gallipoliDugouts(map).flatMap((d, i) => asOneProp(dugoutParts(d), 1000 + i)), ...landmarkDressing(map)],
+    fixed: [...gallipoliDugouts(map).flatMap((d, i) => asOneProp(dugoutParts(d), 1000 + i)), ...landmarkDressing(map, rock)],
     loose: gallipoliDumps.flatMap((d) => dumpParts(map, d)),
   };
 }

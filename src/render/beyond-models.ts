@@ -7,22 +7,32 @@ import { addBoxes, type BoxMesh, emptyBoxMesh, type FieldScenery, type KiteBallo
 import { type BeyondFile, type BeyondPiece, layBeyond } from "../beyond-models";
 import type { Work } from "../engine/sliced-work";
 import { fieldScenery } from "../field-scenery";
+import { harvestCountry } from "../field-dressing";
 import { isFarCrown } from "../foliage";
+import { heatAndSeaOn } from "../heat-and-sea";
 import { inGoodTime } from "../in-good-time";
 import type { MapDefinition } from "../map";
 import { dressed, mapTraits } from "../map-traits";
+import { mapScenes } from "../maps/scenes";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { Renderer } from "../rendering";
+import { skylineModel } from "../skylines";
 
 /** The files this battlefield can show. */
 export function beyondFiles(map: MapDefinition): BeyondFile[] {
   // The yards and the camp lay their own surroundings.
   if (dressed(map, "railhead-yard")) return ["far_railway", "far_ruins", "far_balloons"];
   if (dressed(map, "training-camp")) return ["far_country"];
+  if (map.fort) return ["far_stumps"];
   if (!map.backdrop) return [];
   const files = new Set<BeyondFile>(fieldScenery(map).models.map((m) => m.file));
   if (dressed(map, "beersheba-town")) files.add("far_desert");
   files.add("far_guns");
+  if (heatAndSeaOn(map)) files.add("far_sea");
+  if (harvestCountry(map)) files.add("far_country");
+  const horizon = mapScenes[map.id]?.skyline,
+    skyline = horizon && skylineModel[horizon];
+  if (skyline) files.add(skyline);
   if (!mapTraits(map).flight) files.add("far_balloons");
   return [...files];
 }
@@ -37,6 +47,14 @@ export function* awaitBeyond(map: MapDefinition): Work {
 }
 /** A file's parts, if this battle is drawn with it. */
 export const beyondModel = (file: BeyondFile) => (settled.has(file) ? modelHere(file) : undefined);
+
+/** One model at the origin as a mesh of its own, or nothing if it has not come. */
+export function farModel(file: BeyondFile, name: string, paint?: BeyondPiece["paint"]) {
+  if (!beyondModel(file)) return undefined;
+  const mesh = emptyBoxMesh();
+  layBeyond(mesh, beyondModel, { file, name, x: 0, y: 0, z: 0, paint });
+  return mesh;
+}
 
 /** All that stands on the land beyond as one mesh: the models, and boxes for what has none. `leafless`: its living trees are drawn elsewhere. */
 export function* solidScenery({ boxes, models }: FieldScenery, leafless: boolean): Work<ReturnType<typeof packedBoxes>> {

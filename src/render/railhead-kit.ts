@@ -1,6 +1,6 @@
 // The Railhead goods yard's models, fetched only when a match opens there
 // (loadYardKit in yard-kits.ts).
-import { awaitBeyond, beyondModel } from "./beyond-models";
+import { beyondModel } from "./beyond-models";
 import * as pc from "playcanvas";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
@@ -20,7 +20,6 @@ import type { YardKit } from "./yard-kits";
 // and the town and railway outside its walls (src/railhead-backdrop.ts):
 // one more that casts no shadow, with the burning town's smoke.
 function* build(self: Renderer): Work {
-  yield* awaitBeyond(self.map);
   const upload = (data: CampMesh) => {
     const mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);

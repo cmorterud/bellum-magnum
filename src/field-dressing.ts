@@ -215,6 +215,12 @@ const country: Record<
 };
 export const dressingShare = { low: 0.35, medium: 0.7, high: 1 } as const;
 
+/** Corn in rows and ricks past the wire. */
+export const harvestCountry = (map: MapDefinition) => {
+  const kind = mapTraits(map).country;
+  return !!(kind && country[kind].harvest);
+};
+
 export function fieldDressing(map: MapDefinition, share = 1): FieldDressingPlan {
   const plan: FieldDressingPlan = { pieces: [], plants: [], wires: [] },
     kind = mapTraits(map).country;

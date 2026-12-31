@@ -74,7 +74,7 @@ import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
-import { askForBeyond, awaitBeyond, kiteBalloon, solidScenery } from "./beyond-models";
+import { askForBeyond, awaitBeyond, beyondModel, farModel, kiteBalloon, solidScenery } from "./beyond-models";
 import { awaitHeldModels } from "./held-models";
 import { askForVehicles, fetchAeroplanes, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
@@ -107,6 +107,7 @@ export function* buildMapSteps(self: Renderer): Work {
   // meanwhile (the build waits here, page idle, for any still baking).
   yield* self.collectBakedSurfaces();
   yield* awaitPropModels(map);
+  yield* awaitBeyond(map);
   if (map.fort) {
     self.buildFort();
     yield "fort";
@@ -577,7 +578,6 @@ export function* buildBackdrop(self: Renderer): Work {
   soil.update();
   yield "backdrop";
   const { scenery, leafy, crowns } = yield* farWoods(self);
-  yield* awaitBeyond(self.map);
   const solids = yield* solidScenery(scenery, leafy.length > 0),
     shapes = new pc.Mesh(device);
   yield "backdrop";
@@ -914,7 +914,9 @@ export function buildFieldDressing(self: Renderer) {
     self.batchGroup = self.worldBatch(self.boardBatch, p.x, p.z, 64);
     const key = "field-" + p.kit;
     if (!self.kitMeshes.has(key)) {
-      const data = backdropBoxMesh(kits[p.kit].map((part) => ({ x: 0, y: 0, z: 0, ...part }))),
+      const data =
+          (p.kit === "haystack" && farModel("far_country", "haystack", { cloth: "#c3a75f", wood: "#4a3b2a" })) ||
+          backdropBoxMesh(kits[p.kit].map((part) => ({ x: 0, y: 0, z: 0, ...part }))),
         mesh = new pc.Mesh(self.app.graphicsDevice);
       mesh.setPositions(data.positions);
       mesh.setNormals(data.normals);
@@ -963,7 +965,7 @@ export function* buildTrenchDressing(self: Renderer): Work {
   // them (src/prop-settle.ts); pieces built into the banks only go.
   const ground = (x: number, z: number) => groundHeight(x, z, self.map);
   const german = germanLineParts(self.map),
-    gallipoli = gallipoliDressingParts(self.map);
+    gallipoli = gallipoliDressingParts(self.map, !beyondModel("far_sea"));
   yield "trench dressing";
   const bags = groupProps(paradosBags(self.map).filter(clearOfMebus(self.map)));
   yield "trench dressing";
