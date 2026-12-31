@@ -1,6 +1,6 @@
 // Starting, pausing and resuming a battle, and capturing the mouse for it.
-import { blenderAsked } from "../model-files";
-import { askForPresetWalls } from "../preset-walls";
+import { askForModel, blenderAsked } from "../model-files";
+import { presetWallsModel, usePresetWalls } from "../preset-walls";
 import { closeRules } from "../battle-close";
 import { hitFeel } from "./hit-feel";
 import type { ArtilleryBanner } from "../artillery-prompt";
@@ -277,7 +277,7 @@ const battleChoices = () => {
   };
 };
 function newBattle() {
-  if (blenderAsked()) askForPresetWalls();
+  if (blenderAsked()) void askForModel(presetWallsModel).then(usePresetWalls);
   const battle = new Game(
     new ListenedCollision(map, [renderer]),
     training ? true : bots,

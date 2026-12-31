@@ -4,13 +4,15 @@
 import type { ArchitectureMesh, ArchitectureSurface } from "./architecture-geometry";
 import { wallWeather } from "./broken-masonry";
 import { fineFace } from "./engine/render/fine-faces";
+import type { GlbPart } from "./glb-read";
 import type { Box } from "./map";
-import { askForModel, modelHere } from "./model-files";
 import { rgb, tile, type RGB } from "./wall-faces";
 
-const file = "wall_breaks";
-/** Fetches the shapes. Until they come, and if they never do, plain blocks stand for them. */
-export const askForPresetWalls = () => void askForModel(file);
+/** The model's name (src/model-files.ts). The page fetches it: the co-op Worker reads this file too, and has none. */
+export const presetWallsModel = "wall_breaks";
+let shapes: GlbPart[] | undefined;
+/** Until these come, and if they never do, plain blocks stand for what is left of a wall. */
+export const usePresetWalls = (parts: GlbPart[] | undefined) => void (shapes = parts);
 
 /** How a panel is painted: the street side, the room side, and the brick where it broke. */
 export interface PanelPaint {
@@ -22,7 +24,7 @@ const lift = 1.25;
 
 const shapeOf = (b: Box) => {
   const { preset, wallRow } = b.architecture!;
-  return modelHere(file)?.filter((p) => p.group === `${wallRow ? "mid" : "low"}-${preset!.form}`);
+  return shapes?.filter((p) => p.group === `${wallRow ? "mid" : "low"}-${preset!.form}`);
 };
 
 /** Draws the whole of a broken panel with the first of its pieces. False if the shapes haven't come. */
