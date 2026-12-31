@@ -93,8 +93,10 @@ export function updateDeploySummary() {
     summary.innerHTML = `<b>${map.name}</b>`;
     return;
   }
-  const picture = kit.carried ? undefined : weaponPicture(kit.primary.kind, kit.primary.id, 150, 44, 1.95);
-  summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? kit.primary.id}</b></span>`;
+  // A spy has only his pistol until he takes a rifle.
+  const gun = (kit.id === "spy" && kit.sidearm) || kit.primary;
+  const picture = kit.carried ? undefined : weaponPicture(gun.kind, gun.id, 150, 44, 1.95);
+  summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? gun.id}</b></span>`;
 }
 // A class choice picked on the briefing or mid-match comes with the next life too. Online his inputs
 // carry it until the room has it (src/app/input.ts); a paused page sends one at once.

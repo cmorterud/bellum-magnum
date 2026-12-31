@@ -46,6 +46,7 @@ import { SoldierRelay, type RelayView } from "./soldier-relay";
 import type { PlayerLook } from "../player-look";
 import { reinforcementsLeft } from "../reinforcements";
 import { pointOut, spotShowing, type SpotMark } from "../spotting";
+import { spiesFull } from "../spy";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
 import { allowedRewind, FairPlayStats, fairPlayRules, StepBudget } from "./fair-play";
@@ -286,6 +287,8 @@ export class CoopRoom {
 
   /** Changes kit on the spot unless the soldier is busy with a gun, tank or wound; then the kit comes with the next life. */
   private handKit(p: Soldier, kit: Loadout) {
+    // With two spies on his side already he is a rifleman, not whatever the bot before him was.
+    if (kit === "spy" && spiesFull(this.game, p)) kit = "rifleman";
     this.game.selectLoadout(p, kit);
     if (p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && !p.mantle && !p.unarmed && p.pendingLoadout === kit)
       issue(this.game, p, kit);

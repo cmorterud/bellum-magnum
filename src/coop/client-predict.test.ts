@@ -8,6 +8,7 @@ import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { CoopClient, applyCoopSnapshot } from "./client";
+import { equipLoadout, kitFor } from "../loadouts";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSeats, coopSetup, encodeState, readClientMessage, wireEvents, type Input } from "./protocol";
 import { CoopRoom } from "./room";
@@ -52,7 +53,7 @@ const rates: StepTicks[] = [1, 0.5];
  * shoves the guest 0.3 m sideways, which no page could have predicted.
  * Returns where each frame drew the guest, and where the server had him.
  */
-async function walk(stepTicks: StepTicks, { x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
+async function walk(stepTicks: StepTicks, { x = -66, z = 0, shove = true, jumpAt = -1, coat = false } = {}) {
   const stepMs = 1000 / stepsPerSecond(stepTicks);
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
@@ -70,6 +71,13 @@ async function walk(stepTicks: StepTicks, { x = -66, z = 0, shove = true, jumpAt
   // On open ground with room to sprint east, clear of the village's walls.
   Object.assign(guest, { x, z });
   guest.y = groundHeight(guest.x, guest.z, server.map);
+  if (coat) {
+    // A spy with a dead enemy at his feet, whose coat he puts on with a walking key still down.
+    equipLoadout(guest, "spy", kitFor(server.map));
+    const foe = server.players.find((p) => p.team !== guest.team)!;
+    Object.assign(foe, { x: guest.x + 0.8, z: guest.z, y: guest.y, protectedUntil: 0 });
+    for (let i = 0; i < 2; i++) server.damage(foe, 1000, guest.id, guest.team, { kind: "bullet", weapon: "x" } as never);
+  }
   const map = battlefields.find((b) => b.id === setup.map)!;
   const game = new Game(new WorldCollision(map), true, server.duration, 12345, undefined, {
     map,
@@ -118,7 +126,7 @@ async function walk(stepTicks: StepTicks, { x = -66, z = 0, shove = true, jumpAt
     first = false;
   };
   publish();
-  const command: Command = { ...idle(), x: 1, sprint: true, yaw: 0, firstPerson: true };
+  const command: Command = { ...idle(), x: 1, sprint: !coat, interact: coat, yaw: 0, firstPerson: true };
   const drawn: { x: number; y: number; z: number }[] = [];
   let fell = false,
     jumped = false,
@@ -175,6 +183,13 @@ it.each(rates)("draws the walking player smoothly at 120 frames a second and eas
   // The shove is in the drawn path by the end, not eased away forever.
   const last = drawn[drawn.length - 1];
   expect(Math.abs(last.z - truth.z)).toBeLessThan(0.02);
+});
+
+it.each(rates)("draws a spy standing still as he puts a coat on, with a walking key held (step %s)", async (rate) => {
+  const { drawn } = await walk(rate, { shove: false, coat: true });
+  // From one second on, when the page has long heard of his work, until just before the coat is on.
+  const work = drawn.slice(60, 60 + 120 * 1.5);
+  expect(Math.max(...work.map((p) => Math.hypot(p.x - work[0].x, p.z - work[0].z)))).toBeLessThan(0.02);
 });
 
 it.each(rates)("keeps predicting a player who sprints off a trench edge, without pulling them back (step %s)", async (rate) => {
