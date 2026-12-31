@@ -275,8 +275,9 @@ describe("final-phase reinforcements", () => {
 
 it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force", () => {
   const map = dominationMap(fortVauxMap),
-    g = new Game(new WorldCollision(map), true, 14400, 6, undefined, { map, teamSize: 6, humanPlayerIds: [] });
-  // The seed picks a battle that runs a pool dry: 7 of the seeds 1 to 8 do.
+    g = new Game(new WorldCollision(map), true, 14400, 7, undefined, { map, teamSize: 6, humanPlayerIds: [] });
+  // The seed picks a battle that runs a pool dry. Of the seeds 1 to 8, three do: 1, 7 and 8 since
+  // rounds fly at 600 m/s (2026-12-31), and 5, 6 and 8 just before it.
   const respawns = { blue: 0, red: 0 };
   let finalAt: number | null = null;
   while (g.phase === "playing") {

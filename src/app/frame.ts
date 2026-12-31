@@ -440,6 +440,8 @@ export function stepSimulation() {
   // The fight is over: he walks and looks about, and his weapon stays down.
   if (closingNow(game)) input = handsDown(input);
   const walks = !coopMode && !!padPlay?.walksItself && !introHolds() && !sceneShown() && !closingNow(game);
+  // Alone, a shot is judged by the picture he aimed at (src/lag-compensation.ts). A review steps the battle without drawing it.
+  const aimedBy = overField || (!botDriven && !coopState.pilot && !renderReview) ? drawnTick : undefined;
   if (coopMode) {
     const fired = coopState.client?.input(
       input,
@@ -469,12 +471,12 @@ export function stepSimulation() {
     return;
   }
   if (simWorker) {
-    simWorker.input(input, botDriven && !introHolds(), walks, overField ? drawnTick : undefined);
+    simWorker.input(input, botDriven && !introHolds(), walks, aimedBy);
     return;
   }
   renderer.remember(game);
   const simStart = battlePerformance.begin();
-  game.screenTick = overField ? drawnTick : undefined;
+  game.screenTick = aimedBy;
   game.step(walks ? autoWalk(game, game.localPlayer, input) : input);
   // ?tank=1: begin in command of your side's tank.
   if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);

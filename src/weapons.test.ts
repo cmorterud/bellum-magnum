@@ -7,7 +7,7 @@ import { trenchMap } from "./ypres-map";
 import { testYard } from "./map";
 import { rosterWeapon } from "./weapons";
 import { semiAutoIntent } from "./awareness";
-import { weaponStats } from "./weapon-stats";
+import { infantryMuzzleVelocity, weaponStats } from "./weapon-stats";
 
 it("cycles a five-round service rifle between individual clicks, preserves traveling shot damage and reloads from reserve", () => {
   const map = { ...testYard, boxes: [] };
@@ -213,10 +213,10 @@ it("requires awareness and stops gunner bursts immediately when sight is lost", 
 
 it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon change", () => {
   for (const [weapon, speed] of [
-    ["rifle", 288],
-    ["serviceRifle", 288],
-    ["machineGun", 288],
-    ["pistol", 288],
+    ["rifle", infantryMuzzleVelocity],
+    ["serviceRifle", infantryMuzzleVelocity],
+    ["machineGun", infantryMuzzleVelocity],
+    ["pistol", infantryMuzzleVelocity],
   ] as const) {
     const g = new Game(new WorldCollision({ ...testYard, boxes: [] }), false),
       p = g.players[0];
@@ -227,8 +227,9 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
       start = { ...shot };
     expect(Math.hypot(shot.vx, shot.vy, shot.vz)).toBeCloseTo(speed);
     p.weapon = weapon === "machineGun" ? "serviceRifle" : "machineGun";
-    for (let i = 0; i < 3; i++) g.step(idle());
-    expect(Math.hypot(shot.x - start.x, shot.y - start.y, shot.z - start.z)).toBeCloseTo(Math.min(speed / 10, start.remaining));
+    // One tick: a round crosses the 30 m to the edge of the yard in two.
+    g.step(idle());
+    expect(Math.hypot(shot.x - start.x, shot.y - start.y, shot.z - start.z)).toBeCloseTo(Math.min(speed / 30, start.remaining));
   }
 });
 

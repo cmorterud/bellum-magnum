@@ -7,6 +7,7 @@ import type { V3 } from "./engine/vec";
 import { testYard, type MapDefinition } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
+import { infantryMuzzleVelocity } from "./weapon-stats";
 import { firstPersonView, sighted, viewDirection, viewToWorld, weaponPullback } from "./player-view";
 
 const map: MapDefinition = { ...testYard, boxes: [] };
@@ -67,7 +68,7 @@ describe("first-person sight and projectile alignment", () => {
           expect(
             Math.hypot(shot.x + shot.vx * travel - plane.x, shot.y + shot.vy * travel - plane.y, shot.z + shot.vz * travel - plane.z),
           ).toBeLessThan(0.00001);
-          expect(Math.hypot(shot.vx, shot.vy, shot.vz)).toBeCloseTo(288);
+          expect(Math.hypot(shot.vx, shot.vy, shot.vz)).toBeCloseTo(infantryMuzzleVelocity);
         }
   });
 

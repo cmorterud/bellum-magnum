@@ -1,3 +1,4 @@
+import { clamp } from "./engine/vec";
 import { groundHeight } from "./map";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -33,6 +34,11 @@ export const crouchRules = {
   speed: 2.25,
   standingTop: 1.98,
   crouchingTop: 1.37,
+  // How far ahead of his feet each hit sphere of a crouching man lies, low to
+  // high, at rest and going forward: he bends over his knee, and further as he
+  // goes. Upright spheres left the head of one creeping past out of reach.
+  ahead: [0.06, 0.12, 0.16] as const,
+  goingAhead: [0.06, 0.2, 0.3] as const,
 };
 // Prone: flat on the belly, chest and head on the root, legs trailing back.
 // Going down or getting up takes changeTicks, slow and unable to fire.
@@ -68,12 +74,22 @@ const proneHits = proneRules.hits.map(([, y]) => y);
 export const hitHeights = (p: Stance): readonly number[] =>
   p.prone ? proneHits : p.downed ? downedHits : p.crouched ? crouchingHits : standingHits;
 export const hitRadius = (p: Stance) => (p.prone ? proneRules.radius : p.crouched || p.downed ? 0.32 : 0.38);
-type Placed = Stance & { x: number; y: number; z: number; yaw?: number };
-/** World centres of a soldier's hit spheres: a column, or laid along a prone body. */
+type Placed = Stance & { x: number; y: number; z: number; yaw?: number; vx?: number; vz?: number };
+/** The furthest a hit sphere's surface lies from the root of a man who is up, or crouching. */
+export const hitReachOf = (p: Stance) =>
+  p.prone ? proneRules.reach : p.crouched && !p.downed ? crouchRules.goingAhead[2] + hitRadius(p) : hitRadius(p);
+/** World centres of a soldier's hit spheres: a column, bent forward in a crouch, or laid along a prone body. */
 export function hitCentres(p: Placed): { x: number; y: number; z: number }[] {
-  if (!p.prone) return hitHeights(p).map((y) => ({ x: p.x, y: p.y + y, z: p.z }));
+  if (!p.prone && (!p.crouched || p.downed)) return hitHeights(p).map((y) => ({ x: p.x, y: p.y + y, z: p.z }));
   const fx = Math.sin(p.yaw ?? 0),
     fz = -Math.cos(p.yaw ?? 0);
+  if (!p.prone) {
+    const going = clamp(((p.vx ?? 0) * fx + (p.vz ?? 0) * fz) / crouchRules.speed, 0, 1);
+    return crouchingHits.map((y, i) => {
+      const ahead = crouchRules.ahead[i] + (crouchRules.goingAhead[i] - crouchRules.ahead[i]) * going;
+      return { x: p.x + fx * ahead, y: p.y + y, z: p.z + fz * ahead };
+    });
+  }
   return proneRules.hits.map(([ahead, y]) => ({ x: p.x + fx * ahead, y: p.y + y, z: p.z + fz * ahead }));
 }
 /** 0 upright to 1 flat, eased through the change of stance (presentation and camera). */

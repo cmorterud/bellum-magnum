@@ -22,7 +22,7 @@ import { dropOnDeath } from "../weapon-drops";
 import { dropFlame, fireFlame } from "../flamethrower";
 import { breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules } from "../periscope";
 import { cancelMelee } from "../melee";
-import { eyeHeightOf, cameraHeightOf, hitCentres, hitRadius, proneRules, crouchRules } from "../crouch";
+import { eyeHeightOf, cameraHeightOf, hitCentres, hitRadius, hitReachOf, crouchRules } from "../crouch";
 import { weaponAim, kickRecoil } from "../recoil";
 import { addShotHeat } from "../weapon-heat";
 import { hipFireOffset } from "../hip-fire";
@@ -34,7 +34,7 @@ import { suppressNearMiss, suppressionRules } from "../suppression";
 import { damageVegetation } from "../destruction";
 import { weaponProfiles, weaponProfile, equippedStats, weaponMount } from "../weapons";
 import { redeployTicks } from "../offensive";
-import type { HitPose } from "../lag-compensation";
+import { drawnBetween, type HitPose } from "../lag-compensation";
 import { raySphere, type V3 } from "../engine/vec";
 import type { Projectile, Soldier, Team } from "../sim-types";
 import { sightLine } from "../movement";
@@ -48,6 +48,25 @@ function proneZone(victim: Soldier, at: V3, side: number): HitZone {
   if (ahead >= 0.14) return "head";
   if (ahead >= -0.4) return side > 0.24 ? "arms" : "chest";
   return ahead >= -0.8 ? "stomach" : "legs";
+}
+
+/**
+ * How far to a man's left or right a round goes by the middle of him. Not where
+ * it enters: a round into the ribs of a man seen from the side enters at his
+ * arm, and counted as a hit in the arm however squarely he was aimed at.
+ */
+function strikesBeside(shot: Pick<Projectile, "vx" | "vz">, at: V3, victim: Soldier) {
+  const { vx = 0, vz = 0 } = shot,
+    pace = Math.hypot(vx, vz) || 1,
+    ux = vx / pace,
+    uz = vz / pace;
+  const middle = hitCentres(victim).reduce((a, b) =>
+    Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < Math.hypot(a.x - at.x, a.y - at.y, a.z - at.z) ? b : a,
+  );
+  const on = Math.max(0, (middle.x - at.x) * ux + (middle.z - at.z) * uz),
+    x = at.x + ux * on - middle.x,
+    z = at.z + uz * on - middle.z;
+  return Math.abs(x * Math.cos(victim.yaw) + z * Math.sin(victim.yaw));
 }
 
 /**
@@ -72,11 +91,21 @@ export function playerCamera(g: Game, p: Soldier, yaw: number, pitch: number): V
 /** Two up on one horse (src/missions/pillion.ts). */
 const sharesHorse = (p: Soldier, q: Soldier) => p.behind === q.id || q.behind === p.id;
 
-// How far back a co-op player's screen is, in ticks, when the room still
+// How far back a player's screen is, in ticks, when the battle still
 // remembers where everyone was then; otherwise 0.
 function seenRewind(g: Game, p: Soldier) {
   const rewind = g.viewLag.get(p.id) ?? 0;
   return rewind && g.hitHistory?.seenBy(p.id, g.tick - rewind) ? rewind : 0;
+}
+
+// Alone, his own soldier is drawn as late as everybody else, so his sights lay
+// on the enemy from where he stood then. (Online his page runs ahead with him.)
+const ownStride = 1;
+function eyeOnScreen(g: Game, p: Soldier, eye: V3): V3 {
+  const rewind = g.screenTick === undefined ? 0 : seenRewind(g, p),
+    then = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind)?.[p.id] : undefined;
+  if (!then?.alive || Math.hypot(then.x - p.x, then.y - p.y, then.z - p.z) > ownStride) return eye;
+  return { x: eye.x + then.x - p.x, y: eye.y + then.y - p.y, z: eye.z + then.z - p.z };
 }
 
 /** What a soldier's sights rest on from `from` along `dir`: the first thing in the way, or the point `reach` metres off. */
@@ -85,7 +114,7 @@ export function sightsRestOn(g: Game, p: Soldier, from: V3, dir: V3, reach: numb
   let first = Math.min(g.collision.ray(from, far), g.tanks.list.length ? rayTanks(g, from, far).t : 1);
   // Aboard a patrol car, sights and rounds alike pass its own frame and crew.
   first = Math.min(first, raySidecars(g, from, far, p.id).t);
-  // A co-op player's sights were on the soldiers their screen showed.
+  // A player's sights were on the soldiers his screen showed.
   // Manning a machine gun too: the page lays it on the mouse at once.
   const rewind = seenRewind(g, p),
     past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
@@ -156,12 +185,12 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   const firstPerson = firstPersonView(p, playerControlled);
   // At an aeroplane's gun: his eye where his screen had it, the barrel where she has carried it by now.
   const ring = gun ? undefined : gunOnRing(g, p, { yaw, pitch });
-  const camera = pose?.eye ?? ring?.eye ?? (playerControlled ? playerCamera(g, p, yaw, pitch) : pivot);
+  const camera = pose?.eye ?? ring?.eye ?? (playerControlled ? eyeOnScreen(g, p, playerCamera(g, p, yaw, pitch)) : pivot);
   // A player's round flies to whatever the sights rest on, however far;
   // a bot's sights converge where they always did, so long reach leaves
   // its accuracy as it was.
   const aim = sightsRestOn(g, p, camera, dir, playerControlled ? projectileRange : botSightReach);
-  // A co-op player's round meets soldiers where that player's screen showed them.
+  // A player's round meets soldiers where his screen showed them.
   const rewind = seenRewind(g, p);
   const muzzle = profile.muzzle;
   // A raised periscope rifle's sights and muzzle are on the mirror's line.
@@ -274,11 +303,11 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
 export function advanceProjectiles(g: Game) {
   const active: Projectile[] = [];
   const cells = new Map<string, Soldier[]>();
-  // A prone body reaches past its root's cell: widen the search while anyone lies flat.
-  let hitReach = 0.38;
+  // A body reaches past its root's cell, a prone one furthest.
+  let hitReach = 0;
   for (const p of g.players)
     if (p.hp > 0 && p.tank === undefined && !p.aloft) {
-      if (p.prone) hitReach = proneRules.reach;
+      hitReach = Math.max(hitReach, hitReachOf(p));
       const key = `${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`;
       const list = cells.get(key);
       if (list) list.push(p);
@@ -289,6 +318,7 @@ export function advanceProjectiles(g: Game) {
   const mirrors = g.players.filter((p) => p.periscope && !p.periscope.broken && p.periscope.lift > 0.05);
   const shields = g.tanks.enabled && g.emplacements.size > 0 && [...g.emplacements.values()].some(isFieldGun);
   g.hitHistory?.record(g.tick, g.players, g.humanPlayerIds);
+  drawnBetween(g, g.halfStepped, g.players.length);
   for (const shot of g.projectiles) {
     // A newly fired round starts at the muzzle at this tick's boundary.
     if (shot.bornAt === g.tick) {
@@ -315,8 +345,7 @@ export function advanceProjectiles(g: Game) {
     // Nor does a man behind the saddle shoot the one before him (src/missions/pillion.ts).
     const rider = g.players[shot.actor]?.behind ?? -1;
     if (frame.t < nearest) nearest = frame.t;
-    // A co-op player's round meets soldiers where that player's screen
-    // showed them; the wound lands on the soldier where he is now.
+    // A player's round meets soldiers where his screen showed them; the wound lands on the soldier where he is now.
     const past = shot.rewind ? g.hitHistory?.seenBy(shot.actor, g.tick - shot.rewind) : undefined;
     let shift: V3 | undefined;
     if (past) {
@@ -580,10 +609,10 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
 
 export function projectileDamage(g: Game, shot: Projectile, at: V3, victim: Soldier) {
   const stats = shot.weapon ? equippedStats({ weapon: shot.weapon, weaponId: shot.weaponId }) : undefined;
-  // Classify the impact on the stance-aware soldier collision volume, in the
-  // target's frame so left and right distinguish arms from the torso.
+  // Classify the impact on the stance-aware soldier collision volume by how
+  // high it struck, and by how far to his left or right the round would pass.
   const height = (at.y - victim.y) * (victim.crouched ? crouchRules.standingTop / crouchRules.crouchingTop : 1);
-  const side = Math.abs((at.x - victim.x) * Math.cos(victim.yaw) + (at.z - victim.z) * Math.sin(victim.yaw));
+  const side = strikesBeside(shot, at, victim);
   let zone: HitZone = "legs";
   if (victim.prone) zone = proneZone(victim, at, side);
   else if (height >= 1.55) zone = "head";

@@ -40,8 +40,9 @@ export interface BeyondPiece {
   size?: number | readonly [number, number, number];
   paint?: BeyondPaint;
 }
-export type BeyondFile = "far_ruins" | "far_town" | "far_guns" | "far_balloons";
+export type BeyondFile = "far_ruins" | "far_town" | "far_guns" | "far_balloons" | "far_railway" | "far_country" | "far_desert";
 export type BeyondModels = (file: BeyondFile) => readonly GlbPart[] | undefined;
+export const noBeyondModels: BeyondModels = () => undefined;
 
 /** Adds one to the end of `mesh`. Nothing where its model has not come. */
 export function layBeyond(mesh: BoxMesh, models: BeyondModels, piece: BeyondPiece) {
