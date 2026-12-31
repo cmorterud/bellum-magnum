@@ -2,15 +2,17 @@
 // wire and broken walls near him outlined, a medic a cross over friends who are hurt. And one
 // line that says what the class is for, as he comes in with it.
 import { abilityLine, type AbilityKeys } from "../class-ability";
-import { masteryOffered } from "../class-mastery";
+import { masteryOffered, type MasteryId } from "../class-mastery";
 import type { Loadout } from "../loadouts";
 import { dist, type WireSegment } from "../map";
+import { kitName } from "../loadout-picker";
 import { isMedic } from "../medic";
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { brokenWalls, repairRules } from "../repair";
 import { sapperRules, wireInReach } from "../sapper";
+import { spiesFull, spyRules } from "../spy";
 import { soldierHealth } from "../weapon-stats";
 import { outline } from "./hold-view";
 
@@ -98,8 +100,9 @@ export class ClassLine {
   private life = "";
   private lives = new Map<Loadout, number>();
   private until = 0;
+  private refused = false;
   /** What to say now, if anything. */
-  now(g: Game, now: number, keys: AbilityKeys): string {
+  now(g: Game, now: number, keys: AbilityKeys, wanted?: Loadout): string {
     const p = g.localPlayer;
     if (g !== this.game) {
       this.game = g;
@@ -110,10 +113,21 @@ export class ClassLine {
     const life = `${p.deaths} ${p.loadout} ${p.mastery ?? ""}`;
     if (life !== this.life) {
       this.life = life;
+      // The room has the last word on who is a spy (src/spy.ts): say why he is not one.
+      this.refused = wanted === "spy" && p.loadout !== "spy" && !p.scavenged && !p.aloft && spiesFull(g, p);
+      if (this.refused) {
+        this.until = now + classViewRules.lineMs;
+        return this.say(p.loadout, keys, p.mastery);
+      }
       const had = this.lives.get(p.loadout) ?? 0;
       this.lives.set(p.loadout, had + 1);
       this.until = had < classViewRules.lives ? now + classViewRules.lineMs : 0;
     }
-    return now < this.until ? abilityLine(p.loadout, keys, p.mastery) : "";
+    return now < this.until ? this.say(p.loadout, keys, p.mastery) : "";
+  }
+  private say(loadout: Loadout, keys: AbilityKeys, mastery?: MasteryId) {
+    return this.refused
+      ? `YOUR SIDE HAS ${spyRules.aSide} SPIES ALREADY · YOU ARE A ${kitName(loadout).toUpperCase()}`
+      : abilityLine(loadout, keys, mastery);
   }
 }

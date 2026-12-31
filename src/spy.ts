@@ -87,14 +87,19 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 const tell = (g: Game, p: Soldier, phase: SpyEvent["phase"], more: Partial<SpyEvent> = {}) =>
   g.emit({ type: "spy", phase, actor: p.id, team: p.team, at: { x: p.x, y: p.y, z: p.z }, ...more });
 
-/** The spies a side has besides this man, now or in their next life. */
-export const otherSpies = (g: Pick<Game, "players" | "humanPlayerIds">, p: Pick<Soldier, "id" | "team">) =>
+type SpyCount = Pick<Game, "players" | "humanPlayerIds" | "gunners">;
+/** The spies a side has besides this man: living ones, those whose next life it is, and one up at the aeroplane's gun. */
+export const otherSpies = (g: SpyCount, p: Pick<Soldier, "id" | "team">) =>
   g.humanPlayerIds.filter((id) => {
     const q = g.players[id];
-    return q && id !== p.id && q.team === p.team && (q.pendingLoadout ?? q.loadout) === "spy";
+    if (!q || id === p.id || q.team !== p.team) return false;
+    return (
+      (q.pendingLoadout ?? q.loadout) === "spy" ||
+      (q.hp > 0 && q.loadout === "spy") ||
+      g.gunners.some((t) => t.actor === id && t.kept?.loadout === "spy")
+    );
   }).length;
-export const spiesFull = (g: Pick<Game, "players" | "humanPlayerIds">, p: Pick<Soldier, "id" | "team">) =>
-  otherSpies(g, p) >= spyRules.aSide;
+export const spiesFull = (g: SpyCount, p: Pick<Soldier, "id" | "team">) => otherSpies(g, p) >= spyRules.aSide;
 
 /** Whether this enemy, on his feet, has him in plain view this near. */
 export function eyesOn(g: Game, q: Soldier, p: Soldier, reach: number) {
@@ -284,6 +289,7 @@ export function advanceSpies(g: Game) {
   for (const id of g.humanPlayerIds) {
     const p = g.players[id];
     if (p?.spied && !p.command.interact) p.spied = undefined;
+    if (p?.spying && !fit(p)) p.spying = undefined;
   }
   for (const p of g.players)
     if (p.coat) {

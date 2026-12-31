@@ -252,6 +252,9 @@ type Callbacks = {
 // Enough unconfirmed inputs to replay a ~250 ms round trip plus the playout
 // delay; older ones would be confirmed before they could matter.
 const maxHistoryTicks = 32;
+/** At work with his hands (a wall, a charge, a spy's work) he stands still at the room, so he does here. */
+const handsFull = (p: Soldier, c: Command): Command =>
+  c.interact && (p.mending || p.spying || p.bagging) ? { ...c, x: 0, z: 0, sprint: false, crouch: c.crouch || !!p.spying } : c;
 const maxReplayTicks = 24;
 // A correction this big is a teleport (a respawn, a resync), drawn at once.
 const maxCorrection = 1.5;
@@ -979,7 +982,7 @@ export class CoopClient {
     let before = { x: soldier.x, y: soldier.y, z: soldier.z };
     for (const { command, sequence: s } of inputs) {
       const from = { x: soldier.x, y: soldier.y, z: soldier.z };
-      if (!walkStep(movement, soldier, command)) break;
+      if (!walkStep(movement, soldier, handsFull(soldier, command))) break;
       before = from;
       sequence = s;
     }

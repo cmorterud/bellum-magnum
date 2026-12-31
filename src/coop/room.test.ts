@@ -91,6 +91,14 @@ it("seats third and fourth players in bots' places mid-round and hands an empty 
   expect(room.game.players.slice(0, 4).every((p) => p.team === "blue")).toBe(true);
 });
 
+it("makes a rifleman of a newcomer who asks to be a third spy, whatever the bot before him was", () => {
+  const room = new CoopRoom(["spy", "spy"]),
+    third = room.game.players[2];
+  equipLoadout(third, "medic", kitFor(room.game.map));
+  room.join(2, "spy");
+  expect(room.game.players.slice(0, 3).map((p) => p.loadout)).toEqual(["spy", "spy", "rifleman"]);
+});
+
 // A bot that fell while its player reloaded the page came back as a rifleman,
 // and the player had that kit until he fell too (2026-12-28).
 it("gives a player back his kit when the bot in his place took another", () => {

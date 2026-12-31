@@ -689,6 +689,7 @@ export class LoadoutPicker {
     const picked = byClass(this.kits)[index];
     if (!picked) return false;
     const open = picked.kits.filter((kit) => !this.input(kit)?.disabled);
+    if (!open.length) return false;
     const id = classOfLoadout[this.current] === picked.id ? open[(open.indexOf(this.current) + 1) % open.length] : this.gunFor(picked.id);
     if (id !== this.current) this.pick(id, true);
     this.classInputs()
