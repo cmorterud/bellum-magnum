@@ -21,6 +21,8 @@ const neutral = (): Sector => ({
   owner: null,
   contested: false,
 });
+// How far off a man is whom a rifle round reaches in its second tick of flight.
+const secondTick = 1.5 * (projectileSpeed / 30);
 function advance(g: Game, n: number) {
   for (let i = 0; i < n; i++) g.step(idle());
 }
@@ -139,8 +141,7 @@ describe("combat and lifecycle", () => {
   });
   it("moves rounds at a visible finite speed and delays damage until impact", () => {
     const { g, p, enemy } = scene();
-    // Far enough that the round is still in flight after its first tick.
-    enemy.z = -14;
+    enemy.z = -secondTick;
     g.fire(p);
     expect(enemy.hp).toBe(100);
     expect(g.events.some((e) => e.type === "damage")).toBe(false);
@@ -177,7 +178,7 @@ describe("combat and lifecycle", () => {
   });
   it("lets targets leave or enter a round's flight path after the shot", () => {
     const first = scene();
-    first.enemy.z = -14;
+    first.enemy.z = -secondTick;
     first.g.fire(first.p);
     advance(first.g, 1);
     first.enemy.x = 3;
@@ -185,7 +186,7 @@ describe("combat and lifecycle", () => {
     expect(first.enemy.hp).toBe(100);
     const second = scene();
     second.enemy.x = 8;
-    second.enemy.z = -14;
+    second.enemy.z = -secondTick;
     second.g.fire(second.p);
     advance(second.g, 1);
     second.enemy.x = 0;
@@ -245,13 +246,13 @@ describe("combat and lifecycle", () => {
       const { g, p, enemy } = scene(false, false);
       enemy.protectedUntil = protectedUntil;
       enemy.hp = 25;
-      enemy.z = -14;
+      // It arrives on tick 2: after protection ending at 2 but before protection ending at 3.
+      enemy.z = -secondTick;
       g.fire(p);
       p.hp = 0;
       p.respawnAt = 150;
       advance(g, 15);
-      // At 288m/s this round to 14m arrives on tick2, after protection ending at2
-      // but before protection ending at3. Shooter death never cancels flight.
+      // Shooter death never cancels flight.
       expect(enemy.hp).toBe(protectedUntil === 2 ? 0 : 25);
       expect(p.kills).toBe(protectedUntil === 2 ? 1 : 0);
       expect(p.hp).toBe(0);

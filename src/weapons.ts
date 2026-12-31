@@ -1,11 +1,11 @@
-import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats, type WeaponStats } from "./weapon-stats";
+import { gameMuzzleVelocity, infantryMuzzleVelocity, reloadDuration, shotInterval, weaponStats, type WeaponStats } from "./weapon-stats";
 
 export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "flamethrower" | "shotgun" | "smg" | "club";
 // Fires on while the trigger is held. (The trench gun has no disconnector:
 // held down, it goes off with every stroke of the pump.)
 export const automaticWeapon = (weapon: WeaponKind) => weapon === "machineGun" || weapon === "smg" || weapon === "shotgun";
 export const weaponProfiles = {
-  pistol: { magazine: 8, reserve: 40, shotTicks: 6, reloadTicks: 36, damage: 25, projectileSpeed: 288, muzzle: 0.7, label: "PISTOL" },
+  pistol: { magazine: 8, reserve: 40, shotTicks: 6, reloadTicks: 36, damage: 25, projectileSpeed: infantryMuzzleVelocity, muzzle: 0.7, label: "PISTOL" },
   flamethrower: {
     magazine: 240,
     reserve: 0,
@@ -22,7 +22,7 @@ export const weaponProfiles = {
     shotTicks: 6,
     reloadTicks: 30,
     damage: 25,
-    projectileSpeed: 288,
+    projectileSpeed: infantryMuzzleVelocity,
     muzzle: 1.08,
     label: "AR-01 / SEMI-AUTO RIFLE",
   },
@@ -32,7 +32,7 @@ export const weaponProfiles = {
     shotTicks: 18,
     reloadTicks: 48,
     damage: 50,
-    projectileSpeed: 288,
+    projectileSpeed: infantryMuzzleVelocity,
     muzzle: 1.2,
     label: "SERVICE RIFLE / BOLT ACTION",
   },
@@ -42,18 +42,18 @@ export const weaponProfiles = {
     shotTicks: 3,
     reloadTicks: 45,
     damage: 25,
-    projectileSpeed: 288,
+    projectileSpeed: infantryMuzzleVelocity,
     muzzle: 1.27,
     label: "LIGHT MACHINE GUN",
   },
-  shotgun: { magazine: 6, reserve: 24, shotTicks: 22, reloadTicks: 15, damage: 18, projectileSpeed: 288, muzzle: 0.9, label: "SHOTGUN" },
+  shotgun: { magazine: 6, reserve: 24, shotTicks: 22, reloadTicks: 15, damage: 18, projectileSpeed: infantryMuzzleVelocity, muzzle: 0.9, label: "SHOTGUN" },
   smg: {
     magazine: 32,
     reserve: 128,
     shotTicks: 4,
     reloadTicks: 66,
     damage: 26,
-    projectileSpeed: 288,
+    projectileSpeed: infantryMuzzleVelocity,
     muzzle: 0.8,
     label: "SUBMACHINE GUN",
   },
