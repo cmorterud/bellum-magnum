@@ -1,4 +1,6 @@
-import { backdropHeight, backdropRules, continuingFront, type BackdropBox } from "./backdrop";
+import { backdropHeight, backdropRules, continuingFront, standFor, type BackdropBox, type FieldScenery } from "./backdrop";
+import type { BeyondPiece } from "./beyond-models";
+import { polePieces, shelledStreet, trunkPiece } from "./beyond-places";
 import { beyondPlayArea, playArea, type Box, type MapDefinition } from "./map";
 import { souvilleGate } from "./maps/verdun/gate";
 import { monumentClear } from "./monuments";
@@ -108,9 +110,10 @@ export const verdunLandmarks = {
   road: 7,
 };
 
-export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[]; lines: number[] } {
+export function verdunBackdropScenery(map: MapDefinition): FieldScenery {
   const boxes: BackdropBox[] = [],
-    lines: number[] = [];
+    lines: number[] = [],
+    models: BeyondPiece[] = [];
   const ground = (x: number, z: number) => backdropHeight(map, x, z);
   const hx = map.width / 2,
     hz = map.depth / 2,
@@ -132,6 +135,7 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
     boxes,
     lines,
     false,
+    models,
   );
   // Woods over the rolling ground, broken by the village, the fort's glacis,
   // the rear roads and a shelled strip along the continuing front.
@@ -161,7 +165,11 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
         y = ground(x, z) - 0.3;
       const lean = style === "snapped" || style === "bare" ? (hash(k * 7.3) - 0.5) * 0.3 : (hash(k * 7.3) - 0.5) * 0.06,
         yaw = hash(k * 8.9) * Math.PI;
-      const bark = hash(k * 9.1) < 0.5 ? "#4d4236" : "#574a3c";
+      const bark = hash(k * 9.1) < 0.5 ? "#4d4236" : "#574a3c",
+        // Near enough to the field for its splinters to be seen.
+        torn = (style === "snapped" || style === "bare") && d < 55,
+        from = boxes.length;
+      if (torn) models.push(trunkPiece({ x, y, z, h: style === "snapped" ? h : h * 0.95, yaw, lean, color: bark }, k));
       if (style === "snapped") {
         // A broken stem with a splintered, leaning top.
         boxes.push(
@@ -203,7 +211,9 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
         }
       else if (style === "bare" && hash(k * 9.7) > 0.4)
         boxes.push({ x: x + 0.3, y: y + h * 0.6, z, w: 0.1, h: 1.4 + hash(k) * 1.6, d: 0.1, yaw, lean: 0.9, color: bark });
+      if (torn) standFor("far_ruins", boxes, from);
     }
+  const village0 = boxes.length;
   // The village: roofless shells along a street, and the stump of a church tower.
   const stone = (x: number, z: number, w: number, d: number, h: number, yaw: number, seed: number) => {
     const y = ground(x, z) - 0.2,
@@ -248,6 +258,8 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
     { x: village.x + 3.4, y: towerY + 8.5, z: village.z - 16.5, w: 1.3, h: 2.2, d: 1.5, color: "#5a564e" },
   );
   stone(village.x + 4, village.z - 22, 12, 6, 5.5, 0, 211);
+  models.push(...shelledStreet(village, ground));
+  standFor("far_ruins", boxes, village0);
   // The ground behind Fort Souville's gate (src/monuments.ts), kept clear of
   // guns: sunk out of sight.
   boxes.push({
@@ -260,6 +272,8 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
     color: "#5b5446",
   });
   // Telegraph poles along both rear roads.
+  const poles0 = boxes.length;
+  models.push(...polePieces(ground, hx + 8, (side) => side * road + 3));
   for (const side of [-1, 1]) {
     let previous: number[] | null = null;
     for (let x = hx + 8; x < backdropRules.radius - 10; x += 24) {
@@ -279,5 +293,6 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
       previous = top;
     }
   }
-  return { boxes, lines };
+  standFor("far_ruins", boxes, poles0);
+  return { boxes, lines, models };
 }

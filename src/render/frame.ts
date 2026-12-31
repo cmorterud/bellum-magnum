@@ -6,6 +6,7 @@ import { viewDistanceScale } from "../detail-budget";
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { phoneFov } from "../phone-visit";
+import { beyondModel } from "./beyond-models";
 import { drawAidPosts } from "./aid-posts";
 import { floodSurface } from "../standing-water";
 import { shownFlags } from "../flag-reports";
@@ -819,6 +820,7 @@ export function batteries(self: Renderer) {
     () => self.fx(),
     () => self.battle(),
     fleetKit,
+    beyondModel,
   ));
 }
 export function drawGroundScatter(self: Renderer, overview: boolean) {
