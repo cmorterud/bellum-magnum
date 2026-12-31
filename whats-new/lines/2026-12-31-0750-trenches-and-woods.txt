@@ -1,1 +1,1 @@
-Trench walls, sandbags, crates and shelled trees have new shapes, and break in more ways when hit.
+Trench walls, sandbags, crates and shell-torn trees are new models, with far more detail.
