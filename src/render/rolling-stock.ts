@@ -12,6 +12,8 @@ import type { RenderScene } from "./scene";
 export interface RollingModel {
   id: string;
   mesh: CampMesh;
+  /** What is too small to cast a shadow of its own. */
+  fine?: CampMesh;
   chimney?: { x: number; y: number; z: number };
 }
 interface RollingView {
@@ -39,6 +41,15 @@ export function buildRollingStock(self: Renderer, models: RollingModel[] | undef
       castShadows: true,
       receiveShadows: true,
     });
+    if (model.fine) {
+      const fittings = new pc.Entity(`rolling ${model.id} fittings`);
+      fittings.addComponent("render", {
+        meshInstances: [new pc.MeshInstance(upload(model.fine), self.paintedMaterial(), fittings)],
+        castShadows: false,
+        receiveShadows: true,
+      });
+      root.addChild(fittings);
+    }
     // What bodies and fallen rifles land on. The match's boxes may already
     // stand down the line (a match joined late); these are put right on the first frame.
     const now = rollingAt(track, 0).offset,

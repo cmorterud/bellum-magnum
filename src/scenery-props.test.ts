@@ -18,6 +18,9 @@ const things = [
   { id: "barrels", kind: "wood", farmProp: "barrels", w: 1.4, h: 0.9, d: 0.9 },
   { id: "timber", kind: "wood", farmProp: "timber", w: 3.4, h: 0.9, d: 1.4 },
   { id: "stack", kind: "wood", farmProp: "timber", w: 0.6, h: 1.1, d: 2.2 },
+  { id: "cart", kind: "wood", farmProp: "cart", w: 2.6, h: 1.2, d: 1.4 },
+  { id: "handcart", kind: "wood", farmProp: "cart", w: 1.3, h: 0.95, d: 2.4 },
+  { id: "rail-wagon", kind: "wood", farmProp: "cart", w: 5.2, h: 1.9, d: 2.2 },
   { id: "log", kind: "log", w: 3.6, h: 0.42, d: 0.42 },
   { id: "pile", kind: "log", w: 1.1, h: 1.05, d: 6.5 },
   { id: "roof", kind: "log", w: 1.57, h: 0.25, d: 2.9 },
@@ -66,7 +69,7 @@ test("the same thing is made alike every time, and others differ", () => {
 test("what has no model is left to the shapes made by code", () => {
   for (const b of [
     { id: "a", kind: "tree", w: 1, h: 5, d: 1 },
-    { id: "b", kind: "wood", farmProp: "cart", w: 1, h: 1, d: 2 },
+    { id: "b", kind: "wood", farmProp: "trough", w: 1, h: 1, d: 2 },
     { id: "c", kind: "wood", w: 1, h: 1, d: 2 },
   ] as const)
     expect(sceneryProp(props, boards, b, b.h, false)).toBeUndefined();

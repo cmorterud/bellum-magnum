@@ -1,4 +1,4 @@
-// Crates, barrels, stacked timber, logs, stumps and heaps of stone, put
+// Crates, barrels, carts, stacked timber, logs, stumps and heaps of stone, put
 // together from models made in Blender (art/props.py, and the boards of
 // art/trench.py), in the place of plain cubes and cylinders. Each
 // fills the box the rules know, which stays what stops a round.
@@ -34,11 +34,13 @@ export function sceneryProp(props: Parts, boards: Parts, b: Thing, h: number, br
         ? barrels
         : b.farmProp === "timber"
           ? stack
-          : b.kind === "log"
-            ? felled
-            : b.kind === "stump" && !b.farmProp
-              ? stump
-              : undefined;
+          : b.farmProp === "cart"
+            ? cart
+            : b.kind === "log"
+              ? felled
+              : b.kind === "stump" && !b.farmProp
+                ? stump
+                : undefined;
   if (!draw) return undefined;
   const out = emptyProp(),
     seed = [...(b.id ?? "")].reduce((n, c) => (Math.imul(n, 33) + c.charCodeAt(0)) | 0, 7);
@@ -114,6 +116,92 @@ function crate({ out, boards, b, h, broken, chance }: Making) {
       scale: [long + 0.04, (wide * 0.97) / 0.2, 0.85],
     });
   }
+}
+
+/** A cart of boards on spoked wheels, two or four by its length, its shafts let down at one end; or half shot up, down on one side. */
+function cart({ out, props, boards, b, h, broken, chance }: Making) {
+  const alongX = b.w >= b.d,
+    turn = alongX ? 0 : half,
+    long = Math.max(b.w, b.d),
+    wide = Math.min(b.w, b.d),
+    across = Math.min(0.95, h * 0.72),
+    bed = across * 0.62,
+    body = long * (long > 4 ? 0.96 : 0.74),
+    inner = wide - 0.3,
+    // It has room for its shafts at one end only.
+    aft = (long - body) / 2,
+    put = (x: number, y: number, z: number): readonly [number, number, number] => (alongX ? [x, y, z] : [z, y, -x]);
+  const plank = (k: number, how: Omit<Lay, "tint">) =>
+    layPart(out, boards.get(`plank_${Math.floor(chance(k, 1) * 4)}`), {
+      shift: [Math.floor(chance(k, 3) * 5) * 0.2, chance(k, 2)],
+      ...how,
+      tint: shaded(oak, (broken ? 0.68 : 0.8) + chance(k, 4) * 0.26),
+    });
+  // The bed is a dark box, which casts for the boards nailed round it.
+  const box = emptyProp();
+  layBlock(box, alongX ? body / 2 - 0.03 : inner / 2 - 0.03, alongX ? inner / 2 - 0.03 : body / 2 - 0.03, 0.12, inside, shaded(oak, 0.62));
+  const first = out.positions.length / 3,
+    [bx, , bz] = put(aft, 0, 0);
+  for (let i = 0; i < box.positions.length; i += 3)
+    out.positions.push(box.positions[i] + bx, box.positions[i + 1] + bed, box.positions[i + 2] + bz);
+  out.normals.push(...box.normals);
+  out.uvs.push(...box.uvs);
+  out.colors.push(...box.colors);
+  out.indices.push(...box.indices.map((i) => i + first));
+  out.far.push(...box.far.map((i) => i + first));
+  const rows = Math.max(1, Math.round((h - bed) / 0.24)),
+    high = (h - bed) / rows;
+  for (let side = 0; side < 4; side++) {
+    const ends = side % 2 === 1,
+      reach = ends ? inner : body,
+      face = (ends ? body : inner) / 2 - 0.02,
+      yaw = (side * Math.PI) / 2;
+    for (let i = 0; i < rows; i++) {
+      const k = side * 10 + i;
+      if (broken && i > 0 && chance(k, 5) < 0.45) continue;
+      for (const back of [0, Math.PI])
+        plank(k, {
+          at: put(aft + Math.sin(yaw) * face, bed + i * high, Math.cos(yaw) * face),
+          turn: turned(turn + yaw + back, broken ? (chance(k, 6) - 0.5) * 0.12 : (chance(k, 6) - 0.5) * 0.012),
+          scale: [reach * 0.995, (high * 0.96) / 0.2, 1],
+          fine: i === 0,
+        });
+    }
+    // Stakes hold the side boards.
+    if (!ends)
+      for (const at of long > 4 ? [-0.46, -0.16, 0.16, 0.46] : [-0.44, 0.44])
+        plank(side * 10 + 7, {
+          at: put(aft + at * body + Math.cos(yaw) * 0.05, bed - 0.06, Math.cos(yaw) * (face + 0.03)),
+          turn: turned(turn + yaw, half),
+          scale: [(h - bed + 0.06) * 2, 0.5, 1.1],
+          from: 0,
+          to: h - bed + 0.04,
+          fine: true,
+        });
+  }
+  for (const axle of long > 4 ? [-0.32, 0.32] : [0.02]) {
+    const x = aft + axle * body;
+    plank(60, { at: put(x, across / 2 - 0.05, 0), turn: turned(turn + half), scale: [wide - 0.16, 0.5, 3], fine: true });
+    for (const side of [-1, 1]) {
+      const how = {
+        at: put(x, across / 2, side * (wide / 2 - 0.07)),
+        turn: turned(turn, 0, broken && side > 0 ? 0.22 : 0),
+        scale: [across, across, 0.1] as const,
+      };
+      layPart(out, props.get("wheel"), { ...how, tint: shaded(oak, 0.62), shift: [0, chance(side + 2, 9)] });
+      layPart(out, props.get("wheelhub"), { ...how, tint: iron, fine: true });
+    }
+  }
+  if (long > 4) return;
+  // The shafts lie with their ends on the ground.
+  const reach = long / 2 + (aft - body / 2) + 0.35,
+    drop = Math.atan2(bed, reach);
+  for (const side of [-1, 1])
+    plank(70 + side, {
+      at: put(-long / 2 + reach / 2, bed / 2, side * (inner / 2 - 0.08)),
+      turn: turned(turn, drop),
+      scale: [Math.hypot(reach, bed), 0.42, 2.4],
+    });
 }
 
 /** Three barrels standing together; half shot up, one has gone over. */
