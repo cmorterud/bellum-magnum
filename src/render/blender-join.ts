@@ -12,6 +12,13 @@ const metals: Record<string, readonly [number, number, number]> = {
   dark: [0.55, 0.55, 0.55],
   edge: [3.8, 4, 3.5],
   brass: [11.7, 7.4, 1.8],
+  // Paint and cloth on what is thrown (art/explosives.py).
+  olive: [1.44, 2.09, 0.52],
+  "field grey": [3.02, 3.63, 2.73],
+  iron: [1.21, 1.12, 0.88],
+  tin: [9.1, 8.8, 3.5],
+  cord: [11.7, 10.4, 3.5],
+  green: [2.2, 4.3, 1.64],
 };
 /** The shader takes no corner brighter than 1, so the metal is lifted to its brightest and the corners are lowered to match. */
 export const metalPeak = [11.7, 7.4, 3.5] as const;

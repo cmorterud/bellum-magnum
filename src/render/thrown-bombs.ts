@@ -7,6 +7,7 @@ import type { MapDefinition } from "../map";
 import type { Grenade } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { firedTrail, fuseTrail, wakeId } from "../round-wakes";
+import { hangPiece } from "./blender-gun";
 import type { RenderScene } from "./scene";
 
 export const thrownBombRules = {
@@ -30,8 +31,14 @@ export function bombInFlight(map: Pick<MapDefinition, "id">, g: Pick<Grenade, "k
   return { shape, model: bombModel(shape, body, look.fuse) };
 }
 
-/** Hangs a bomb's parts on `parent`; the meshes and colours are shared. */
+/** Hangs a bomb on `parent`: the model made in Blender if it is here (true), or its parts made in code. The meshes and colours are shared. */
 export function addBomb(self: Renderer, parent: pc.Entity, shape: BombShape, model: BombModel, scale = 1, held = false) {
+  const made = hangPiece(self, "explosives", shape, parent);
+  if (made) {
+    made.setLocalScale(scale, scale, scale);
+    made.render!.castShadows = !held;
+    return true;
+  }
   for (const part of model.parts) {
     const e = new pc.Entity(`bomb ${part.name}`),
       mesh = self.modelMesh(`bomb-${shape}-${part.name}`, part.mesh);
@@ -39,6 +46,7 @@ export function addBomb(self: Renderer, parent: pc.Entity, shape: BombShape, mod
     e.setLocalScale(scale, scale, scale);
     parent.addChild(e);
   }
+  return false;
 }
 
 type Flight = { model: BombModel; scale: number; shape: BombShape; last: pc.Vec3; seed: number };

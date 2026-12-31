@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { bombs, solidBomb, touches } from "../tools/gun-holds";
 import { readGlb } from "./glb-read";
 import { gunHold, packHold, unpackHold } from "./gun-holds";
 import { blenderGuns } from "./render/blender-guns";
@@ -43,7 +44,7 @@ const along = ({ a, b, ra, rb }: Bone, t: number) => ({
   r: ra + (rb - ra) * t,
 });
 
-describe("the player's hands on each gun", () => {
+describe("the player's hands on each gun and bomb", () => {
   it.each(blenderGuns.map((gun) => gun.file))("close round the %s", async (file) => {
     const raw = readFileSync(`public/models/${file}.glb`),
       parts = await readGlb(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
@@ -74,6 +75,12 @@ describe("the player's hands on each gun", () => {
         expect(Math.min(...digit.map(gap)), name).toBeLessThan(5);
       });
     }
+  });
+
+  it.each(Object.entries(bombs))("close round the %s", async (shape, bomb) => {
+    const { palm, digits } = touches(await solidBomb(shape, bomb), "right", gunHold(shape, "right")!);
+    expect(palm).toBeGreaterThan(-2);
+    for (const digit of digits) expect(Math.max(...digit)).toBeGreaterThan(-5);
   });
 
   it("are read back as they were written", () => {
