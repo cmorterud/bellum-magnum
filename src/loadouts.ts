@@ -211,11 +211,14 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
 /** Carries no main gun he could take in hand: a set-up kit, or a spy before he has taken a rifle. */
 export const pistolOnly = (p: Pick<Soldier, "loadout" | "scavenged">) =>
   p.loadout === "emplacement" || p.loadout === "mortar" || (p.loadout === "spy" && !p.scavenged);
-export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {
-  // Slots come from player input: only the two a soldier carries.
+/** Whether his kit leaves him a weapon there to draw. Slots come from player input: only the two a soldier carries. */
+export function canDraw(p: Pick<Soldier, "loadout" | "scavenged" | "inventory">, slot: WeaponSlot) {
   if (slot !== "primary" && slot !== "sidearm") return false;
   if (pistolOnly(p) && slot === "primary" && p.inventory?.primary.kind !== "flamethrower") return false;
-  if (!p.inventory?.[slot] || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
+  return !!p.inventory?.[slot];
+}
+export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {
+  if (!p.inventory || !canDraw(p, slot) || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
   beginWeaponChange(p, tick);
   const old = p.inventory[p.equippedSlot ?? "primary"]!;
   Object.assign(old, { ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt });

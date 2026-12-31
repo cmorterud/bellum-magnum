@@ -16,6 +16,7 @@
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
+// --class medic (or another kit) picks that class first: Swap is there for one with a pistol, and gone for the others.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
 // a real phone is: the simulator uses the Mac's own chips.
@@ -30,6 +31,7 @@ const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
   map = process.argv.includes("--map") ? process.argv[process.argv.indexOf("--map") + 1] : undefined,
+  kit = process.argv.includes("--class") ? process.argv[process.argv.indexOf("--class") + 1] : undefined,
   /** What --settings picks: nothing the page starts with. */
   chosen = { side: "red", class: "medic", bots: "veteran", size: "10" },
   out = "playtest-artifacts/phone";
@@ -272,7 +274,7 @@ const state = () =>
   ask(() => ({
     ...window.__matchState(),
     ammo: document.querySelector("#ammo strong")?.textContent ?? "",
-    weapon: document.querySelector("#ammo small:not(.class-line)")?.textContent ?? "",
+    weapon: window.__battle()?.game.localPlayer.weaponId ?? "",
     rate: document.querySelector(".touch-rate")?.textContent ?? "",
     stick: !document.querySelector(".touch-stick").hidden,
     aiming: !!document.querySelector('[data-press="aim"].lit'),
@@ -310,14 +312,14 @@ try {
       must(await phone.run((id) => !!document.querySelector(`[data-map="${id}"][aria-pressed="true"]`), map), `${map} is picked`);
     }
     await phone.shot("1-start");
-    if (process.argv.includes("--settings")) {
+    if (process.argv.includes("--settings") || kit) {
       const inShort = () => phone.run(() => document.querySelector(".phone-settings summary span").textContent);
       const scrolledTo = (selector) => phone.run((s) => document.querySelector(s).scrollIntoView({ block: "center" }), selector);
       await scrolledTo(".phone-settings summary");
       await tap(".phone-settings summary");
       await delay(300);
       await phone.shot("1-settings");
-      for (const [set, value] of Object.entries(chosen)) {
+      for (const [set, value] of Object.entries(kit ? { class: kit } : chosen)) {
         const at = `[data-set="${set}"][data-value="${value}"]`;
         await scrolledTo(at);
         await tap(at);
@@ -485,19 +487,26 @@ try {
       must(now.yaw !== was.yaw, "a thumb that lands on a button and slides turns the view");
       must(!now.throwing && now.bombs === was.bombs, "and doesn't press it");
     }
-    if (await middle('[data-press="aim"]')) {
+    const carried = await phone.run(() => {
+      const p = window.__battle().game.localPlayer;
+      return {
+        class: p.loadout,
+        up: p.hp > 0 && !p.downed,
+        two: !!p.inventory?.sidearm && !["emplacement", "mortar", "spy"].includes(p.loadout),
+      };
+    });
+    const swap = !!(await middle('[data-press="swap"]'));
+    if (carried.up)
+      must(
+        swap === carried.two,
+        `Swap is ${swap ? "there" : "gone"} for ${carried.class}, who ${carried.two ? "has" : "hasn't"} a second gun`,
+      );
+    if (swap && (await middle('[data-press="aim"]'))) {
       was = await state();
       await tap('[data-press="swap"]');
       await delay(900);
       now = await state();
-      if (await middle('[data-press="aim"]')) {
-        // Some classes have no pistol (src/soldier-classes.ts): the button then says so.
-        const none = await ask(() => document.body.innerText.includes("NO PISTOL"));
-        must(
-          none || now.weapon !== was.weapon,
-          none ? "Swap says this class has no pistol" : `Swap draws the other gun (${was.weapon} -> ${now.weapon})`,
-        );
-      }
+      if (await middle('[data-press="aim"]')) must(now.weapon !== was.weapon, `Swap draws the other gun (${was.weapon} -> ${now.weapon})`);
       await tap('[data-press="swap"]');
       await delay(900);
     }

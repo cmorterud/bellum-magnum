@@ -3,7 +3,8 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./ypres-map";
-import { equipLoadout, loadoutIds, switchWeapon, scoped } from "./loadouts";
+import { carriesPistol } from "./soldier-classes";
+import { canDraw, pistolOnly, equipLoadout, loadoutIds, switchWeapon, scoped } from "./loadouts";
 const make = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("weapon switching preserves ammo and bolt cooldown, cancels loading without free ammunition", () => {
   const g = make(),
@@ -22,6 +23,16 @@ test("weapon switching preserves ammo and bolt cooldown, cancels loading without
   expect(p.nextShot).toBe(25);
   expect(switchWeapon(p, "sidearm", 3)).toBe(true);
   expect(p.ammo).toBe(3);
+});
+test("only a kit with a second gun in reach can swap to it", () => {
+  const p = make().players[0];
+  for (const loadout of loadoutIds) {
+    equipLoadout(p, loadout, "service", false);
+    const other = p.equippedSlot === "sidearm" ? "primary" : "sidearm",
+      could = canDraw(p, other);
+    expect(could, loadout).toBe(carriesPistol(loadout) && !pistolOnly(p));
+    expect(switchWeapon(p, other, 100), loadout).toBe(could);
+  }
 });
 test("loadout selection waits for respawn and initializes faction equipment", () => {
   const g = make(),

@@ -7,6 +7,7 @@ import type { PadHost, PadPlay } from "../app/pad-play";
 import type { ControlAction } from "../controls";
 import type { gasMap } from "../gas";
 import type { crewOf } from "../missions/dawn/state";
+import type { canDraw } from "../loadouts";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
 import type { planMantle } from "../movement";
@@ -23,6 +24,7 @@ export interface TouchTools {
   gasMap: typeof gasMap;
   planMantle: typeof planMantle;
   crewOf: typeof crewOf;
+  canDraw: typeof canDraw;
   /** The switch for walking by himself starts on. */
   autoMove: boolean;
 }
@@ -41,7 +43,8 @@ const main: readonly Button[] = [
   { id: "melee", name: "STAB" },
   { id: "grenade", name: "BOMB" },
   { id: "interact", name: "USE" },
-  { id: "swap", name: "SWAP" },
+  // Half the kits carry no pistol (src/soldier-classes.ts).
+  { id: "swap", name: "SWAP", when: (h, { canDraw }) => !!h.game.localPlayer.slung || canDraw(h.game.localPlayer, h.other) },
 ];
 const more: readonly Button[] = [
   { id: "prone", name: "LIE DOWN" },
@@ -210,7 +213,8 @@ export class TouchPlay {
     this.light("prone", p.hp > 0 && !!p.prone);
     if (this.climb.step(now, Math.hypot(this.walk.move.x, this.walk.move.z), speed, () => this.ledgeAhead())) this.press("mantle");
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
-    for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
+    // In an aeroplane the seat settles it (sit).
+    for (const b of this.seat ? more : [...main, ...more]) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
   }
   /** Only the buttons that do something where he sits. */
   private sit() {

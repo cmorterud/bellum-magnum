@@ -21,7 +21,7 @@ import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
 import { kitName } from "../loadout-picker";
 import { masteryOffered, samePicks } from "../class-mastery";
-import { scoped } from "../loadouts";
+import { canDraw, scoped } from "../loadouts";
 import { scopeZoom } from "../player-view";
 import { type PadHost, PadPlay } from "./pad-play";
 import { autoMoveAsked, phoneVisit } from "../phone-visit";
@@ -611,6 +611,7 @@ if (phoneVisit.on)
         gasMap,
         planMantle,
         crewOf,
+        canDraw,
         autoMove: autoMoveAsked(params),
       }),
   );
