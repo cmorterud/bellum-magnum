@@ -113,6 +113,8 @@ export function callGunner(g: Game, p: Soldier) {
   plane.y = Math.max(groundHeight(x, z, g.map) + height, lieOfTheLand(g, plane) + gunshipRules.pass.clear);
   const kept: Partial<Soldier> = {};
   for (const k of keeps) Object.assign(kept, { [k]: p[k] });
+  // An enemy's coat comes off as he goes up (src/spy.ts): he lands in his own army's.
+  if (p.coat) kept.faction = p.coat.own;
   g.gunners.push({
     ...{ id: plane.id, actor: p.id, team: p.team, plane, bombs: gunnerRules.bombs, bombAt: 0, kept },
     course: { at, way: "round", since: g.tick, held: 1, orderAt: 0 },
@@ -131,7 +133,7 @@ export function callGunner(g: Game, p: Soldier) {
     throwAction: null,
     throwUntil: g.tick,
   });
-  p.dressing = p.tending = p.wireCut = p.working = p.bagging = undefined;
+  p.dressing = p.tending = p.wireCut = p.mending = p.working = p.bagging = p.spying = undefined;
   p.triggerHeld = p.triggerPressed = false;
   p.aloft = true;
   g.emit({ type: "gunner", phase: "up", actor: p.id, team: p.team });

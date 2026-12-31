@@ -289,11 +289,16 @@ export function hud(host: HudHost, now: number) {
         : spyNotices.now(now) && playing
           ? spyNotices.now(now)
           : playing && !plain
-            ? classLines.now(host.game, now, {
-                interact: keyLabel(host.settings.bindings.interact),
-                emplace: keyLabel(host.settings.bindings.emplace),
-                grenade: keyLabel(host.settings.bindings.grenade),
-              })
+            ? classLines.now(
+                host.game,
+                now,
+                {
+                  interact: keyLabel(host.settings.bindings.interact),
+                  emplace: keyLabel(host.settings.bindings.emplace),
+                  grenade: keyLabel(host.settings.bindings.grenade),
+                },
+                host.chosenLoadout,
+              )
             : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;

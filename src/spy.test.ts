@@ -10,13 +10,19 @@ import { groundHeight } from "./map";
 import { badgeOf } from "./render/shared";
 import { Game } from "./simulation";
 import type { Event, Soldier } from "./sim-types";
+import { callGunner } from "./gunner-turn";
 import { doubtRate, spiesFull, spyRules, spyWork, takeOff } from "./spy";
 import { lineCut, telephoneOf, telephoneRules } from "./telephones";
 import { trenchMap } from "./ypres-map";
 
 /** A spy on open ground with everybody else far off and standing still. */
-function scene(teamSize = 4) {
-  const g = new Game(new WorldCollision(trenchMap), true, 100_000, 5, undefined, { map: trenchMap, teamSize, ambientArtillery: false }),
+function scene(teamSize = 4, stepTicks: 1 | 0.5 = 1) {
+  const g = new Game(new WorldCollision(trenchMap), true, 100_000, 5, undefined, {
+      map: trenchMap,
+      teamSize,
+      ambientArtillery: false,
+      stepTicks,
+    }),
     events: Event[] = [];
   g.commandOverride = () => idle();
   const emit = g.emit.bind(g);
@@ -178,6 +184,44 @@ it("lets a side have two spies and no more", () => {
   g.respawn(mates[1]);
   expect(mates[1].loadout).not.toBe("spy");
   expect(spiesFull(g, p)).toBe(false);
+  // One who has picked another class for his next life is a spy until he falls.
+  run(g, 1);
+  g.selectLoadout(mates[0], "medic");
+  expect(spiesFull(g, mates[1])).toBe(true);
+  // Up at the aeroplane's gun he is a spy still: he comes down as one.
+  mates[0].pendingLoadout = undefined;
+  callGunner(g, mates[0]);
+  expect(mates[0].loadout).not.toBe("spy");
+  expect(spiesFull(g, mates[1])).toBe(true);
+});
+
+// Online and on the page a player steps twice a tick: the half steps let him walk, stand up and
+// fire in the middle of his work (2026-12-31).
+it("holds him still and crouched at his work at sixty steps a second", () => {
+  const { g, p, foes } = scene(4, 0.5);
+  body(g, p, foes[0]);
+  run(g, 10, { interact: true });
+  const from = { x: p.x, z: p.z },
+    rounds = p.ammo;
+  for (let i = 0; i < 120; i++) {
+    run(g, 1, { interact: true, x: 1, fire: true });
+    expect(p.spying).toBeDefined();
+    expect(p.crouched).toBe(true);
+  }
+  expect(Math.hypot(p.x - from.x, p.z - from.z)).toBeLessThan(0.02);
+  expect(p.ammo).toBe(rounds);
+});
+
+it("comes down from the aeroplane's gun in his own army's coat", () => {
+  const { g, p } = dressed(),
+    own = p.coat!.own;
+  callGunner(g, p);
+  run(g, 1);
+  expect(p.aloft).toBe(true);
+  for (let i = 0; i < 4000 && p.aloft; i++) run(g, 1);
+  expect(p.aloft).toBeFalsy();
+  expect(p.coat).toBeUndefined();
+  expect(p.faction).toBe(own);
 });
 
 it("sends the coat to everybody and the doubts only to him", () => {

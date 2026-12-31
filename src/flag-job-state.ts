@@ -174,7 +174,18 @@ export const leftToPlayer = (g: Game, job: FlagJob, at: Vec) =>
 export type FlagWork = "clear" | "set" | "stop";
 /** What this man can do with his hands here, and at which barricade. */
 export function flagWork(g: JobsOf, p: Soldier): { job: FlagJob; work: FlagWork; block?: number } | undefined {
-  if (!g.flagJobs || p.hp <= 0 || p.downed || p.melee || p.mantle || p.tank !== undefined || p.mountedGun !== undefined || p.aloft)
+  // Nor does a spy take a flag this way in the enemy's coat (src/spy.ts).
+  if (
+    !g.flagJobs ||
+    p.hp <= 0 ||
+    p.downed ||
+    p.coat ||
+    p.melee ||
+    p.mantle ||
+    p.tank !== undefined ||
+    p.mountedGun !== undefined ||
+    p.aloft
+  )
     return undefined;
   const attacks = p.team === g.offensive!.attacker;
   for (const job of openJobs(g)) {

@@ -48,3 +48,17 @@ it("says what every class is for in its first lives, and then leaves him alone",
   p.loadout = "medic";
   expect(line.now(g, 41_000, keys)).toContain("HEAL");
 });
+
+it("tells a player who asked to be a third spy why he is not one", () => {
+  const g = battle(),
+    p = g.localPlayer,
+    line = new ClassLine();
+  for (const q of g.players.filter((q) => q !== p && q.team === p.team).slice(0, 2)) {
+    q.loadout = "spy";
+    g.humanPlayerIds.push(q.id);
+  }
+  expect(line.now(g, 0, keys, "spy")).toBe("YOUR SIDE HAS 2 SPIES ALREADY · YOU ARE A RIFLEMAN");
+  expect(line.now(g, classViewRules.lineMs + 1, keys, "spy")).toBe("");
+  p.deaths++;
+  expect(line.now(g, 20_000, keys, "rifleman")).toBe(abilityLine("rifleman", keys));
+});

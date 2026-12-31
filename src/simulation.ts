@@ -66,7 +66,7 @@ import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
-import { handWork } from "./hand-work";
+import { busyHands, handWork } from "./hand-work";
 import { advanceSpies } from "./spy";
 import { layTelephones, type Telephone } from "./telephones";
 import { advanceJob } from "./squad-job";
@@ -730,14 +730,12 @@ export class Game {
       }
       // In an aeroplane he goes along with it; his gun and bombs wait for the whole tick.
       if (this.mission ? rideAlong(this, p, input) : rideHalf(this, p)) this.halfStepped.add(id);
-      // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
+      // Busy hands (a dressing, the wire, a wall, a spy's or a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||
         (input.interact && (goalInReach(this, p) || gunWork(this, p) || jobWork(this, p))) ||
         p.carrying ||
-        p.dressing ||
-        p.wireCut ||
-        p.bagging ||
+        busyHands(p) ||
         this.tick < (p.buriedUntil ?? 0)
       ) {
         this.pressed.set(id, input);
@@ -966,7 +964,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing || p.wireCut || p.bagging ? { interact: p.command.interact } : {}),
+          ...(p.tending || p.dressing || p.wireCut || p.bagging || p.mending ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
