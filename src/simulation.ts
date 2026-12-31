@@ -963,7 +963,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing || p.wireCut || p.bagging ? { interact: p.command.interact } : {}),
+          ...(p.tending || p.dressing || p.wireCut || p.bagging || p.mending ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
