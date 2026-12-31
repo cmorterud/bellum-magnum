@@ -1,3 +1,4 @@
+import { pieceTable } from "./engine/render/broken-pieces";
 import { reliefNormals } from "./engine/render/relief-normals";
 
 // Deterministic presentation noise. Never consumes the simulation's random stream.
@@ -83,14 +84,38 @@ interface SurfaceTexel {
   planks: boolean;
 }
 type Paint = (u: number, v: number, large: number, grain: number, t: SurfaceTexel) => void;
+// Knots of a tile: across, along, how big. The grain runs up the picture and parts round them.
+const knots = [
+  [0.11, 0.22, 1],
+  [0.36, 0.71, 0.7],
+  [0.55, 0.13, 0.6],
+  [0.69, 0.52, 1.1],
+  [0.91, 0.86, 0.8],
+] as const;
+// Sawn deal that has stood out in the rain: hard dark lines of winter growth
+// with the soft wood washed out between them, knots, and splits along the grain.
 const sawnWood: Paint = (u, v, large, grain, t) => {
-  const ridge = Math.sin(u * Math.PI * 2 * 23 + large * 4 + Math.sin(v * Math.PI * 4) * 0.6),
-    knot = Math.sin(v * Math.PI * 2) * Math.sin(u * Math.PI * 2 * 3),
-    split = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 2 * 13 + large * 2 + knot * 0.5)) / 0.045),
-    pore = Math.max(0, grain - 0.65) * 0.4,
+  let push = 0,
+    knot = 0;
+  for (const [ku, kv, big] of knots) {
+    const du = ((((u - ku + 0.5) % 1) + 1) % 1) - 0.5,
+      dv = ((((v - kv + 0.5) % 1) + 1) % 1) - 0.5,
+      r = Math.hypot(du * 62, dv * 38) / big;
+    push +=
+      (Math.sign(du) * Math.exp(-((du * 26) ** 2) / big) * Math.exp(-((dv * 9) ** 2) / big) * Math.min(1, Math.abs(du) * 60) * big) / 30;
+    if (r < 1.5) knot = Math.max(knot, Math.min(1, (1.5 - r) * 2.2) * (0.8 + 0.2 * Math.cos(r * 9)));
+  }
+  const across = u - push + (lookNoise(u * 6, v * 3, 6, 3) - 0.5) * 0.03,
+    // Lines close together and far apart.
+    line = across * 46 + Math.sin(across * Math.PI * 4) * 3,
+    n = Math.floor(line),
+    in_ = line - n,
+    winter = in_ ** 3 * (0.5 + 0.5 * lookNoise(n * 3.7, v * 6, 184, 6)),
+    fibre = lookNoise(u * 170, v * 11, 170, 11) - 0.5,
+    split = Math.max(0, lookNoise(across * 34, v * 5, 34, 5) - 0.74) > 0 ? Math.max(0, 1 - Math.abs(in_ - 0.35) / 0.13) : 0,
     seam = t.planks && (u * 8) % 1 < 0.025 ? 1 : 0;
-  t.tone = -0.13 * seam + 0.7 + large * 0.1 + ridge * 0.025 + grain * 0.045 - split * 0.12 - pore * 0.5;
-  t.height = ridge * 0.025 + grain * 0.02 - split * 0.06 - seam * 0.1;
+  t.tone = 0.79 + (large - 0.5) * 0.14 - winter * 0.2 + fibre * 0.17 + (grain - 0.5) * 0.05 - split * 0.36 - knot * 0.3 - seam * 0.3;
+  t.height = winter * 0.3 + fibre * 0.13 - split * 0.7 + knot * 0.25 - seam * 0.6;
   t.shine = 20;
 };
 const wetMud: Paint = (u, v, large, grain, t) => {
@@ -110,23 +135,34 @@ const oldBark: Paint = (u, v, large, grain, t) => {
   t.height = grain * 0.12 + plate * 0.3 - fissure * 0.85;
   t.shine = 9;
 };
-// Rough lime render: swirled trowel work, hairline crazing, a fine
-// crack or two, pits and grime, all small enough not to show a repeat.
+// Rough lime render: trowelled in sweeps, crazed, split by the settling of the
+// wall, its skin gone in flakes from the coarser coat below. All of it small
+// enough not to show a repeat.
+const settled = pieceTable(6, 7, 1);
 const limeRender: Paint = (u, v, large, grain, t) => {
   const swirl = lookNoise(u * 18 + 4, v * 18, 18),
-    craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 40 + swirl * 9 + Math.sin(v * Math.PI * 26) * 1.3)) / 0.05),
-    crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 10 + large * 7 + Math.sin(v * Math.PI * 6) * 1.6)) / 0.02),
-    pits = Math.max(0, lookNoise(u * 128, v * 128, 128) - 0.8) * 2;
+    middle = lookNoise(u * 40, v * 40, 40),
+    sand = lookNoise(u * 200, v * 200, 200) - 0.5,
+    // Sweeps of the trowel, a hand wide.
+    sweep = Math.abs((((v * 11 + swirl * 1.6 + Math.sin(u * Math.PI * 4) * 0.7) % 1) + 1) % 1),
+    split = settled.at(u + (swirl - 0.5) * 0.05 + (middle - 0.5) * 0.018, v + (large - 0.5) * 0.06 + (middle - 0.5) * 0.018),
+    crack = Math.max(0, 1 - split.edge / (0.008 + middle * 0.016)) * Math.min(1, Math.max(0, (lookNoise(u * 7 + 2, v * 7, 7) - 0.45) * 5)),
+    skin = lookNoise(u * 13 + 3, v * 13 + 5, 13) * 0.62 + middle * 0.28 + grain * 0.1,
+    gone = Math.min(1, Math.max(0, (skin - 0.735) / 0.018)),
+    lip = Math.max(0, 1 - Math.abs(skin - 0.733) / 0.014),
+    streak = lookNoise(u * 60, v * 3, 60, 3) - 0.5;
   t.tone =
-    0.8 +
-    grain * 0.12 -
-    large * 0.14 +
-    (swirl - 0.5) * 0.08 -
-    craze * 0.05 -
-    crack * 0.14 -
-    pits * 0.2 -
-    Math.max(0, Math.sin(u * 31 + large * 4) * Math.sin(v * 23 + large * 7) - 0.94) * 3;
-  t.height = grain * 0.05 + large * 0.03 + swirl * 0.05 - crack * 0.08 - craze * 0.02 - pits * 0.08;
+    0.775 -
+    (large - 0.5) * 0.09 +
+    (swirl - 0.5) * 0.06 +
+    sweep * 0.035 +
+    sand * 0.06 +
+    streak * 0.07 -
+    crack * 0.34 -
+    gone * (0.13 - sand * 0.2) +
+    lip * 0.04 -
+    (1 - gone) * lip * 0.08;
+  t.height = 0.16 * sweep + swirl * 0.1 + grain * 0.05 + sand * (0.06 + gone * 0.3) - crack * 0.7 - gone * 0.55;
   t.shine = 12;
 };
 export function dustPixels(size = 128) {

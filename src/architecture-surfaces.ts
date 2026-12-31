@@ -1,4 +1,6 @@
 import { lookNoise } from "./battlefield-look";
+import { above } from "./engine/render/broken-pieces";
+import { brickTexel, concreteTexel, fortStoneTexel, stoneTexel, type WallTexel } from "./masonry-surfaces";
 import { reliefNormals } from "./engine/render/relief-normals";
 /** Texels on a side of the shared 1.6 m tile: about 320 a metre. */
 export const architectureSize = 512;
@@ -86,7 +88,7 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
         pit = fine > 0.985 ? 1 : 0,
         flake = smooth(0.9, 0.97, lookNoise(u * 18 + 3, v * 18 + 9, 18)) * mortar,
         dirt = lookNoise(u * 3, v * 3, 3);
-      const wash: RGB = [0.86 - dirt * 0.08, 0.85 - dirt * 0.09, 0.8 - dirt * 0.1];
+      const wash: RGB = [0.84 - dirt * 0.03, 0.825 - dirt * 0.035, 0.77 - dirt * 0.04];
       const lime = 1 - flake * 0.4;
       rgb = mix3(
         rgb.map((c) => c * 0.9) as RGB,
@@ -100,44 +102,30 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
     }
     return { h, rgb, shine };
   }
-  if (kind === "stone") {
-    // Coursed rubble: courses of varying height, stones of varying length,
-    // rounded corners, deep pointing, lichen on the faces.
-    const courses = v * 5 + (lookNoise(u * 6, v * 6, 6) - 0.5) * 0.18,
-      course = Math.floor(courses),
-      cv = fract(courses),
-      lengthScale = 3 + Math.floor(cellHash(course, 3) * 3),
-      stones = u * lengthScale + cellHash(course, 9) + (lookNoise(u * 6, v * 6, 6) - 0.5) * 0.12,
-      stone = Math.floor(stones),
-      cu = fract(stones),
-      edge = Math.min(Math.min(cu, 1 - cu) * (5 / lengthScale), Math.min(cv, 1 - cv)),
-      round = smooth(0.0, 0.12, edge),
-      shade = cellHash(stone + 17, course),
-      pits = smooth(0.7, 0.9, lookNoise(u * 90, v * 90, 90)),
-      lichen = smooth(0.74, 0.86, lookNoise(u * 12 + 5, v * 12, 12)) * smooth(0.5, 0.7, weather) * (0.7 + fine * 0.3);
-    const tone = 0.62 + shade * 0.22 + (grain - 0.5) * 0.14 - pits * 0.08 - weather * 0.06;
-    let rgb: RGB = [tone * 1.0, tone * 0.97, tone * 0.92];
-    rgb = mix3([0.42, 0.4, 0.36], rgb, round);
-    rgb = mix3(rgb, [0.66, 0.66, 0.48], lichen * 0.45);
-    return { h: round * (0.65 + (grain - 0.5) * 0.15) - pits * 0.05, rgb, shine: 14 };
-  }
   if (kind === "slate" || kind === "tiles") {
     const rows = 10,
       cols = 8,
       b = bond(u, v, rows, cols, wobble),
       piece = cellHash(b.unit + 1, b.row + 5),
-      joint = smooth(0.03, 0.012, b.edge),
+      ragged = (lookNoise(u * 40, v * 40, 40) - 0.5) * 0.1 + (lookNoise(u * 90, v * 90, 90) - 0.5) * 0.05,
+      joint = smooth(0.035, 0.012, b.edge + ragged * 0.4),
       // Each course laps the one below: thick at its lower edge.
-      lap = b.by,
+      lap = Math.min(1, Math.max(0, b.by + ragged - (piece > 0.8 ? 0.12 : 0))),
       moss = smooth(0.66, 0.84, lookNoise(u * 6, v * 6, 6)) * (1 - lap) * smooth(0.4, 0.6, weather) * 0.8,
       broken = cellHash(b.unit + 9, b.row + 2) > 0.96 ? 1 : 0;
     if (kind === "slate") {
-      const tone = 0.55 + piece * 0.18 + (grain - 0.5) * 0.08 + (fine - 0.5) * 0.04;
+      // Split along its bed: thin steps across the face.
+      const flake = lookNoise(u * 26, v * 9 + piece * 9, 26, 9) > 0.62 ? 1 : 0,
+        tone = 0.55 + piece * 0.2 + (grain - 0.5) * 0.12 + (fine - 0.5) * 0.05 - flake * 0.05;
       let rgb: RGB = [tone * 0.9, tone * 0.95, tone * 1.0];
       rgb = mix3(rgb, [0.2, 0.2, 0.22], joint);
       if (broken) rgb = rgb.map((c) => c * 0.72) as RGB;
       rgb = mix3(rgb, [0.5, 0.58, 0.32], moss * 0.7);
-      return { h: 0.4 + lap * 0.3 - joint * 0.3 - broken * 0.12 + grain * 0.04, rgb, shine: 34 - moss * 20 };
+      return {
+        h: 0.4 + lap * 0.34 - joint * 0.34 - broken * 0.12 + grain * 0.05 - flake * 0.05 + piece * 0.08,
+        rgb,
+        shine: 34 - moss * 20,
+      };
     }
     // Pantiles: a curved barrel per tile, terracotta of varied firing.
     const barrel = Math.sin(b.bx * Math.PI),
@@ -180,26 +168,26 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
     rgb = mix3(rgb, [0.35, 0.36, 0.3], mildew * 0.5);
     return { h: 0.3 + weave * 0.1 + grain * 0.1, rgb, shine: 5 };
   }
-  if (kind === "fort-stone") {
-    const courses = v * 5 + (lookNoise(u * 6, v * 6, 6) - 0.5) * 0.12;
-    const course = Math.floor(courses);
-    const phase = lookNoise(course, 4, 5);
-    const stones = u * 5 + phase + (lookNoise(u * 6, v * 6, 6) - 0.5) * 0.1;
-    const edge = (n: number) => Math.abs(n - Math.round(n));
-    const mortar = Math.min(1, Math.min(edge(courses), edge(stones)) / 0.065);
-    const shade = lookNoise(Math.floor(stones), course, 5);
-    const pits = smooth(0.72, 0.9, lookNoise(u * 90, v * 90, 90));
-    const tone = 0.38 + mortar * (0.17 + shade * 0.15 + grain * 0.15 - weather * 0.12 - pits * 0.06);
-    return { h: 0.24 + mortar * (0.25 + grain * 0.11 + weather * 0.14) - pits * 0.04, rgb: [tone, tone * 0.976, tone * 0.94], shine: 12 };
-  }
-  // fort-concrete: poured in lifts, streaked by seepage, pocked with pores.
-  const streak = lookNoise(u * 24, v * 6, 24),
-    seepage = lookNoise(u * 4, v * 4, 4),
-    pores = Math.max(0, lookNoise(u * 92, v * 92, 92) - 0.74) * 3,
-    lift = smooth(0.015, 0, Math.min(fract(v * 3), 1 - fract(v * 3)));
-  const tone = 0.81 + grain * 0.12 - streak * 0.12 - seepage * 0.23 - pores * 0.15 - lift * 0.12 + (fine - 0.5) * 0.04;
-  return { h: 0.51 + grain * 0.08 + weather * 0.09 - pores * 0.2 - lift * 0.1, rgb: [tone, tone * 0.976, tone * 0.94], shine: 12 };
+  throw Error(`${kind} is drawn in src/masonry-surfaces.ts`);
 }
+
+/** Walls with a relief of their own, deep enough to hold shade (src/masonry-surfaces.ts). */
+const carved: Partial<Record<ArchitecturalTexture, (u: number, v: number) => WallTexel>> = {
+  brick: brickTexel,
+  stone: stoneTexel,
+  "fort-stone": fortStoneTexel,
+  "fort-concrete": concreteTexel,
+};
+
+/** How much shade lies in what is hollow. */
+const shaded: Partial<Record<ArchitecturalTexture, number>> = {
+  brick: 1,
+  stone: 1,
+  "fort-concrete": 1,
+  "fort-stone": 1,
+  slate: 1.7,
+  tiles: 1.7,
+};
 
 // Shared 1.6 m material tiles, sampled in meters by architectural meshes.
 export function architecturePixels(kind: ArchitecturalTexture, size = architectureSize) {
@@ -210,7 +198,8 @@ export function architecturePixels(kind: ArchitecturalTexture, size = architectu
     scale = architectureSize / size;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const t = architectureTexel(kind, x * scale, y * scale, x / size, y / size),
+      const cut = carved[kind],
+        t = cut ? cut(x / size, y / size) : architectureTexel(kind, x * scale, y * scale, x / size, y / size),
         i = (y * size + x) * 4;
       diffuse[i] = Math.max(0, Math.min(255, Math.round(t.rgb[0] * 255)));
       diffuse[i + 1] = Math.max(0, Math.min(255, Math.round(t.rgb[1] * 255)));
@@ -221,8 +210,20 @@ export function architecturePixels(kind: ArchitecturalTexture, size = architectu
       gloss[i] = gloss[i + 1] = gloss[i + 2] = shine;
       gloss[i + 3] = 255;
     }
+  const deep = shaded[kind];
+  if (deep) {
+    // Little light gets into the joints, the most to what stands out.
+    const reach = (n: number) => above(heights, size, Math.max(1, Math.round(n / scale))),
+      near = reach(2),
+      about = reach(7);
+    for (let o = 0; o < heights.length; o++) {
+      const out = (near[o] * 0.5 + about[o] * 0.4) * deep,
+        lit = 1 + (out < 0 ? (1.3 * out) / (1 - out) : (0.4 * out) / (1 + out));
+      for (let c = 0; c < 3; c++) diffuse[o * 4 + c] = Math.min(255, Math.round(diffuse[o * 4 + c] * lit));
+    }
+  }
   // Relief strength in texels: the same slope at any bake size.
-  return { diffuse, normal: reliefNormals(heights, size, 0.8 * (size / 256)), gloss };
+  return { diffuse, normal: reliefNormals(heights, size, (kind in carved ? 0.55 : deep ? 1.5 : 0.8) * (size / 256)), gloss };
 }
 
 export function cisternWaterNormals(size = 128) {
