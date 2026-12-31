@@ -16,9 +16,14 @@
 // at every tick (HitHistory.pageHeld), so a round is judged against the
 // soldiers as that player's page drew them, carried-on guesses and all, not
 // where the server had them.
+//
+// A battle alone needs it too: its steps come back from the worker a little
+// after they are asked for, and are drawn a step behind that
+// (src/sim-worker/playout.ts), so the picture he aims by is some 45 to 65 ms
+// old. A man at a run has gone his own width in that time (screenBehind).
 
-import { ticksPerSecond } from "./engine/tick";
-import { RewindHistory, type RewindPose } from "./net/rewind";
+import { type StepTicks, ticksPerSecond } from "./engine/tick";
+import { RewindHistory, type RewindPose, rewindTicks } from "./net/rewind";
 
 export { arrivingPosition, heldPosition, maxCarrySeconds, maxHeldTicks, maxRewindTicks, rewindTicks } from "./net/rewind";
 
@@ -89,4 +94,39 @@ export class HitHistory extends RewindHistory<HitPose> {
     }
     this.keep(tick, poses);
   }
+}
+
+type Alone = {
+  tick: number;
+  stepTicks: StepTicks;
+  screenTick?: number;
+  localPlayerId: number;
+  viewLag: Map<number, number>;
+  hitHistory?: HitHistory;
+};
+// Battles whose last step was given by a screen.
+const byScreen = new WeakSet<Alone>();
+/** Alone, before a step: how far behind it the screen was that its command was given by. */
+export function screenBehind(g: Alone) {
+  if (g.screenTick === undefined) {
+    // A bot has the player's place: he sees the battle as it is.
+    if (byScreen.delete(g)) g.viewLag.delete(g.localPlayerId);
+    return;
+  }
+  byScreen.add(g);
+  g.hitHistory ??= new HitHistory();
+  g.viewLag.set(g.localPlayerId, rewindTicks(g.tick + g.stepTicks, g.screenTick, g.stepTicks));
+}
+/**
+ * Alone, after a half tick is recorded: only those in `moved` took it. The page
+ * draws the others half a step further on (src/sim-worker/battle.ts), and that
+ * is where he had them in his sights.
+ */
+export function drawnBetween(g: Alone, moved: ReadonlySet<number>, soldiers: number) {
+  if (g.screenTick === undefined || Number.isInteger(g.tick)) return;
+  g.hitHistory?.pageHeld(
+    g.localPlayerId,
+    g.tick,
+    Array.from({ length: soldiers }, (_, id) => (moved.has(id) ? g.tick : g.tick - 0.5)),
+  );
 }

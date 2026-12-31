@@ -45,7 +45,8 @@ function scene(range = 0) {
     ...blue,
     id: 2,
     team: "red" as const,
-    x: 23,
+    // The trench floor lies at x 20 to 22; 23 is the open ground behind it.
+    x: 21,
     y: 0,
     yaw: -Math.PI / 2,
   };
@@ -68,6 +69,7 @@ describe("firing-step trench combat", () => {
     };
     for (let i = 0; i < 4; i++) aimedShot();
     advance(game, 75);
+    expect(red.y).toBeCloseTo(0);
     expect(red.hp).toBe(100);
     expect(game.scores.blue).toBe(0);
     Object.assign(red, { x: 19, y: 0.85 });

@@ -123,6 +123,9 @@ test.each(["french", "german"] as const)(
         expect(arm.elbow.findByName("sleeve cuff")).toBeNull();
       }
       expect(world.arms[1].elbow.findByName("wrist")).toBeNull();
+      // The bomb in the body's hand is not carried over into the view.
+      expect(world.arms[1].elbow.findByName("held grenade")).toBeTruthy();
+      expect(view.arms[1].elbow.findByName("held grenade")).toBeNull();
       const sleeve = (rig: { arms: { shoulder: pc.Entity }[] }) =>
         triangles((rig.arms[1].shoulder.findByName("upper arm") as pc.Entity).render!.meshInstances[0].mesh!);
       expect(sleeve(view)).toBeGreaterThan(sleeve(world) * 1.5);

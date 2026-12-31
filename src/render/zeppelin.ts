@@ -4,6 +4,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import type { Work } from "../engine/sliced-work";
+import type { V3 } from "../engine/vec";
 import { aboutShip, applyVoyage, readyVoyage } from "./airship-voyage";
 import { burnable, burningHidden, drawBurning, readyBurning } from "./airship-burning";
 import { drawJobs, hangCars, jobsHidden, readyJobs } from "./airship-jobs";
@@ -15,6 +16,8 @@ import { drawRide, readyRide } from "./airship-ride";
 import { wingHands } from "./wing-hands";
 import { hearRide } from "./airship-ride-sound";
 import { chuteOpens, drawParachute } from "./parachute";
+import { modelled } from "../airship-models";
+import { airshipParts, fitOne, fitShip, fittedInside, pieceMesh } from "./airship-fittings";
 import type { BattleAudio } from "../battle-audio";
 import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
@@ -37,6 +40,11 @@ import { color } from "./shared";
 // The hull's fill shows only from inside, as girder sides along the keel
 // and gas-cell linen above it.
 export function zeppelinSurface(self: Renderer, e: pc.Entity, b: Box) {
+  // The model of it stands in its place (src/render/airship-fittings.ts); the box stays to stop what hits it.
+  if (airshipParts() && modelled(b.id!)) {
+    e.render!.enabled = false;
+    return;
+  }
   const id = b.id!.replace(/^zep-(bow-|torn-\d+-)?/, "");
   const [surface, tint]: [ArchitectureSurface, string] = id.startsWith("hull-")
     ? (b.baseY ?? 0) >= 2.7
@@ -105,7 +113,9 @@ export function* buildZeppelin(self: Renderer): Work {
   const layout = self.map.zeppelin!,
     { axis } = layout.hull,
     previous = self.batchGroup,
-    parent = self.mapRoot;
+    parent = self.mapRoot,
+    // Made in Blender, or the shapes made below.
+    fitted = !!airshipParts();
   self.batchGroup = self.mapBatch;
   const shell = (name: string, key: string, build: () => ZeppelinMesh, surface: ArchitectureSurface, tint: string) => {
     const e = self.cube(name, 0, 0, 0, 1, 1, 1, tint, false, parent);
@@ -148,16 +158,24 @@ export function* buildZeppelin(self: Renderer): Work {
     const pivot = new pc.Entity("propeller");
     pivot.setLocalPosition(x, y, z);
     hold.addChild(pivot);
+    const blurred = pieceMesh(self, "blur"),
+      disc = self.cube("propeller blur", -0.06, 0, 0, 0.01, 3.6, 3.6, "#3a3028", false, pivot);
+    // A faint disc where the blades blur.
+    if (blurred) {
+      disc.setLocalScale(1, 1, 1);
+      disc.render!.meshInstances = [new pc.MeshInstance(blurred, self.zeppelinBlur(), disc)];
+    }
+    disc.render!.material = self.zeppelinBlur();
+    disc.render!.castShadows = false;
+    self.zeppelinProps.push(pivot);
+    self.batchGroup = batched;
+    if (fitOne(self, pivot, "propeller", {}, true)) return;
+    self.batchGroup = previous;
     self.cube("propeller hub", 0, 0, 0, 0.35, 0.35, 0.35, "#2f3230", false, pivot);
     for (const a of [0, 90]) {
       const blade = self.cube("propeller blade", -0.05, 0, 0, 0.08, 3.6, 0.26, "#5a4632", false, pivot);
       blade.setLocalEulerAngles(a, 0, 0);
     }
-    // A faint disc where the blades blur.
-    const disc = self.cube("propeller blur", -0.06, 0, 0, 0.01, 3.6, 3.6, "#3a3028", false, pivot);
-    disc.render!.material = self.zeppelinBlur();
-    disc.render!.castShadows = false;
-    self.zeppelinProps.push(pivot);
     self.batchGroup = batched;
   };
   // The two cars slung under the hull (src/zeppelin-underside.ts builds their
@@ -170,7 +188,7 @@ export function* buildZeppelin(self: Renderer): Work {
   for (const c of layout.slungCars) {
     const mid = (c.x0 + c.x1) / 2;
     part("slung car keel", mid, floor - 0.35, 0, c.x1 - c.x0 - 1.2, 0.3, 1.8, "#3b3e3a");
-    for (const x of [c.x0 + 1.4, c.x1 - 0.4])
+    for (const x of fitted ? [] : [c.x0 + 1.4, c.x1 - 0.4])
       for (const z of [-1.6, 1.6]) {
         const top = bottom(x) + 0.35;
         part("slung car strut", x, (roof + top) / 2, z, 0.12, top - roof, 0.12, "#3d413e");
@@ -189,9 +207,10 @@ export function* buildZeppelin(self: Renderer): Work {
     const batched = self.batchGroup;
     self.batchGroup = previous;
     const wheel = self.joint("steering wheel", parent, control.x1 - 0.75, floor + 1.05, 0);
-    for (let k = 0; k < 4; k++)
+    const made = fitOne(self, wheel, "wheel");
+    for (let k = 0; !made && k < 4; k++)
       self.cube("wheel spoke", 0, 0, 0, 0.05, 1.05, 0.05, "#6b4a2c", false, wheel).setLocalEulerAngles(k * 45, 0, 0);
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; !made && k < 8; k++) {
       const a = (k * Math.PI) / 4;
       self
         .cube("wheel rim", 0, 0.42 * Math.cos(a), 0.42 * Math.sin(a), 0.06, 0.07, 0.36, "#7d5733", false, wheel)
@@ -200,15 +219,16 @@ export function* buildZeppelin(self: Renderer): Work {
     self.batchGroup = batched;
     readyVoyage(self, wheel);
   }
-  part("instrument board", control.x1 - 0.2, floor + 1.15, 0, 0.1, 0.4, 2.4, "#4a3a28");
+  if (!fitted) part("instrument board", control.x1 - 0.2, floor + 1.15, 0, 0.1, 0.4, 2.4, "#4a3a28");
   part("trail rope", 46.9, floor - 4.5, -1, 0.05, 9, 0.05, "#4a3f30");
   // The stern car's engine stands outside its after end.
-  part("engine", stern.x0 - 0.95, floor + 0.75, 0, 1.5, 0.9, 1.5, "#4c504b");
-  for (const z of [stern.z0 - 0.25, stern.z1 + 0.25]) part("radiator", stern.x0 + 1, floor + 1.2, z, 1.2, 0.9, 0.12, "#2a2c2a");
+  if (!fitted) part("engine", stern.x0 - 0.95, floor + 0.75, 0, 1.5, 0.9, 1.5, "#4c504b");
+  for (const z of fitted ? [] : [stern.z0 - 0.25, stern.z1 + 0.25])
+    part("radiator", stern.x0 + 1, floor + 1.2, z, 1.2, 0.9, 0.12, "#2a2c2a");
   propeller(stern.x0 - 1.9, floor + 1.1, 0);
   yield "zeppelin";
   // Rails are bars on posts.
-  for (const b of self.map.boxes) {
+  for (const b of fitted ? [] : self.map.boxes) {
     if (!/^zep-(bow-)?rail-/.test(b.id ?? "")) continue;
     if (loose) onLoose(looseCars.findIndex((c) => c.parts.test(b.id!)));
     const long = b.w >= b.d,
@@ -220,7 +240,9 @@ export function* buildZeppelin(self: Renderer): Work {
   if (loose) onLoose(-1);
   // Warm lamps hang between the frames (src/zeppelin-interior.ts).
   const { gallery, keel } = layout.levels;
+  const lamps: V3[] = [];
   const lamp = (x: number, y: number, z: number) => {
+    lamps.push({ x, y, z });
     const glass = part("airship lamp", x, y, z, 0.2, 0.14, 0.2, "#ffd9a0");
     let glow = self.materials.get("zeppelin lamp");
     if (!glow) {
@@ -230,6 +252,11 @@ export function* buildZeppelin(self: Renderer): Work {
       if (burns) tears(self, glow);
       glow.update();
       self.materials.set("zeppelin lamp", glow);
+    }
+    const bulb = pieceMesh(self, "bulb");
+    if (bulb) {
+      glass.setLocalScale(1, 1, 1);
+      glass.render!.meshInstances = [new pc.MeshInstance(bulb, glow, glass)];
     }
     glass.render!.material = glow;
     glass.render!.castShadows = false;
@@ -255,7 +282,7 @@ export function* buildZeppelin(self: Renderer): Work {
   yield "zeppelin";
   // Inside the hull (src/zeppelin-interior.ts): gas cells bulging between
   // the frames, the keel's girders, pipes, netting, bombs and bomb doors.
-  const inside = zeppelinInterior(!burns),
+  const inside = zeppelinInterior(!burns && !fitted, !fitted),
     girderBoxes = emptyBoxMesh(),
     device = self.app.graphicsDevice;
   for (let i = 0; i < inside.boxes.length; i += 400) {
@@ -305,19 +332,31 @@ export function* buildZeppelin(self: Renderer): Work {
     if (loose) onLoose(looseCars.findIndex((q) => q.x0 === c.x0 && q.z0 === c.z0));
     // A six-cylinder Maybach: crankcase, a row of cylinders with their
     // exhaust manifold and stack, and the radiator ahead of it.
-    part("engine", c.x0 - 0.75, 0.75, z, 1.5, 0.9, 1.5, "#4c504b");
-    for (let k = 0; k < 6; k++) part("engine cylinder", c.x0 - 1.35 + k * 0.24, 1.45, z, 0.18, 0.55, 0.42, "#5d625c");
-    part("exhaust manifold", c.x0 - 0.75, 1.55, z + side * 0.32, 1.5, 0.1, 0.1, "#3a2a20");
-    part("exhaust stack", c.x0 - 0.05, 2.0, z + side * 0.32, 0.12, 0.9, 0.12, "#3a2a20");
+    if (!fitted) part("engine", c.x0 - 0.75, 0.75, z, 1.5, 0.9, 1.5, "#4c504b");
+    for (let k = 0; !fitted && k < 6; k++) part("engine cylinder", c.x0 - 1.35 + k * 0.24, 1.45, z, 0.18, 0.55, 0.42, "#5d625c");
+    if (!fitted) part("exhaust manifold", c.x0 - 0.75, 1.55, z + side * 0.32, 1.5, 0.1, 0.1, "#3a2a20");
+    if (!fitted) part("exhaust stack", c.x0 - 0.05, 2.0, z + side * 0.32, 0.12, 0.9, 0.12, "#3a2a20");
     // Two of the cars have a stair where it would stand.
-    if (!undersideStairs.some((x) => Math.abs(x - c.x1) < 0.5 && z > 0))
+    if (!fitted && !undersideStairs.some((x) => Math.abs(x - c.x1) < 0.5 && z > 0))
       part("engine radiator", c.x1 + 0.1, 1.3, z, 0.15, 1.1, 1.6, "#2b2d2b");
-    self.zeppelinExhausts.push({ x: c.x0 - 0.05, y: 2.5, z: z + side * 0.32 });
+    self.zeppelinExhausts.push({ x: c.x0 - 0.05, y: 2.5, z: z + (fitted ? 1 : side) * 0.32 });
     propeller(c.x0 - 1.65, 1.1, z);
-    for (const x of [c.x0 + 0.5, c.x1 - 0.5]) part("engine car strut", x, 3.6, inner + side * 0.15, 0.12, 2.1, 0.12, "#3d413e");
+    for (const x of fitted ? [] : [c.x0 + 0.5, c.x1 - 0.5])
+      part("engine car strut", x, 3.6, inner + side * 0.15, 0.12, 2.1, 0.12, "#3d413e");
   }
+  if (loose) onLoose(-1);
+  yield* fitShip(
+    self,
+    burns ? girders(self) : self.paintedMaterial(),
+    !burns,
+    lamps,
+    loose && {
+      parents: loose,
+      box: (id) => looseCars.findIndex((c) => c.parts.test(id)),
+      car: (c) => looseCars.findIndex((q) => q.x0 === c.x0 && q.z0 === c.z0),
+    },
+  );
   if (loose) {
-    onLoose(-1);
     readyJobs(self, loose);
     readyRide(self);
     self.wingHands = (rig, p, tick, holdFree) => wingHands(self, rig, p, tick, holdFree);
@@ -352,7 +391,7 @@ function cells(self: Renderer) {
 // shadow map redraws differently as the view turns.
 export function shadeUnderSkin(self: Renderer) {
   // The whole-ship meshes: the frame and cells inside, the skin outside.
-  const under = new Set(["airship girders and fittings", "airship gas cells and bombs"]);
+  const under = new Set(["airship girders and fittings", "airship gas cells and bombs", fittedInside]);
   const skin = new Set(["airship skin, clear doped", "airship skin, black doped", "airship ring bands", "airship longitudinals"]);
   for (const render of self.mapRoot.findComponents("render") as pc.RenderComponent[]) {
     if (skin.has(render.entity.name)) continue;

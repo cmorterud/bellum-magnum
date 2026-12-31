@@ -17,7 +17,34 @@ const unit = (a: P3): P3 => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-export class Shape {
+/** What is handed to the GPU: a Shape, or a part of a model made in Blender (src/glb-read.ts). */
+export interface Solid {
+  positions: number[] | Float32Array;
+  normals: number[] | Float32Array;
+  colors: number[] | Float32Array;
+  indices: number[] | Uint16Array;
+}
+
+/** Several drawn as one: each moved to where it goes, and turned to face aft if `aft`. */
+export function joined(parts: readonly { of: Solid; at?: { x: number; y: number; z: number }; aft?: boolean }[]): Solid {
+  const positions: number[] = [],
+    normals: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  for (const { of, at = { x: 0, y: 0, z: 0 }, aft } of parts) {
+    const first = positions.length / 3,
+      way = aft ? -1 : 1;
+    for (let i = 0; i < of.positions.length; i += 3) {
+      positions.push(at.x + of.positions[i] * way, at.y + of.positions[i + 1], at.z + of.positions[i + 2] * way);
+      normals.push(of.normals[i] * way, of.normals[i + 1], of.normals[i + 2] * way);
+    }
+    for (const c of of.colors) colors.push(c);
+    for (const i of of.indices) indices.push(first + i);
+  }
+  return { positions, normals, colors, indices };
+}
+
+export class Shape implements Solid {
   positions: number[] = [];
   normals: number[] = [];
   colors: number[] = [];

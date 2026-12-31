@@ -18,7 +18,7 @@ import { viewReloadPlan } from "../view-reload";
 import { gatherMud, mudCover } from "../uniform-mud";
 import type { ViewHandPose } from "../view-hand";
 import { viewCopy } from "./view-copy";
-import { closeOnGun, fitViewArms, leanToReach, type OwnHold, reachViewArm, setViewHand } from "./view-arms";
+import { closeOnBombs, closeOnGun, fitViewArms, leanToReach, type OwnHold, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { angleDelta } from "../awareness";
@@ -32,8 +32,7 @@ import { holdsLoad, loadGrip } from "../flag-load-view";
 import { bodyGrip, gripPoint, staffRotation, viewGrip } from "../flag-carry";
 import { factions, type FactionId } from "../loadouts";
 import { factionGrenade } from "../grenade-look";
-import { bombModel } from "../bomb-geometry";
-import { addBomb } from "./thrown-bombs";
+import { heldBomb, heldSmoke } from "./held-bomb";
 import { meleePose } from "../melee";
 import { bladeView, heldTick, presentToward } from "../blade-view";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
@@ -193,59 +192,16 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const arms = source.arms.map((arm) => {
     const shoulder = viewCopy(arm.shoulder);
     root.addChild(shoulder);
+    // The body's own bomb: in his own view he holds the one below.
+    shoulder.findByName("held grenade")?.destroy();
     return { shoulder, elbow: shoulder.findByName("elbow") as pc.Entity };
   });
   const grenade = self.joint("held throwable", root);
   const explosive = self.joint("held explosive", grenade),
     smoke = self.joint("held smoke", grenade);
-  const bomb = factionGrenade(faction);
-  if (bomb.shape === "tin") {
-    // A jam tin bound with wire, its fuse standing out of the lid.
-    self.cube("held jam tin", 0, 0.015, 0, 0.09, 0.12, 0.09, bomb.body, false, explosive);
-    for (const y of [-0.02, 0.05]) self.cube("held jam tin wire", 0, y, 0, 0.096, 0.012, 0.096, "#6d5f47", false, explosive);
-    self.cube("held jam tin fuse", 0.015, 0.11, 0, 0.012, 0.07, 0.012, bomb.fuse, false, explosive, 12);
-  } else if (bomb.shape === "ball") {
-    const ball = new pc.Entity("held cricket-ball bomb");
-    ball.addComponent("render", { type: "sphere", material: self.material(bomb.body) });
-    ball.setLocalPosition(0, 0.015, 0);
-    ball.setLocalScale(0.11, 0.11, 0.11);
-    explosive.addChild(ball);
-    self.cube("held bomb fuse", 0, 0.075, 0, 0.025, 0.03, 0.025, bomb.fuse, false, explosive);
-  } else if (bomb.shape === "stick") {
-    // Held by the handle, the can over the fist and leaning away.
-    const stick = self.joint("held stick grenade", explosive, 0, 0.055, -0.01);
-    addBomb(self, stick, "stick", bombModel("stick", bomb.body, bomb.fuse), 1, true);
-    stick.setLocalEulerAngles(-18, 0, -14);
-  } else {
-    // A cast-iron segmented bomb: the body cut into a grid of squares, a
-    // base plug, the striker lever down its side and the ring of the pin.
-    self.riflePart("held grenade shell", 0, 0.015, 0, 0.1, 0.13, 0.1, "dark", explosive, "knob");
-    for (const y of [-0.025, 0.015, 0.055])
-      self.riflePart(
-        "held grenade groove",
-        0,
-        y,
-        0,
-        0.1 * Math.sqrt(1 - (y - 0.015) ** 2 / 0.0042),
-        0.006,
-        0.1 * Math.sqrt(1 - (y - 0.015) ** 2 / 0.0042),
-        "steel",
-        explosive,
-        "shroud",
-      );
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 4;
-      self
-        .riflePart("held grenade rib", 0, 0.015, 0, 0.103, 0.125, 0.006, "steel", explosive, "knob")
-        .setLocalEulerAngles(0, (a * 180) / Math.PI, 0);
-    }
-    self.riflePart("held grenade base plug", 0, -0.052, 0, 0.04, 0.014, 0.04, "edge", explosive, "shroud");
-    self.riflePart("held grenade striker top", 0, 0.08, 0, 0.032, 0.02, 0.032, "steel", explosive, "shroud");
-    self.riflePart("held grenade lever", 0.042, 0.04, 0, 0.012, 0.09, 0.022, "steel", explosive, "slot").setLocalEulerAngles(0, 0, 12);
-    self.riflePart("held grenade pin", -0.012, 0.085, 0, 0.032, 0.032, 0.008, "edge", explosive, "hood");
-  }
-  self.riflePart("held smoke canister", 0, 0.025, 0, 0.085, 0.16, 0.085, "edge", smoke, "shroud");
-  self.cube("held smoke cap", 0, 0.115, 0, 0.05, 0.025, 0.05, "#414d29", false, smoke);
+  const bomb = factionGrenade(faction),
+    bombsMade = heldBomb(self, explosive, bomb);
+  heldSmoke(self, smoke);
   grenade.enabled = false;
   // Your own hands and sleeves fill the bottom of the screen, so they are
   // models of their own (src/render/view-arms.ts).
@@ -311,6 +267,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     ),
   );
   const own = fitBlenderGun(self, { root, rifle, keep: keepView, source, faction });
+  if (bombsMade && hands) closeOnBombs(self, hands[1], bomb.shape);
   if (own && hands)
     closeOnGun(self, hands, own.file, [
       supportHand.getLocalPosition(),
@@ -694,7 +651,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     // On the gun: closed round this one's own stock.
     const own = club ? undefined : rig.hands[1].own;
     const wanted: ViewHandPose | OwnHold = throwing?.held
-      ? "grenade"
+      ? ((p.throwAction?.smoke ? rig.hands[1].smoke : rig.hands[1].bomb) ?? "grenade")
       : loading?.clip
         ? loading.clip.pressing
           ? "press"
@@ -727,6 +684,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (working) leanToReach(rig, 1, right);
   reachViewArm(self, rig, 1, right, () => {
     self.alignGripHand(rig, p, tick);
+    // The fist is upright round a bomb, wherever the rifle has gone.
+    const bare = throwing && rig.hands?.[1].bomb && rig.hands[1].frame;
+    if (bare) bare.setRotation(new pc.Quat().slerp(bare.getRotation(), rig.root.getRotation(), throwing.weight));
     if (gesture) self.poseGestureWrist(rig, gesture);
     if (club) rig.hands?.[1].frame.setRotation(rig.root.getRotation().clone().mul(clubTurn(club)));
   });

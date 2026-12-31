@@ -77,6 +77,7 @@ export function botGasTarget(g: Game, p: Soldier): Vec | null {
   if (
     !g.artillery.enabled ||
     !gasMap(g.map) ||
+    g.tick < (g.offensive?.zeroHour?.at ?? g.standTo) + g.noBotGasTicks ||
     g.tick < g.artillery.readyAt[p.team] ||
     g.tick % 30 !== p.id % 30 ||
     !botsMayCall(g, p.team)

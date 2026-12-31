@@ -18,13 +18,14 @@ export const soldierHealth = 100;
 export const tankHullPoints = 600;
 export const tankImmobilizedBelow = 0.35;
 
-// Bullets fly well below real speed (about two fifths) so moving targets need
-// leading. Every weapon an infantryman carries (rifles, carbines, scoped and
+// Bullets fly below real speed (about four fifths), so a running man needs
+// leading across a field but not across a street, and a round is still seen on
+// its way. They were half as fast until Cody asked for faster ones (2026-12-31). Every weapon an infantryman carries (rifles, carbines, scoped and
 // periscope rifles, light machine guns, anti-tank rifles) fires at one speed,
 // so leading a target is the same skill whatever kit you picked. Pistols and
 // emplaced guns keep their real differences through one scale, which puts the
 // SMLE's 744 m/s at the infantry speed.
-export const infantryMuzzleVelocity = 288;
+export const infantryMuzzleVelocity = 600;
 export const bulletSpeedScale = infantryMuzzleVelocity / 744;
 
 export type WeaponRole =

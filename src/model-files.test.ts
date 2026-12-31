@@ -12,14 +12,20 @@ const limits = {
   vehicle: { triangles: 14_000, kilobytes: 110 },
   /** Aeroplanes that only pass over: up to four at a time. */
   overhead: { triangles: 6_000, kilobytes: 26 },
+  /** One that players sit in, near and far: its cockpit is seen from a hand's breadth, and only a mission fetches it. */
+  flown: { triangles: 38_000, kilobytes: 135 },
+  /** The enemy's scouts, near and far, in the paints of a mission. */
+  scout: { triangles: 18_500, kilobytes: 72 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 12 },
   /** A box of pieces that many kinds of scenery are put together from: what one of those draws is its own test's matter. */
   pieces: { triangles: 5_000, kilobytes: 24 },
-  /** A whole goods yard in one file, fetched on the one map that has it. src/railway-models.test.ts holds what is drawn of it. */
-  yard: { triangles: 26_000, kilobytes: 125 },
+  /** All of one place's own pieces in one file, fetched only there. The place's own test holds what is drawn of them. */
+  place: { triangles: 26_000, kilobytes: 125 },
   /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
   clothes: { triangles: 3_000, kilobytes: 40 },
+  /** All that is thrown, each kind within what src/blender-bombs.test.ts allows, and a field gun's round. */
+  explosives: { triangles: 13_000, kilobytes: 65 },
   /** Every army's and class's helmets and kit in one file. src/soldier-kit-models.test.ts holds what one man may draw. */
   kit: { triangles: 17_000, kilobytes: 110 },
   /** The ways a wall breaks, all in one file: about a tenth of it is drawn for a broken panel. */
@@ -73,6 +79,12 @@ const models: Record<string, keyof typeof limits> = {
   nieuport: "overhead",
   eindecker: "overhead",
   bristol: "vehicle",
+  bristol_flown: "flown",
+  bristol_french: "flown",
+  scout_albatros: "scout",
+  scout_black: "scout",
+  scout_triplane: "scout",
+  scout_brother: "scout",
   bristol_wreck: "vehicle",
   qf18: "vehicle",
   qf18_wreck: "vehicle",
@@ -81,13 +93,15 @@ const models: Record<string, keyof typeof limits> = {
   m1897: "vehicle",
   m1897_wreck: "vehicle",
   hands: "held",
+  explosives: "explosives",
   soldier_parts: "clothes",
   soldier_kit: "kit",
   sandbags: "prop",
   trench: "pieces",
   props: "pieces",
   trees: "pieces",
-  railway: "yard",
+  railway: "place",
+  airship: "place",
   wall_breaks: "walls",
   timber_breaks: "walls",
   far_ruins: "beyond",

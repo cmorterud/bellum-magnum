@@ -122,19 +122,19 @@ import type { MissionResume, MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
-import type { HitHistory } from "./lag-compensation";
+import { type HitHistory, screenBehind } from "./lag-compensation";
 import { advanceTactics, createTactics, observeTactics, type Tactics } from "./squads";
 import { advanceCharges, createChargeState, observeCharges, type ChargeState } from "./charge";
 import { advanceMusters, pressWhistle } from "./muster";
 import { clamp, type V3 } from "./engine/vec";
 import { type Command, foldCommands, idle } from "./command";
 import type { StepTicks } from "./engine/tick";
-import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
+import type { BotSettings, CollisionWorld, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
 import { advanceSoldierStride, afoot, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
-import { botSettingsFor, sideSettingsFor } from "./bot-settings";
+import { type BotSkillOptions, botSettingsFor, sideSettingsFor } from "./bot-settings";
 import { capture, resolveTeamSize } from "./combat-rules";
 import { mapTraits } from "./map-traits";
 import type { AiHooks } from "./ai/world";
@@ -230,11 +230,11 @@ export class Game {
     return hooks;
   }
   projectiles: Projectile[] = [];
-  // Co-op only: where soldiers stood each tick, and how many ticks behind the
-  // server each player's screen is (src/lag-compensation.ts).
+  // Where soldiers stood each tick, and how many ticks behind the battle each
+  // player's screen is, online and alone (src/lag-compensation.ts).
   hitHistory?: HitHistory;
   viewLag = new Map<number, number>();
-  /** Alone: the tick the player's screen was drawing when he gave this step's command (src/gunship.ts planeOnScreen). */
+  /** Alone: the tick the player's screen was drawing when he gave this step's command. Undefined: nobody aims by a screen. */
   screenTick?: number;
   // Co-op only: players whose input for this tick hasn't arrived, who take no
   // step until it does (src/coop/room.ts).
@@ -275,6 +275,7 @@ export class Game {
   // settings from here; unset, both sides share botSettings as before.
   sideSettings?: Partial<Record<Team, BotSettings>>;
   readonly greenSide?: Team;
+  readonly noBotGasTicks: number;
   readonly teamSize: number;
   // Co-op rooms (src/coop/room.ts) add and remove seats as people join and leave.
   readonly humanPlayerIds: number[];
@@ -348,15 +349,9 @@ export class Game {
       // End at the given duration even in attack and defend, whose own clock
       // normally sets the match length: the short rounds of local co-op tests.
       capDuration?: boolean;
-      // A difficulty for one side or both, over the shared one: the ladder
-      // matches of tools/difficulty-ladder.ts. Reaction, aim, grenades, squad
-      // memory, overwatch and hearing follow the side; the rest stay shared.
-      sideDifficulty?: Partial<Record<Team, Difficulty>>;
-      // A side slower and wilder than its difficulty: the enemy in a newcomer's first battles (src/green-enemy.ts).
-      greenSide?: Team;
       // Half a tick: players, rounds and grenades step at 60 Hz (halfStep).
       stepTicks?: StepTicks;
-    } = {},
+    } & BotSkillOptions = {},
   ) {
     this.stepTicks = options.stepTicks ?? 1;
     this.wounds = options.wounds ?? true;
@@ -399,6 +394,7 @@ export class Game {
       ...botSettings,
     };
     this.greenSide = options.greenSide;
+    this.noBotGasTicks = options.noBotGasTicks ?? 0;
     this.sideSettings = sideSettingsFor(this.map, this.botSettings, botSettings, options);
     this.teamSize = bots ? resolveTeamSize(this.map, options.teamSize) : 1;
     this.botThinkStride = this.teamSize >= largeBattleTeamSize ? 2 : 1;
@@ -675,6 +671,7 @@ export class Game {
   }
   step(human: Command) {
     // The browser and bot demos have always driven soldier zero through this entry point.
+    screenBehind(this);
     this.advance(localPlayerIds, (id) => (id === 0 ? human : undefined));
   }
   stepPlayers(commands: ReadonlyMap<number, Command>) {

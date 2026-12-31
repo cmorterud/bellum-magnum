@@ -11,15 +11,21 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `motorcycle.py`, `motorcycle_wreck.py` | The solo motorcycle, whole and burnt on its side | `src/render/blender-motorcycle.ts` |
 | `qf18.py`, `fk96.py`, `m1897.py` and their `_wreck.py` | The three field guns, all made by `field_gun.py` and `field_gun_wreck.py` | `src/render/blender-field-gun.ts` |
 | `bristol.py`, `bristol_wreck.py` | The Bristol Fighter a gunner rides, and one down between the lines | `src/render/eye-plane.ts` |
+| `bristol_flown.py` | The Bristol the players fly in the Dawn Patrol, with the cockpit a pilot sits in; `far` and `men` are drawn from a distance | `src/flight/view.ts` |
+| `bristol_french.py` | The French two-seaters that carry a squad to the airship | `src/render/airship-ride.ts` |
+| `scout_albatros.py`, `scout_black.py`, `scout_triplane.py`, `scout_brother.py` | The enemy's scouts in the Dawn Patrol, all made by `scout.py` | `src/flight/view.ts` |
 | `re8.py`, `be2c.py`, `avro504.py`, `halberstadt.py`, `albatros.py`, `nieuport.py`, `eindecker.py` | The aeroplanes that pass over, all made by `sky_plane.py` | `src/sky-planes-view.ts` |
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
+| `explosives.py` | Grenades, smoke canister, charge, and the round of a field gun | `src/render/held-bomb.ts`, `src/render/thrown-bombs.ts`, `src/render/emplacements.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
 | `soldier_kit.py` (`kit_shapes.py`) | Soldiers' helmets, hats and kit, for every army and class | `src/soldier-kit-models.ts` puts them on, `src/blender-soldier.ts` loads them |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
 | `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
 | `props.py` | Logs, stumps, barrels, cartwheels and broken stone | `src/scenery-props.ts` stacks them, and nails crates and carts from the trench's boards |
 | `railway.py` | Railhead's goods yard: wagons, engines, rails, footbridge, cranes, sheds and walls | `src/railway-models.ts` stands each where the map has it, for `src/render/railhead-kit.ts` |
+| `airship.py` | The Zeppelin's fittings: engines, propellers, radiators, fuel tanks, chests, valves, ventilators, bombs, rails, girders, lamps, the wheel and the instruments | `src/airship-models.ts` stands each where the map has it, for `src/render/airship-fittings.ts` |
+| `pieces.py` | No model: the shapes that `railway.py` and `airship.py` share | |
 | `trees.py` | Trunks a barrage broke off, and the boughs left on them | `src/shelled-trees.ts` takes the place of those of `src/forest-geometry.ts` |
 | `wall_breaks.py`, `timber_breaks.py` (with `breaks.py`) | A brick or timber bay of a house, whole or with a window or a door, broken in each of the ways made ahead | `src/preset-walls.ts`; the rules are `src/wall-presets.ts` |
 | `far_ruins.py`, `far_town.py`, `far_guns.py`, `far_balloons.py` (with `far_kit.py`) | What stands past the edge of a battlefield: shelled villages and woods, the edge of Mons, the gun batteries, kite balloons | `src/beyond-places.ts` says where, `src/beyond-models.ts` lays them, `src/render/beyond-models.ts` loads them |
@@ -75,7 +81,7 @@ There is a lot of it, so what it costs to draw comes first (`npm run check:drawi
 - Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
 - Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
 - A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
-- One place's own pieces (`railway.py`) come in one file, fetched only there: `of` in `src/render/blender-props.ts`. Such a script says `MANY_PIECES = True`, which joins a group before its edges are smoothed, and may have `shades()` for its own shade and wear and `exported()` to leave out a side that is another's twin or mirror; the game lays that side again.
+- One place's own pieces (`railway.py`, `airship.py`) come in one file, fetched only there: `of` in `src/render/blender-props.ts`. Such a script says `MANY_PIECES = True`, which joins a group before its edges are smoothed, and may have `shades()` for its own shade and wear and `exported()` to leave out a side that is another's twin or mirror; the game lays that side again.
 - Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use the shapes made in code for good.
 
 ### Past the edge of the field

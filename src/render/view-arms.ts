@@ -6,7 +6,6 @@ import type { ModelSurface } from "../model-surfaces";
 import { modelUV } from "../model-surfaces";
 import { armLengths } from "../weapons";
 import {
-  type Bend,
   viewGripFrame,
   viewHandGeometry,
   type HandSide,
@@ -32,6 +31,9 @@ export interface ViewHand {
   pose: ViewHandPose | OwnHold;
   /** How it lies on the gun in it, if that gun has a hold of its own. */
   own?: OwnHold;
+  /** And round his army's bomb and the smoke canister. */
+  bomb?: OwnHold;
+  smoke?: OwnHold;
   /** The wrist in the grip's frame, and the hand's turn there, easing between poses. */
   wrist: pc.Vec3;
   turn: pc.Quat;
@@ -96,30 +98,32 @@ const turnOf = ({ x, y, z }: Pick<ViewGripFrame, "x" | "y" | "z">) => {
   turn.data.set([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]);
   return new pc.Quat().setFromMat4(turn);
 };
-const holdMesh = (self: Renderer, made: NonNullable<ReturnType<typeof handsModel>>, side: HandSide, file: string, bend: Bend) =>
-  self.modelMesh(`blender-hand-${side}-${file}`, () =>
-    onSurface(bendHand(made, side, side === "left" ? "cradle" : "trigger", bend), "skin"),
-  );
-/** Bends the hands to the guns a player carries before the battle: some 7 ms a hand, a stop after each. */
-export function* closeHands(self: Renderer, weapons: readonly (string | undefined)[]) {
-  const made = handsModel();
+/** `name`: a gun's file, or a bomb's shape. */
+function ownHold(self: Renderer, side: HandSide, name: string, at?: pc.Vec3): OwnHold | undefined {
+  const made = handsModel(),
+    hold = made && gunHold(name, side);
+  if (!hold) return undefined;
+  const like = side === "left" ? "cradle" : "trigger",
+    mesh = self.modelMesh(`blender-hand-${side}-${name}`, () => onSurface(bendHand(made, side, like, hold.bend), "skin")),
+    wrist = new pc.Vec3(...hold.wrist);
+  return { mesh, wrist: at ? wrist.sub(at) : wrist, turn: turnOf(hold) };
+}
+/** Bends the hands to what a player carries before the battle: some 7 ms a hand, a stop after each. */
+export function* closeHands(self: Renderer, weapons: readonly (string | undefined)[], bomb: string) {
   for (const file of new Set(weapons.map((weapon) => blenderGun(weapon)?.file)))
-    for (const side of ["left", "right"] as const) {
-      const hold = made && file && gunHold(file, side);
-      if (!hold) continue;
-      holdMesh(self, made, side, file, hold.bend);
-      yield "soldiers";
-    }
+    for (const side of ["left", "right"] as const) if (file && ownHold(self, side, file)) yield "soldiers";
+  for (const shape of [bomb, "canister"]) if (ownHold(self, "right", shape)) yield "soldiers";
 }
 /** The hands made in Blender close round this gun: `at` is where the game has each of them hold it, in the gun's frame. */
 export function closeOnGun(self: Renderer, hands: readonly [ViewHand, ViewHand], file: string, at: readonly [pc.Vec3, pc.Vec3]) {
-  const made = handsModel();
-  if (!made) return;
   hands.forEach((hand, i) => {
-    const hold = gunHold(file, hand.side);
-    if (!hold) return;
-    hand.own = { mesh: holdMesh(self, made, hand.side, file, hold.bend), wrist: new pc.Vec3(...hold.wrist).sub(at[i]), turn: turnOf(hold) };
+    hand.own = ownHold(self, hand.side, file, at[i]);
   });
+}
+/** And round the bombs, where they are those made in Blender. */
+export function closeOnBombs(self: Renderer, hand: ViewHand, bomb: string) {
+  hand.bomb = ownHold(self, hand.side, bomb);
+  hand.smoke = ownHold(self, hand.side, "canister");
 }
 
 const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();

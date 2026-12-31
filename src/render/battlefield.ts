@@ -10,6 +10,7 @@ import { nightField } from "../night";
 import { moonlitWater } from "./night-look";
 import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
+import { factionGrenade } from "../grenade-look";
 import { closeHands, handIsLate, viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
 import { coastalFoam, coastalWaterNormals, coastalRules } from "../coastal-scenery";
@@ -75,7 +76,7 @@ import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
 import { askForBeyond, awaitBeyond, kiteBalloon, solidScenery } from "./beyond-models";
 import { awaitHeldModels } from "./held-models";
-import { askForVehicles, fetchVehicle } from "./vehicle-models";
+import { askForVehicles, fetchAeroplanes, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
 import { drawDuckboard } from "./trench-panels";
 import { dress } from "../personal-kit";
@@ -105,12 +106,14 @@ export function* buildMapSteps(self: Renderer): Work {
   // Buildings, cover and trees follow: take in the surfaces the worker baked
   // meanwhile (the build waits here, page idle, for any still baking).
   yield* self.collectBakedSurfaces();
+  yield* awaitPropModels(map);
   if (map.fort) {
     self.buildFort();
     yield "fort";
     yield* fortKit().buildFortTop(self);
   }
   if (map.zeppelin) {
+    if (map.mission) yield fetchAeroplanes(map);
     yield* self.buildZeppelin();
     yield "zeppelin";
   }
@@ -183,10 +186,9 @@ export function* buildMapSteps(self: Renderer): Work {
       self.cube("roof", b.x, base + b.h + 0.15, b.z, b.w + 0.3, 0.3, b.d + 0.3, "#454f50");
       for (let y = 2; y < b.h; y += 3) self.cube("band", b.x, base + y, b.z, b.w + 0.05, 0.12, b.d + 0.05, "#b4b2a0");
     }
-    if (b.kind === "container" && !yardDrawn)
+    if (b.kind === "container" && !yardDrawn && obstacle.render!.enabled)
       for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
-  yield* awaitPropModels(self.map);
   for (const object of Object.values(map.destruction!.objects)) {
     if (yard?.drawsBox?.(object.original)) continue;
     if (baker) yield* awaitPiece(self, baker, object);
@@ -259,6 +261,7 @@ export function* buildMapSteps(self: Renderer): Work {
       top: color(self.look.sky.cloud),
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
+    yield fetchAeroplanes(map);
     yield* self.flightView.build();
   }
   if (map.mission?.gunship && self.app.graphicsDevice) {
@@ -1578,7 +1581,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     if (self.kitMeshes?.size !== key) yield "soldiers";
   }
   const { primary, sidearm } = g.localPlayer?.inventory ?? {};
-  yield* closeHands(self, [g.localPlayer?.weaponId, primary?.id, sidearm?.id]);
+  yield* closeHands(self, [g.localPlayer?.weaponId, primary?.id, sidearm?.id], factionGrenade(g.localPlayer?.faction).shape);
   self.createFirstPersonRig(g.localPlayer?.faction);
   // The first step sorts every piece of ground and cover in the world, 15 to
   // 28 ms: taken here, not in the frame of the battle's first fall.
