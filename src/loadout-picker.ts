@@ -23,7 +23,6 @@ import {
   masteryOffered,
   masteryRules,
   rifleGrenadesCarried,
-  smokesCarried,
   supplyReach,
   type MasteryId,
   suppliesCarried,
@@ -31,7 +30,7 @@ import {
 import { engineerRules, worksOffered } from "./engineer-works";
 import { deedsDone, isEarned, pickMastery, readMastery } from "./mastery-record";
 import { masteryWords } from "./mastery-words";
-import { byClass, classOfLoadout, classRules, type SoldierClass } from "./soldier-classes";
+import { byClass, classOfLoadout, classRules, standardSupply, type SoldierClass } from "./soldier-classes";
 export { issuedKits };
 import { gasMap } from "./gas";
 import { factionGrenade, type GrenadeLook } from "./grenade-look";
@@ -307,7 +306,7 @@ export function kitDetail(
               ? "One bomb, for a man who gets too close"
               : "Thrown over cover to clear a bay",
     },
-    { name: "Smoke grenade", icon: "smoke", count: smokesCarried(soldier), detail: "Hides you for a few seconds" },
+    { name: "Smoke grenade", icon: "smoke", count: standardSupply.smokes, detail: "Hides you for a few seconds" },
     ...(rifleGrenades && primary.kind === "serviceRifle"
       ? [
           {
@@ -675,11 +674,12 @@ export class LoadoutPicker {
   /** What the class he has can be made into (src/class-mastery.ts): each choice, what it gives and takes, or what earns it. */
   private showMastery() {
     const box = this.element.querySelector<HTMLElement>(".mastery")!,
-      cls = classOfLoadout[this.current];
-    box.hidden = !this.masteries;
-    if (!this.masteries) return;
+      cls = classOfLoadout[this.current],
+      ids = this.masteries ? masteryIds.filter((id) => masteryRules[id].soldierClass === cls) : [];
+    // Not every class has a choice.
+    box.hidden = !ids.length;
+    if (!ids.length) return box.replaceChildren();
     const record = readMastery(),
-      ids = masteryIds.filter((id) => masteryRules[id].soldierClass === cls),
       had = document.activeElement !== null && box.contains(document.activeElement);
     const card = (id: MasteryId | "", on: boolean, open: boolean, body: string) =>
       `<label class="mastery-card${on ? " selected" : ""}${open ? "" : " locked"}"><input type="radio" name="mastery" value="${id}"${on ? " checked" : ""}${open && !this.disabled ? "" : " disabled"}>${body}</label>`;

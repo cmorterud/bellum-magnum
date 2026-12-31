@@ -55,15 +55,13 @@ On the tactical map a stick moves the cursor, A or RT calls the guns, RB points 
 
 Choose a class before deployment. **Assault** carries a semi-automatic rifle (Farquhar-Hill 19 + 76, Mondragón 10 + 80 or Winchester 1907 10 + 80): a shot for every click, three chest hits to kill up close and four from far away, one to the head within 40 m (30 for the Winchester). It has three grenades, no bayonet and no rifle grenades, and every army has it on every battlefield, whatever its year. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 25 damage and have a 25 m effective range.
 
-**Class mastery** gives each class one choice, picked under the class cards. Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
+**Class mastery** gives four of the classes a choice, picked under the class cards (Assault and Medic have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
 | Class | Choice | You get | You give up | Earned by |
 | --- | --- | --- | --- | --- |
 | Rifleman | Bomber | 7 grenades instead of 4 | Rifle grenades | 3 kills with grenades |
-| Assault | Smoke man | 3 smoke grenades instead of 1 | 2 of your 3 grenades | Taking 2 flags |
 | Sniper | Light scope | Sights up twice as fast, no glint | Half the zoom, and kills with one hit to the stomach | 5 kills with the scoped rifle |
 | Gunner | Supply man (light machine gun) | Ammo box reaches 16 m instead of 8 | A third of your own spare ammo | Giving friends ammo 10 times |
-| Medic | Smoke bearer | 3 smoke grenades instead of 1 | Your grenade and half your spare ammo | Saving 3 downed friends |
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |
 
 **Engineers build** (`src/engineer-works.ts`). An engineer comes back with 4 supplies. **B** opens building, **1** and **2** choose, click places it and right click stops; he stands still for two or three seconds while it goes up, and moving or firing breaks it off. A friend's ammo box gives one more supply every 15 seconds.

@@ -24,8 +24,6 @@ function deedIn(g: Battle, e: Event, p: Soldier): MasteryId | undefined {
     }
     case "resupplied":
       return e.by === p.id && e.actor !== p.id ? "supplyMan" : undefined;
-    case "revived":
-      return cls === "medic" && e.rescuer === p.id && e.actor !== p.id ? "smokeBearer" : undefined;
     case "destruction":
       return cls === "sapper" && e.actor === p.id && e.change.kind === "grenade" && brokeWall(g, e.change) ? "bigCharge" : undefined;
     default:
@@ -33,23 +31,8 @@ function deedIn(g: Battle, e: Event, p: Soldier): MasteryId | undefined {
   }
 }
 
-/** Follows one player through a battle. Flags are told by his own count of them, which says he stood there. */
-export class DeedWatch {
-  private battle?: Battle;
-  private captures = 0;
-  event(g: Battle, e: Event, me: number): { id: MasteryId; count: number }[] {
-    const p = g.players[me];
-    if (!p) return [];
-    if (g !== this.battle || p.captures < this.captures) {
-      this.battle = g;
-      this.captures = p.captures;
-    }
-    const taken = p.captures - this.captures,
-      deed = deedIn(g, e, p);
-    this.captures = p.captures;
-    return [
-      ...(taken && classOf(p) === "assault" ? [{ id: "smokeMan" as const, count: taken }] : []),
-      ...(deed ? [{ id: deed, count: 1 }] : []),
-    ];
-  }
+/** The deed this player did in an event, if it was one. */
+export function deedOf(g: Battle, e: Event, me: number): MasteryId | undefined {
+  const p = g.players[me];
+  return p && deedIn(g, e, p);
 }

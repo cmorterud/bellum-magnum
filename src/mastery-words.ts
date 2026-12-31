@@ -8,12 +8,6 @@ export const masteryWords: Record<MasteryId, { name: string; gain: string; cost:
     cost: "No rifle grenades",
     deed: "Kill 3 enemies with grenades",
   },
-  smokeMan: {
-    name: "Smoke man",
-    gain: "3 smoke grenades instead of 1",
-    cost: "1 grenade instead of 3",
-    deed: "Take 2 flags",
-  },
   lightScope: {
     name: "Light scope",
     gain: "Aims twice as fast, and its glass never glints",
@@ -27,12 +21,6 @@ export const masteryWords: Record<MasteryId, { name: string; gain: string; cost:
     cost: "A third less ammo for your own gun",
     deed: "Give friends ammo 10 times",
     only: "Only with the light machine gun",
-  },
-  smokeBearer: {
-    name: "Smoke bearer",
-    gain: "3 smoke grenades instead of 1",
-    cost: "No grenade, and half the rifle ammo",
-    deed: "Save 3 downed friends",
   },
   bigCharge: {
     name: "Big charge",
