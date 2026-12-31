@@ -1,5 +1,6 @@
 // Models that only some battlefields use, fetched before one that has them is
 // built (src/main.ts), so nobody else downloads them.
+import { soldierClothes } from "../blender-soldier";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
 import { loadYardKit } from "./yard-kits";
@@ -25,6 +26,7 @@ export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides || !!map.streams;
   await Promise.all([
     loadYardKit(map),
+    soldierClothes(),
     wanted && import("./ride-kit").then((kit) => (rides = kit)),
     map.zeppelin && import("./zeppelin").then((kit) => (airship = kit)),
     // The airship's walkways are clad with the fort's own surfaces.

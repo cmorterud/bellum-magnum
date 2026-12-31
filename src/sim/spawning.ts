@@ -74,11 +74,9 @@ export function selectMasteries(g: Game, p: Soldier, picked: readonly MasteryId[
   if (g.tick > 0 && !(first && untouched(p) && p.weapon === p.inventory?.primary.kind)) return;
   const loadout = p.loadout ?? "rifleman";
   if (p.mastery === masteryFor(p.masteries, loadout)) return;
-  const full = weaponProfile(p);
-  p.mastery = masteryFor(p.masteries, loadout);
-  p.reserve = reserveCarried(p, full.reserve);
-  if (p.inventory) p.inventory[p.equippedSlot ?? "primary"]!.reserve = p.reserve;
-  supply(p);
+  const next = p.pendingLoadout;
+  issue(g, p, loadout);
+  p.pendingLoadout = next;
 }
 
 // The gun he left standing in his last life. A mortar is lost with its bombs;
@@ -101,7 +99,8 @@ export function respawn(g: Game, p: Soldier) {
   p.burnUntil = 0;
   p.flameThreatUntil = 0;
   p.plate = undefined;
-  const retainedPrimary = p.pendingLoadout === p.loadout && !p.scavenged ? p.inventory?.primary : undefined;
+  const kept = p.pendingLoadout === p.loadout && !p.scavenged && p.mastery === masteryFor(p.masteries, p.loadout ?? "rifleman");
+  const retainedPrimary = kept ? p.inventory?.primary : undefined;
   const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"]!.kind !== p.weapon ? p.weapon : undefined;
   p.faction = factionFor(g.map, p.team);
   const rostered = rosterLoadout(p.teamIndex, g.teamSize, p.weapon, g.tanks.enabled, mortarMap(g.map));
