@@ -29,6 +29,7 @@ import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from 
 import { medicBotCommand } from "./medic";
 import { barricadeBotCommand } from "./barricade-men";
 import { engineerBotCommand } from "./bot-engineer";
+import { spyBotCommand } from "./bot-spy";
 import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
@@ -206,6 +207,8 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
     return fieldGunBotCommand(g, p, { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: true });
   // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
   // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
+  const spying = spyBotCommand(g, p);
+  if (spying) return spying;
   const riding = p.sidecar !== undefined;
   return (
     (riding
