@@ -12,10 +12,13 @@ const limits = {
   vehicle: { triangles: 14_000, kilobytes: 200 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 25 },
+  /** The ways a wall breaks, all in one file: about an eighth of it is drawn for a broken panel. */
+  walls: { triangles: 9_000, kilobytes: 160 },
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
   mark_iv_wreck: "vehicle",
+  wall_breaks: "walls",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

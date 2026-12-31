@@ -41,6 +41,7 @@ export class WorkerBattle {
       zeroHour: b.zeroHour,
       scenes: b.scenes,
       lulls: b.lulls,
+      presetWalls: b.presetWalls,
       standTo: b.standTo,
       missionFrom: b.missionFrom,
       wounds: b.wounds,

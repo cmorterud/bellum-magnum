@@ -330,6 +330,7 @@ export class Game {
       zeroHour?: boolean;
       scenes?: boolean; // as its lines fall (src/phase-scenes.ts); on by default
       lulls?: boolean; // after a flag falls (src/lull.ts); on by default
+      presetWalls?: boolean; // brick walls break in ways made ahead (src/wall-presets.ts), on trial
       // The side the first players (the human seats) fight for; blue by default.
       humanTeam?: Team;
       // Soldiers (by id) put on a given side whatever humanTeam says: co-op
@@ -360,7 +361,7 @@ export class Game {
     this.wounds = options.wounds ?? true;
     this.rain = !!options.rain && supportsRain(options.map ?? testYard);
     this.humanPlayerIds = [...(options.humanPlayerIds ?? [0])];
-    this.map = runtimeMap(options.map ?? testYard);
+    this.map = runtimeMap(options.map ?? testYard, options.presetWalls);
     this.tanks = createTanks(
       this,
       // A mission has no use for them, and their crews would drive off with its men.

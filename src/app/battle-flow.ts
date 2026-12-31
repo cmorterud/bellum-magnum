@@ -1,4 +1,6 @@
 // Starting, pausing and resuming a battle, and capturing the mouse for it.
+import { blenderAsked } from "../model-files";
+import { askForPresetWalls } from "../preset-walls";
 import { closeRules } from "../battle-close";
 import { hitFeel } from "./hit-feel";
 import type { ArtilleryBanner } from "../artillery-prompt";
@@ -266,6 +268,7 @@ const battleChoices = () => {
     zeroHour: params.get("zerohour") !== "0",
     scenes: params.get("scenes") !== "0",
     lulls: params.get("lulls") !== "0",
+    presetWalls: blenderAsked(),
     missionFrom,
     // They have seen the ground: straight back into it.
     standTo: introWanted() && !missionFrom ? standToSeconds(map, introShort()) * 30 : 0,
@@ -274,6 +277,7 @@ const battleChoices = () => {
   };
 };
 function newBattle() {
+  if (blenderAsked()) askForPresetWalls();
   const battle = new Game(
     new ListenedCollision(map, [renderer]),
     training ? true : bots,

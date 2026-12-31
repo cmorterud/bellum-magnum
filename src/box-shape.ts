@@ -55,6 +55,7 @@ const architectureKeys: Record<keyof NonNullable<Box["architecture"]>, 1> = {
   brokenTop: 1,
   holes: 1,
   fragment: 1,
+  preset: 1,
 };
 const blankBox = shaped(Object.keys(boxKeys)),
   blankArchitecture = shaped(Object.keys(architectureKeys));

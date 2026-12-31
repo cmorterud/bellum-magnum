@@ -8,6 +8,7 @@ import type { MineTile } from "./mine-shape";
 import { tileCells } from "./moment-ground";
 import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
 import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
+import { notePreset, notePresets, settlePresets, type PresetState } from "./wall-presets";
 import {
   cutCells,
   hillHeight,
@@ -160,6 +161,9 @@ export interface DestructionState {
   fell?: Record<string, true>;
   // Remnants of broken walls (src/wall-holes.ts), which fall when what holds them goes.
   fragments?: string[];
+  // Brick bays break in ways made ahead, and those that have (src/wall-presets.ts, on trial).
+  presetWalls?: boolean;
+  presets?: Record<string, PresetState>;
   // Ground-floor blast holes (src/wall-holes.ts): the hole's middle on the
   // wall and the wall's normal, so bots can route through them (map.ts breachVault).
   breaches?: { x: number; z: number; nx: number; nz: number }[];
@@ -310,7 +314,7 @@ const runtimeSources = new WeakMap<MapDefinition, MapDefinition>();
 export function runtimeSource(map: MapDefinition) {
   return runtimeSources.get(map);
 }
-export function runtimeMap(source: MapDefinition): MapDefinition {
+export function runtimeMap(source: MapDefinition, presetWalls?: boolean): MapDefinition {
   const map: MapDefinition = {
     ...source,
     vegetation: source.vegetation?.map((b) => ({ ...b })),
@@ -330,6 +334,7 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
       objects: {},
       craters: [],
       patches: {},
+      ...(presetWalls ? { presetWalls } : {}),
       // Old wire is cut through from the start.
       ...(source.wireBelts?.some((b) => b.broken)
         ? { wire: Object.fromEntries(source.wireBelts.filter((b) => b.broken).map((b) => [b.id, true])) }
@@ -453,7 +458,8 @@ export function deformExplosion(
   );
   // Evaluate all cover against the world as it stood before this explosion.
   for (const object of destructiblesNear(state, at, maximumStructuralReach)) {
-    if (object.stage === 2) continue;
+    // What is left of a wall broken in a way made ahead never breaks (src/wall-presets.ts).
+    if (object.stage === 2 || object.original.architecture?.preset) continue;
     if (profile.kind === "flame" && !["wood", "tree", "brush", "log"].includes(object.original.kind)) continue;
     const box = object.original,
       base = box.baseY ?? 0;
@@ -877,6 +883,7 @@ export function deformExplosion(
           profile,
         )
       : null;
+    if (breaks) notePresets(map, breaks);
     const collapses = applyCoverChanges(map, objects, at, edits.size ? bounds : undefined);
     if (breaks) breakWalls(map, breaks, objects);
     const failing = Object.keys(state.failing ?? {}).filter((id) => !failingBefore.has(id));
@@ -999,7 +1006,10 @@ export function applyCoverChanges(
     const object = state.objects[change.id];
     const was = object.stage;
     setCoverDamage(map, object, change);
-    if (object.original.architecture && was !== 2 && object.stage === 2) collapses.push(object.id);
+    if (object.original.architecture && was !== 2 && object.stage === 2) {
+      collapses.push(object.id);
+      notePreset(map, object.id, at);
+    }
     if (!object.original.architecture && isStructure(object.original) && was !== 2 && object.stage === 2) {
       collapses.push(object.id);
       for (const part of rubble ? collapsedStructureParts(map, object) : []) {
@@ -1062,6 +1072,12 @@ export function applyCoverChanges(
       changes.push(change);
       apply(change);
     }
+    settlePresets(map, changes, (piece) => {
+      const id = piece.id!;
+      addDestructible(state, { id, original: { ...piece, maxHp: scriptedHp }, hp: scriptedHp, maxHp: scriptedHp, stage: 0, lining: false });
+      map.boxes.push({ ...piece });
+      changes.push({ id, hp: scriptedHp, stage: 0 });
+    });
   };
   if (!bounds) {
     dropFragments();
@@ -1370,6 +1386,9 @@ function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [nu
   const objects = map.destruction!.objects;
   const known = change.objects.filter((o) => objects[o.id]);
   const raised: string[] = [];
+  if (change.breaks) notePresets(map, change.breaks);
+  // Only edges left of a bay are laid without a hit (src/wall-presets.ts).
+  else if (change.objects.some((o) => o.id.endsWith("~0") && !objects[o.id])) map.destruction!.presetWalls = true;
   applyCoverChanges(
     map,
     known.map((o) => ({ ...o })),

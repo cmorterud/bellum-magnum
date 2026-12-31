@@ -34,6 +34,8 @@ export type SimBattle = {
   zeroHour: boolean;
   scenes?: boolean;
   lulls?: boolean;
+  /** On trial: brick walls break in ways made ahead (src/wall-presets.ts). */
+  presetWalls?: boolean;
   standTo: number;
   /** How long the battle plays out once it is decided (src/battle-close.ts). */
   closingTicks?: number;

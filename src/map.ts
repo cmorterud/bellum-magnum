@@ -5,6 +5,7 @@ import type { FarmFront } from "./farm-front";
 import type { Woodland } from "./verdun-forest";
 import type { Landmark } from "./landmarks";
 import type { DestructionState } from "./destruction";
+import type { PresetPiece } from "./wall-presets";
 import type { FortLayout } from "./fort-vaux-map";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
@@ -127,6 +128,8 @@ export type Box = Vec & {
     holes?: { u: number; v: number; r: number; s: number }[];
     // What a blast left of a broken wall panel (src/wall-holes.ts).
     fragment?: boolean;
+    // One of what is left of a wall broken in a way made ahead (src/wall-presets.ts, on trial).
+    preset?: PresetPiece;
   };
   walkable?: boolean;
   // A loaded exterior model drawn in place of the plain box, which remains

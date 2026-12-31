@@ -10,4 +10,4 @@ Units are meters, Y up, with the base centered on the origin. Textures are proce
 
 ## Blender trial
 
-`smle.glb` and `mark_iv_wreck.glb` are our own, made by script in Blender ([art/](../../art/README.md)) and fetched only with `?blender` in the address.
+`smle.glb`, `mark_iv_wreck.glb` and `wall_breaks.glb` are our own, made by script in Blender ([art/](../../art/README.md)) and fetched only with `?blender` in the address.
