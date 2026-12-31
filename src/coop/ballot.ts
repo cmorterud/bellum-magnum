@@ -51,7 +51,9 @@ export function squadChoices(last: CoopSetup): CoopSetup[] {
     ...all
       .sort((a, b) => turn(a) - turn(b))
       .slice(0, ballotRules.choices)
-      .map((map) => coopSetup(map, last.tanks, last.rain, last.side, last.difficulty, mission ? "mission" : "map", last.versus)),
+      .map((map) =>
+        coopSetup(map, last.tanks, last.rain, last.side, last.difficulty, mission ? "mission" : "map", last.versus, last.presetWalls),
+      ),
   ];
 }
 

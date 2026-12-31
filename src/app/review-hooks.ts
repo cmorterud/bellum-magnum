@@ -1926,6 +1926,8 @@ export function installReviewHooks(host: ReviewHost) {
               cover: host.game.map.destruction!.revision,
               map: host.game.map.id,
               craters: host.game.map.destruction!.craters.length,
+              // What is left of walls that broke in ways made ahead (src/wall-presets.ts).
+              wallEdges: host.game.map.boxes.flatMap((b) => (b.architecture?.preset ? [b.id] : [])),
               cuts: Object.keys(host.game.map.destruction!.cuts).length,
               tanks: host.game.tanks.list.length,
               offensive: host.game.offensive?.phase,
