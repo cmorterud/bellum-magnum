@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { idle } from "./command";
 import { factions } from "./loadouts";
+import { leanToggle } from "./render/first-person";
 import { refitSoldier } from "./render/change-clothes";
 import type { Soldier } from "./sim-types";
 
@@ -190,3 +191,22 @@ test("a spy's coat is put on and taken off without the soldiers' batch being mad
     scene.destroy();
   }
 }, 30_000);
+
+// Two players met this on 31 December 2026: the Luger in view, made as its model arrived, while the soldier still held a rifle.
+test("a Luger comes into view a frame before the soldier holds his", () => {
+  const { app } = modelScene("german").r;
+  const bolt = (toggle: boolean) => {
+    const b = new pc.Entity("bolt", app);
+    if (toggle) b.addChild(new pc.Entity("Luger toggle front link", app));
+    return b;
+  };
+  const view = bolt(true),
+    luger = bolt(true),
+    lean = () => Math.round(view.children[0].getLocalEulerAngles().x);
+  expect(() => leanToggle(view, bolt(false))).not.toThrow();
+  expect(lean()).toBe(0);
+  luger.children[0].setLocalEulerAngles(-30, 0, 0);
+  leanToggle(view, luger);
+  expect(lean()).toBe(-30);
+  expect(() => leanToggle(bolt(false), luger)).not.toThrow();
+});

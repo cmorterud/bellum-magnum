@@ -313,6 +313,13 @@ export function handsOnMachine(self: Renderer, p: Soldier) {
   return seat === "driver" || seat === "gunner";
 }
 
+/** The Luger's front link follows the soldier's own. As he changes guns, the gun in view can be a Luger a frame before the soldier's is. */
+export function leanToggle(view: pc.Entity, soldier: pc.Entity) {
+  const link = (bolt: pc.Entity) => bolt.findByName("Luger toggle front link");
+  const turn = link(soldier)?.getLocalRotation();
+  if (turn) link(view)?.setLocalRotation(turn);
+}
+
 export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1 / 60, gesture?: CoopGesture) {
   const rig = self.firstPersonRig;
   if (!rig) return;
@@ -565,8 +572,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (pumped?.pump) workPump(rig, pumped.pull * (weaponDesign(p)?.travel ?? 0));
   rig.magazine.setLocalScale(source.magazine.getLocalScale());
   rig.magazine.setLocalRotation(source.magazine.getLocalRotation());
-  const toggle = rig.bolt.findByName("Luger toggle front link") as pc.Entity;
-  if (toggle) toggle.setLocalRotation((source.bolt.findByName("Luger toggle front link") as pc.Entity).getLocalRotation());
+  leanToggle(rig.bolt, source.bolt);
   rig.reloadMagazine.setLocalScale(source.reloadMagazine.getLocalScale());
   self.showViewClips(rig, source, loading);
   const working = drawReload(rig, source, reload, p, tick);
