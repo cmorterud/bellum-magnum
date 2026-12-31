@@ -23,6 +23,7 @@ const models: Record<string, keyof typeof limits> = {
   soldier_parts: "clothes",
   sandbags: "prop",
   trench: "pieces",
+  props: "pieces",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

@@ -97,3 +97,64 @@ export function layPart(out: PropMesh, part: PropPart | undefined, { at, turn: m
 /** A colour of the page as light, for a mesh's corners. */
 export const linear = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
 export const shaded = (tint: readonly number[], shade: number) => tint.map((c) => c * shade);
+
+/** The plain dark block that stands behind the parts of a hollow thing: it shows in the gaps, and casts the shadow for them all. */
+export function layBlock(out: PropMesh, x: number, z: number, top: number, gap: readonly number[], lid = gap) {
+  const side = (corners: number[][], n: number[], c: readonly number[] = gap) => {
+    const first = out.positions.length / 3;
+    for (const at of corners) {
+      out.positions.push(...at);
+      out.normals.push(...n);
+      // A plain patch of the picture. It has to run both ways, or the light has no slope to go by and turns black.
+      out.uvs.push(0.25 + (n[0] ? at[2] : at[0]) * 0.06, 0.25 + (n[1] ? at[2] : at[1]) * 0.06);
+      out.colors.push(c[0], c[1], c[2], 1);
+    }
+    for (const list of [out.indices, out.far]) list.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  };
+  side(
+    [
+      [-x, 0, z],
+      [x, 0, z],
+      [x, top, z],
+      [-x, top, z],
+    ],
+    [0, 0, 1],
+  );
+  side(
+    [
+      [x, 0, -z],
+      [-x, 0, -z],
+      [-x, top, -z],
+      [x, top, -z],
+    ],
+    [0, 0, -1],
+  );
+  side(
+    [
+      [x, 0, z],
+      [x, 0, -z],
+      [x, top, -z],
+      [x, top, z],
+    ],
+    [1, 0, 0],
+  );
+  side(
+    [
+      [-x, 0, -z],
+      [-x, 0, z],
+      [-x, top, z],
+      [-x, top, -z],
+    ],
+    [-1, 0, 0],
+  );
+  side(
+    [
+      [-x, top, z],
+      [x, top, z],
+      [x, top, -z],
+      [-x, top, -z],
+    ],
+    [0, 1, 0],
+    lid,
+  );
+}

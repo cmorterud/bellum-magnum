@@ -105,7 +105,7 @@ export function trenchWallMeshes(parts: Parts, bags: Parts, panel: TrenchPanel, 
         turn: turned(0, (chance(k, 3) - 0.5) * 0.02, lean),
         scale: [long * 1.01, (high * 0.985) / 0.2, 1],
         tint: shaded(timber, (0.8 + chance(k, 4) * 0.34) * damp(low)),
-        shift: [chance(k, 5), pick(k + 5, 5) * 0.2],
+        shift: [pick(k + 5, 5) * 0.2, chance(k, 5)],
       });
     }
   };
@@ -129,7 +129,7 @@ export function trenchWallMeshes(parts: Parts, bags: Parts, panel: TrenchPanel, 
       turn: turned((chance(k, 23) - 0.5) * 1.7, (chance(k, 24) - 0.5) * 0.06, -Math.PI / 2 + (chance(k, 25) - 0.5) * 0.16),
       scale: [size, 0.9, 1],
       tint: shaded(tint, 0.8 + chance(k, 26) * 0.3),
-      shift: [chance(k, 27), pick(k + 9, 5) * 0.2],
+      shift: [pick(k + 9, 5) * 0.2, chance(k, 27)],
     });
   const heap = (high: number, wide = 1, tint = earth) =>
     wood("heap", {

@@ -10,6 +10,7 @@ Each model is a Python script that Blender runs without its window. Players don'
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
 | `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
+| `props.py` | Logs, stumps, barrels and broken stone | `src/scenery-props.ts` stacks them, and nails crates from the trench's boards |
 
 `pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. What it needs from the game's own code, `<name>-source.ts` hands it over. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
 
@@ -36,7 +37,7 @@ There is a lot of it, so what it costs to draw comes first (`npm run check:drawi
 - Leave out the faces nobody can see: a bag in a wall has only its front.
 - Name fewer triangles between the same corners in the material `far`, as `grid()` in `sandbags.py` does. A batch changes to them 22 m away (`src/engine/render/far-shapes.ts`), so close up may cost more than the shape it replaces.
 - Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
-- Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them.
+- Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
 - A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
 - Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use today's shapes for good.
 

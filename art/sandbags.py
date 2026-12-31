@@ -118,6 +118,12 @@ def grid(name, rows, uv, far=None):
     return ob
 
 
+def along_grain(ob):
+    """The game's picture of wood has its grain running up it: turned a quarter for a piece that was laid along it."""
+    for mark in ob.data.uv_layers[0].data:
+        mark.uv = (mark.uv.y, mark.uv.x)
+
+
 def front(name, shape, across=(-0.965, -0.8, 0.0, 0.8, 0.965), up=(-0.96, -0.5, 0.45, 0.96)):
     """The side of a bag that shows in a wall, seen square on."""
     points, faces = shape

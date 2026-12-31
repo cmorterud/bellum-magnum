@@ -6,9 +6,10 @@ import { bagModel } from "../bag-walls";
 import type { Work } from "../engine/sliced-work";
 import { askForModel, blenderAsked, modelHere } from "../model-files";
 import { type PropPart, propParts } from "../prop-parts";
+import { propsModel } from "../scenery-props";
 import { trenchModel } from "../trench-walls";
 
-const props = [bagModel, trenchModel];
+const props = [bagModel, trenchModel, propsModel];
 /** The longest a battle's making waits for them. */
 const patienceMs = 5000;
 

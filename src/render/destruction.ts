@@ -18,6 +18,7 @@ import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
 import { bagModel, bagWallMesh } from "../bag-walls";
 import { propModel } from "./blender-props";
 import { sandbagMaterial } from "./pale-materials";
+import { drawSceneryModel } from "./scenery-models";
 import { drawBrokenDuckboard, drawTrenchPanel, unsettledPanels } from "./trench-panels";
 import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
@@ -605,6 +606,12 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         (m: { surface: ArchitectureSurface; meshKey: string }) =>
           new pc.MeshInstance(self.kitMeshes.get(m.meshKey)!, architectureMaterial(self, m.surface), skin),
       );
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (drawSceneryModel(self, root, object, b, base, h, () => architectureMaterial(self, "plaster"))) {
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

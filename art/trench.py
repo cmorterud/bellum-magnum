@@ -11,7 +11,7 @@ import random
 import bpy
 from mathutils import Vector, noise
 
-from sandbags import grid
+from sandbags import along_grain, grid
 
 BOARD = (0.2, 0.035)  # a board's height and thickness
 
@@ -297,6 +297,8 @@ def finish(ob):
         # Bent all in one piece: no hard edges.
         me.attributes.remove(me.attributes["sharp_edge"])
     kind = ob.name.split("_")[0]
+    if kind in ("plank", "board", "split", "stake", "stakes", "stump", "splinter", "walk", "half") or ob.name.startswith("torn_stakes"):
+        along_grain(ob)
     for i, v in enumerate(me.vertices):
         z = v.co.z / max(tall, 1e-6)
         if kind == "plank":

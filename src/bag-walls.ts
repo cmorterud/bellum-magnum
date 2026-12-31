@@ -9,7 +9,7 @@
 // what shows in a gap, and which casts the shadow for them all.
 import { scatterHash } from "./ground-scatter";
 import type { Box } from "./map";
-import { emptyProp, layPart, linear, type PropMesh, shaded, turned } from "./prop-build";
+import { emptyProp, layBlock, layPart, linear, type PropMesh, shaded, turned } from "./prop-build";
 import type { PropPart } from "./prop-parts";
 
 export const bagModel = "sandbags";
@@ -74,7 +74,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
     high = body / courses;
   // The block behind them all.
   const behind = bagRules.behind * (broken ? 1.5 : 1);
-  block(out, b.w / 2 - behind, b.d / 2 - behind, body - 0.02, broken ? filling : gap);
+  layBlock(out, b.w / 2 - behind, b.d / 2 - behind, body - 0.02, gap, broken ? filling : gap);
 
   // Each course goes round the wall, its joints over the middle of the bags below.
   const faces = [
@@ -184,64 +184,4 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
         });
       }
   return out;
-}
-
-function block(out: PropMesh, x: number, z: number, top: number, lid: readonly number[]) {
-  const side = (corners: number[][], n: number[], c = gap) => {
-    const first = out.positions.length / 3;
-    for (const at of corners) {
-      out.positions.push(...at);
-      out.normals.push(...n);
-      // A plain patch of the cloth's picture. It has to run both ways, or the light has no slope to go by and turns black.
-      out.uvs.push(0.25 + (n[0] ? at[2] : at[0]) * 0.06, 0.25 + (n[1] ? at[2] : at[1]) * 0.06);
-      out.colors.push(c[0], c[1], c[2], 1);
-    }
-    for (const list of [out.indices, out.far]) list.push(first, first + 1, first + 2, first, first + 2, first + 3);
-  };
-  side(
-    [
-      [-x, 0, z],
-      [x, 0, z],
-      [x, top, z],
-      [-x, top, z],
-    ],
-    [0, 0, 1],
-  );
-  side(
-    [
-      [x, 0, -z],
-      [-x, 0, -z],
-      [-x, top, -z],
-      [x, top, -z],
-    ],
-    [0, 0, -1],
-  );
-  side(
-    [
-      [x, 0, z],
-      [x, 0, -z],
-      [x, top, -z],
-      [x, top, z],
-    ],
-    [1, 0, 0],
-  );
-  side(
-    [
-      [-x, 0, -z],
-      [-x, 0, z],
-      [-x, top, z],
-      [-x, top, -z],
-    ],
-    [-1, 0, 0],
-  );
-  side(
-    [
-      [-x, top, z],
-      [x, top, z],
-      [x, top, -z],
-      [-x, top, -z],
-    ],
-    [0, 1, 0],
-    [...lid],
-  );
 }
