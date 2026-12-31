@@ -99,6 +99,27 @@ def barrel():
     return [staves, rim], [head], hoops
 
 
+def cartwheel():
+    """A spoked wooden wheel, its axle along y: a metre across and a metre thick, to be pressed to its measure."""
+    sides, turn = 14, 6.283185
+
+    def ring(y, r, n=sides):
+        return [Vector((math.cos(-turn * k / n) * r, y, math.sin(-turn * k / n) * r)) for k in range(n + 1)]
+
+    rim = [ring(y, r) for y, r in ((-0.5, 0.4), (-0.5, 0.5), (0.5, 0.5), (0.5, 0.4), (-0.5, 0.4))]
+    out = [grid("wheel", rim, [[(v, 3.0 * k / sides) for k in range(sides + 1)] for v in (0, 0.1, 0.2, 0.3, 0.4)], ((0, 1, 2, 3, 4), tuple(range(0, sides + 1, 2))))]
+    for i in range(8):
+        a = turn * (i + 0.5) / 8
+        c, s = math.cos(a), math.sin(a)
+        rows = []
+        for r, w in ((0.09, 0.034), (0.41, 0.026)):
+            at = lambda q, y: Vector((c * r - s * q, y, s * r + c * q))
+            rows.append([at(-w, -0.3), at(w, -0.3), at(w, 0.3), at(-w, 0.3), at(-w, -0.3)])
+        out.append(grid("wheel", rows, [[(r, 0.05 * k) for k in range(5)] for r in (0, 0.4)], ((0, 1), (0, 1, 2, 3, 4))))
+    hub = [ring(y, r, 8) for y, r in ((-0.95, 0.0), (-0.95, 0.07), (-0.6, 0.11), (0.6, 0.11), (0.95, 0.07), (0.95, 0.0))]
+    return out, [grid("wheelhub", hub, [[(0.3 + 0.1 * j, 0.3 + 0.05 * k) for k in range(9)] for j in range(6)], ((1, 3, 5), (0, 2, 4, 6, 8)))]
+
+
 def stone(i, seed, faces):
     """A block broken off a wall or a boulder: a ball cut by flat planes, as stone breaks, then thinned to its large faces."""
     r = random.Random(seed)
@@ -151,6 +172,7 @@ def build():
     for i, torn in enumerate((False, True)):
         out[f"stump_{i}"], out[f"stumpcut_{i}"] = stump(i, 11 + i, torn)
     out["barrel"], out["barrelhead"], out["hoops"] = barrel()
+    out["wheel"], out["wheelhub"] = cartwheel()
     for i in range(4):
         out[f"stone_{i}"] = [stone(i, 21 + i, 11)]
     out["mound"] = [mound()]
@@ -164,7 +186,7 @@ def finish(ob):
     me.color_attributes.active_color = shade
     me.color_attributes.render_color_index = 0
     kind = ob.name.split("_")[0]
-    if kind not in ("stone", "mound", "hoops"):
+    if kind not in ("stone", "mound", "hoops", "wheelhub"):
         along_grain(ob)
     low, high = (f(v.co.z for v in me.vertices) for f in (min, max))
     for i, v in enumerate(me.vertices):

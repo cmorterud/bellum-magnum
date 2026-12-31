@@ -6,6 +6,7 @@ import { Builder, type CampMesh } from "./painted-builder";
 // footbridge over it: the two rakes with their engines, and the ammunition
 // trolley. Presentation only, each piece inside the solid box that stands for
 // it; src/render/rolling-stock.ts moves the meshes with those boxes.
+// Shown when the models made in Blender don't come (src/railway-models.ts).
 
 const y0 = railheadRules.ground;
 const hash = (n: number) => {
