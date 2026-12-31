@@ -24,8 +24,9 @@ import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { angleDelta } from "../awareness";
 import { deathFrame, deathLandings, deathSide, type EyeStyle } from "../death-sequence";
 import { gripShift } from "../grip-shift";
-import { markPlacement, woundedPosture, type WoundMark } from "../hit-reaction";
+import { woundedPosture } from "../hit-reaction";
 import { switchPose, aimBlend } from "../weapon-handling";
+import { fitBlenderGun, turnOnAxis } from "./blender-gun";
 import { bayonetMount, weaponDesign } from "../weapon-design";
 import { holdsLoad, loadGrip } from "../flag-load-view";
 import { bodyGrip, gripPoint, staffRotation, viewGrip } from "../flag-carry";
@@ -44,7 +45,6 @@ import { recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { actionRock, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
-import { rehang } from "../engine/render/batched-part";
 import { supportHeight } from "../map";
 import { mantleProgress } from "../movement";
 import type { Soldier } from "../sim-types";
@@ -310,6 +310,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
       (n): n is pc.GraphNode => !!n,
     ),
   );
+  const own = fitBlenderGun(self, { root, rifle, keep: keepView, source, faction });
   self.mergeRigidParts(rifle, keepView, true);
   // The last hand's breadth of barrel, which glows when it gets hot.
   const heatGlow = self.heatGlow(rifle, (source.design?.muzzle ?? -0.7) + 0.07, 0.042, 0.14);
@@ -327,6 +328,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     magazine: rifle.findByName("weapon magazine") as pc.Entity,
     reloadMagazine: arms[1].shoulder.findByName(source.reloadMagazine.name) as pc.Entity,
     ...(hands && { hands }),
+    ...(own && { own }),
   };
   self.firstPersonRig.reload = reloadView(self.firstPersonRig, source, loader, reloading);
   const carriedClip = clipParts(self.firstPersonRig.reloadMagazine),
@@ -547,7 +549,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   rig.rifle.rotateLocal(weight.pitch, weight.yaw, weight.roll);
   if (weight.eye) self.camera.translateLocal(0, weight.eye, 0);
   const eye = self.camera.getPosition();
-  const muzzle = rig.rifle.getWorldTransform().transformPoint(new pc.Vec3(0, 0.025, barrelEnd(p.weapon, p.weaponId)));
+  const muzzle = rig.rifle.getWorldTransform().transformPoint(new pc.Vec3(0, rig.own?.bore ?? 0.025, barrelEnd(p.weapon, p.weaponId)));
   const along = rig.rifle.forward;
   self.fpMuzzle = { at: { x: muzzle.x, y: muzzle.y, z: muzzle.z }, dir: { x: along.x, y: along.y, z: along.z } };
   const hot = p.weapon === "pistol" ? 0 : p.barrel.heat;
@@ -589,6 +591,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   );
   rig.bolt.setLocalPosition(source.bolt.getLocalPosition());
   rig.bolt.setLocalRotation(source.bolt.getLocalRotation());
+  if (rig.own) turnOnAxis(rig, source.design!.actionOrigin);
   const pumped = boltMotion(p, tick);
   if (pumped?.pump) workPump(rig, pumped.pull * (weaponDesign(p)?.travel ?? 0));
   rig.magazine.setLocalScale(source.magazine.getLocalScale());
@@ -631,7 +634,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   reachViewArm(self, rig, 0, left);
   let right = rig.rifle
     .getLocalTransform()
-    .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
+    .transformPoint(new pc.Vec3(...((rig.own?.trigger ?? weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
   if (grip) right.add(rig.rifle.getLocalRotation().transformVector(new pc.Vec3(0, -grip.drop, grip.drop * 0.6)));
   const trigger = right.clone();
   if (working) right = rig.rifle.getLocalTransform().transformPoint(working.right.at);
@@ -642,7 +645,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     right = rig.rifle.getLocalTransform().transformPoint(local);
     // On the bolt, the fingers stay on this view's own knob: the figure's
     // arm is still on its way there, or short of it.
-    const knob = weaponDesign(p)?.boltGrip;
+    const knob = rig.own?.knob ?? weaponDesign(p)?.boltGrip;
     if (rig.hands && knob && p.weapon === "serviceRifle") {
       const at = rig.rifle.getLocalTransform().transformPoint(rig.bolt.getLocalTransform().transformPoint(new pc.Vec3(...knob)));
       if (loading) right.lerp(right, at, handlingWrist(p, tick).bolt);
@@ -970,30 +973,5 @@ export function showViewClips(self: Renderer, rig: FirstPersonRig, source: Soldi
     const at = seated.brassAt[i];
     b.setLocalPosition(at.x + 0.06 * strip, at.y, at.z);
     b.setLocalScale(strip < 0.97 ? seated.brassScale[i] : pc.Vec3.ZERO);
-  });
-}
-
-// Moves the dark patches onto the soldier's wounds when they change.
-export function showWounds(self: Renderer, p: Soldier, rig: SoldierRig) {
-  const marks = p.woundMarks ?? [],
-    patches = rig.woundPatches;
-  if (!patches) return;
-  let key = marks.length;
-  for (const m of marks)
-    key = key * 31 + (["chest", "stomach", "arms", "head", "legs"].indexOf(m.zone) * 4 + (m.side > 0 ? 2 : 0) + (m.front ? 1 : 0));
-  if (rig.woundsShown === key) return;
-  rig.woundsShown = key;
-  patches.forEach((patch, i) => {
-    const mark: WoundMark | undefined = marks[i];
-    if (!mark) {
-      patch.part.setLocalScale(0, 0, 0);
-      return;
-    }
-    const place = markPlacement(mark);
-    const parent = place.joint === "leg" ? rig.legs[mark.side < 0 ? 0 : 1].hip : rig.upper;
-    rehang(patch.part, parent);
-    patch.part.setLocalPosition(place.x, place.y, place.z);
-    patch.part.setLocalEulerAngles(0, 0, place.roll);
-    patch.part.setLocalScale(patch.scale);
   });
 }

@@ -7,3 +7,7 @@ An exterior model contributed by a friend of the project and published with his 
 | `church.glb` | Basic French church, circa 1920 | 19.2 × 8.6 × 15.1 high | 858 |
 
 Units are meters, Y up, with the base centered on the origin. Textures are procedural and embedded. The model is a sealed exterior: no interior, no collision and no levels of detail. The game gives it simple box collision.
+
+## Blender trial
+
+`smle.glb` and `mark_iv_wreck.glb` are our own, made by script in Blender ([art/](../../art/README.md)) and fetched only with `?blender` in the address.
