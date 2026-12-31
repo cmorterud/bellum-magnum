@@ -4,7 +4,8 @@ Each model is a Python script that Blender runs without its window. Players don'
 
 | Script | What | In the game |
 | --- | --- | --- |
-| `smle.py` | The British rifle in the player's own hands | `src/render/blender-gun.ts` |
+| `smle.py`, `gewehr98.py`, `webley.py`... | Every gun in the player's own hands, a script each; `gun_parts.py`, `mauser.py` and `french.py` hold what they share | the table in `src/render/blender-guns.ts` |
+| `scope.py` | The marksmen's telescope, one for every rifle | `fitted` in the same table |
 | `mark_iv.py`, `mark_iv_wreck.py` | The British tank, whole and burst open | `src/render/blender-tank.ts` |
 | `a7v.py`, `saint_chamond.py` and their `_wreck.py` | The German and the French tank | `src/render/blender-tank.ts` |
 | `motorcycle.py`, `motorcycle_wreck.py` | The solo motorcycle, whole and burnt on its side | `src/render/blender-motorcycle.ts` |
@@ -46,6 +47,12 @@ Each model is a Python script that Blender runs without its window. Players don'
 - A wreck must read as one from across the field: nearly black, with rust and torn edges (`burnt` of 0.6 to 0.8). Its paint is kept from being dyed.
 - The country's marks and torn plate stay lighter, so that a burnt tank still says whose it was.
 - Drop faces nobody can see (undersides, inside of the hull) before anything else.
+
+## A gun
+
+- Its parts by group: `body`, `bolt` (what the hand works), `magazine` (what comes off), `clip` and `rounds` (what the hand brings to a rifle, noses up), `loader` (what goes in along the gun: a revolver's six, a pistol's clip, a shell). Two guns have more: `cover` (the MG 08/15's lid), and `link` and `block` (the Luger's toggle). The game moves them as it moved the old ones.
+- Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
+- Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. `fitted` hangs something more on a gun (a telescope, the periscope's frame), and `bayonet` fixes a blade at the muzzle. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.
 

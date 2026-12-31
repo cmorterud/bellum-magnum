@@ -135,10 +135,12 @@ export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: Reloa
     } else view.loader.setLocalScale(0, 0, 0);
   }
   if (!frame) return undefined;
-  const trigger = new pc.Vec3(...(design?.trigger ?? ([0, -0.03, 0.14] as const))),
+  const trigger = new pc.Vec3(...(rig.own?.trigger ?? design?.trigger ?? ([0, -0.03, 0.14] as const))),
     grip = rig.supportHand.getLocalPosition().clone();
   const at = (key: HoldKey, home: pc.Vec3) => {
     const offset = new pc.Vec3(...(key.at ?? (key.on === "bolt" ? (design?.boltGrip ?? ([0.06, 0, 0] as const)) : ([0, 0, 0] as const))));
+    const own = rig.own?.holds?.[key.on];
+    if (own) offset.add(tip.set(...own));
     if (key.on === "home") return home.clone();
     if (key.on === "point") return offset;
     if (key.on === "bolt") return rig.bolt.getLocalTransform().transformPoint(offset);
