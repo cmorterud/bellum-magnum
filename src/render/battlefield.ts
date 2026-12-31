@@ -73,6 +73,7 @@ import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
+import { askForVehicles, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
 import { drawDuckboard } from "./trench-panels";
 import { dress } from "../personal-kit";
@@ -90,6 +91,7 @@ export function* buildMapSteps(self: Renderer): Work {
   self.batchGroup = self.mapBatch;
   self.craterMarks.clear();
   self.freshCraters = [];
+  askForVehicles(map);
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
   // Workers shape the ground meanwhile, when there are any; it is put in place below.
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
@@ -258,6 +260,7 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   if (map.mission?.gunship && self.app.graphicsDevice) {
     self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot, paintOf(self));
+    yield fetchVehicle("bristol");
     yield* self.eyePlane.build();
   }
   if (mapTraits(map).cavalry && self.app.graphicsDevice) {

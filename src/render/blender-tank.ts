@@ -1,49 +1,12 @@
-// Tanks made in Blender (art/), a trial: only with `?blender`. The model
+// Tanks made in Blender (art/, src/render/vehicle-models.ts). The model
 // brings the hull, its guns and one shoe of its track; the shoe is run round
 // the track's outline here, a mesh for each step of its run, as the tanks made
 // in code have it (src/tank-geometry.ts), so only one shoe is downloaded.
 import type * as pc from "playcanvas";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
 import { alongLoop, trackPhases, type TankMeshData } from "../tank-geometry";
 import tracks from "../tank-tracks.json";
 import type { TankModel } from "../tanks";
-
-/** Whole, and burst open: there may be one without the other. */
-const files: Partial<Record<TankModel, { whole?: string; wreck?: string }>> = {
-  "mark-iv": { whole: "mark_iv", wreck: "mark_iv_wreck" },
-  a7v: { whole: "a7v", wreck: "a7v_wreck" },
-  "saint-chamond": { whole: "saint_chamond", wreck: "saint_chamond_wreck" },
-};
-
-export interface BlenderTank {
-  hull: GlbPart;
-  gun: GlbPart;
-  machineGun: GlbPart;
-  shoe: GlbPart;
-}
-
-/** Undefined until it has come: `came` is called then. */
-export function blenderTank(model: TankModel, came: () => void): BlenderTank | undefined {
-  const file = files[model]?.whole;
-  if (!file || !blenderAsked()) return undefined;
-  const parts = modelHere(file);
-  if (!parts) {
-    void askForModel(file).then((made) => made && came());
-    return undefined;
-  }
-  const part = (group: string) => parts.find((p) => p.group === group)!;
-  return { hull: part("hull"), gun: part("gun"), machineGun: part("machine gun"), shoe: part("shoe") };
-}
-
-/** The wreck, or undefined; `came` as above. Asked for with the tank, long before it is needed. */
-export function blenderWreck(model: TankModel, came?: () => void): GlbPart | undefined {
-  const file = files[model]?.wreck;
-  if (!file || !blenderAsked()) return undefined;
-  const parts = modelHere(file);
-  if (!parts) void askForModel(file).then((made) => made && came?.());
-  return parts?.[0];
-}
 
 type Corner = readonly [z: number, y: number, reach: number];
 /** Corners to a smooth closed path of (z, y): `rounded` in art/vehicle.py draws the frame to the same one. */

@@ -21,7 +21,8 @@ import { groundHeight } from "../map";
 import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
 import { color, type EmplacementMesh } from "./shared";
-import { fitBlenderFieldGun, showBurst } from "./blender-field-gun";
+import { hangBlenderFieldGun, showBurst } from "./blender-field-gun";
+import { vehicleModel } from "./vehicle-models";
 import { paintVehiclePlate } from "./materials";
 import { finiteTangents } from "../engine/render/mesh-math";
 
@@ -111,12 +112,7 @@ export function buildMortar(self: Renderer, name: string): EmplacementMesh {
 // A field gun (src/field-guns.ts): carriage, wheels and shield on the
 // traverse joint, cradle and sight on the elevation joint, the barrel and
 // breech on the recoiling slide. One mesh per material on each.
-export function buildFieldGun(
-  self: Renderer,
-  name: string,
-  model: FieldGunModel,
-  burst?: (mesh: EmplacementMesh) => void,
-): EmplacementMesh {
+export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel): EmplacementMesh {
   const root = self.joint(name, self.app.root);
   const yaw = self.joint("traverse", root);
   // The carriage tilts to sit on rough ground: wheels and spade on the earth.
@@ -129,12 +125,12 @@ export function buildFieldGun(
   const edge = self.materials.get("rifle-material-edge") ?? self.weaponMaterial("edge", "#6f716e");
   const steel = self.materials.get("rifle-material-steel") ?? self.weaponMaterial("steel", "#2c2f33");
   const dark = self.materials.get("rifle-material-dark") ?? self.weaponMaterial("dark", "#131517");
-  const drawn: pc.Entity[] = [];
+  const own = vehicleModel(model);
   const part = (label: string, key: keyof typeof meshes, material: pc.Material, parent: pc.Entity) => {
+    if (own) return;
     const entity = new pc.Entity(label);
-    drawn.push(entity);
     parent.addChild(entity);
-    if (!self.app.graphicsDevice) return entity;
+    if (!self.app.graphicsDevice) return;
     const mesh = self.modelMesh(`field-gun-${model}-${key}`, () => meshes[key], true);
     // Lit, not shadowed by itself: from the layer's seat the backs of the
     // shield and carriage would otherwise go black.
@@ -143,7 +139,6 @@ export function buildFieldGun(
       castShadows: true,
       receiveShadows: false,
     });
-    return entity;
   };
   part("carriage and shield", "paint", paint, tilt);
   part("wheels", "wood", wood, tilt);
@@ -183,11 +178,8 @@ export function buildFieldGun(
     track: gunShapes[model].track,
     loading: { door, round, shell, shellScale, mouth },
   };
+  hangBlenderFieldGun(self, mesh, model);
   drawFieldGunTogether(self, mesh);
-  fitBlenderFieldGun(self, mesh, model, drawn, () => {
-    mesh.near = undefined;
-    drawFieldGunTogether(self, mesh);
-  }).then(() => mesh.burst && burst?.(mesh));
   return mesh;
 }
 

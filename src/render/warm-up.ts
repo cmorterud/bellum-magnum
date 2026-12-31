@@ -71,6 +71,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield "first drawing";
   self.draw(g, 1, 0, false);
   yield "first drawing";
+  if (self.sidecarView) yield* self.sidecarView.warmWrecks(g.sidecars.list);
   if (self.afterwards) self.afterwards.set("stand-ins", prepareStandIns(self, g));
   else yield* prepareStandIns(self, g);
   // The plants around the camera, a few at a time.
