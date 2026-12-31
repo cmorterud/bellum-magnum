@@ -7,6 +7,8 @@
 import { nightField } from "../night";
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
 import { castCoarsely } from "../engine/render/coarse-casters";
+import { shelledTree, treesModel } from "../shelled-trees";
+import { propModel } from "./blender-props";
 import { seenFromAfar } from "../engine/render/far-shapes";
 import { architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../engine/render/billboards";
@@ -361,6 +363,11 @@ export function foliageMaterial(self: Renderer) {
   return m;
 }
 
+const modelledTree = (shape: ForestShape, variant: number) => {
+  const models = propModel(treesModel);
+  return models && shelledTree(models, shape, variant);
+};
+
 export function forestPart(
   self: Renderer,
   name: string,
@@ -383,7 +390,7 @@ export function forestPart(
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
     const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
-      data: ForestGeometry = leafy ?? forestGeometry(shape as ForestShape, variant),
+      data: ForestGeometry = leafy ?? modelledTree(shape as ForestShape, variant) ?? forestGeometry(shape as ForestShape, variant),
       mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);

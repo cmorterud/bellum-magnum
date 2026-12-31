@@ -29,7 +29,7 @@ const rootFlare = (y: number, around: number, seed: number) => {
 };
 // Rows up a trunk, close together where the roots leave it.
 const trunkRows = [-0.05, 0, 0.012, 0.034, 0.08, 0.2, 0.4, 0.6, 0.8, 1];
-const barkShade = (y: number, around: number, seed: number): Point => {
+export const barkShade = (y: number, around: number, seed: number): Point => {
   // Damp and moss at the foot, more on one side; clean bark above.
   const damp = Math.exp(-Math.max(0, y) / 0.06) * (0.55 + 0.45 * Math.cos(around + seed)),
     crease = 0.94 + 0.06 * Math.cos(around * 5 + seed);
@@ -37,7 +37,7 @@ const barkShade = (y: number, around: number, seed: number): Point => {
 };
 /** Drawn in the bark surface. */
 export const barkShapes: ReadonlySet<string> = new Set<ForestShape>(["trunk", "snag", "spar", "limbs", "deadLimbs", "branch", "root"]);
-const heartwood: Point = [3.1, 3, 2.7];
+export const heartwood: Point = [3.1, 3, 2.7];
 
 export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry {
   const seed = (variant % 4) + 17,
