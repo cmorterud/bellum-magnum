@@ -75,7 +75,7 @@ import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
 import { askForBeyond, awaitBeyond, kiteBalloon, solidScenery } from "./beyond-models";
 import { awaitHeldModels } from "./held-models";
-import { askForVehicles, fetchVehicle } from "./vehicle-models";
+import { askForVehicles, fetchAeroplanes, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
 import { drawDuckboard } from "./trench-panels";
 import { dress } from "../personal-kit";
@@ -111,6 +111,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yield* fortKit().buildFortTop(self);
   }
   if (map.zeppelin) {
+    if (map.mission) yield fetchAeroplanes(map);
     yield* self.buildZeppelin();
     yield "zeppelin";
   }
@@ -259,6 +260,7 @@ export function* buildMapSteps(self: Renderer): Work {
       top: color(self.look.sky.cloud),
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
+    yield fetchAeroplanes(map);
     yield* self.flightView.build();
   }
   if (map.mission?.gunship && self.app.graphicsDevice) {

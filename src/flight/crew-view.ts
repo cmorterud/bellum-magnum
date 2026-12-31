@@ -14,7 +14,7 @@ import { attitude, type Pose } from "./pose";
 import { ringGunRules, wingEye } from "./ring-gun";
 import { RingGunView } from "./ring-gun-view";
 import { bomb } from "./scenery";
-import { Shape, tint } from "./shape";
+import { Shape, type Solid, tint } from "./shape";
 import { mechanic, type Stage } from "./squadron-view";
 
 const deg = 180 / Math.PI;
@@ -80,15 +80,17 @@ export class CrewView {
     private root: pc.Entity,
     glow: pc.StandardMaterial,
   ) {
-    const hinge = (name: string, make: () => Shape, o: V3) => {
+    const hinge = (name: string, make: () => Solid, o: V3) => {
       const e = stage.place(name, stage.shape(name, make), root);
       e.setLocalPosition(o.x, o.y, o.z);
       return e;
     };
-    this.rudder = hinge("rudder", brisfitRudder, brisfit.rudder);
-    this.elevator = hinge("elevator", () => brisfitElevator(), brisfit.elevator);
-    this.pilot = hinge("pilot", () => airman(), brisfit.pilotEye);
-    this.gunner = hinge("observer", () => airman(true), brisfit.gunnerEye);
+    this.rudder = hinge("rudder", () => stage.made("rudder") ?? brisfitRudder(), brisfit.rudder);
+    this.elevator = hinge("elevator", () => stage.made("elevator") ?? brisfitElevator(), brisfit.elevator);
+    this.pilot = hinge("pilot", () => stage.made("pilot") ?? airman(), brisfit.pilotEye);
+    this.gunner = hinge("observer", () => stage.made("observer") ?? airman(true), brisfit.gunnerEye);
+    // In her shadow a man or a hinge makes no odds, and each would be drawn again for every ring of it.
+    for (const e of [this.rudder, this.elevator, this.pilot, this.gunner]) e.render!.castShadows = false;
     this.gun = new RingGunView((name, make, o, on = root, lit) => {
       const e = stage.place(name, stage.shape(name, make), on, !lit, lit ? glow : undefined);
       e.setLocalPosition(o.x, o.y, o.z);

@@ -226,10 +226,10 @@ def rudder():
     return [flat("rudder", clip(shape, 0, a, b), 0.02, m) for m, a, b in (("blue", 0, 0.24), ("white", 0.24, 0.47), ("red", 0.47, 0.71))]
 
 
-def elevator():
+def elevator(closed=False):
     out = []
     for a, b in ((0.12, 1.9), (-1.9, -0.12)):
-        out += Wing(a, b, 0, 0.03, 0.52, tip=0.4, rib=0.45).make("cloth", "pale")
+        out += Wing(a, b, 0, 0.03, 0.52, tip=0.4, rib=0.45, closed=closed).make("cloth", "pale")
     return out
 
 

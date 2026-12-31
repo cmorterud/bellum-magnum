@@ -12,6 +12,10 @@ const limits = {
   vehicle: { triangles: 14_000, kilobytes: 110 },
   /** Aeroplanes that only pass over: up to four at a time. */
   overhead: { triangles: 6_000, kilobytes: 26 },
+  /** One that players sit in, near and far: its cockpit is seen from a hand's breadth, and only a mission fetches it. */
+  flown: { triangles: 38_000, kilobytes: 135 },
+  /** The enemy's scouts, near and far, in the paints of a mission. */
+  scout: { triangles: 18_500, kilobytes: 72 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 12 },
   /** A box of pieces that many kinds of scenery are put together from: what one of those draws is its own test's matter. */
@@ -73,6 +77,12 @@ const models: Record<string, keyof typeof limits> = {
   nieuport: "overhead",
   eindecker: "overhead",
   bristol: "vehicle",
+  bristol_flown: "flown",
+  bristol_french: "flown",
+  scout_albatros: "scout",
+  scout_black: "scout",
+  scout_triplane: "scout",
+  scout_brother: "scout",
   bristol_wreck: "vehicle",
   qf18: "vehicle",
   qf18_wreck: "vehicle",
