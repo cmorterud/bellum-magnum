@@ -16,6 +16,7 @@ const limits = {
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
   mark_iv_wreck: "vehicle",
+  hands: "held",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

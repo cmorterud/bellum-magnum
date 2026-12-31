@@ -6,5 +6,6 @@ cd "$(dirname "$0")"
 mkdir -p out
 python=${PYTHON:-python3}
 npx esbuild tank-source.ts --bundle --platform=node --log-level=error | node > out/mark-iv.json
+npx esbuild hand-source.ts --bundle --platform=node --log-level=error | node > out/hands.json
 "$python" build.py "$1" "out/$1.glb"
-"$python" pack.py "out/$1.glb" "../public/models/$1.glb"
+if [ "$1" = hands ]; then cp out/hands.glb ../public/models/; else "$python" pack.py "out/$1.glb" "../public/models/$1.glb"; fi

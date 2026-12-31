@@ -507,7 +507,7 @@ function rightHand(pose: ViewHandPose): ViewMesh {
   return mesh;
 }
 
-const grain = (p: V, scale: number) =>
+export const grain = (p: V, scale: number) =>
   (Math.sin(p[0] * scale + Math.sin(p[2] * scale * 1.3) * 1.7) +
     Math.sin(p[1] * scale * 1.1 + Math.sin(p[0] * scale * 0.9) * 1.9) +
     Math.sin(p[2] * scale * 0.8 + Math.sin(p[1] * scale * 1.2) * 1.3)) /

@@ -12,11 +12,19 @@ export interface GlbPart {
   /** Linear, four a vertex. */
   colors: Float32Array;
   indices: Uint16Array | Uint32Array;
+  /** What else the file says a vertex: "JOINTS_0", "_SHADE_0". */
+  others: Record<string, Float32Array>;
+  extras: Record<string, unknown>;
 }
 interface Doc {
   nodes: { name: string; mesh?: number; translation?: number[]; scale?: number[] }[];
   meshes: {
-    primitives: { attributes: Record<string, number>; indices: number; material: number; extras?: { uv?: number; gamma?: number } }[];
+    primitives: {
+      attributes: Record<string, number>;
+      indices: number;
+      material: number;
+      extras?: { uv?: number; gamma?: number; [more: string]: unknown };
+    }[];
   }[];
   materials: { name: string }[];
   accessors: {
@@ -71,6 +79,8 @@ export function readGlb(file: ArrayBuffer): GlbPart[] {
       for (let k = 0; k < width; k++) out[i * width + k] = level[Math.round((from[i * step + k] / most) * 255)];
     return out;
   };
+  const none = new Float32Array(0),
+    usual = ["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"];
   return doc.nodes.flatMap((node) =>
     node.mesh === undefined
       ? []
@@ -78,10 +88,16 @@ export function readGlb(file: ArrayBuffer): GlbPart[] {
           group: node.name,
           material: doc.materials[p.material].name,
           positions: read(p.attributes.POSITION, node.scale?.[0], node.translation),
-          normals: read(p.attributes.NORMAL),
-          uvs: read(p.attributes.TEXCOORD_0, p.extras?.uv),
+          normals: p.attributes.NORMAL === undefined ? none : read(p.attributes.NORMAL),
+          uvs: p.attributes.TEXCOORD_0 === undefined ? none : read(p.attributes.TEXCOORD_0, p.extras?.uv),
           colors: paint(p.attributes.COLOR_0, p.extras?.gamma),
           indices: raw(p.indices).from.slice() as Uint16Array | Uint32Array,
+          others: Object.fromEntries(
+            Object.entries(p.attributes)
+              .filter(([name]) => !usual.includes(name))
+              .map(([name, index]) => [name, read(index)]),
+          ),
+          extras: p.extras ?? {},
         })),
   );
 }

@@ -15,6 +15,8 @@ import {
   type ViewMesh,
 } from "../view-hand";
 import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
+import { bendHand } from "../blender-hand";
+import { askForModel, blenderAsked, modelHere } from "../model-files";
 import type { Renderer } from "../rendering";
 import type { SurfaceBaker } from "../surface-bake";
 import type { FirstPersonRig } from "./shared";
@@ -44,8 +46,12 @@ function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
 }
 // Hands a worker worked out while the battlefield was built, until they are made up.
 const handsMade = new Map<string, PackedMesh>();
-export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
-  self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
+export function viewHandMesh(self: Renderer, side: HandSide, pose: ViewHandPose) {
+  // A trial (`?blender`): the hand made in Blender, once it has come.
+  const made = blenderAsked() && modelHere("hands")?.[0];
+  if (made) return self.modelMesh(`blender-hand-${side}-${pose}`, () => onSurface(bendHand(made, side, pose), "skin"));
+  return self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
+}
 type Poses = typeof viewHandMeshes;
 const askFor = (baker: SurfaceBaker, poses: Poses) =>
   baker.make<PackedMesh[]>({ type: "hands", poses }).then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh)));
@@ -137,7 +143,12 @@ export function fitViewArms(
     const grip = gripOf(side, pose);
     return { side, frame, skin: e, pose, wrist: grip.wrist.clone(), turn: grip.turn.clone() };
   };
-  return [hand("left", left, supportHand, "cradle"), hand("right", right, right, "trigger")];
+  const hands: [ViewHand, ViewHand] = [hand("left", left, supportHand, "cradle"), hand("right", right, right, "trigger")];
+  if (blenderAsked() && !modelHere("hands"))
+    void askForModel("hands").then((came) => {
+      if (came) for (const h of hands) if (h.skin.render) h.skin.render.meshInstances[0].mesh = viewHandMesh(self, h.side, h.pose);
+    });
+  return hands;
 }
 
 /**
