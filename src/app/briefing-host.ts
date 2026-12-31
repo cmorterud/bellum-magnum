@@ -74,6 +74,8 @@ import {
 import { tallyAdded, warOffice, warOfficeBoard } from "./reports";
 import {
   coopReported,
+  netProfile,
+  saveNetProfile,
   inviteLink,
   coopRoomSetup,
   coopRoomDifficulty,
@@ -149,6 +151,7 @@ export function pauseHost(): PauseHost {
     },
     leave: leaveRoom,
     homeSquad: !!homeSquad,
+    recording: { on: () => !!netProfile?.recording, save: () => saveNetProfile("menu") },
     drill,
   };
 }

@@ -81,7 +81,7 @@ Run `npm run build` followed by `npm run test:coop-browser` to run the automated
 
 Each player records their own side of a real match on the live site, then sends the file.
 
-1. Add `&netprofile` to the invite link, for example `https://bellummagnum.com/?coop=<room>&map=spring-offensive&netprofile`. Recording starts with the first snapshot of the round, and the file downloads at the final whistle. You can also press **F9** during any co-op match to start recording, then press **F9** again to save. A red "Profiling" timer under the logo shows that a recording is running. A recording stops and saves by itself after 15 minutes or when the room closes.
+1. Add `&netprofile` to the invite link, for example `https://bellummagnum.com/?coop=<room>&map=spring-offensive&netprofile`. Recording starts with the first snapshot of the round, and the file downloads at the final whistle. You can also press **F9** during any co-op match to start recording, then press **F9** again to save, or press Escape and pick **Save recording** in the menu. On most Macs it is **fn** and **F9** together. A red "Profiling" timer under the logo shows that a recording is running. A recording stops and saves by itself after 15 minutes or when the room closes.
 2. The download is `sector-control-coop-<host|guest>-<map>-<time>.json.gz`. "host" is the player who joined first and picked the battlefield. The Worker runs the battle for both players.
 3. Put both files in one folder and run `npm run profile:net -- host.json.gz guest.json.gz`. It prints a side-by-side table and writes `profiles/coop-<time>/summary.md` and `summary.json`. Add `--compare <earlier folder>` for a before/after table.
 

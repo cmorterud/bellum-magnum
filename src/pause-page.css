@@ -21,6 +21,7 @@
 .pause-tabs button[aria-selected="true"] { background: #2a3f3c; border-left-color: #f3d49a; color: #f6e6b6; }
 .pause-actions { display: grid; gap: 6px; margin-top: auto; }
 .pause-actions .secondary { padding: 10px 14px; background: transparent; border: 1px solid #b5b39a44; color: #cdd6d0; font-size: 13px; letter-spacing: .02em; text-transform: none; }
+.pause-actions .secondary[hidden] { display: none; }
 .pause-actions .secondary:hover:not(:disabled) { border-color: #c8ba8a; background: #c8ba8a1f; color: #f6e6b6; }
 .pause-actions .secondary:disabled { opacity: .45; cursor: default; }
 .pause-actions .secondary.asking { background: #7c2f22; border-color: #e98d7b; color: #fff; font-weight: 700; }

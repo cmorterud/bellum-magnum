@@ -3,6 +3,8 @@
    objectives named as the camera passes, the orders on the margin and the
    count to the whistle. Nothing here takes the pointer. */
 body.intro-on #ui > :not(#intro, #menu, #scoreboard) { visibility: hidden; }
+/* F9 works during the intro, so what it did has to show. */
+body.intro-on #coop-recording { visibility: visible; }
 
 .intro {
   --ink: #1b222e;

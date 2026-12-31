@@ -332,6 +332,8 @@ export interface PauseHost {
   readonly leave: () => void;
   /** Leaving goes back to the lobby of the squad this player came with. */
   readonly homeSquad?: boolean;
+  /** An F9 recording of an online battle. On a Mac the key alone may never reach the page. */
+  readonly recording?: { on: () => boolean; save: () => void };
   /** A squad at Basic training (src/coop/drill.ts). */
   readonly drill?: boolean;
 }
@@ -380,7 +382,8 @@ export function pausePage(host: PauseHost) {
       (training.shoot ? "" : action("restart-trial", "Run the shoot house")) +
       action("headquarters", "Leave training")
     : online
-      ? action(
+      ? action("save-recording", "Save recording", "", " hidden") +
+        action(
           "leave-room",
           host.homeSquad ? "Back to your squad" : kind === "battle" ? "Leave battle" : "Leave squad",
           "Leave now? Press again",
@@ -527,6 +530,7 @@ export function refreshPause() {
   }
   write(page, "score", host.drill ? "" : scoreLineHTML(g, host.training));
   if (kind === "solo" || host.training) return;
+  page.querySelector<HTMLElement>("#save-recording")!.hidden = !host.recording?.on();
   const state = soldierState(g),
     live = page.querySelector<HTMLElement>('[data-live="soldier"]')!;
   live.classList.toggle("danger", state.tone === "danger");
@@ -603,6 +607,10 @@ function bindActions(page: HTMLElement, host: PauseHost) {
   on("restart-trial", host.restartCourse);
   on("headquarters", host.leave);
   on("leave-room", host.leave);
+  on("save-recording", () => {
+    host.recording?.save();
+    refreshPause();
+  });
 }
 
 const inviteHTML = (host: PauseHost, title: string, about: string) =>

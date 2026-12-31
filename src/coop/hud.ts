@@ -143,11 +143,13 @@ export class CoopHud {
   private recNoteUntil = 0;
   /** A profile recording for elapsedMs (src/coop/net-profile.ts), or none. */
   recording(elapsedMs: number | undefined) {
+    // A new recording takes the last one's note down.
+    if (elapsedMs === 0) this.recNoteUntil = 0;
     if (performance.now() < this.recNoteUntil) return;
     this.rec.hidden = elapsedMs === undefined;
     if (elapsedMs === undefined) return;
     const seconds = Math.floor(elapsedMs / 1000);
-    const text = `● Profiling ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} · F9 saves`;
+    const text = `● Profiling ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} · F9 or the menu saves`;
     if (this.rec.textContent !== text) this.rec.textContent = text;
   }
 
