@@ -8,6 +8,7 @@ import { rifleGeometry } from "../rifle-geometry";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { armLengths } from "../weapons";
+import { fitBlenderMelee } from "./blender-gun";
 import { freeLeftHand } from "./casualties";
 import { supportForearmLength, supportUpperLength, type FirstPersonRig, type SoldierRig } from "./shared";
 
@@ -30,6 +31,7 @@ function makeClub(self: Renderer, parent: pc.Entity, view: boolean) {
     self.batchGroup = group;
   }
   self.mergeRigidParts(club, new Set<pc.GraphNode>(), view);
+  if (view) fitBlenderMelee(self, club, "club");
   return club;
 }
 
@@ -45,6 +47,7 @@ function makeKnife(self: Renderer, parent: pc.Entity, view: boolean) {
   ];
   if (view) for (const e of parts) if (e.render) e.render.castShadows = false;
   self.batchGroup = group;
+  if (view) fitBlenderMelee(self, knife, "knife");
   return knife;
 }
 

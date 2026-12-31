@@ -16,11 +16,8 @@ export type { OwnGun } from "./blender-guns";
 function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
   const gun = blenderGun(weapon);
   if (!gun || !self.app.graphicsDevice) return undefined;
-  const extra = gun.fitted?.[weapon!],
-    files = extra ? [gun.file, extra] : [gun.file],
-    parts = modelHere(gun.file),
-    fitted = extra ? modelHere(extra) : undefined;
-  if (parts && (!extra || fitted)) return { gun, parts, extra, fitted };
+  const files = [gun.file, gun.fitted?.[weapon!], gun.bayonet].filter((f): f is string => !!f);
+  if (files.every(modelHere)) return { gun, parts: modelHere(gun.file)!, fitted: gun.fitted?.[weapon!] };
   void Promise.all(files.map(askForModel)).then((came) => came.every(Boolean) && again());
   return undefined;
 }
@@ -119,15 +116,11 @@ export function fitBlenderGun(
     if (self.firstPersonRig?.root === root) self.createFirstPersonRig(faction);
   });
   if (!found) return undefined;
-  const { gun, parts, extra, fitted } = found;
+  const { gun, parts, fitted } = found;
   const bolt = rifle.findByName("bolt") as pc.Entity,
     magazine = rifle.findByName("weapon magazine") as pc.Entity,
-    origin = source.design?.actionOrigin ?? [0, 0, 0];
+    origin = source.design?.actionOrigin ?? [0.05, 0.045, 0.13];
   for (const child of [...rifle.children] as pc.Entity[]) {
-    if (child.name.startsWith("bayonet ") && child.name !== "bayonet lug") {
-      child.translateLocal(0, gun.bore - 0.025, 0);
-      continue;
-    }
     if (!keep.has(child) && child.render) child.destroy();
   }
   for (const child of [...bolt.children] as pc.Entity[]) if (child !== magazine) child.destroy();
@@ -150,14 +143,26 @@ export function fitBlenderGun(
     link.addChild(block);
     bolt.addChild(link);
   }
+  const lid = rifle.findByName("feed cover") as pc.Entity | null;
+  if (lid) {
+    clear(lid);
+    const cover = new pc.Entity("blender cover");
+    hang(self, gun, "cover", parts, cover, lid.getLocalTransform().clone());
+    lid.addChild(cover);
+  }
   const body = new pc.Entity("blender body");
   hang(self, gun, "body", parts, body);
   rifle.addChild(body);
-  if (extra && fitted) {
-    const e = new pc.Entity(`blender ${extra}`);
-    hang(self, { file: extra }, "body", fitted, e);
+  const add = (file: string | undefined, y = 0, z = 0) => {
+    const more = file && modelHere(file);
+    if (!more) return;
+    const e = new pc.Entity(`blender ${file}`);
+    hang(self, { file }, "body", more, e);
+    e.setLocalPosition(0, y, z);
     rifle.addChild(e);
-  }
+  };
+  add(fitted);
+  add(gun.bayonet, gun.bore, gun.muzzle ?? source.design?.muzzle ?? -0.7);
   for (const name of ["stripper clip", "seated clip"]) {
     const clip = root.findByName(name) as pc.Entity | null;
     if (clip) hangClip(self, gun, parts, clip);
@@ -185,4 +190,17 @@ export function turnOnAxis(rig: Pick<FirstPersonRig, "bolt" | "own">, origin: re
   rig.bolt.getLocalRotation().transformVector(spin.set(ax, ay, az), spin);
   const at = rig.bolt.getLocalPosition();
   rig.bolt.setLocalPosition(at.x + ax - spin.x, at.y + ay - spin.y, at.z + az - spin.z);
+}
+
+/** The club or the knife in the player's own fist, in the place of the shapes made in code. */
+export function fitBlenderMelee(self: Renderer, joint: pc.Entity, group: "club" | "knife") {
+  if (!blenderAsked() || !self.app.graphicsDevice) return;
+  void askForModel("melee").then((parts) => {
+    // The hands may have been made again meanwhile, and this joint with them.
+    if (!parts || !joint.parent) return;
+    clear(joint);
+    const e = new pc.Entity(`blender ${group}`);
+    hang(self, { file: "melee" }, group, parts, e);
+    joint.addChild(e);
+  });
 }

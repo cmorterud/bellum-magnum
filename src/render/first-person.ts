@@ -598,7 +598,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   );
   rig.bolt.setLocalPosition(source.bolt.getLocalPosition());
   rig.bolt.setLocalRotation(source.bolt.getLocalRotation());
-  if (rig.own) turnOnAxis(rig, source.design!.actionOrigin);
+  if (rig.own) turnOnAxis(rig, source.design?.actionOrigin ?? [0.05, 0.045, 0.13]);
   const pumped = boltMotion(p, tick);
   if (pumped?.pump) workPump(rig, pumped.pull * (weaponDesign(p)?.travel ?? 0));
   rig.magazine.setLocalScale(source.magazine.getLocalScale());
