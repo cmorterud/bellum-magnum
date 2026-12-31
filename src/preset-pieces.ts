@@ -84,7 +84,15 @@ export function piecesOf(
     delete a[key];
   return spans.map(([n, u0, u1, y0, y1]) => {
     const u = ((flip ? -1 : 1) * (u0 + u1)) / 2,
-      piece: PresetPiece = { form: form!, ...(part ? { part } : {}), flip, u: -u, ...(alongX ? { alongX } : {}), ...(ends ? { ends } : {}), lead: n === 0 };
+      piece: PresetPiece = {
+        form: form!,
+        ...(part ? { part } : {}),
+        flip,
+        u: -u,
+        ...(alongX ? { alongX } : {}),
+        ...(ends ? { ends } : {}),
+        lead: n === 0,
+      };
     return {
       ...rest,
       id: `${b.id}~${n}`,
