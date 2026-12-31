@@ -29,6 +29,8 @@ export interface BlenderGun extends OwnGun {
   /** `public/models/<file>.glb`. */
   file: string;
   weapons: string[];
+  /** What some of them carry besides: a file of its own, in the same frame. */
+  fitted?: Record<string, string>;
 }
 /** A rifle's bolt, turning about its own middle, its knob `out` to the right and `down`. */
 const bolt = (bore: number, out: number, down = 0, back = 0) => ({
@@ -40,7 +42,8 @@ const bolt = (bore: number, out: number, down = 0, back = 0) => ({
 export const blenderGuns: BlenderGun[] = [
   {
     file: "smle",
-    weapons: ["SMLE Mk III"],
+    weapons: ["SMLE Mk III", "Scoped SMLE", "SMLE Mk III · AP"],
+    fitted: { "Scoped SMLE": "scope" },
     ...bolt(0.066, 0.058, 0.066, 0.0105),
     trigger: [0, -0.008, 0.14],
     grip: { x: 0.004, y: 0.058, z: 0 },
@@ -48,11 +51,58 @@ export const blenderGuns: BlenderGun[] = [
   },
   {
     file: "gewehr98",
-    weapons: ["Gewehr 98"],
+    weapons: ["Gewehr 98", "Scoped Gewehr 98"],
+    fitted: { "Scoped Gewehr 98": "scope" },
     ...bolt(0.076, 0.082),
     trigger: [0, -0.002, 0.15],
     grip: { x: 0.006, y: 0.066, z: 0 },
     seat: { x: 0, y: 0.135, z: 0.094 },
+  },
+  {
+    file: "kar98az",
+    weapons: ["Karabiner 98AZ"],
+    ...bolt(0.076, 0.0525, 0.0585),
+    trigger: [0, -0.002, 0.15],
+    grip: { x: 0.006, y: 0.066, z: 0 },
+    seat: { x: 0, y: 0.135, z: 0.094 },
+  },
+  {
+    file: "mauser1903",
+    weapons: ["Mauser 1903", "Scoped Mauser 1903"],
+    fitted: { "Scoped Mauser 1903": "scope" },
+    ...bolt(0.076, 0.082),
+    trigger: [0, -0.002, 0.15],
+    grip: { x: 0.006, y: 0.066, z: 0 },
+    seat: { x: 0, y: 0.135, z: 0.094 },
+  },
+  {
+    file: "berthier",
+    weapons: ["Berthier Mle 1916", "Berthier Mle 1916 · AP"],
+    ...bolt(0.074, 0.083),
+    trigger: [0, 0.002, 0.15],
+    grip: { x: 0.006, y: 0.064, z: 0 },
+  },
+  {
+    file: "berthier_carbine",
+    weapons: ["Berthier Mle 1892 M16"],
+    ...bolt(0.074, 0.083),
+    trigger: [0, 0.002, 0.15],
+    grip: { x: 0.006, y: 0.064, z: 0 },
+  },
+  {
+    file: "lebel",
+    weapons: ["Scoped Lebel"],
+    fitted: { "Scoped Lebel": "scope" },
+    ...bolt(0.074, 0.083),
+    trigger: [0, 0.002, 0.148],
+    grip: { x: 0.006, y: 0.064, z: 0 },
+  },
+  {
+    file: "tankgewehr",
+    weapons: ["Tankgewehr M1918"],
+    ...bolt(0.076, 0.103, 0, 0.034),
+    trigger: [0, -0.002, 0.164],
+    grip: { x: 0.006, y: 0.05, z: 0 },
   },
   {
     file: "webley",

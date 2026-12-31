@@ -24,7 +24,7 @@ def furniture():
         (0.07, 0.0282, B + 0.022, B - 0.055, 3.0),
         (0.158, 0.0245, B + 0.018, B - 0.052, 2.7),
     ]
-    lower = loft("forend", smooth_rings(whole, 2, sides=28), "walnut")
+    lower = loft("forend", smooth_rings(whole, 2, sides=26), "walnut")
     upper = lower.copy()
     upper.data = lower.data.copy()
     bpy.context.scene.collection.objects.link(upper)
@@ -94,7 +94,7 @@ def nose():
 def bands():
     out = []
     rings = [(-0.352, 0.0252, B + 0.0245, B - 0.0338, 2.4), (-0.333, 0.0254, B + 0.0246, B - 0.0343, 2.4)]
-    strap = loft("middle band", [oval(*r, sides=32) for r in rings], "steel")
+    strap = loft("middle band", [oval(*r, sides=26) for r in rings], "steel")
     bevel(strap, 0.0009, 2, 40)
     out.append(strap)
     lug = block("swivel lug", (-0.0055, B - 0.044, -0.3485), (0.0055, B - 0.031, -0.3365), "steel")
@@ -169,7 +169,7 @@ def action():
         (0.150, 0.0242, B + 0.0230, B - 0.034, 2.9),
         (0.160, 0.0225, B + 0.0190, B - 0.034, 2.7),
     ]
-    body = loft("receiver", [oval(*r, sides=32) for r in ring], "steel")
+    body = loft("receiver", [oval(*r, sides=28) for r in ring], "steel")
     # Bored for the bolt, open above it, and cut low on the right to load.
     cut(body, turned("raceway", [(-0.014, 0.0152), (0.2, 0.0152)], "dark", at=(0, B, 0), sides=24))
     cut(body, block("top opening", (-0.0135, B, -0.012), (0.0135, 0.2, 0.2), "dark"))
@@ -245,7 +245,7 @@ def bolt():
     bevel(rib, 0.0012, 2, 40)
     out += [body, ext, rib]
     out.append(rod("bolt handle", [(0.004, B, 0.126), (0.017, B - 0.004, 0.126), (0.034, B - 0.014, 0.128), (0.045, B - 0.034, 0.133), (0.0555, B - 0.060, 0.139)], 0.0056, "steel", sides=10, resolution=3, radii=[1.25, 1.15, 1.0, 0.9, 0.85]))
-    ball = turned("bolt knob", [(-0.0115 * math.cos(a), 0.0115 * math.sin(a) + 0.0002) for a in [math.pi * i / 8 for i in range(9)]], "steel", at=(0.058, B - 0.066, 0.1405), axis="y", sides=16)
+    ball = turned("bolt knob", [(-0.0115 * math.cos(a), 0.0115 * math.sin(a) + 0.0002) for a in [math.pi * i / 8 for i in range(9)]], "steel", at=(0.058, B - 0.066, 0.1405), axis="y", sides=14)
     out.append(ball)
     # Cocking piece: a slim sleeve and a flat, ribbed grip to pull it back by.
     prof = [(0.1395, 0.0085), (0.141, 0.0102), (0.163, 0.0102), (0.1645, 0.0088), (0.172, 0.0088)]

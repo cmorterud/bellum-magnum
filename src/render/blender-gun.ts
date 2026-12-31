@@ -16,9 +16,12 @@ export type { OwnGun } from "./blender-guns";
 function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
   const gun = blenderGun(weapon);
   if (!gun || !self.app.graphicsDevice) return undefined;
-  const parts = modelHere(gun.file);
-  if (parts) return { gun, parts };
-  void askForModel(gun.file).then((came) => came && again());
+  const extra = gun.fitted?.[weapon!],
+    files = extra ? [gun.file, extra] : [gun.file],
+    parts = modelHere(gun.file),
+    fitted = extra ? modelHere(extra) : undefined;
+  if (parts && (!extra || fitted)) return { gun, parts, extra, fitted };
+  void Promise.all(files.map(askForModel)).then((came) => came.every(Boolean) && again());
   return undefined;
 }
 
@@ -40,7 +43,7 @@ function paintedMaterial(self: Renderer, tint: string) {
 }
 
 /** The parts of one group as they hang under a joint that lies at `at` in the gun's frame (or lies in it as the matrix says). */
-function hang(self: Renderer, gun: BlenderGun, group: string, parts: GlbPart[], parent: pc.Entity, at?: pc.Mat4) {
+function hang(self: Renderer, gun: Pick<BlenderGun, "file">, group: string, parts: GlbPart[], parent: pc.Entity, at?: pc.Mat4) {
   const back = at?.clone().invert(),
     across = at?.clone().transpose();
   const instances = parts
@@ -116,7 +119,7 @@ export function fitBlenderGun(
     if (self.firstPersonRig?.root === root) self.createFirstPersonRig(faction);
   });
   if (!found) return undefined;
-  const { gun, parts } = found;
+  const { gun, parts, extra, fitted } = found;
   const bolt = rifle.findByName("bolt") as pc.Entity,
     magazine = rifle.findByName("weapon magazine") as pc.Entity,
     origin = source.design?.actionOrigin ?? [0, 0, 0];
@@ -138,6 +141,11 @@ export function fitBlenderGun(
   const body = new pc.Entity("blender body");
   hang(self, gun, "body", parts, body);
   rifle.addChild(body);
+  if (extra && fitted) {
+    const e = new pc.Entity(`blender ${extra}`);
+    hang(self, { file: extra }, "body", fitted, e);
+    rifle.addChild(e);
+  }
   for (const name of ["stripper clip", "seated clip"]) {
     const clip = root.findByName(name) as pc.Entity | null;
     if (clip) hangClip(self, gun, parts, clip);
