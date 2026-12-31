@@ -27,6 +27,11 @@ export function needsDesktopNotice(input: InputSupport, params: URLSearchParams)
   return !input.finePointer && (input.coarsePointer || input.touchPoints > 0);
 }
 
+/** A Windows computer, tablet mode and all: it has the memory for a battle, and maybe a mouse the browser missed. */
+export const windowsComputer = (agent: string) => /Windows NT/.test(agent);
+/** In the address of a battle played from here all the same, and of the ones that follow it. */
+export const playsAnyway = gateBypassParams[0];
+
 export function readInputSupport(): InputSupport {
   const query = (q: string) => typeof matchMedia === "function" && matchMedia(q).matches;
   return {
@@ -66,14 +71,14 @@ export function bindPhoneBanner(banner: HTMLElement) {
   banner.querySelector<HTMLButtonElement>("[data-send-link]")!.onclick = () => void sendLink(status);
 }
 
-/** `touch`: offers the phone version. Otherwise the battle itself, for whoever has a controller. */
-export function phoneNoticeHTML(canShare: boolean, touch = false): string {
+/** `touch`: offers the phone version. `anyway`: the battle itself, for whoever has a controller, or a mouse the browser missed. */
+export function phoneNoticeHTML(canShare: boolean, touch = false, anyway = !touch): string {
   return `<div class="phone-notice" role="note">
   <div><b>${onComputer}</b>
   <p>${needs} Send yourself the link and open it there.</p>
   <p class="device-gate-status" id="phone-notice-status" role="status"></p></div>
   <div class="phone-notice-actions"><button type="button" id="phone-notice-link">${canShare ? "Share link" : "Copy link"} <span>→</span></button>
-  ${touch ? tryIt : `<button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button>`}</div>
+  ${anyway ? `<button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button>` : ""}${touch ? tryIt : ""}</div>
 </div>`;
 }
 
