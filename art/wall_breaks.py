@@ -5,7 +5,8 @@ One panel a shape, 2.5 m long, along x with its middle at 0, its foot at y 0
 and the street at -z. `low` is the panel on the ground, `mid` either of the two
 above it; then what is open under and over it, `c` closed and `o` open; `ww` is
 wide open both ways. A hole that runs on into the next panel has the same width
-there. Materials: `face` the street side and `inside` the room side, which the
+there. Each comes twice: `far-` before its name is the same hole with a tenth of
+the triangles, for a wall across the field. Materials: `face` the street side and `inside` the room side, which the
 game paints like the rest of the house, and `core` the broken brick."""
 import json
 import math
@@ -90,13 +91,14 @@ class Hole:
         n = 2.7
         return ((abs(du) ** n + abs(dv) ** n) ** (1 / n) - 1) * min(self.a, self.b if self.shut(1) or self.shut(-1) else self.a)
 
-    def edge(self, grow, rough, seed, step=0.11):
-        """Lines along the hole's edge, `grow` outside it, ragged. Open ends run past the panel."""
+    def edge(self, grow, rough, seed, step=0.11, plain=False):
+        """Lines along the hole's edge, `grow` outside it, ragged. Open ends run past the panel.
+        `plain`: as many points whatever the `grow`, so that two such lines can be joined."""
         a, b, n = self.a + grow, self.b + grow, 2.7
         lines, points = [], []
 
         def arc(start, end):
-            count = max(4, int(abs(end - start) * (a + b) / 2 / step))
+            count = max(4, int(abs(end - start) * (self.a + self.b if plain else a + b) / 2 / step))
             for i in range(count + 1):
                 t = start + (end - start) * i / count
                 c, s = math.cos(t), math.sin(t)
@@ -132,7 +134,7 @@ class Hole:
         for line in lines:
             ragged = []
             for u, v in line:
-                if ragged and math.dist(ragged[-1], (u, v)) < 0.03:
+                if ragged and math.dist(ragged[-1], (u, v)) < 0.03 and not plain:
                     continue
                 d = Vector((u - self.u, (v - self.v) if self.shut(v - self.v) else 0)).normalized()
                 k = rough * (noise.noise(Vector((u * 5, v * 5, seed))) + 0.4 * noise.noise(Vector((u * 13, v * 13, seed + 9))))
@@ -146,9 +148,10 @@ class Hole:
         return out, not (self.under or self.over)
 
 
-def sheet(m, hole, material, z, grow, rough, seed, deep):
+def sheet(m, hole, material, z, grow, rough, seed, deep, lines=None):
     """Plaster or dressed brick, come away in a ragged line round the hole, and its broken rim."""
-    lines, closed = hole.edge(grow, rough, seed)
+    made, closed = hole.edge(grow, rough, seed)
+    lines = lines or made
     h, out = hole.height, -1 if z < 0 else 1
     points, edges = [], []
 
@@ -184,7 +187,7 @@ def sheet(m, hole, material, z, grow, rough, seed, deep):
         ring = [(verts[i].x, verts[i].y, z) for i in f]
         # Counter-clockwise from the front is toward +z.
         m.face(ring if out > 0 else ring[::-1], material)
-    for line in lines:
+    for line in lines if deep else ():
         for a, b in zip(line, line[1:] + ([line[0]] if closed else [])):
             if (a[1] <= 1e-6 and b[1] <= 1e-6) or (a[1] >= h - 1e-6 and b[1] >= h - 1e-6):
                 continue
@@ -314,6 +317,34 @@ def panel(name):
     return seen(m)
 
 
+def far_panel(name):
+    """The same hole seen from across the field: two sheets, and the broken brick as one band folded round its edge."""
+    hole, m = Hole(name), Mesh()
+    seed = SHAPES.index(name) * 3.7
+    line = lambda grow, rough, more=0: hole.edge(grow, rough, seed + more, 0.3, True)[0]
+    closed = not (hole.under or hole.over)
+    face, inside = line(0.085, 0.05), line(0.16, 0.06, 20)
+    sheet(m, hole, "face", -THICK, 0, 0, 0, 0, face)
+    sheet(m, hole, "inside", THICK, 0, 0, 0, 0, inside)
+    # Where the brick breaks off, on the street side and on the wider room side.
+    folds = [(face, -THICK), (line(0.015, 0.03, 5), -THICK + 0.02), (line(0.05, 0.03, 9), THICK - 0.02), (inside, THICK)]
+    for (one, z0), (two, z1) in zip(folds, folds[1:]):
+        for p, q in zip(one, two):
+            pairs = list(zip(p, q))
+            for (a, c), (b, d) in zip(pairs, pairs[1:] + (pairs[:1] if closed else [])):
+                quad = [(*a, z0), (*b, z0), (*d, z1), (*c, z1)]
+                n = (Vector(quad[2]) - Vector(quad[0])).cross(Vector(quad[3]) - Vector(quad[1]))
+                if n.length < 1e-7:
+                    continue
+                into = Vector((hole.u - a[0], (hole.v - a[1]) if hole.shut(a[1] - hole.v) else 0, (z0 + z1) / 2 * 2))
+                flat = abs(n.y) > abs(n.x)
+                uv = lambda v: ((v[2] + (v[0] if flat else 0)) * 0.625 + 4, (v[1] + (v[2] if flat else 0)) * 0.625 + 4)
+                quad = quad if n.dot(into) > 0 else quad[::-1]
+                m.face(quad, "core", [uv(v) for v in quad])
+    ends(m, hole)
+    return m
+
+
 def ends(m, hole):
     """The panel's own four ends, which show where the wall beside, over or under it has gone."""
     h, t, k = hole.height, THICK - 0.004, 0.625
@@ -360,8 +391,8 @@ def build():
         mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = colour
         mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
     groups = {}
-    for name in SHAPES:
-        m = panel(name)
+    for name in [far + s for s in SHAPES for far in ("", "far-")]:
+        m = far_panel(name[4:]) if name.startswith("far-") else panel(name)
         me = bpy.data.meshes.new(name)
         me.from_pydata([to_blender(v) for v in m.verts], [], m.faces)
         for mat in MATERIALS:
@@ -379,12 +410,15 @@ def build():
 
 def finish(ob):
     """Shade in the joints and the depth of the break, and the blast's soot round it."""
+    far = ob.name.startswith("far-")
     paint(ob, None, reach=0.22, samples=48, dark=0.42, wear=0.25, worn=("core",))
-    me, hole = ob.data, Hole(ob.name)
+    me, hole = ob.data, Hole(ob.name.replace("far-", ""))
+    # From afar the band stands for bricks with dark joints and hollows between them.
+    broken = {i for f in me.polygons if me.materials[f.material_index].name == "core" for i in f.vertices} if far else ()
     shade = me.color_attributes.active_color
     for v, c in zip(me.vertices, shade.data):
         x, y = v.co.x, v.co.z
         d = hole.out(x, y) + 0.12 * noise.noise(Vector((x * 3, y * 3, 2)))
         soot = 0.72 + 0.28 * max(0, min(1, d / 0.3))
-        k = c.color[0] * soot
+        k = c.color[0] * soot * (0.72 if v.index in broken else 1)
         c.color = (k, k, k, 1)
