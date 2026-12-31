@@ -39,8 +39,9 @@ describe("bot scorecard", () => {
       let shots = 0,
         deaths = 0;
       // 60 s: since called shells fly 7 s (2026-12-20) the first deaths come
-      // later; 50 s saw only one.
-      for (let i = 0; i < 1800; i++) {
+      // later; 50 s saw only one. 90 s since bots run from grenades and hold
+      // their fire behind a comrade (2026-12-31): 60 s saw two.
+      for (let i = 0; i < 2700; i++) {
         card?.before();
         step(g);
         card?.after();
@@ -74,7 +75,7 @@ describe("bot scorecard", () => {
       expect(side.hitsPerShot).toBeLessThanOrEqual(1);
       expect(side.squadSpread).toBeGreaterThan(0);
     }
-    expect(measured.result!.seconds).toBe(60);
+    expect(measured.result!.seconds).toBe(90);
   });
 });
 
