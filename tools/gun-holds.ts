@@ -320,7 +320,7 @@ export const bombs: Record<string, Bomb> = {
   egg: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
   pineapple: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
   tin: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
-  ball: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
+  ball: { reach: fist(0.055, { most: [56, 100, 58] }), move: [0, 0.05, -0.025], scale: 0.92 },
   canister: { reach: fist(0.05), move: [0, 0.06, -0.025], scale: 1.2 },
   stick: {
     reach: fist(0.03, { at: [-0.012, 0.035, -0.018], along: [-0.33, -0.07, -0.94], palm: [-0.98, 0.21, -0.1] }),

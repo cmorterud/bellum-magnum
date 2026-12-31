@@ -15,7 +15,9 @@ export function heldBomb(self: Renderer, joint: pc.Entity, bomb: GrenadeLook): b
   const made = bomb.shape !== "stick" && hangPiece(self, "explosives", bomb.shape, joint);
   if (made) {
     made.setLocalPosition(0, 0.015, 0);
-    made.setLocalScale(inHand, inHand, inHand);
+    // The cast ball is drawn large to be seen in the air; at that size no hand would close on it.
+    const size = bomb.shape === "ball" ? 0.92 : inHand;
+    made.setLocalScale(size, size, size);
     return true;
   }
   if (bomb.shape === "tin") {
