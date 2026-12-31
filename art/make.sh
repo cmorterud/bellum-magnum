@@ -6,4 +6,5 @@ cd "$(dirname "$0")"
 mkdir -p out
 python=${PYTHON:-python3}
 "$python" build.py "$1" "out/$1.glb"
-"$python" pack.py "out/$1.glb" "../public/models/$1.glb"
+# "BITS = 16" in the script: how finely its places are kept (12 unless it says so).
+"$python" pack.py "out/$1.glb" "../public/models/$1.glb" $(sed -n 's/^BITS = //p' "$1.py")

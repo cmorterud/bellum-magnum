@@ -15,8 +15,8 @@ export function askForModel(name: string): Promise<GlbPart[] | undefined> {
   if (!asking) {
     asking = fetch(publicAsset(`models/${name}.glb`))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(String(r.status)))))
-      .then((file) => {
-        const parts = readGlb(file);
+      .then(async (file) => {
+        const parts = await readGlb(file);
         here.set(name, parts);
         return parts;
       })

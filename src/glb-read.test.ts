@@ -17,8 +17,8 @@ const reach = (values: ArrayLike<number>, axis: number) => {
 };
 
 // The Blender trial's two models (?blender), as art/make.sh packs them.
-it("reads the rifle's moving parts apart", () => {
-  const parts = readGlb(file("smle.glb"));
+it("reads the rifle's moving parts apart", async () => {
+  const parts = await readGlb(file("smle.glb"));
   expect(new Set(parts.map((p) => p.group))).toEqual(new Set(["body", "bolt", "magazine"]));
   for (const p of parts) {
     const count = p.positions.length / 3;
@@ -28,8 +28,8 @@ it("reads the rifle's moving parts apart", () => {
   }
 });
 
-it("reads the wreck at the tank's own size", () => {
-  const [wreck, ...more] = readGlb(file("mark_iv_wreck.glb"));
+it("reads the wreck at the tank's own size", async () => {
+  const [wreck, ...more] = await readGlb(file("mark_iv_wreck.glb"));
   expect(more).toEqual([]);
   expect(wreck.indices.length / 3).toBeLessThan(14_000);
   // Eight metres of hull, and the track that ran off in front of it.
@@ -38,6 +38,7 @@ it("reads the wreck at the tank's own size", () => {
   expect(reach(wreck.positions, 1)).toBeLessThan(3.6);
 });
 
-it("refuses what is no glTF model", () => {
-  expect(() => readGlb(new ArrayBuffer(64))).toThrow("Not a glTF model");
+it("refuses what is no glTF model, and one not packed", async () => {
+  await expect(readGlb(new ArrayBuffer(64))).rejects.toThrow("Not a glTF model");
+  await expect(readGlb(file("church.glb"))).rejects.toThrow("Not packed");
 });

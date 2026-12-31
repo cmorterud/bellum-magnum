@@ -15,7 +15,7 @@ Each model is a Python script that Blender runs without its window. Players don'
 - `vehicle.py`: what every vehicle shares: paint, plates, rivets, holes with torn lips, and `finish()`, which lays on shade, mud, wear and fire.
 - `look_vehicle.py out/<name>.blend out.png`: a sheet of four views in about ten seconds.
 - `weigh.py <name>`: which pieces the triangles go to.
-- `pack.py`: the file in about a third of the bytes; `src/glb-read.ts` reads it.
+- `pack.py`: the file in about a quarter of the bytes, zipped, since the site sends `.glb` as it is; `src/glb-read.ts` reads it. Places are kept to 1 part in 4,096 of the model's length: a millimetre or two on a tank. A model held close may say `BITS = 16` at the start of a line, which costs about a sixth more.
 - `look.py`: pictures from a few sides.
 
 ## A new model
