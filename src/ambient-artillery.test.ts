@@ -57,7 +57,10 @@ it("lands reproducible single stray shells at irregular intervals, independently
       expect(Math.abs(e.at.z)).toBeLessThan(g.map.depth / 2 - 7.9);
       for (const spawn of Object.values(g.map.spawn)) expect(dist(e.at, spawn)).toBeGreaterThan(33.9);
     }
-    expect(g.map.destruction!.craters.some((c) => c.shape && c.shape.radiusX > 3 && c.shape.radiusZ > 3)).toBe(true);
+    // Holes, but of an ordinary shell's size.
+    const shapes = g.map.destruction!.craters.flatMap((c) => c.shape ?? []);
+    expect(shapes.length).toBeGreaterThan(0);
+    for (const shape of shapes) expect(Math.max(shape.radiusX, shape.radiusZ)).toBeLessThan(3);
     const log = new PlaytestLog();
     log.events.push(...events);
     expect(log.summary().ambientArtilleryImpacts).toBe(8);
@@ -99,7 +102,9 @@ it("damages both teams beyond the guided shell radius without awarding kills or 
   expect(g.players.slice(0, 2).every((p) => p.hp === 0 && p.deaths === 1 && p.kills === 0)).toBe(true);
   expect(g.scores).toEqual({ blue: 0, red: 0 });
   expect(ambientArtilleryExplosionProfile.radius).toBe(artilleryExplosionProfile.radius * 2);
-  expect(ambientArtilleryExplosionProfile.craterRadius).toBe(artilleryExplosionProfile.craterRadius * 2);
+  // It digs no more than any other shell.
+  for (const key of ["craterRadius", "craterDepth", "terrainReach", "bankDepth"] as const)
+    expect(ambientArtilleryExplosionProfile[key]).toBe(artilleryExplosionProfile[key]);
   expect(ambientArtilleryExplosionProfile.damage).toBe(artilleryExplosionProfile.damage);
 });
 
