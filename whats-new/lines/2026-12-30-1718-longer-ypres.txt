@@ -1,0 +1,1 @@
+Ypres is longer, and attacks no longer get stuck near the end.

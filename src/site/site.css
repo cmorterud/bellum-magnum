@@ -431,18 +431,45 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
   .landing-sound span { display: none; }
 }
 
-/* Despatches from the front (src/despatches.ts): each release stamp a sheet
-   of field-service paper, set down a little askew. */
-.despatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: clamp(16px, 2.5vw, 30px); max-width: 1180px; }
-.despatch { position: relative; display: flex; flex-direction: column; padding: 24px 22px 20px; background: #e9dfc6; color: #241d14; border: 1px solid #5a4a32; box-shadow: 0 18px 40px #0009, inset 0 0 0 4px #e9dfc6, inset 0 0 0 5px #5a4a3244; transform: rotate(var(--tilt, 0deg)); transition: transform .3s ease, box-shadow .3s ease; }
-.despatch:hover { transform: rotate(0deg) translateY(-4px); box-shadow: 0 26px 50px #000b, inset 0 0 0 4px #e9dfc6, inset 0 0 0 5px #5a4a3244; }
-.despatch-stamp { position: absolute; top: 14px; right: 14px; padding: 3px 8px; border: 2px solid #7a5a2a; border-radius: 3px; color: #7a5a2a; font-family: Cinzel, Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: .08em; opacity: .8; transform: rotate(6deg); mix-blend-mode: multiply; }
-.despatch .eyebrow { padding-right: 110px; font-size: 10px; font-weight: 700; letter-spacing: .26em; color: #6b5a3e; }
-.despatch h3 { margin: 14px 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: 19px; font-weight: 700; line-height: 1.35; color: #1d1a14; }
-.despatch-more { margin: 0 0 14px; padding-left: 18px; font-family: Georgia, "Times New Roman", serif; font-size: 14px; line-height: 1.5; color: #3b3022; }
-.despatch-more li + li { margin-top: 4px; }
-.despatch-go { margin-top: auto; align-self: flex-start; padding-top: 8px; color: #241d14; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid #241d1466; }
-.despatch-go:hover, .despatch-go:focus-visible { border-bottom-color: #241d14; }
+/* What's new (src/site/whats-new-page.ts): the line by Play, the latest days
+   on the home page as sheets of field-service paper, and the page itself. */
+.hero-new { max-width: 60ch; margin: 14px 0 0; font-size: 15px; color: #fbf3e2; text-shadow: 0 1px 3px #000c, 0 1px 12px #000; }
+.hero-new b { color: #f3d49a; }
+.hero-new a { color: #fbf3e2; font-weight: 700; white-space: nowrap; }
+.news-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: clamp(16px, 2.5vw, 30px); max-width: 1180px; margin-bottom: 26px; }
+.news-card { padding: 24px 24px 20px; background: #e9dfc6; color: #241d14; border: 1px solid #5a4a32; box-shadow: 0 18px 40px #0009, inset 0 0 0 4px #e9dfc6, inset 0 0 0 5px #5a4a3244; }
+.news-card h3 { margin: 0 0 12px; font-family: Cinzel, Georgia, serif; font-size: 21px; font-weight: 700; line-height: 1.2; color: #1d1a14; }
+.news-card ul { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
+.news-card li + li { margin-top: 8px; }
+.news-asked { display: block; width: fit-content; margin-top: 5px; padding: 1px 9px; border-radius: 10px; background: var(--brass); color: #1b1509; font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.news-page { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 40px clamp(32px, 6vw, 100px); align-items: start; max-width: 1280px; padding-top: 118px; }
+.news-page h1 { margin: 0; font-family: Cinzel, Georgia, serif; font-size: clamp(36px, 5vw, 68px); font-weight: 700; letter-spacing: -.01em; line-height: 1.05; color: #fbf3e2; }
+.tell-jump { display: none; }
+.news-day { margin-top: 38px; }
+.news-day h2 { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid #ece4d02e; font-family: Cinzel, Georgia, serif; font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--bone); }
+.news-day h2 small { display: inline; margin-left: 8px; font: 700 14px/1 Inter, Arial, sans-serif; color: #f3d49a; }
+.news-day ul { margin: 0; padding-left: 20px; font-size: 17px; line-height: 1.5; }
+.news-day li { padding: 5px 0; }
+.news-day li::marker { color: var(--brass); }
+.news-more { margin: 38px 0 0; font-size: 14px; color: #a7b5ae; }
+.tell { position: sticky; top: 96px; padding: 26px 28px; background: #1b2c2c; border-top: 3px solid var(--red); }
+.tell h2 { margin: 0 0 8px; font-family: Cinzel, Georgia, serif; font-size: 24px; font-weight: 700; line-height: 1.2; color: #fbf3e2; }
+.tell > p { margin: 0; color: #c9d0c8; }
+.tell > .tell-mail { margin-top: 14px; font-size: 14px; }
+.tell-form { display: grid; gap: 10px; margin-top: 18px; }
+.tell-form label { font-weight: 700; color: var(--bone); }
+.tell-form textarea { width: 100%; box-sizing: border-box; padding: 11px 13px; resize: vertical; background: #0f1b1b; border: 1px solid #5d7169; color: #edf0e7; font: 16px/1.5 Inter, Arial, sans-serif; }
+.tell-form textarea::placeholder { color: #93a59d; }
+.tell-form textarea:focus-visible { outline: 2px solid #f3d49a; outline-offset: 2px; }
+.tell-form .s-button { justify-self: start; min-width: 130px; }
+.tell-form small { font-size: 13px; line-height: 1.5; color: #a7b5ae; }
+.tell-status { margin: 0; font-weight: 700; color: #f3d49a; }
+.tell-status:empty { display: none; }
+@media (max-width: 900px) {
+  .news-page { grid-template-columns: minmax(0, 1fr); }
+  .tell-jump { display: inline-block; font-weight: 700; }
+  .tell { position: static; scroll-margin-top: 84px; }
+}
 
 /* The battle built while the page is read (src/site/battle-ahead.ts), shown at the press of Play. */
 iframe.battle-ahead {

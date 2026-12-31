@@ -1,0 +1,1 @@
+On Zeppelin and Fort Vaux, arrows show if a flag is above or below you.

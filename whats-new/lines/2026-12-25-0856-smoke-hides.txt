@@ -1,0 +1,2 @@
+Smoke now really hides soldiers. Their outlines no longer show through it.
+Asked by a player: playtest, 25 December (PR 861)

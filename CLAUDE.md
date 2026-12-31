@@ -78,6 +78,7 @@ Run the failing tests again while you fix them, not the whole suite; CI runs it 
 
 ## Pull requests
 
+- A change that players will notice brings its own line for the website in the same PR: one plain sentence in `whats-new/lines/` ([how](whats-new/README.md); Cody, 2026-12-30). "A player asked for this" only where it is true, and players are never quoted. A trial behind a link gets its line when everybody gets it.
 - One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
 - PR checks stay short: build, tests, speed, one battle in Chrome, the HUD overlap check and the drawing budget. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
 - A test that can stop a merge or a release gives the same answer every time for the same code (Cody, 2026-12-30). It never depends on luck or on the machine's speed: a wait's limit is patience, minutes long, and a battle it plays goes by a held clock (`tools/held-clock.mjs`). A test that passes on a second try is broken: fix it.

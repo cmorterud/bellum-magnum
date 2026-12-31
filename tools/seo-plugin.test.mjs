@@ -28,6 +28,7 @@ test("a rebrand changes the name and address everywhere", () => {
       "https://overthebags.com/co-op/",
       "https://overthebags.com/missions/",
       "https://overthebags.com/pvp/",
+      "https://overthebags.com/whats-new/",
       "https://overthebags.com/armory/",
       "https://overthebags.com/map-guide/",
       "https://overthebags.com/battles/verdun/",
@@ -38,7 +39,7 @@ test("a rebrand changes the name and address everywhere", () => {
       "https://overthebags.com/privacy/",
     ],
   );
-  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 12);
+  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 13);
   assert.throws(() => siteConfig({ SITE_URL: "http://example.com/" }));
 });
 
@@ -75,7 +76,7 @@ test("every page template uses only known placeholders and the head slot", async
 
 test("the website keeps each page's own title when it changes page without a load", async () => {
   const source = await readFile("src/site/site.ts", "utf8");
-  for (const path of ["index.html", "co-op/index.html", "missions/index.html", "pvp/index.html"]) {
+  for (const path of ["index.html", "co-op/index.html", "missions/index.html", "pvp/index.html", "whats-new/index.html"]) {
     const title = fillTemplate((await readFile(path, "utf8")).match(/<title>([^<]+)<\/title>/)[1], site);
     assert.ok(title.length <= 60, title);
     assert.match(title, /WW1/);
