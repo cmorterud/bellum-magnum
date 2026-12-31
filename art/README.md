@@ -20,6 +20,8 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
 | `props.py` | Logs, stumps, barrels, cartwheels and broken stone | `src/scenery-props.ts` stacks them, and nails crates and carts from the trench's boards |
 | `railway.py` | Railhead's goods yard: wagons, engines, rails, footbridge, cranes, sheds and walls | `src/railway-models.ts` stands each where the map has it, for `src/render/railhead-kit.ts` |
+| `airship.py` | The Zeppelin's fittings: engines, propellers, radiators, fuel tanks, chests, valves, ventilators, bombs, rails, girders, lamps, the wheel and the instruments | `src/airship-models.ts` stands each where the map has it, for `src/render/airship-fittings.ts` |
+| `pieces.py` | No model: the shapes that `railway.py` and `airship.py` share | |
 | `trees.py` | Trunks a barrage broke off, and the boughs left on them | `src/shelled-trees.ts` takes the place of those of `src/forest-geometry.ts` |
 | `wall_breaks.py`, `timber_breaks.py` (with `breaks.py`) | A brick or timber bay of a house, whole or with a window or a door, broken in each of the ways made ahead | `src/preset-walls.ts`; the rules are `src/wall-presets.ts` |
 
@@ -73,7 +75,7 @@ There is a lot of it, so what it costs to draw comes first (`npm run check:drawi
 - Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
 - Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
 - A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
-- One place's own pieces (`railway.py`) come in one file, fetched only there: `of` in `src/render/blender-props.ts`. Such a script says `MANY_PIECES = True`, which joins a group before its edges are smoothed, and may have `shades()` for its own shade and wear and `exported()` to leave out a side that is another's twin or mirror; the game lays that side again.
+- One place's own pieces (`railway.py`, `airship.py`) come in one file, fetched only there: `of` in `src/render/blender-props.ts`. Such a script says `MANY_PIECES = True`, which joins a group before its edges are smoothed, and may have `shades()` for its own shade and wear and `exported()` to leave out a side that is another's twin or mirror; the game lays that side again.
 - Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use the shapes made in code for good.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.

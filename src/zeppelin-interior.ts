@@ -192,7 +192,15 @@ export const cellBulge = (w: Wall) => (Math.abs(w[4]) === 2 ? 0.2 : Math.abs(w[4
 // A duralumin girder as Zeppelin's works stamped them: a thin angle at each
 // corner and lacing in a zigzag between, so that it is mostly air. It runs
 // `long` from its middle foot (x, y, z) up, along the ship or across her.
-function girder(out: BackdropBox[], x: number, y: number, z: number, long: number, run: "up" | "along" | "across", size: number) {
+export interface GirderPlace {
+  x: number;
+  y: number;
+  z: number;
+  long: number;
+  run: "up" | "along" | "across";
+  size: number;
+}
+function girder(out: BackdropBox[], { x, y, z, long, run, size }: GirderPlace) {
   const g = interiorTints.girder,
     lace = "#8b9189",
     angle = size * 0.2,
@@ -234,36 +242,50 @@ function girder(out: BackdropBox[], x: number, y: number, z: number, long: numbe
   }
 }
 
-// The rings' frames (stern half): a girder up each keel wall and one across
-// every 2.5 m; in the gallery one up each gas-cell wall every 5 m, with
-// stringers along them.
-function frames(out: BackdropBox[]) {
+/** The rings' frames (stern half): a girder up each keel wall and one across
+ * every 2.5 m; in the gallery one up each gas-cell wall every 5 m, with
+ * stringers along them. */
+export function ringFrames(): GirderPlace[] {
+  const out: GirderPlace[] = [],
+    put = (x: number, y: number, z: number, long: number, run: GirderPlace["run"], size: number) => out.push({ x, y, z, long, run, size });
   const open = (x: number) => Math.abs(x) < 10.5 || Math.abs(Math.abs(x) - 30) < 6.5 || Math.abs(x) > 48.8;
   for (let x = -48.75; x < 0; x += 2.5) {
     if (open(x)) continue;
-    for (const z of [-1.93, 1.93]) girder(out, x, keel, z, 2.8, "up", 0.13);
-    girder(out, x, keel + 2.72, 0, 3.8, "across", 0.13);
+    for (const z of [-1.93, 1.93]) put(x, keel, z, 2.8, "up", 0.13);
+    put(x, keel + 2.72, 0, 3.8, "across", 0.13);
   }
   for (let x = -50; x < 0; x += 5) {
     if (open(x) && Math.abs(x) <= 48.8) continue;
-    for (const z of [-1.43, 1.43]) girder(out, x, gallery, z, 12.5 - gallery, "up", 0.13);
-    girder(out, x, 9.3, 0, 2.8, "across", 0.13);
+    for (const z of [-1.43, 1.43]) put(x, gallery, z, 12.5 - gallery, "up", 0.13);
+    put(x, 9.3, 0, 2.8, "across", 0.13);
   }
   for (const [x0, x1] of [
     [-51, -36],
     [-24, -10],
   ])
-    for (const y of [7.2, 9.6, 11.6]) for (const z of [-1.43, 1.43]) girder(out, (x0 + x1) / 2, y, z, x1 - x0, "along", 0.09);
+    for (const y of [7.2, 9.6, 11.6]) for (const z of [-1.43, 1.43]) put((x0 + x1) / 2, y, z, x1 - x0, "along", 0.09);
+  return out;
 }
+/** The girders along the keel's walls under its ceiling, a length for every panel. */
+export const keelStringers = (y = keel + 2.6): GirderPlace[] =>
+  keelBays.flatMap(([a, b]) => {
+    const out: GirderPlace[] = [];
+    for (let x = a; x < b - 0.5; x += 2.5) {
+      const run = Math.min(2.5, b - x);
+      for (const z of [-1.92, 1.92]) out.push({ x: x + run / 2, y, z, long: run, run: "along", size: 0.07 });
+    }
+    return out;
+  });
 
-// Girders, netting, pipes, bomb racks and doors as boxes (stern half).
-export function interiorBoxes(): BackdropBox[] {
+// Girders, netting, pipes, bomb racks and doors as boxes (stern half). Not
+// `framed` leaves out what src/airship-models.ts has from Blender: girders and racks.
+export function interiorBoxes(framed = true): BackdropBox[] {
   const out: BackdropBox[] = [],
     g = interiorTints.girder;
-  frames(out);
+  for (const place of framed ? [...ringFrames(), ...keelStringers(keel + 1.05), ...keelStringers()] : []) girder(out, place);
   // The keel's triangulated girders: a diagonal across every 2.5 m panel of
   // each wall, alternating, so the walls read as Warren trusses.
-  for (const [a, b] of keelBays)
+  for (const [a, b] of framed ? keelBays : [])
     for (let x = a, k = 0; x < b - 0.5; x += 2.5, k++) {
       const run = Math.min(2.5, b - x),
         rise = 2.55,
@@ -275,8 +297,6 @@ export function interiorBoxes(): BackdropBox[] {
         for (const off of [-0.035, 0.035])
           out.push({ x: (up ? x : x + run) + off, y: keel + 0.12, z, w: 0.018, h: length, d: 0.03, lean: up ? -lean : lean, color: g });
       }
-      // A longitudinal at hand height and one under the ceiling.
-      for (const z of [-1.92, 1.92]) for (const y of [keel + 1.05, keel + 2.6]) girder(out, x + run / 2, y, z, run, "along", 0.07);
     }
   // Fuel and water lines along the keel, under its ceiling.
   for (const [a, b] of [
@@ -302,8 +322,9 @@ export function interiorBoxes(): BackdropBox[] {
           out.push({ x: (x0 + x1) / 2, y, z, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
   // Bomb racks: a beam along the bay's -z wall above head height, its bombs
   // slung from it (drawn by bombs()), and a second beam for the carriers.
-  out.push({ x: -5.5, y: keel + 3.42, z: -4.62, w: 8.4, h: 0.12, d: 0.16, color: interiorTints.rack });
-  for (let x = -9.2; x <= -1.8; x += 1.85) out.push({ x, y: keel + 3.1, z: -4.62, w: 0.06, h: 0.32, d: 0.06, color: interiorTints.rack });
+  if (framed) out.push({ x: -5.5, y: keel + 3.42, z: -4.62, w: 8.4, h: 0.12, d: 0.16, color: interiorTints.rack });
+  for (let x = -9.2; framed && x <= -1.8; x += 1.85)
+    out.push({ x, y: keel + 3.1, z: -4.62, w: 0.06, h: 0.32, d: 0.06, color: interiorTints.rack });
   // The bomb doors hang open under the floor, each leaf hinged at its outer
   // edge and swung down and out.
   for (const [z0, z1] of [
@@ -348,10 +369,10 @@ export function bomb(out: ColouredMesh, { x, y, z, heavy }: (typeof bombPlaces)[
   lathe(x - length * 0.05, x + length * 0.05, y, z, () => r * 1.03, interiorTints.bombBand, out, 10, 1);
 }
 
-/** Every piece of the interior for both halves: boxes and the curved mesh. `racked` false leaves the bombs out of it. */
-export function zeppelinInterior(racked = true) {
+/** Every piece of the interior for both halves: boxes and the curved mesh. `racked` false leaves the bombs out of it, `framed` false the girders and racks. */
+export function zeppelinInterior(racked = true, framed = true) {
   const turn = (b: BackdropBox): BackdropBox => ({ ...b, x: -b.x, z: -b.z, yaw: (b.yaw ?? 0) + Math.PI });
-  const half = interiorBoxes(),
+  const half = interiorBoxes(framed),
     boxes = [...half, ...half.map(turn)];
   const curved: ColouredMesh = { positions: [], normals: [], colors: [], indices: [] };
   for (const w of cellWalls()) cushion(w[0], w[1], w[2], w[3], w[4], w[5], cellBulge(w), curved);

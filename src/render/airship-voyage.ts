@@ -8,6 +8,7 @@ import type { V3 } from "../engine/vec";
 import { rollingAt, type RollingTrack } from "../rolling-stock";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
+import { fitOne } from "./airship-fittings";
 import { burningPitch } from "./airship-burning";
 import { jobTrim, ramOf } from "./airship-jobs";
 import { skyTurn } from "./sky-turn";
@@ -146,7 +147,11 @@ function buildChests(self: Renderer) {
     const b = self.map.boxes.find((q) => q.id === track.id);
     if (!b) return [];
     const root = self.joint(track.id, self.mapRoot, b.x, (b.baseY ?? 0) + b.h / 2, b.z);
-    self.cube("loose chest", 0, 0, 0, b.w, b.h, b.d, "#6d5136", true, root);
+    const body = self.cube("loose chest", 0, 0, 0, b.w, b.h, b.d, "#6d5136", true, root);
+    if (fitOne(self, root, "chest", { y: -b.h / 2, scale: [b.w / 1.5, b.h / 1.05, b.d] })) {
+      body.render!.enabled = false;
+      return [{ root, track, offset: 0, z: b.z }];
+    }
     for (const x of [-0.32, 0.32]) self.cube("chest band", x * b.w, 0, 0, 0.09, b.h + 0.03, b.d + 0.03, "#33363a", false, root);
     self.cube("chest lid", 0, b.h * 0.3, 0, b.w + 0.03, 0.05, b.d + 0.03, "#33363a", false, root);
     return [{ root, track, offset: 0, z: b.z }];

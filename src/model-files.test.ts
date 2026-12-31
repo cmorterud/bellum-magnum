@@ -16,8 +16,8 @@ const limits = {
   prop: { triangles: 1_500, kilobytes: 12 },
   /** A box of pieces that many kinds of scenery are put together from: what one of those draws is its own test's matter. */
   pieces: { triangles: 5_000, kilobytes: 24 },
-  /** A whole goods yard in one file, fetched on the one map that has it. src/railway-models.test.ts holds what is drawn of it. */
-  yard: { triangles: 26_000, kilobytes: 125 },
+  /** All of one place's own pieces in one file, fetched only there. The place's own test holds what is drawn of them. */
+  place: { triangles: 26_000, kilobytes: 125 },
   /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
   clothes: { triangles: 3_000, kilobytes: 40 },
   /** Every army's and class's helmets and kit in one file. src/soldier-kit-models.test.ts holds what one man may draw. */
@@ -85,7 +85,8 @@ const models: Record<string, keyof typeof limits> = {
   trench: "pieces",
   props: "pieces",
   trees: "pieces",
-  railway: "yard",
+  railway: "place",
+  airship: "place",
   wall_breaks: "walls",
   timber_breaks: "walls",
 };
