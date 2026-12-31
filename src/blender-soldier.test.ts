@@ -52,7 +52,8 @@ it("leaves shapes nobody made in Blender to the code", () => {
   expect(blenderShape("kabalak", "near")).toBeUndefined();
 });
 
-it("dresses everybody alike: clothes that come too late are left for the next visit", async () => {
+/** The module afresh, its files on their way until `arrive` is called. */
+const underway = async () => {
   vi.resetModules();
   vi.useFakeTimers();
   const send: (() => void)[] = [];
@@ -60,14 +61,30 @@ it("dresses everybody alike: clothes that come too late are left for the next vi
     "fetch",
     (url: string) => new Promise<Response>((done) => send.push(() => done(new Response(readFileSync(`public/models/${file(url)}.glb`))))),
   );
-  const late = await import("./blender-soldier");
-  const waited = late.soldierClothes();
+  const soldier = await import("./blender-soldier");
+  const waited = soldier.soldierClothes();
   await vi.advanceTimersByTimeAsync(5000);
   await waited;
   vi.useRealTimers();
-  for (const f of send) f();
-  const { modelHere } = await import("./model-files");
-  await vi.waitFor(() => expect(modelHere("soldier_parts")).toBeDefined());
-  expect(late.blenderShape("coat", "near")).toBeUndefined();
-  expect(late.kitCame()).toBe(false);
+  const arrive = async () => {
+    for (const f of send) f();
+    const { modelHere } = await import("./model-files");
+    await vi.waitFor(() => expect(modelHere("soldier_parts") && modelHere("soldier_kit")).toBeDefined());
+  };
+  return { soldier, arrive };
+};
+
+it("dresses everybody alike: clothes that come after the first soldier are left for the next visit", async () => {
+  const { soldier, arrive } = await underway();
+  expect(soldier.blenderShape("coat", "near")).toBeUndefined();
+  await arrive();
+  expect(soldier.blenderShape("coat", "near")).toBeUndefined();
+  expect(soldier.kitCame()).toBe(false);
+});
+
+it("takes clothes that were slow, if no soldier has been made yet", async () => {
+  const { soldier, arrive } = await underway();
+  await arrive();
+  expect(soldier.blenderShape("coat", "near")).toBeDefined();
+  expect(soldier.kitCame()).toBe(true);
 });

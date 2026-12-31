@@ -31,15 +31,18 @@ const pieces: Partial<Record<CharacterShape, readonly [File, string]>> = {
 };
 
 let clothes: Promise<unknown> | undefined;
-const came = new Set<File>();
-/** Before the soldiers are built. If a file doesn't come in time, everybody wears what is made in code for the whole visit: no two men differ. */
+/** Before the soldiers are built: gives the files a few seconds to come. */
 export function soldierClothes(): Promise<unknown> | undefined {
   if (!blenderShown("clothes")) return undefined;
-  return (clothes ??= Promise.all(files.map((file) => inGoodTime(askForModel(file)).then((parts) => parts && came.add(file)))));
+  return (clothes ??= Promise.all(files.map((file) => inGoodTime(askForModel(file)))));
 }
+let settled: ReadonlySet<File> | undefined;
+/** What is here when the first soldier is made is what everybody wears for the whole visit, so no two men differ. A file that
+ * took longer than the wait still counts if something else held the battle up longer. */
+const came = () => (settled ??= new Set(blenderShown("clothes") ? files.filter((file) => modelHere(file)) : []));
 /** Whether soldiers wear the helmets and kit made in Blender. */
-export const kitCame = () => came.has("soldier_kit");
-const found = (file: File, group: string) => (came.has(file) ? modelHere(file)?.find((p) => p.group === group) : undefined);
+export const kitCame = () => came().has("soldier_kit");
+const found = (file: File, group: string) => (came().has(file) ? modelHere(file)?.find((p) => p.group === group) : undefined);
 
 /** Where a piece made to be worn in one place lies, and its layers; those left out far off are `small`. */
 export function kitLayers(piece: string) {

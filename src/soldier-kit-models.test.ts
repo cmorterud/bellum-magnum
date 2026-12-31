@@ -29,13 +29,6 @@ const everybody = kitFactions.flatMap((faction) =>
   ),
 );
 
-it("gives back what the code makes until the models have come", () => {
-  const parts = wear("british", "medic");
-  expect(kitCame()).toBe(false);
-  expect(modelledKit(parts, "british")).toBe(parts);
-  expect(helmetCovered(parts)).toBe(false);
-});
-
 const file = (url: string | URL | Request) => /soldier_\w+/.exec(String(url))![0];
 beforeAll(() => {
   vi.stubGlobal("location", { search: "?blender" });
@@ -78,6 +71,14 @@ it("adds no colour to what hangs on the hips, where each is a draw of its own", 
       before = tints(parts);
     for (const tint of tints(modelledKit(parts, faction))) expect(before.has(tint)).toBe(true);
   }
+});
+
+it("gives back what the code makes when the models could not be had", async () => {
+  vi.resetModules();
+  const without = await import("./soldier-kit-models"),
+    parts = wear("british", "medic");
+  expect(without.modelledKit(parts, "british")).toBe(parts);
+  expect(without.helmetCovered(parts)).toBe(false);
 });
 
 it("puts one shell on a covered helmet, in the cover's colour", () => {
