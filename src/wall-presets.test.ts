@@ -176,8 +176,62 @@ describe("walls that break in ways made ahead", () => {
     expect(standingPieces(server).length).toBeGreaterThan(6);
   });
 
-  it("lets bots in, climbing a small hole and walking through a big one", () => {
-    const run = (rows: number[]) => {
+  describe("round a window or a door", () => {
+    // The front of the townhouse: its left bay has a window.
+    const part = (name: string) => `kit-house-wall-0-x-0-0-${name}`;
+    const strike = (g: Game, name: string) => {
+      const b = objects(g)[part(name)].original;
+      objects(g)[b.id!].hp = 1;
+      g.explode({ x: b.x, y: b.h / 2, z: b.z - 0.4 }, -1, null, blast(grenadeExplosionProfile));
+    };
+
+    it("breaks a pier back to a strip at its own end of the bay", () => {
+      for (const [name, end] of [
+        ["pier-a", -3.75],
+        ["pier-b", -1.25],
+      ] as const) {
+        const g = townhouse();
+        strike(g, name);
+        const left = pieces(g, part(name));
+        expect(left.map((b) => [b.w, b.h])).toEqual([[presetPlan.pier.stays, 2.25]]);
+        expect(Math.abs(left[0].x - end)).toBeCloseTo(presetPlan.pier.stays / 2);
+        // The window and the wall over it stand.
+        for (const other of ["sill", "2"]) expect(objects(g)[part(other)].stage).not.toBe(2);
+      }
+    });
+
+    it("breaks a sill to a foot low enough to step over, which makes a way in", () => {
+      const g = townhouse(),
+        sill = objects(g)[part("sill")].original;
+      strike(g, "sill");
+      expect(pieces(g, part("sill")).map((b) => [b.w, b.h])).toEqual([[1.25, presetPlan.sill.stays]]);
+      expect(g.map.destruction!.breaches).toEqual([{ x: sill.x, z: sill.z, nx: 0, nz: 1 }]);
+    });
+
+    it("keeps the head of the wall over the window, standing on what is left of the piers", () => {
+      const g = townhouse();
+      for (const name of ["pier-a", "pier-b"]) strike(g, name);
+      objects(g)[part("2")].hp = 1;
+      const top = objects(g)[part("2")].original;
+      g.explode({ x: top.x, y: 2.8, z: top.z - 0.4 }, -1, null, blast(grenadeExplosionProfile));
+      expect(g.map.destruction!.presets![part("2")].form).toBe("oc");
+      expect(pieces(g, part("2")).length).toBe(3);
+    });
+  });
+
+  it("breaks timber the same ways, as thin as it was", () => {
+    const g = townhouse(),
+      board = (row: number) => `kit-house-wall-0-z-1-2-${row}`;
+    expect(objects(g)[board(1)].original.kind).toBe("wood");
+    // One grenade goes through all of it: it leaves the edges, and the head the floor above rests on.
+    const b = objects(g)[board(1)].original;
+    g.explode({ x: b.x + 0.4, y: 1.4, z: b.z + 0.2 }, -1, null, blast(grenadeExplosionProfile));
+    expect([0, 1, 2].map((row) => g.map.destruction!.presets![board(row)]?.form)).toEqual(["oo", "oo", "oc"]);
+    for (const q of [0, 1, 2].flatMap((row) => pieces(g, board(row)))) expect([q.kind, q.w]).toEqual(["wood", 0.16]);
+  });
+
+  it("lets bots in, climbing a small hole and walking through a big one or a broken sill", () => {
+    const run = (rows: number[], sill = false) => {
       const g = townhouse(true, {
         sectors: [{ id: "A", x: -1.2, z: -2.5 }],
         terrain: {
@@ -192,8 +246,12 @@ describe("walls that break in ways made ahead", () => {
           craters: [],
         },
       });
-      const wall = objects(g)[panel(1, 0)].original,
+      const wall = objects(g)[sill ? "kit-house-wall-0-x-0-0-sill" : panel(1, 0)].original,
         out = wall.architecture!.exterior!;
+      if (sill) {
+        objects(g)[wall.id!].hp = 1;
+        g.explode({ x: wall.x, y: 0.5, z: wall.z + out * 0.4 }, -1, null, blast(grenadeExplosionProfile));
+      }
       if (rows.length)
         hit(
           g,
@@ -202,7 +260,7 @@ describe("walls that break in ways made ahead", () => {
         );
       const p = g.players.find((q) => q.id !== g.localPlayerId)!;
       for (const q of g.players) if (q !== p) Object.assign(q, { x: 25, z: 25, hp: 0 });
-      Object.assign(p, { x: wall.x + out * 3, z: wall.z, y: 0, hp: 100, objective: 0 });
+      Object.assign(p, { x: wall.x + (sill ? 0 : out * 3), z: wall.z + (sill ? out * 3 : 0), y: 0, hp: 100, objective: 0 });
       const route = pathfind(p, g.sectors[0], g.map),
         climbs = route.some((q, i) => breachVault(i ? route[i - 1] : p, q, g.map));
       let climbed = false;
@@ -210,10 +268,11 @@ describe("walls that break in ways made ahead", () => {
         g.step(idle());
         climbed ||= !!p.mantle;
       }
-      return { climbs, climbed, inside: (p.x - wall.x) * out < 0 };
+      return { climbs, climbed, inside: (sill ? p.z - wall.z : p.x - wall.x) * out < 0 };
     };
     expect(run([])).toMatchObject({ climbs: false, climbed: false });
     expect(run([1])).toEqual({ climbs: true, climbed: true, inside: true });
     expect(run([0, 1])).toMatchObject({ climbed: false, inside: true });
+    expect(run([], true)).toMatchObject({ climbed: false, inside: true });
   });
 });

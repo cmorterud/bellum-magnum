@@ -120,6 +120,8 @@ function wallPaint(b: Box, side: number): { surface: ArchitectureSurface; tint: 
     room = roomOf(b, side),
     papered = a.level > 0 || room % 3 !== 0,
     [ground, stripe] = wallpapers[room % wallpapers.length];
+  // As in architecturePieces: timber outside shows its boards.
+  if (b.kind === "wood" && a.exterior !== undefined) return { surface: "wood", tint: p.wood };
   if (a.ruin && a.exterior !== side) {
     if (!a.wallRow) return { surface: "plaster", tint: papered ? stripe : "#8e8470" };
     if (papered) return { surface: p.wallSurface === "brick" ? "fabric" : "plaster", tint: ground };
@@ -865,7 +867,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
     // What drawPreset has a far shape for. The rest of the piece is drawn the same from anywhere.
     near = new Map([...groups.values()].map((m) => [m, m.indices.length]));
   for (const piece of architecturePieces(b, stage)) {
-    if (shaped && piece.name.endsWith(" panel")) continue;
+    if (shaped && / (panel|plank wall)$/.test(piece.name)) continue;
     const mesh = sheet(piece.surface);
     // Brick and limewash run on from piece to piece and weather by the metre.
     const laid = walling && !piece.rotation && !piece.shape && (piece.surface === "brick" || piece.surface === "limewash");

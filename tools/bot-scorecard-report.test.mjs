@@ -116,3 +116,10 @@ test("each level against itself shows its bot work and stall ticks for each ten 
   assert.deepEqual([row.workPeak, row.stallsPer10Min, row.busyPer10Min], [6000, 1, 10]);
   assert.match(markdown(s), /Stall ticks\/10 min/);
 });
+
+test("a map's table says how many battles were cut short before anybody won", () => {
+  const cut = markdown(summarize([match("regular", "regular", "red"), match("regular", "regular", null)]));
+  assert.match(cut, /cut short before anybody won/);
+  assert.match(cut, /\| trenches \| default \| regular \| 2 \| 0 \| 1 \| 1 \|/);
+  assert.doesNotMatch(markdown(summarize([match("regular", "regular", "red")])), /before anybody won/);
+});
