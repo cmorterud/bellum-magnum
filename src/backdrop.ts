@@ -1,4 +1,6 @@
 import { exposedEarth, soilColor } from "./battlefield-look";
+import type { BeyondFile, BeyondPiece } from "./beyond-models";
+import { bankPiece, frontPieces, polePieces, townHouse, townPit, townSpoil, trunkPiece } from "./beyond-places";
 import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { fleetSmoke } from "./fleet";
@@ -36,6 +38,14 @@ export type BackdropBox = {
   // Consecutive boxes with the same number are parts of one loose prop, which
   // settles on shelled ground as one piece (src/prop-settle.ts).
   prop?: number;
+  // Stands for a model of this file (src/beyond-models.ts), and is left out where that has come.
+  standsFor?: BeyondFile;
+};
+/** What stands on the land beyond: as boxes, as wires, and as the models that take the place of some of the boxes. */
+export type FieldScenery = { boxes: BackdropBox[]; lines: number[]; models: BeyondPiece[] };
+/** Marks the boxes laid from `from` on as standing for models. */
+export const standFor = (file: BeyondFile, boxes: BackdropBox[], from: number) => {
+  for (let i = from; i < boxes.length; i++) boxes[i].standsFor = file;
 };
 export type BackdropMesh = {
   positions: Float32Array;
@@ -241,29 +251,30 @@ export function backdropTrenches(map: MapDefinition) {
 }
 
 // Every solid silhouette: parapets, wire pickets, end caps, woods, ruins and poles.
-export function backdropScenery(map: MapDefinition): { boxes: BackdropBox[]; lines: number[] } {
+export function backdropScenery(map: MapDefinition): FieldScenery {
   const boxes: BackdropBox[] = [],
-    lines: number[] = [];
+    lines: number[] = [],
+    models: BeyondPiece[] = [];
   // Open country: what stands in it belongs to the battlefield's own kit.
-  if (backdropRelief(map).country) return { boxes, lines };
+  if (backdropRelief(map).country) return { boxes, lines, models };
   // Gallipoli's trenches stop short of its edges, and the Western Front's
   // woods, villages and towns have no place on the peninsula. The ships
   // offshore are models of their own (src/fleet.ts).
-  if (map.id === "gallipoli") return { boxes, lines };
+  if (map.id === "gallipoli") return { boxes, lines, models };
   // Nimy, August 1914: no trenches yet and nothing shelled. Mons on the
   // western skyline, its colliery country round it, woods behind the canal.
   if (map.id === "village") {
-    monsScenery(map, boxes);
-    return { boxes, lines };
+    monsScenery(map, boxes, models);
+    return { boxes, lines, models };
   }
   // The Vosges: no continuing trench line in view, only the mountains.
   if (map.id === "sawmill") {
     vosgesScenery(map, boxes);
-    return { boxes, lines };
+    return { boxes, lines, models };
   }
-  continuingFront(map, backdropTrenches(map), boxes, lines, true);
-  trenchFrontScenery(map, boxes, lines);
-  return { boxes, lines };
+  continuingFront(map, backdropTrenches(map), boxes, lines, true, models);
+  trenchFrontScenery(map, boxes, lines, models);
+  return { boxes, lines, models };
 }
 
 // Sawmill Valley in the Vosges: forested slopes close round the valley's ends
@@ -293,7 +304,7 @@ function vosgesScenery(map: MapDefinition, boxes: BackdropBox[]) {
 // The town behind it, its belfry and Sainte-Waudru lie past the end of the
 // fog: they are the skyline (src/skylines.ts), since solid shapes out there
 // take the fog's pale colour and stood out brighter than the sky.
-function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
+function monsScenery(map: MapDefinition, boxes: BackdropBox[], models: BeyondPiece[]) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z);
   const slate = ["#4f565b", "#5a5f61", "#545552"],
     brick = ["#7d5144", "#8a5c4c", "#71503f", "#93836c"],
@@ -302,6 +313,7 @@ function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
   // A house with its foot well in the ground, a pitched roof, a chimney and
   // rows of windows on the two sides seen from the field.
   const house = (x: number, z: number, long: number, deep: number, floors: number, turned: boolean, seed: number) => {
+    models.push(townHouse(x, ground(x, z), z, long, deep, floors, turned, seed));
     const y = ground(x, z) - 1.2,
       h = floors * 3 + 1.4,
       yaw = turned ? Math.PI / 2 : 0,
@@ -344,6 +356,7 @@ function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
   }
   // Collieries: headframes, winding houses and their chimneys.
   const pit = (x: number, z: number, seed: number) => {
+    models.push(...townPit(x, z, seed, ground));
     const y = ground(x, z) - 1.8;
     for (const dx of [-2, 2]) boxes.push({ x: x + dx, y, z, w: 0.6, h: 16, d: 0.6, lean: dx * 0.04, color: "#2f2d2a" });
     boxes.push(
@@ -356,11 +369,14 @@ function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
   pit(-204, 118, 1);
   pit(-206, -132, 4);
   // Spoil cones, near enough to stand dark in front of the haze.
-  const terril = (x: number, z: number, r: number, h: number) =>
+  const terril = (x: number, z: number, r: number, h: number) => {
+    models.push(townSpoil(x, ground(x, z) - 1.5, z, r, h));
     boxes.push({ x, y: ground(x, z) - 1.5, z, w: r * 2, h, d: r * 1.9, yaw: x, color: "#35312d", shape: "cone" });
+  };
   terril(-224, 148, 30, 22);
   terril(-232, -160, 32, 24);
   terril(-204, -186, 20, 14);
+  standFor("far_town", boxes, 0);
   // The woods east of the canal, dark full crowns.
   for (let i = 0; i < 80; i++) {
     const x = 186 + hash(i * 7.7) * 70,
@@ -383,6 +399,7 @@ export function continuingFront(
   boxes: BackdropBox[],
   lines: number[],
   earthFaces: boolean,
+  models: BeyondPiece[],
 ) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z);
   const bank = map.terrain?.bankHeight ?? 0,
@@ -413,7 +430,9 @@ export function continuingFront(
             h: tall,
             d: alongZ ? 3.3 : 1.3,
             color: s * trench.north > 0 ? "#7d705a" : "#6a5d48",
+            standsFor: "far_ruins",
           });
+          models.push(bankPiece(boxes.at(-1)!, ground(x, z), alongZ));
         }
       }
       // Front lines keep a wire belt on their no-man's-land side.
@@ -435,11 +454,12 @@ export function continuingFront(
 }
 
 // Every solid silhouette: parapets, wire pickets, end caps, woods, ruins and poles.
-function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: number[]) {
+function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: number[], models: BeyondPiece[]) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z),
     hx = map.width / 2,
     // The longer Ypres (src/ypres-layout.ts) reaches over where this stood.
-    out = deeperBy(map.layoutRear).villages;
+    out = deeperBy(map.layoutRear).villages,
+    from = boxes.length;
   // Shattered woods: splintered, leaning trunks with a few broken limbs.
   const wood = (cx: number, cz: number, count: number, spread: number, seed: number) => {
     for (let i = 0; i < count; i++) {
@@ -449,6 +469,7 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
         w = 0.22 + hash(seed + i) * 0.3,
         yaw = hash(seed + i * 9.1) * Math.PI;
       boxes.push({ x, y: ground(x, z) - 0.3, z, w, h, d: w, yaw, lean: (hash(seed + i * 2.3) - 0.5) * 0.3, color: "#2d2722" });
+      models.push(trunkPiece(boxes.at(-1)!, i + seed));
       if (hash(seed + i * 4.4) > 0.55)
         boxes.push({
           x: x + 0.4,
@@ -526,6 +547,7 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
   boxes.push({ x: 160 + out, y: millY - 0.2, z: 95, w: 4, h: 11, d: 4, color: "#55504a" });
   for (let i = 0; i < 4; i++)
     boxes.push({ x: 160 + out, y: millY + 6, z: 92.6, w: 0.35, h: 9, d: 0.2, yaw: 0, lean: (i * Math.PI) / 2 + 0.4, color: "#3b342c" });
+  models.push(...frontPieces(ground, out, hx), ...polePieces(ground, hx + 6, (side) => side * 9 - 4));
   // Telegraph poles carrying wires back along both rear roads.
   for (const side of [-1, 1]) {
     let previous: number[] | null = null;
@@ -546,6 +568,7 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
       previous = top;
     }
   }
+  standFor("far_ruins", boxes, from);
 }
 
 // Unit shapes in the box's local frame (x and z across [-0.5, 0.5], y up [0, 1]),
@@ -861,7 +884,8 @@ export function addBoxes({ positions, normals, colors, indices }: BoxMesh, boxes
 }
 
 // Kite balloons tethered behind each line, and smoke rising from distant fires.
-export const backdropBalloons = [
+export type KiteBalloon = { x: number; z: number; y: number; yaw: number /** The old finless kind of 1914 to 1916. */; sausage?: boolean };
+export const backdropBalloons: KiteBalloon[] = [
   { x: -215, z: 35, y: 58, yaw: 0.3 },
   { x: 225, z: -40, y: 62, yaw: 2.9 },
 ];
@@ -887,8 +911,8 @@ const beershebaLife = {
 // Verdun's balloons hang behind each side's rear, clear of the village and the fort.
 const verdunLife = {
   balloons: [
-    { x: -238, z: -30, y: 60, yaw: 0.5 },
-    { x: 246, z: 40, y: 64, yaw: 2.7 },
+    { x: -238, z: -30, y: 60, yaw: 0.5, sausage: true },
+    { x: 246, z: 40, y: 64, yaw: 2.7, sausage: true },
   ],
   smoke: [
     { x: -190, z: -140, scale: 1.1 },
@@ -903,16 +927,20 @@ const gallipoliLife = {
 };
 /** A column of smoke. `y` is where it starts, if not on the land: a funnel's top. */
 export type SmokeColumn = { x: number; z: number; scale: number; y?: number };
-export const backdropLife = (
-  map: Pick<MapDefinition, "id">,
-): { balloons: { x: number; z: number; y: number; yaw: number }[]; smoke: SmokeColumn[] } =>
+export const backdropLife = (map: Pick<MapDefinition, "id">): { balloons: KiteBalloon[]; smoke: SmokeColumn[] } =>
   dressed(map, "verdun-backdrop")
     ? verdunLife
     : dressed(map, "gallipoli-scrub")
       ? gallipoliLife
       : dressed(map, "beersheba-town")
         ? beershebaLife
-        : { balloons: backdropBalloons, smoke: backdropSmoke };
+        : {
+            balloons: backdropBalloons.map((b) => ({
+              ...b,
+              sausage: map.id === "village" || map.id === "sawmill" || map.id === "st-eloi",
+            })),
+            smoke: backdropSmoke,
+          };
 
 // Distant shell bursts and flares follow a fixed timetable from the match tick,
 // so the flash and its delayed rumble can be produced independently and agree.

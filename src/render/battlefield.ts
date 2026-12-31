@@ -17,7 +17,6 @@ import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
 import { dressingShare, fieldDressing, kits } from "../field-dressing";
 import { farWoods } from "./far-woods";
-import { isFarCrown } from "../foliage";
 import { bakedTextures, foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
@@ -73,6 +72,7 @@ import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
+import { askForBeyond, awaitBeyond, kiteBalloon, solidScenery } from "./beyond-models";
 import { awaitHeldModels } from "./held-models";
 import { askForVehicles, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
@@ -93,6 +93,7 @@ export function* buildMapSteps(self: Renderer): Work {
   self.craterMarks.clear();
   self.freshCraters = [];
   askForVehicles(map);
+  askForBeyond(map);
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
   // Workers shape the ground meanwhile, when there are any; it is put in place below.
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
@@ -572,7 +573,8 @@ export function* buildBackdrop(self: Renderer): Work {
   soil.update();
   yield "backdrop";
   const { scenery, leafy, crowns } = yield* farWoods(self);
-  const solids = backdropBoxMesh(leafy.length ? scenery.boxes.filter((b) => !isFarCrown(b)) : scenery.boxes),
+  yield* awaitBeyond(self.map);
+  const solids = yield* solidScenery(scenery, leafy.length > 0),
     shapes = new pc.Mesh(device);
   yield "backdrop";
   if (solids.indices.length) {
@@ -632,6 +634,7 @@ export function* buildBackdrop(self: Renderer): Work {
   const { balloons: balloonSpecs, smoke: smokeColumns } = backdropLife(self.map);
   const balloons = balloonSpecs.map((b) => {
     const balloon = self.joint("observation balloon", life, b.x, b.y, b.z);
+    if (kiteBalloon(self, balloon, b)) return balloon;
     const canvas = self.material("#9d9784");
     shape("balloon envelope", balloon, "sphere", canvas, [6.5, 6.5, 17]);
     for (const [x, y, w, h] of [

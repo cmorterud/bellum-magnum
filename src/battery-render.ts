@@ -30,6 +30,8 @@ import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
 import { fieldGunMuzzle } from "./muzzle-blast";
 import type { BattleFx } from "./battle-fx";
+import { emptyBoxMesh } from "./backdrop";
+import { type BeyondModels, layBeyond } from "./beyond-models";
 
 // Two missions of eight, two gas strikes of four and a stray, with room over.
 const shellPool = 28;
@@ -253,7 +255,24 @@ export class BatteryView {
     private battle?: () => BattleFx,
     /** A warship's turret and its guns, where the map has a fleet. */
     private turrets?: () => Pick<typeof import("./fleet-mesh"), "turretMesh" | "turretGuns">,
+    /** The howitzer made in Blender, where it has come. */
+    private models: BeyondModels = () => undefined,
   ) {}
+
+  /** One of the howitzer's pieces in an army's paint; undefined without the model. */
+  private piece(name: "carriage" | "barrel" | "pit", hex: { body: string; dark: string; wood: string }) {
+    if (!this.models("far_guns")) return undefined;
+    const mesh = emptyBoxMesh();
+    layBeyond(mesh, this.models, {
+      file: "far_guns",
+      name,
+      x: 0,
+      y: 0,
+      z: 0,
+      paint: { paint: hex.body, metal: hex.dark, wood: hex.wood, earth: "#6b6047", cloth: "#84795d", trim: "#8f866f" },
+    });
+    return upload(this.app.graphicsDevice, mesh);
+  }
 
   private build(map: MapDefinition) {
     this.destroy();
@@ -266,7 +285,9 @@ export class BatteryView {
     material.gloss = 0.25;
     material.cull = pc.CULLFACE_NONE;
     material.update();
-    const models = new Map<string, [pc.Mesh, pc.Mesh]>();
+    const models = new Map<string, [pc.Mesh, pc.Mesh]>(),
+      pit = this.piece("pit", paint.british);
+    if (pit) this.meshes.push(pit);
     for (const gun of batteryGuns(map)) {
       const naval = !!this.turrets && map.navalGunfire?.team === gun.team,
         faction = naval ? "turret" : factionFor(map, gun.team);
@@ -279,7 +300,10 @@ export class BatteryView {
               upload(device, this.turrets!().turretMesh(batteryRules.trunnion)),
               upload(device, this.turrets!().turretGuns(turretReach + batteryRules.navalBarrel)),
             ]
-          : [upload(device, carriageGeometry(hex)), upload(device, barrelGeometry(hex))];
+          : [
+              this.piece("carriage", hex) ?? upload(device, carriageGeometry(hex)),
+              this.piece("barrel", hex) ?? upload(device, barrelGeometry(hex)),
+            ];
         this.meshes.push(...pair);
         models.set(faction, pair);
       }
@@ -292,6 +316,14 @@ export class BatteryView {
         entity.addComponent("render", { meshInstances: [mi], castShadows: !naval, receiveShadows: !naval });
       };
       instance(pair[0], root);
+      if (pit && !gun.hidden && !naval) {
+        // The gun turns in it.
+        const round = new pc.Entity(`${gun.team} gun pit ${gun.index + 1}`);
+        round.setPosition(gun.x, gun.y, gun.z);
+        round.setEulerAngles(0, (-gun.yaw * 180) / Math.PI, 0);
+        instance(pit, round);
+        this.root.addChild(round);
+      }
       const pivot = new pc.Entity("gun cradle");
       pivot.setLocalPosition(0, batteryRules.trunnion, 0);
       root.addChild(pivot);
