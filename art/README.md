@@ -11,6 +11,9 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `motorcycle.py`, `motorcycle_wreck.py` | The solo motorcycle, whole and burnt on its side | `src/render/blender-motorcycle.ts` |
 | `qf18.py`, `fk96.py`, `m1897.py` and their `_wreck.py` | The three field guns, all made by `field_gun.py` and `field_gun_wreck.py` | `src/render/blender-field-gun.ts` |
 | `bristol.py`, `bristol_wreck.py` | The Bristol Fighter a gunner rides, and one down between the lines | `src/render/eye-plane.ts` |
+| `bristol_flown.py` | The Bristol the players fly in the Dawn Patrol, with the cockpit a pilot sits in; `far` and `men` are drawn from a distance | `src/flight/view.ts` |
+| `bristol_french.py` | The French two-seaters that carry a squad to the airship | `src/render/airship-ride.ts` |
+| `scout_albatros.py`, `scout_black.py`, `scout_triplane.py`, `scout_brother.py` | The enemy's scouts in the Dawn Patrol, all made by `scout.py` | `src/flight/view.ts` |
 | `re8.py`, `be2c.py`, `avro504.py`, `halberstadt.py`, `albatros.py`, `nieuport.py`, `eindecker.py` | The aeroplanes that pass over, all made by `sky_plane.py` | `src/sky-planes-view.ts` |
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |

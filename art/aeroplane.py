@@ -29,8 +29,8 @@ def tinted(ob, tints):
 class Wing:
     """From x0 to x1; y at the middle, z its front edge, chord its depth, rise metres up for each out."""
 
-    def __init__(self, x0, x1, y, z, chord, rise=0.0, tip=0.9, rib=0.6, aileron=None, wired=False, fine=True):
-        self.__dict__.update(x0=x0, x1=x1, y=y, z=z, chord=chord, rise=rise, tip=tip, rib=rib, aileron=aileron, wired=wired, fine=fine)
+    def __init__(self, x0, x1, y, z, chord, rise=0.0, tip=0.9, rib=0.6, aileron=None, wired=False, fine=True, thick=1, closed=False):
+        self.__dict__.update(x0=x0, x1=x1, y=y, z=z, chord=chord, rise=rise, tip=tip, rib=rib, aileron=aileron, wired=wired, fine=fine, thick=thick, closed=closed)
 
     def at(self, x, f, over=True, lift=0.0, sag=0.0):
         far = max(abs(self.x0), abs(self.x1)) - abs(x)
@@ -38,7 +38,7 @@ class Wing:
         e = math.sqrt(1 - (1 - t) ** 2)
         back = 1 - sag * 0.045 if self.wired and f == 1 else f
         deep = self.chord * (0.4 + 0.6 * e)
-        h = between(STATIONS, OVER if over else UNDER, f) * deep
+        h = between(STATIONS, OVER if over else UNDER, f) * deep * self.thick * (0.12 + 0.88 * e if self.closed else 1)
         dip = sag * 0.016 * math.sin(math.pi * min(1, f * 1.05)) * deep
         h += (lift - dip) if over else (dip - lift)
         return (x, self.y + abs(x) * self.rise + h, self.z + (0.42 + (back - 0.42) * (0.22 + 0.78 * e)) * self.chord)
@@ -60,12 +60,16 @@ class Wing:
                 out += [(end + s * self.tip * k, 1.0, 0.3) for k in (0.02, 0.12, 0.3)]
         return sorted(set(out))
 
+    def rows(self, over):
+        """Along the depth: where the corners of the cloth lie."""
+        if over:
+            return [0, 0.05, 0.16, 0.36, 0.7, 0.715, 0.735, 1] if self.aileron else [0, 0.05, 0.16, 0.36, 0.68, 1]
+        return [0, 0.05, 0.36, 0.7, 0.715, 0.735, 1] if self.aileron else [0, 0.05, 0.45, 1]
+
     def make(self, top, under):
         cols, sheets = self.columns(), []
         for over, m in ((True, top), (False, under)):
-            fs = [0, 0.05, 0.16, 0.36, 0.7, 0.715, 0.735, 1] if self.aileron else [0, 0.05, 0.16, 0.36, 0.68, 1]
-            if not over:
-                fs = [0, 0.05, 0.36, 0.7, 0.715, 0.735, 1] if self.aileron else [0, 0.05, 0.45, 1]
+            fs = self.rows(over)
             verts, tints, faces = [], [], []
             for x, tone, sag in cols:
                 hinged = self.aileron and self.aileron[0] < abs(x) < self.aileron[1]
@@ -85,6 +89,12 @@ class Wing:
                     q = (a, a + 1, a + n + 1, a + n)
                     faces.append(q if over else q[::-1])
             sheets.append(tinted(sheet("wing", verts, faces, m, over), tints))
+        if self.closed:
+            # Round the front edge and along the back one, where somebody close by would look inside.
+            for f, way in ((0, -1), (1, 1)):
+                verts = [self.at(x, f, over, 0, sag) for x, _, sag in cols for over in (True, False)]
+                faces = [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(cols) - 1)]
+                sheets.append(tinted(sheet("edge", verts, faces, top, True, (0, 0, way)), [t for _, t, _ in cols for _ in (0, 1)]))
         return sheets
 
     def disc(self, x, r, colours, over, sides=20):
@@ -107,16 +117,49 @@ class Wing:
             out.append(sheet("mark", verts, faces, m, over))
         return out
 
-    def cross(self, x, r, pale, dark, over):
+    def cross(self, x, r, pale, dark, over, close=False):
         """The straight-sided cross of 1918 on its white border."""
         z, out = self.z + self.chord * 0.45, []
         for m, a, b, lift in ((pale, 1, 0.3, 0.008), (dark, 0.93, 0.19, 0.014)):
             for w, h in ((a, b), (b, a)):
+                if close:
+                    out.append(self.laid(x, z, r * w, r * h, over, lift, m))
+                    continue
                 g = [i / 4 * 2 - 1 for i in range(5)]
                 verts = [self.on(x + u * r * w, z + v * r * h, over, lift) for u in g for v in g]
                 faces = [(i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5) for i in range(4) for j in range(4)]
                 out.append(sheet("mark", verts, faces, m, over))
         return out
+
+    def laid(self, x, z, w, h, over, lift, m):
+        """Paint on every fold of the cloth: cut wherever the cloth under it is."""
+        cols, fs = self.columns(), self.rows(over)
+        hang = lambda q: between([c[0] for c in cols], [c[2] for c in cols], q)
+        xs = sorted({x - w, x + w, *(c[0] for c in cols if x - w + 0.004 < c[0] < x + w - 0.004)})
+        verts, faces = [], []
+        deep = lambda q, k: self.at(q, k, over)[2]
+        ks = None
+        for q in xs:
+            # Its ends are straight in depth, whatever the cloth does.
+            ends = []
+            for want in (z - h, z + h):
+                lo, hi = 0.0, 1.0
+                for _ in range(24):
+                    f = (lo + hi) / 2
+                    lo, hi = (f, hi) if deep(q, f) < want else (lo, f)
+                ends.append(lo)
+            if ks is None:
+                ks = [f for f in fs if ends[0] + 0.01 < f < ends[1] - 0.01]
+            for f in [ends[0], *ks, ends[1]]:
+                # Between two rows of the cloth it runs straight, as the cloth does.
+                a = max([g for g in fs if g <= f + 1e-6])
+                b = min([g for g in fs if g >= f - 1e-6])
+                p, r = self.at(q, a, over, 0, hang(q)), self.at(q, b, over, 0, hang(q))
+                k = (f - a) / (b - a) if b > a else 0
+                verts.append((q, p[1] + (r[1] - p[1]) * k + (lift if over else -lift), p[2] + (r[2] - p[2]) * k))
+        n = len(ks) + 2
+        faces = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(xs) - 1) for j in range(n - 1)]
+        return sheet("mark", verts, faces, m, over)
 
     def on(self, x, z, over, lift=0.009):
         """A place on the cloth, found from above."""
@@ -128,14 +171,18 @@ class Wing:
         return (p[0], p[1], z)
 
 
-def sheet(n, verts, faces, m, up):
-    """An open sheet: every face turned up, or down."""
+def sheet(n, verts, faces, m, up, way=(0, 1, 0)):
+    """An open sheet: every face turned up, or down; or `way`, in the game's own axes."""
+    return facing(name(mesh_object(n, verts, faces, m), n), way if up else tuple(-q for q in way))
+
+
+def facing(ob, way=(0, 0, 1)):
+    """An open piece with every face turned one way, by the game's own axes."""
     import bmesh
 
-    ob = name(mesh_object(n, verts, faces, m), n)
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if (f.normal.z > 0) != up])
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.x * way[0] - f.normal.y * way[2] + f.normal.z * way[1] < 0])
     bm.to_mesh(ob.data)
     bm.free()
     return ob
@@ -177,11 +224,11 @@ def strut(a, b, wide=0.055, thick=0.024):
     ]
 
 
-def wheel(x, y, z, side, r=0.34):
+def wheel(x, y, z, side, r=0.34, sides=18):
     """A tyre and the cloth cone laced over its spokes."""
     return [
-        ringed("tyre", [(-0.045, r - 0.07), (-0.055, r - 0.02), (0, r), (0.055, r - 0.02), (0.045, r - 0.07)], "rubber", at=(x, y, z), sides=18),
-        turned("wheel cover", [(side * a, b) for a, b in ((-0.035, r - 0.06), (0.04, r - 0.06), (0.1, 0.05), (0.13, 0.03))], "cover", at=(x, y, z), axis="x", sides=18),
+        ringed("tyre", [(-0.045, r - 0.07), (-0.055, r - 0.02), (0, r), (0.055, r - 0.02), (0.045, r - 0.07)], "rubber", at=(x, y, z), sides=sides),
+        turned("wheel cover", [(side * a, b) for a, b in ((-0.035, r - 0.06), (0.04, r - 0.06), (0.1, 0.05), (0.13, 0.03))], "cover", at=(x, y, z), axis="x", sides=sides),
     ]
 
 
@@ -246,3 +293,129 @@ def untextured(ob):
     """Nothing is laid over an aeroplane's colours: one place on the sheet for all of it, which packs to nothing."""
     uv = ob.data.uv_layers[0].data
     uv.foreach_set("uv", [0.5] * (2 * len(uv)))
+
+
+# ---- For machines seen from a seat in them, or from the one beside ------------
+
+
+def stitches(w, over, thread, patch, reach, rng):
+    """What only somebody in her sees of the cloth out to `reach` metres: the cord that ties it to each rib, and
+    squares sewn over old holes."""
+    n = max(2, round((w.x1 - w.x0) / w.rib))
+    bay, out = (w.x1 - w.x0) / n, []
+    ribs = [w.x0 + bay * i for i in range(1, n) if abs(w.x0 + bay * i) < reach]
+    verts, faces = [], []
+
+    def lay(x0, x1, z0, z1, lift, into):
+        v, f = into
+        k = len(v)
+        v += [w.on(x, z, over, lift) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+        f.append((k, k + 1, k + 2, k + 3))
+
+    for x in ribs:
+        z = w.z + w.chord * 0.1
+        while z < w.z + w.chord * 0.95:
+            lay(x - 0.014, x + 0.014, z, z + 0.007, 0.004, (verts, faces))
+            z += 0.12
+    out.append(sheet("stitch", verts, faces, thread, over))
+    for grow, lift, m, tone in ((0.007, 0.006, thread, 0), (0, 0.009, patch, 1.16)):
+        r = __import__("random").Random(7)
+        verts, faces = [], []
+        for x in ribs[::3]:
+            z, h = w.z + w.chord * r.uniform(0.25, 0.6), r.uniform(0.045, 0.075)
+            lay(x + bay / 2 - h - grow, x + bay / 2 + h + grow, z - h - grow, z + h + grow, lift, (verts, faces))
+        out.append(tinted(sheet("patch", verts, faces, m, over), [tone] * len(verts)))
+    return out
+
+
+def grained(n, m, place, across, up, seed=0.0, dark=0.75):
+    """A board whose grain is in the colour of its corners: `place(u, v)` puts it, the grain runs along u."""
+    verts, tints, faces = [], [], []
+    for j in range(up + 1):
+        for i in range(across + 1):
+            u, v = i / across, j / up
+            verts.append(place(u, v))
+            wave = v * 9 + seed + 0.5 * math.sin(u * 5.1 + seed) + 0.25 * math.sin(u * 13 + v * 4)
+            k = math.sin(wave * 6.28) * 0.5 + math.sin(wave * 17.3 + seed) * 0.5
+            tints.append(1.02 + k * (1 - dark) * 0.9)
+    k = across + 1
+    for j in range(up):
+        for i in range(across):
+            a = j * k + i
+            faces.append((a, a + 1, a + k + 1, a + k))
+    return tinted(name(mesh_object(n, verts, faces, m), n), tints)
+
+
+def ball(n, at, r, m, sides=12, rows=8, low=0.0, high=1.0):
+    """An egg, `r` half its width, height and depth; or the part of it from `low` to `high`, 0 its foot."""
+    rings = []
+    for j in range(rows + 1):
+        e = math.pi * (low + (high - low) * j / rows)
+        q = max(1e-3, math.sin(e))
+        rings.append([(at[0] + math.cos(2 * math.pi * i / sides) * r[0] * q, at[1] - math.cos(e) * r[1], at[2] + math.sin(2 * math.pi * i / sides) * r[2] * q) for i in range(sides)])
+    return name(loft(n, rings, m), n)
+
+
+def airman_paints():
+    from vehicle import paints
+
+    paints(
+        helmet=("#4a2f1c", "leather"),
+        skin=("#c39a78", "solid"),
+        goggles=("#241c15", "solid"),
+        lens=("#8fa3a5", "solid"),
+        scarf=("#ddd3b6", "solid"),
+        coat=("#4a3322", "leather"),
+        fur=("#8a6c49", "solid"),
+        glove=("#5a3d26", "leather"),
+    )
+
+
+def airman(at=(0, 0, 0), arms="stick", far=False):
+    """Leather coat with a fur collar, helmet, goggles and a silk scarf; his eyes are at `at`, and he looks ahead.
+    `arms`: down to the stick, or up to a gun."""
+    out = [
+        ball("helmet", (0, 0.025, 0.02), (0.108, 0.128, 0.125), "helmet", 8 if far else 14, 5 if far else 9),
+        ball("face", (0, -0.03, -0.035), (0.082, 0.1, 0.1), "skin", 6 if far else 12, 4 if far else 8),
+    ]
+    # Shoulders and chest of the coat, open at the neck.
+    def round_(y, w, d, z, n=8 if far else 14):
+        return [(math.cos(2 * math.pi * i / n) * w, y, math.sin(2 * math.pi * i / n) * d + z) for i in range(n)]
+
+    out.append(name(loft("coat", [round_(-0.62, 0.2, 0.16, 0.05), round_(-0.45, 0.215, 0.165, 0.04), round_(-0.3, 0.235, 0.15, 0.03), round_(-0.215, 0.2, 0.125, 0.02), round_(-0.17, 0.1, 0.09, 0.015)], "coat"), "coat"))
+    if not far:
+        out += [
+            ringed("goggle strap", [(-0.014, 0.0), (-0.014, 0.012), (0.014, 0.012), (0.014, 0.0)], "goggles", axis="y", sides=16),
+            name(rod_("collar", [(-0.1, -0.215, -0.1), (-0.15, -0.165, 0.0), (-0.1, -0.13, 0.11), (0, -0.12, 0.14), (0.1, -0.13, 0.11), (0.15, -0.165, 0.0), (0.1, -0.215, -0.1)], 0.045, "fur"), "collar"),
+            name(rod_("scarf", [(-0.07, -0.15, -0.07), (-0.09, -0.14, 0.02), (0, -0.13, 0.09), (0.09, -0.14, 0.02), (0.07, -0.15, -0.07), (0, -0.165, -0.1), (-0.07, -0.15, -0.07)], 0.032, "scarf"), "scarf"),
+            tube("scarf end", (0.03, -0.17, -0.11), (0.075, -0.33, -0.15), 0.028, "scarf", 6, 0.04),
+        ]
+        strap = out[2 + 1]
+        for v in strap.data.vertices:
+            a = math.atan2(v.co.y, v.co.x)
+            r = 1 + (v.co.x**2 + v.co.y**2) ** 0.5
+            v.co.x, v.co.y = math.cos(a) * 0.109 * r, math.sin(a) * 0.128 * r - 0.02
+            v.co.z += 0.02
+        for s in (-1, 1):
+            out.append(turned("goggle", [(-0.155, 0.02), (-0.152, 0.036), (-0.115, 0.042)], "goggles", at=(s * 0.041, 0.012, 0), sides=10))
+            out.append(turned("lens", [(-0.158, 0.012), (-0.154, 0.027)], "lens", at=(s * 0.041, 0.012, 0), sides=10))
+            out.append(ball("ear", (s * 0.103, -0.03, 0.01), (0.018, 0.045, 0.036), "helmet", 6, 4))
+    for s in (-1, 1):
+        a = (s * 0.215, -0.29, 0.03)
+        b, c = ((s * 0.235, -0.52, -0.05), (s * 0.06, -0.62, -0.3)) if arms == "stick" else ((s * 0.27, -0.42, -0.2), (s * 0.075, -0.25, -0.44))
+        k = 5 if far else 8
+        out += [ball("shoulder", a, (0.075, 0.075, 0.08), "coat", k, 4), tube("upper arm", a, b, 0.064, "coat", k, 0.055)]
+        out += [ball("elbow", b, (0.056, 0.056, 0.056), "coat", k, 4), tube("lower arm", b, c, 0.055, "coat", k, 0.04)]
+        if not far:
+            out += [ball("glove", c, (0.045, 0.045, 0.055), "glove", 8, 5)]
+    for o in out:
+        from mathutils import Matrix
+
+        o.data.transform(Matrix.Translation((at[0], -at[2], at[1])))
+    return out
+
+
+def rod_(n, points, r, m, sides=6, resolution=3):
+    from kit import rod
+
+    return rod(n, points, r, m, sides=sides, resolution=resolution)

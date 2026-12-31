@@ -4,10 +4,11 @@
 import * as pc from "playcanvas";
 import { airman, brisfitBody, brisfitElevator, brisfitRudder, french, propeller, propellerBlur } from "../flight/aircraft";
 import { brisfit } from "../flight/brisfit";
-import type { Shape } from "../flight/shape";
+import type { Solid } from "../flight/shape";
 import { escort, machine, onMachine, rideRules, rideTime, type Flown } from "../missions/airship-ride";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
+import { aeroplaneModel } from "./vehicle-models";
 
 interface Machine {
   body: pc.Entity;
@@ -45,7 +46,7 @@ export function readyRide(self: Renderer) {
   blurred.depthWrite = false;
   blurred.cull = pc.CULLFACE_NONE;
   blurred.update();
-  const mesh = (s: Shape) => {
+  const mesh = (s: Solid) => {
     const m = new pc.Mesh(device);
     m.setPositions(s.positions);
     m.setNormals(s.normals);
@@ -56,15 +57,17 @@ export function readyRide(self: Renderer) {
     m.incRefCount();
     return m;
   };
+  // From art/bristol_french.py, or drawn in code.
+  const made = aeroplaneModel("bristol_french");
   const parts = {
-    body: mesh(brisfitBody(french)),
-    plain: mesh(brisfitBody(french, false)),
-    rudder: mesh(brisfitRudder()),
-    elevator: mesh(brisfitElevator(french)),
-    prop: mesh(propeller()),
+    body: mesh(made?.get("body") ?? brisfitBody(french)),
+    plain: mesh(made?.get("far") ?? brisfitBody(french, false)),
+    rudder: mesh(made?.get("rudder") ?? brisfitRudder()),
+    elevator: mesh(made?.get("elevator") ?? brisfitElevator(french)),
+    prop: mesh(made?.get("propeller") ?? propeller()),
     blur: mesh(propellerBlur()),
-    pilot: mesh(airman()),
-    gunner: mesh(airman(true)),
+    pilot: mesh(made?.get("pilot") ?? airman()),
+    gunner: mesh(made?.get("observer") ?? airman(true)),
   };
   const root = new pc.Entity("the ride in");
   self.mapRoot.addChild(root);

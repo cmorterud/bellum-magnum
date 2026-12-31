@@ -7,6 +7,7 @@ import { fieldGunFor } from "../field-gun-stats";
 import type { GlbPart } from "../glb-read";
 import { factionFor } from "../loadouts";
 import type { MapDefinition } from "../map";
+import { mapTraits } from "../map-traits";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import { fieldsTanks, supportsTanks, tankModelFor, type TankModel } from "../tanks";
 
@@ -30,14 +31,25 @@ export function vehiclesOf(map: MapDefinition): Set<string> {
   return names;
 }
 
-const settled = new Map<string, VehicleModel | undefined>();
+/** The aeroplanes that players fly, or fight close by, in a mission: these have no wreck. */
+export function aeroplanesOf(map: MapDefinition): string[] {
+  if (mapTraits(map).flight) return ["bristol_flown", "scout_albatros", "scout_black", "scout_triplane", "scout_brother"];
+  return map.zeppelin && map.mission ? ["bristol_french"] : [];
+}
+
+const settled = new Map<string, VehicleModel | undefined>(),
+  aloft = new Map<string, ReadonlyMap<string, GlbPart> | undefined>();
+const byGroup = (parts: readonly GlbPart[]) => new Map(parts.map((part) => [part.group, part]));
 
 const askFor = (name: string) => Promise.all([askForModel(name), askForModel(`${name}_wreck`)]);
 
 /** A new battle: what the last one wore no longer counts. */
 export function askForVehicles(map: MapDefinition) {
   settled.clear();
-  if (blenderShown("vehicles")) for (const name of vehiclesOf(map)) void askFor(name);
+  aloft.clear();
+  if (!blenderShown("vehicles")) return;
+  for (const name of vehiclesOf(map)) void askFor(name);
+  for (const name of aeroplanesOf(map)) void askForModel(name);
 }
 
 /** The vehicle, or undefined for the shape made in code: the same answer all battle long. */
@@ -45,11 +57,26 @@ export function vehicleModel(name: string): VehicleModel | undefined {
   if (!settled.has(name)) {
     const whole = blenderShown("vehicles") ? modelHere(name) : undefined,
       wreck = whole && modelHere(`${name}_wreck`)?.[0];
-    settled.set(name, whole && wreck && { whole: new Map(whole.map((part) => [part.group, part])), wreck });
+    settled.set(name, whole && wreck && { whole: byGroup(whole), wreck });
   }
   return settled.get(name);
 }
 
+/** One of `aeroplanesOf`, by the groups of its script in art/: settled the first time, as a vehicle is. */
+export function aeroplaneModel(name: string): ReadonlyMap<string, GlbPart> | undefined {
+  if (!aloft.has(name)) {
+    const parts = blenderShown("vehicles") ? modelHere(name) : undefined;
+    aloft.set(name, parts && byGroup(parts));
+  }
+  return aloft.get(name);
+}
+
+const patient = (coming: Promise<unknown>, ms: number) => Promise.race([coming, new Promise((late) => setTimeout(late, ms))]);
+
 /** One that only some players ever see: asked for now, and waited for a little. */
 export const fetchVehicle = (name: string, patienceMs = 5000): Promise<unknown> | undefined =>
-  blenderShown("vehicles") ? Promise.race([askFor(name), new Promise((late) => setTimeout(late, patienceMs))]) : undefined;
+  blenderShown("vehicles") ? patient(askFor(name), patienceMs) : undefined;
+
+/** A mission's aeroplanes, on their way since the battle began to be built: waited for a little. */
+export const fetchAeroplanes = (map: MapDefinition, patienceMs = 5000): Promise<unknown> | undefined =>
+  blenderShown("vehicles") ? patient(Promise.all(aeroplanesOf(map).map(askForModel)), patienceMs) : undefined;

@@ -13,7 +13,8 @@ import type { AirState, MissionState, Plane } from "../missions/types";
 import type { Event } from "../sim-types";
 import { puffPixels } from "../zeppelin-raid-view";
 import type { MountedParts } from "../render/mounted-gun";
-import { balloonBody, brisfitBody, propeller, propellerBlur, scoutBody } from "./aircraft";
+import { aeroplaneModel } from "../render/vehicle-models";
+import { airman, balloonBody, brisfitBody, brisfitElevator, brisfitRudder, propeller, propellerBlur, scoutBody } from "./aircraft";
 import { brisfit } from "./brisfit";
 import { CrewView, Trail, type Tracer } from "./crew-view";
 import { cloudDepth, cloudsOf } from "./clouds";
@@ -22,7 +23,7 @@ import { grainPixels, paintLand } from "./land-picture";
 import { attitude, poseAt } from "./pose";
 import { gunnerEye, wingEye } from "./ring-gun";
 import { bomb, gunWagon, scenery, wagon } from "./scenery";
-import { Shape, tint } from "./shape";
+import { joined, Shape, type Solid, tint } from "./shape";
 import { SquadronView } from "./squadron-view";
 
 const deg = 180 / Math.PI;
@@ -89,12 +90,16 @@ export class FlightView {
     m.cull = pc.CULLFACE_NONE;
     m.update();
     this.squadron = new SquadronView(
-      { shape: this.shape.bind(this), place: (name, mesh, on, shadows, material) => this.place(name, mesh, on, shadows, material) },
+      {
+        shape: this.shape.bind(this),
+        made: this.bristol.bind(this),
+        place: (name, mesh, on, shadows, material) => this.place(name, mesh, on, shadows, material),
+      },
       this.materials,
     );
   }
 
-  private mesh(s: Shape) {
+  private mesh(s: Solid) {
     const m = new pc.Mesh(this.app.graphicsDevice);
     m.setPositions(s.positions);
     m.setNormals(s.normals);
@@ -106,7 +111,7 @@ export class FlightView {
     this.meshes.push(m);
     return m;
   }
-  private shape(kind: string, make: () => Shape) {
+  private shape(kind: string, make: () => Solid) {
     let m = this.kinds.get(kind);
     if (!m) this.kinds.set(kind, (m = this.mesh(make())));
     return m;
@@ -144,14 +149,14 @@ export class FlightView {
     yield "balloons";
     // Three more of the squadron's machines on the grass.
     for (let i = 0; i < 3; i++) {
-      const e = this.place("parked", this.body("brisfit", false)),
+      const e = this.place("parked", this.company(false, false)),
         x = aerodrome.x - 130 + i * 48,
         z = aerodrome.z + 158;
       e.setPosition(x, landHeight(x, z) + 1.72, z);
       e.setEulerAngles(8, 0, 0);
       const p = this.place(
         "propeller",
-        this.shape("propeller", () => propeller()),
+        this.shape("propeller", () => this.bristol("propeller") ?? propeller()),
         e,
       );
       p.setLocalPosition(brisfit.prop.x, brisfit.prop.y, brisfit.prop.z);
@@ -159,6 +164,11 @@ export class FlightView {
     }
     yield "aeroplanes";
     this.body("brisfit");
+    this.body("brisfit", false);
+    yield "aeroplanes";
+    this.company(true);
+    yield "aeroplanes";
+    this.company(false);
     yield "aeroplanes";
     for (const kind of ["albatros", "triplane", "black", "brother"] as const) {
       this.body(kind);
@@ -349,13 +359,43 @@ export class FlightView {
   }
 
   // ---- The machines ---------------------------------------------------------
+  /** A part of the squadron's own machine, as it was made in Blender (art/bristol_flown.py). */
+  private bristol(part: string) {
+    return aeroplaneModel("bristol_flown")?.get(part);
+  }
   private body(kind: NonNullable<Plane["kind"]>, fine = true) {
-    return this.shape(fine ? kind : `plain ${kind}`, () => (kind === "brisfit" ? brisfitBody(undefined, fine) : scoutBody(kind, fine)));
+    const made = aeroplaneModel(kind === "brisfit" ? "bristol_flown" : `scout_${kind}`)?.get(fine ? "body" : "far");
+    return this.shape(
+      fine ? kind : `plain ${kind}`,
+      () => made ?? (kind === "brisfit" ? brisfitBody(undefined, fine) : scoutBody(kind, fine)),
+    );
+  }
+  /** One of the squadron's that no player is in, whole in one draw: her rudder and elevator stay still, and so do the men in her, if she has any. */
+  private company(fine: boolean, men = true) {
+    return this.shape(`${fine ? "" : "plain "}company${men ? "" : ", empty"}`, () => {
+      const far = !fine && this.bristol("men");
+      return joined([
+        { of: this.bristol(fine ? "body" : "far") ?? brisfitBody(undefined, fine) },
+        { of: this.bristol("rudder") ?? brisfitRudder(), at: brisfit.rudder },
+        { of: this.bristol("elevator") ?? brisfitElevator(), at: brisfit.elevator },
+        ...(!men
+          ? []
+          : far
+            ? [{ of: far }]
+            : [
+                { of: this.bristol("pilot") ?? airman(), at: brisfit.pilotEye },
+                { of: this.bristol("observer") ?? airman(true), at: brisfit.gunnerEye, aft: true },
+              ]),
+      ]);
+    });
+  }
+  private drawn(p: Pick<Plane, "side" | "kind">, fine = true) {
+    return p.side === "friends" ? this.company(fine) : this.body(p.kind ?? "albatros", fine);
   }
   /** Ribs and stitches only for a machine near enough to see them on. */
-  private near(e: pc.Entity, kind: NonNullable<Plane["kind"]>, eye: pc.Vec3) {
+  private near(e: pc.Entity, p: Plane, eye: pc.Vec3) {
     const drawn = e.render!.meshInstances[0],
-      mesh = this.body(kind, e.getPosition().distance(eye) < wingsPlainFrom);
+      mesh = this.drawn(p, e.getPosition().distance(eye) < wingsPlainFrom);
     if (drawn.mesh !== mesh) drawn.mesh = mesh;
   }
   /** Lets `shape` cast a shadow where `e` is, and be seen nowhere. Destroying `e` ends it. */
@@ -383,24 +423,37 @@ export class FlightView {
     if (m?.side === p.side) return m;
     // One of the squadron's that players have taken over, or given back, is made up again with what shows of her crew.
     m?.root.destroy();
-    const root = this.place(kind, this.body(kind));
+    const root = this.place(kind, this.drawn(p));
     // Nobody sees a rib in a shadow: the plain wings cast it, near or far.
     root.render!.castShadows = false;
-    const shades = this.shadow(root, this.body(kind, false));
+    const shades = this.shadow(root, this.drawn(p, false));
     const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" || kind === "brother" ? -2.9 : -3.25 };
     const prop = this.place(
       "propeller",
-      this.shape("propeller", () => propeller()),
+      this.shape("propeller", () => this.bristol("propeller") ?? propeller()),
       root,
     );
     prop.setLocalPosition(at.x, at.y, at.z);
+    // The glass of the screen the pilot looks past.
+    if (own && this.bristol("glass"))
+      this.place(
+        "windscreen",
+        this.shape("windscreen", () => this.bristol("glass")!),
+        root,
+        false,
+        this.blurMaterial(),
+      );
     const blur = this.place("propeller blur", this.shape("blur", propellerBlur), root, false, this.blurMaterial());
     blur.setLocalPosition(at.x, at.y, at.z);
     m = { root, shades, prop, blur, side: p.side };
     if (p.side === "friends") this.squadron.crew(p, root);
     if (own)
       m.crew = new CrewView(
-        { shape: this.shape.bind(this), place: (name, mesh, on, shadows, material) => this.place(name, mesh, on, shadows, material) },
+        {
+          shape: this.shape.bind(this),
+          made: this.bristol.bind(this),
+          place: (name, mesh, on, shadows, material) => this.place(name, mesh, on, shadows, material),
+        },
         root,
         this.glow(),
       );
@@ -618,7 +671,7 @@ export class FlightView {
       return;
     }
     q.root.setPosition(pose.x, pose.y, pose.z);
-    this.near(q.root, p.kind ?? "albatros", o.camera.getPosition());
+    this.near(q.root, p, o.camera.getPosition());
     q.root.setRotation(attitude(pose, this.turn));
     const swung = c && m.stage === "takeoff" ? patrolSeconds(m, tick) - rails.swing : 1,
       engine = c ? (c.hp <= 0 || swung < 0 || c.engine === "dead" ? 0 : 0.25 + c.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,

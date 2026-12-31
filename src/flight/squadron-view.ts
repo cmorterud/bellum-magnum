@@ -9,14 +9,16 @@ import { patrolSeconds } from "../missions/dawn/squadron";
 import { crewPlanes, planeOf } from "../missions/dawn/state";
 import { rails } from "../missions/dawn/rules";
 import type { AirState, MissionState, Plane } from "../missions/types";
-import { airman, ringGun, ringMount } from "./aircraft";
+import { ringGun, ringMount } from "./aircraft";
 import { brisfit } from "./brisfit";
 import { balloonSites, landHeight } from "./land";
-import { Shape, tint } from "./shape";
+import { Shape, type Solid, tint } from "./shape";
 
 /** What it needs of the view it is part of: a shape made once, and a thing put up. */
 export interface Stage {
-  shape: (kind: string, make: () => Shape) => pc.Mesh;
+  shape: (kind: string, make: () => Solid) => pc.Mesh;
+  /** A part of the squadron's machine made in Blender, unless it is drawn in code today. */
+  made: (part: string) => Solid | undefined;
   place: (name: string, mesh: pc.Mesh, parent?: pc.Entity, shadows?: boolean, material?: pc.StandardMaterial) => pc.Entity;
 }
 const deg = 180 / Math.PI;
@@ -119,17 +121,15 @@ export class SquadronView {
     };
     this.light = { green: make(lights.green), red: make(lights.red) };
   }
-  /** The crew of one of the squadron's machines, as far as they are seen from the next one. */
+  /** What her crew have about them in one of the squadron's machines, as far as it is seen from the next one. The men are part of her (src/flight/view.ts). */
   crew(p: Plane, root: pc.Entity) {
     const { shape, place } = this.stage;
-    const sit = (name: string, make: () => Shape, o: V3, turned = false) => {
+    const sit = (name: string, make: () => Solid, o: V3, turned = false) => {
       const e = place(name, shape(name, make), root);
       e.setLocalPosition(o.x, o.y, o.z);
       if (turned) e.setLocalEulerAngles(0, 180, 0);
       return e;
     };
-    sit("pilot", () => airman(), brisfit.pilotEye);
-    sit("observer", () => airman(true), brisfit.gunnerEye, true);
     sit("gun ring", ringMount, brisfit.ring, true);
     sit("ring gun", ringGun, { x: 0, y: brisfit.gunnerEye.y - 0.2, z: brisfit.gunnerEye.z + 0.88 }, true);
     // The leader is known by the streamers on his wings, and lifts his arm.
