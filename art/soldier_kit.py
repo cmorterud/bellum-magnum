@@ -104,7 +104,7 @@ def painted(near):
 def brodie(near):
     """Mk I: a flat-topped bowl, a sharp crease, and a wide brim that dips at the sides and is rolled at its edge."""
     cols, steps = (24, 5) if near else (12, 3)
-    bowl = dome(0.146, 0.156, 0.878, 0.764, steps, 2.7)
+    bowl = dome(0.146, 0.156, 0.88, 0.764, steps, 2.25)
 
     def rings(a):
         dip = 0.014 * math.cos(2 * a)
