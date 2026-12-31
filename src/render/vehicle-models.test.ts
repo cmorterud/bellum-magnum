@@ -35,7 +35,7 @@ it("keeps one shape all battle, however late the model comes", async () => {
 });
 
 it("shows today's shapes without the switch", () => {
-  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("location", { search: "?blender=0" });
   askForVehicles(map("sawmill"));
   expect(vehicleModel("patrol_car")).toBeUndefined();
 });

@@ -8,7 +8,7 @@ import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
 import { askForModel, blenderShown, modelHere } from "./model-files";
 
-/** Made in Blender (art/sky_plane.py), a trial: only with `?blender`. */
+/** Made in Blender (art/sky_plane.py). */
 const files: Record<string, string> = {
   "R.E.8": "re8",
   "B.E.2c": "be2c",

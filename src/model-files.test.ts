@@ -106,7 +106,7 @@ it.each(Object.entries(models))("keeps %s within what a %s model may cost", asyn
 it("shows the groups everybody has, or those the address asks for", () => {
   const shown = (address: string) =>
     (["held", "clothes", "vehicles", "ground", "walls"] as const).filter((group) => blenderShown(group, address));
-  expect(shown("?map=verdun")).toEqual(["held", "ground"]);
+  expect(shown("?map=verdun")).toEqual(["held", "vehicles", "ground"]);
   expect(shown("?blender")).toEqual(["held", "clothes", "vehicles", "ground", "walls"]);
   expect(shown("?blender=ground")).toEqual(["ground"]);
   expect(shown("?blender=0")).toEqual([]);
