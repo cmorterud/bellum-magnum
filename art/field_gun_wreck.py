@@ -101,4 +101,4 @@ def make(model):
 
 
 def finish(ob):
-    lay(ob, mud="#5f4c34", mud_height=0.4, reach=0.35, deep=0.4, burnt=0.42, fires=(((0.4, 0.9, -0.2), 0.8), ((-0.4, 0.4, 0.1), 0.8), ((0, 0.6, -1.7), 0.6)))
+    lay(ob, mud="#5f4c34", mud_height=0.4, reach=0.35, deep=0.4, burnt=0.62, fires=(((0.4, 0.9, -0.2), 0.8), ((-0.4, 0.4, 0.1), 0.8), ((0, 0.6, -1.7), 0.6)))

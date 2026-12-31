@@ -74,7 +74,7 @@ class Wing:
                     k = tone * (1.16 if f < 0.06 else 0.84 if f == 1 else 1)
                     if not over:
                         # From below the light comes through the cloth, and the ribs stand dark against it.
-                        k = 0.7 if tone > 1.1 else 0.62 if tone < 0.7 else 1.06
+                        k = 0.8 if tone > 1.1 else 0.72 if tone < 0.7 else 1.03
                     if f == 0.715:
                         k = 0.3 if hinged else tone
                     tints.append(k)
@@ -204,6 +204,41 @@ def propeller(r, at=(0, 0, 0), tips="brass"):
         out.append(name(loft("blade", [cut(k) for k in (0, 0.12, 0.3, 0.5, 0.7, 0.86)], "prop"), "blade"))
         out.append(name(loft("blade tip", [cut(k) for k in (0.86, 0.93, 0.98, 1)], tips), "blade tip"))
     out.append(turned("hub", [(-0.12, 0.05), (-0.1, 0.11), (0.08, 0.13), (0.1, 0.1)], "steel", at=at, sides=10))
+    return out
+
+
+def torn(w, top, under, gone, rng, spruce="spruce"):
+    """A wing whose cloth is gone between some places along it (a, b), its ribs and spars bare there."""
+    import bmesh
+
+    sheets = w.make(top, under)
+    n = max(2, round((w.x1 - w.x0) / w.rib))
+    ribs = [w.x0 + (w.x1 - w.x0) * i / n for i in range(n + 1)]
+    ends = [(min(ribs, key=lambda x: abs(x - a)), min(ribs, key=lambda x: abs(x - b))) for a, b in gone]
+    for ob in sheets:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        rags = {}
+        lost = []
+        for f in bm.faces:
+            x, y = f.calc_center_median().x, -f.calc_center_median().y
+            for a, b in ends:
+                # Rags are left along the edges, longer at some ribs than at others.
+                left = rags.setdefault((round((x - w.x0) / w.rib), a), rng.uniform(-0.25, 0.45))
+                if a < x < b and (y - w.z) / w.chord > left:
+                    lost.append(f)
+        bmesh.ops.delete(bm, geom=list(set(lost)), context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
+    out = sheets
+    for a, b in ends:
+        for x in [r for r in ribs if a - 0.01 <= r <= b + 0.01]:
+            fs = [0, 0.06, 0.2, 0.42, 0.7, 1]
+            shape = [w.at(x, f, False, -0.004) for f in fs] + [w.at(x, f, True, -0.004) for f in fs[::-1]]
+            out.append(name(plate("rib", [(p[2], p[1]) for p in shape], x - 0.013, x + 0.013, spruce), "rib"))
+        for f in (0.13, 0.71):
+            p, q = (between3(w.at(x, f, True), w.at(x, f, False), 0.5) for x in (a, b))
+            out.append(tube("spar", p, q, 0.034, spruce, 5))
     return out
 
 

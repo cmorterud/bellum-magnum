@@ -26,6 +26,7 @@ def shift(obs, by=(0, 0, 0), turns=()):
         for degrees, axis, about in turns:
             turn(o, degrees, axis, about)
         o.data.transform(Matrix.Translation(to_blender(by)))
+    return obs
 
 
 def run(shoe, pitch, path, x=lambda s: 0.0, flat=0.0, gaps=()):

@@ -50,9 +50,15 @@ if "shoe" in obs:
             s.collection.objects.link(c)
             c.matrix_world = Matrix.Translation(to_blender((x, y, z))) @ Matrix.Rotation(t + math.pi, 4, "X")
     obs["shoe"].hide_render = True
+if "elevator" in obs or "bristol" in path:
+    # Up on its wheels, or as it lies.
+    lift = 1.76 if "elevator" in obs else 0.75
+    for o in obs:
+        if o.type == "MESH":
+            o.location.z += lift
 if "elevator" in obs:
     for part, at in (("rudder", (0, 0.35, 4.28)), ("elevator", (0, 0.36, 4.02)), ("propeller", (0, 0.02, -3.28))):
-        obs[part].location = to_blender(at)
+        obs[part].location += to_blender(at)
 if "slide" in obs:
     for part in ("cradle", "slide"):
         obs[part].location = to_blender((0, 1.04, 0))
@@ -77,7 +83,7 @@ elif "wheel" in obs:
             c.matrix_world = Matrix.Translation(to_blender((k * track, 0.4, z))) @ Matrix.Rotation(0 if k > 0 else math.pi, 4, "Z")
     obs["wheel"].hide_render = True
     for part, at in (("steering", (-0.36, 1.18, -0.28)), ("gun", (side, 2.02, -f)), ("pan", (side, 2.08, 0.02 - f)), ("handle", (side + 0.0375, 2.02, 0.12 - f))):
-        obs[part].location = to_blender(at)
+        obs[part].location += to_blender(at)
     obs["steering"].rotation_euler = (math.radians(31), 0, 0)
 # (across, up, along, degrees to the left) of each gun, from machineGunMounts in src/tanks.ts and src/tank-render.ts.
 mounts = {

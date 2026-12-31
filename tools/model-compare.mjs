@@ -2,6 +2,8 @@
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
 //   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle; qf18, fk96, m1897)
+//   whole:aeroplane, wreck:aeroplane  the two-seaters of the mission Eye in the Sky
+//   whole:overhead,160                 the first aeroplane passing over the map so many seconds into a battle
 //   wreck:mark-iv                      the same, destroyed
 //   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
@@ -39,9 +41,10 @@ async function side(query) {
   const browser = await open();
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on("pageerror", (e) => console.error(e.message));
-  const map = process.env.COMPARE_MAP ?? "spring-offensive";
+  const map = process.env.COMPARE_MAP ?? "spring-offensive",
+    flown = rest === "aeroplane";
   await page.goto(
-    `http://127.0.0.1:${server.address().port}/?map=${map}&view=first&autoplay&playtest&renderReview&video=0&duration=600&quality=high${query}`,
+    `http://127.0.0.1:${server.address().port}/?map=${map}&view=first&autoplay&playtest&renderReview&video=0&duration=600&quality=high${flown ? "&mode=mission" : ""}${query}`,
   );
   const wait = { timeout: 300_000 };
   await page.waitForFunction(() => document.querySelector("#primary")?.textContent.trim().startsWith("Play"), null, wait);
@@ -80,12 +83,60 @@ async function side(query) {
       await settle();
       if (aimed !== null) await shoot();
     }
+  } else if (rest.startsWith("overhead")) {
+    for (const [ahead, left, up] of [
+      [6, 4, -7],
+      [-7, 7, 4],
+    ])
+      for (const last of [false, true]) {
+        const seen = await page.evaluate(
+          ([seconds, ahead, left, up]) => {
+            const review = window.sectorRenderReview;
+            window.filmClock += 200;
+            const p = review.skyLife(seconds).planes[0];
+            if (!p) return undefined;
+            const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+            review.aerial({ x: p.x + s * ahead - c * left, y: p.y + up, z: p.z - c * ahead - s * left }, p);
+            return p.type.name;
+          },
+          [Number(rest.split(",")[1] ?? 160), ahead, left, up],
+        );
+        if (!seen) throw Error("Nothing in the sky then");
+        await settle();
+        if (last) await shoot();
+        else console.log(seen);
+      }
+  } else if (flown) {
+    await page.evaluate(() => void ((window.filmClock += 200), window.sectorRenderReview.advance(420)));
+    for (const [ahead, left, up] of kind === "wreck"
+      ? [
+          [6.5, 6, 2.2],
+          [3, -7.5, 3.5],
+        ]
+      : [
+          [9, 8, 2.5],
+          [-8, 9, 5],
+        ])
+      for (const last of [false, true]) {
+        await page.evaluate(
+          ([side, ahead, left, up]) => {
+            const review = window.sectorRenderReview,
+              p = review.mission().planes.find((p) => p.side === side),
+              [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+            window.filmClock += 200;
+            review.aerial({ x: p.x + s * ahead - c * left, y: p.y + up, z: p.z - c * ahead - s * left }, { x: p.x, y: p.y + 0.3, z: p.z });
+          },
+          [kind === "wreck" ? "wreck" : "ours", ahead, left, up],
+        );
+        await settle();
+        if (last) await shoot();
+      }
   } else if (kind === "wreck" || kind === "whole") {
     await film({ x: 0, y: 3, z: 0, tx: 5, ty: 1, tz: 5, fov: 55 });
     await settle();
     const at = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]),
       // A car is half a tank's length.
-      near = /^(car|motorcycle|qf18|fk96|m1897)$/.test(rest) ? 0.55 : 1;
+      near = rest === "motorcycle" ? 0.34 : /^(car|qf18|fk96|m1897)$/.test(rest) ? 0.55 : 1;
     // Ahead and to its left, then square on its left side and from above.
     const from = (ahead, left, up) => ({
       x: at.x + (Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left) * near,

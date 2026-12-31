@@ -9,6 +9,8 @@ const limits = {
   held: { triangles: 14_000, kilobytes: 80 },
   /** Tanks, cars, field guns and their wrecks: a few in a battle. */
   vehicle: { triangles: 14_000, kilobytes: 110 },
+  /** Aeroplanes that only pass over: up to four at a time. */
+  overhead: { triangles: 6_000, kilobytes: 26 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 12 },
 };
@@ -24,6 +26,15 @@ const models: Record<string, keyof typeof limits> = {
   a7v_wreck: "vehicle",
   saint_chamond: "vehicle",
   saint_chamond_wreck: "vehicle",
+  re8: "overhead",
+  be2c: "overhead",
+  avro504: "overhead",
+  halberstadt: "overhead",
+  albatros: "overhead",
+  nieuport: "overhead",
+  eindecker: "overhead",
+  bristol: "vehicle",
+  bristol_wreck: "vehicle",
   qf18: "vehicle",
   qf18_wreck: "vehicle",
   fk96: "vehicle",

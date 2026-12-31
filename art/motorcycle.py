@@ -126,7 +126,7 @@ def bars():
         out.append(straight("fork", (s * 0.075, 0.0, -0.01), (s * 0.085, y, z), 0.018))
         out.append(straight("link", (s * 0.075, -0.13, -0.07), (s * 0.085, y + 0.04, z - 0.055), 0.012))
         out.append(turned("axle nut", [(s * 0.07, 0.028), (s * 0.115, 0.022)], "steel", at=(0, y, z), axis="x", sides=6))
-        out.append(pipe("bar", [(0, 0.12, 0.02), (s * 0.14, 0.16, 0.0), (s * 0.29, 0.18, 0.02), (s * 0.35, 0.165, 0.12), (s * 0.355, 0.16, 0.24)], 0.015, "brass"))
+        out.append(pipe("bar", [(0, 0.12, 0.02), (s * 0.14, 0.16, 0.0), (s * 0.29, 0.18, 0.02), (s * 0.35, 0.165, 0.12), (s * 0.355, 0.16, 0.24)], 0.015, "steel"))
         out.append(straight("grip", (s * 0.355, 0.161, 0.2), (s * 0.37, 0.159, 0.4), 0.023, "rubber"))
         out.append(straight("lever", (s * 0.33, 0.13, 0.13), (s * 0.35, 0.115, 0.32), 0.008, "steel", 4))
     out.append(box("fork bridge", (-0.095, -0.03, -0.045), (0.095, 0.005, 0.015), "black"))

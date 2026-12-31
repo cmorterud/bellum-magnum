@@ -36,11 +36,11 @@ class Shape:
         self.forward, self.wide, self.low = (float(v) for v in re.search(r"shield: \{ forward: ([\d.]+), halfWidth: ([\d.]+), bottom: ([\d.]+)", stats).groups())
 
 
-# Greener than red would be dyed blue by the comic look, which only the French gun should be.
+# Greener than red would be dyed blue by the comic look, as the German and the French gun should be.
 COLOURS = {
     # Body, its lighter trim, the wheels' wood.
     "qf18": ("#625f45", "#736e50", "#6b5a3c"),
-    "fk96": ("#666456", "#767263", "#625a45"),
+    "fk96": ("#667355", "#748060", "#625a45"),
     "m1897": ("#64706f", "#75807d", "#5f6660"),
 }
 

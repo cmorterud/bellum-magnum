@@ -174,14 +174,20 @@ def body():
     return out
 
 
+MARKS = (("ring1", 1), ("ring2", 0.68), ("ring3", 0.36))
+
+
 def wings():
     out = []
     up, low = Wing(**UPPER), Wing(**LOWER)
     out += up.make("cloth", "pale") + low.make("cloth", "pale")
-    out += Wing(-1.95, 1.95, 0.36, 3.28, 0.78, tip=0.7, rib=0.5).make("cloth", "pale")
-    marks = (("ring1", 1), ("ring2", 0.68), ("ring3", 0.36))
     for s in (-1, 1):
-        out += up.disc(s * 4.5, 0.62, marks, True) + low.disc(s * 4.5, 0.62, marks, False)
+        out += up.disc(s * 4.5, 0.62, MARKS, True) + low.disc(s * 4.5, 0.62, MARKS, False)
+    return out + side(rigging() + undercarriage()) + tail()
+
+
+def rigging():
+    """What holds the right wings: struts, and the wires that brace them."""
     each = []
     for x in (2.45, 4.75):
         u, d = TOP + x * RISE, LOW + x * RISE + 0.1
@@ -196,12 +202,18 @@ def wings():
     each.append(wire((horn, LOW + horn * RISE + 0.16, Z2 + 0.77 * CHORD), (horn, TOP + horn * RISE - 0.05, Z1 + 0.77 * CHORD)))
     each += strut((0.42, 0.4, -1.55), (0.62, TOP, Z1 + 0.22), 0.045) + strut((0.4, 0.42, -0.62), (0.62, TOP, Z1 + 1.2), 0.045)
     each += [bar("strut", (0.4, LOW + 0.1, -1.3), (0.37, -0.42, -1.4), 0.045, 0.022, "spruce"), bar("strut", (0.4, LOW + 0.1, -0.35), (0.35, -0.38, -0.3), 0.045, 0.022, "spruce")]
-    # Undercarriage.
-    each += [bar("leg", (0.42, LOW + 0.02, -1.35), (0.72, -1.42, -1.55), 0.055, 0.026, "spruce"), bar("leg", (0.42, LOW + 0.02, -0.65), (0.72, -1.42, -1.45), 0.055, 0.026, "spruce")]
+    return each
+
+
+def undercarriage():
+    each = [bar("leg", (0.42, LOW + 0.02, -1.35), (0.72, -1.42, -1.55), 0.055, 0.026, "spruce"), bar("leg", (0.42, LOW + 0.02, -0.65), (0.72, -1.42, -1.45), 0.055, 0.026, "spruce")]
     each += wheel(0.8, -1.42, -1.5, 1)
-    each += [wire((1.4, 0.4, 3.7), (0.02, 1.02, 4.05)), wire((1.4, 0.35, 3.7), (0.05, 0.05, 4.0))]
-    out += side(each)
-    out.append(tube("axle", (-0.74, -1.42, -1.5), (0.74, -1.42, -1.5), 0.032, "steel", 6))
+    return each + [tube("axle", (0, -1.42, -1.5), (0.74, -1.42, -1.5), 0.032, "steel", 6)]
+
+
+def tail():
+    out = Wing(-1.95, 1.95, 0.36, 3.28, 0.78, tip=0.7, rib=0.5).make("cloth", "pale")
+    out += side([wire((1.4, 0.4, 3.7), (0.02, 1.02, 4.05)), wire((1.4, 0.35, 3.7), (0.05, 0.05, 4.0))])
     # Fin, and the skid under the tail.
     out.append(flat("fin", [(3.32, 0.4), (4.27, 0.33), (4.27, 1.1), (4.14, 1.12), (3.95, 1.03)], 0.02, "cloth"))
     out += [tube("skid", (0, 0.02, 3.95), (0, -0.38, 4.5), 0.03, "spruce", 5)]

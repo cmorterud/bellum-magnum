@@ -347,9 +347,11 @@ def finish(ob, mud="#4d3f2c", mud_height=1.0, reach=0.6, deep=0.42, wear=0.35, f
             soot *= 0.45 if paint[v.index] == "torn" else 1
             rust = max(0, min(1, n * 1.7 + 0.4)) * max(0, min(1, 1.2 - heat * 1.1))
             c = c.lerp(CHAR, soot * 0.88)
-            c = c.lerp(Vector((0.12, 0.048, 0.018)), rust * 0.68)
+            c = c.lerp(Vector((0.12, 0.048, 0.018)), rust * (0.68 if surface == "metal" else 0.12))
             # The comic look dyes what is greener than it is red slate blue; burnt paint has no side.
-            c.y = min(c.y, c.x * 0.84)
+            k = min(1, burnt * 4)
+            c.y += (min(c.y, c.x * 0.84) - c.y) * k
+            c.z += (min(c.z, c.y) - c.z) * k
         c = c * (deep + (1 - deep) * min(1, open_[v.index] * 1.12))
         if v.normal.z < -0.5:
             c = c * 0.75
