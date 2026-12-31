@@ -432,17 +432,24 @@ jobs:
       - name: Install ${{ matrix.browser }}
         if: contains(fromJSON('["firefox","webkit"]'), matrix.browser)
         # Half a minute's work. One hung for its whole 45 minutes and held a release up (run 52698815270).
-        timeout-minutes: 13
+        # Another gave up at 12 minutes with a quarter downloaded: each try keeps what the last one
+        # fetched, and leaves out Azure's slow mirror of Ubuntu's packages (run 52886423894).
+        timeout-minutes: 25
         shell: bash
         env:
           BROWSER: ${{ matrix.browser }}
           DEPS: ${{ runner.os == 'Linux' && '--with-deps' || '' }}
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if timeout -k 10 240 npx playwright-core install $DEPS "$BROWSER"; then exit 0; fi
             echo "::warning::$BROWSER was not installed (attempt $attempt)."
             # An apt left behind holds the lock the next one needs.
-            if [ -n "$DEPS" ]; then sudo pkill -9 apt-get || true; sudo dpkg --configure -a || true; fi
+            if [ -n "$DEPS" ]; then
+              sudo pkill -9 apt-get || true
+              sudo dpkg --configure -a || true
+              mirrors=/etc/apt/apt-mirrors.txt
+              if [ -f "$mirrors" ] && grep -v azure "$mirrors" | grep -q '^http'; then sudo sed -i /azure/d "$mirrors"; fi
+            fi
           done
           exit 1
       # Firefox finds no GL driver on a GPU-less Linux runner without Mesa's software one.

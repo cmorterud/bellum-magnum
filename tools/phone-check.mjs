@@ -272,7 +272,7 @@ const state = () =>
   ask(() => ({
     ...window.__matchState(),
     ammo: document.querySelector("#ammo strong")?.textContent ?? "",
-    weapon: document.querySelector("#ammo small")?.textContent ?? "",
+    weapon: document.querySelector("#ammo small:not(.class-line)")?.textContent ?? "",
     rate: document.querySelector(".touch-rate")?.textContent ?? "",
     stick: !document.querySelector(".touch-stick").hidden,
     aiming: !!document.querySelector('[data-press="aim"].lit'),
@@ -490,7 +490,14 @@ try {
       await tap('[data-press="swap"]');
       await delay(900);
       now = await state();
-      if (await middle('[data-press="aim"]')) must(now.weapon !== was.weapon, `Swap draws the other gun (${was.weapon} -> ${now.weapon})`);
+      if (await middle('[data-press="aim"]')) {
+        // Some classes have no pistol (src/soldier-classes.ts): the button then says so.
+        const none = await ask(() => document.body.innerText.includes("NO PISTOL"));
+        must(
+          none || now.weapon !== was.weapon,
+          none ? "Swap says this class has no pistol" : `Swap draws the other gun (${was.weapon} -> ${now.weapon})`,
+        );
+      }
       await tap('[data-press="swap"]');
       await delay(900);
     }
