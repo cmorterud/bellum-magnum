@@ -1,10 +1,11 @@
 // Kit, difficulty and battlefield as picked on the briefing or in the pause menu.
 import { saveKeys, saveStore } from "../save-store";
-import { type Loadout, loadoutIds, factionFor, factions } from "../loadouts";
-import type { MasteryId } from "../class-mastery";
+import { type Loadout, equipLoadout, loadoutIds, factionFor, factions, kitFor } from "../loadouts";
+import { type MasteryId, masteryOffered } from "../class-mastery";
 import { readMastery } from "../mastery-record";
 import { LoadoutPicker } from "../loadout-picker";
-import { type Difficulty, difficulties } from "../sim-types";
+import { type Difficulty, difficulties, type Soldier } from "../sim-types";
+import { askForGuns } from "../render/held-models";
 import { tankStorageKey } from "../tank-hud";
 import { rainStorageKey } from "../weather";
 import { basicComputer } from "../basic-computer";
@@ -98,9 +99,19 @@ export function updateDeploySummary() {
   const picture = kit.carried ? undefined : weaponPicture(gun.kind, gun.id, 150, 44, 1.95);
   summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? gun.id}</b></span>`;
 }
+/** Fetches the guns his next life brings (src/render/held-models.ts), so that they are here before he is. */
+export function fetchKitGuns() {
+  const soldier = {
+    faction: factionFor(map, started && game ? game.localPlayer.team : playerSide()),
+    masteries: chosenMasteries,
+  } as Soldier;
+  equipLoadout(soldier, chosenLoadout, kitFor(map), !masteryOffered(map));
+  void askForGuns(soldier);
+}
 // A class choice picked on the briefing or mid-match comes with the next life too. Online his inputs
 // carry it until the room has it (src/app/input.ts); a paused page sends one at once.
 function sendMasteries() {
+  fetchKitGuns();
   if (!game) return;
   if (!coopMode) {
     game.selectMasteries(game.localPlayer, chosenMasteries);
@@ -121,6 +132,7 @@ const standing = () => ({
 // the next few inputs carry the choice; a paused page sends one at once.
 export function chooseKit(kit: Loadout) {
   chosenLoadout = kit;
+  fetchKitGuns();
   try {
     saveStore.setItem(loadoutStorageKey, kit);
   } catch {

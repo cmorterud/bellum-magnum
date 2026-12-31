@@ -5,7 +5,7 @@
 import { bagModel } from "../bag-walls";
 import type { Work } from "../engine/sliced-work";
 import { inGoodTime } from "../in-good-time";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import { type PropPart, propParts } from "../prop-parts";
 import { propsModel } from "../scenery-props";
 import { treesModel } from "../shelled-trees";
@@ -16,7 +16,7 @@ const props = [bagModel, trenchModel, propsModel, treesModel];
 /** Whether the battle that stands was laid out with them. */
 let inTime = false;
 export function* awaitPropModels(): Work {
-  if (!blenderAsked()) return;
+  if (!blenderShown("ground")) return;
   if (!props.every(modelHere)) yield inGoodTime(Promise.all(props.map(askForModel)));
   inTime = props.every(modelHere);
 }

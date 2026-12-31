@@ -1,6 +1,6 @@
-# Models made in Blender (a trial)
+# Models made in Blender
 
-Each model is a Python script that Blender runs without its window. Players don't see them yet: the game fetches them only with `?blender` in the address.
+Each model is a Python script that Blender runs without its window. They go to players a group at a time (Cody, 2026-12-31), once a group's speed and loading are checked: `forEverybody` in `src/model-files.ts` lists those they have. The guns and hands came first. `?blender` in the address shows every group, `?blender=ground` only that one, and `?blender=0` none, to compare. Where a model can't be had, the shape made in code is shown in its place, so that one stays too.
 
 | Script | What | In the game |
 | --- | --- | --- |

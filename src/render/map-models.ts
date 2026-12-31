@@ -4,6 +4,7 @@ import { soldierClothes } from "../blender-soldier";
 import { inGoodTime } from "../in-good-time";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
+import { handsInTime } from "./held-models";
 import { loadYardKit } from "./yard-kits";
 
 type RideKit = typeof import("./ride-kit");
@@ -24,6 +25,7 @@ type FleetKit = typeof import("./fleet-view");
 let fleet: FleetKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
+  void handsInTime();
   const wanted = !!map.motorcycles || !!map.slides || !!map.streams;
   await Promise.all([
     loadYardKit(map),

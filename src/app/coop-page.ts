@@ -14,7 +14,7 @@ import {
   coopCampIds,
   coopMapIds,
 } from "../coop/protocol";
-import { blenderAsked } from "../model-files";
+import { blenderShown } from "../model-files";
 import { coopState } from "./coop-state";
 import { FrameProfile } from "../engine/render/frame-profile";
 import { battlePerformance } from "../engine/battle-performance";
@@ -108,7 +108,7 @@ export const setCoopRoomDifficulty = (value: typeof coopRoomDifficulty) => (coop
 export function pageCoopSetup(): CoopSetup {
   return battleMode
     ? battleSetup(map.id as CoopMapId, playerSide())
-    : coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus, blenderAsked());
+    : coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus, blenderShown("walls"));
 }
 export function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map", versus = false) {
   const status = document.getElementById("coop-status");

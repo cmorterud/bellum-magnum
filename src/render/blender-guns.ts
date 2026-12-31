@@ -206,3 +206,8 @@ export const blenderGuns: BlenderGun[] = [
   { file: "lewis", weapons: ["Lewis Mk I"], bore: 0.036, grip: { x: 0.004, y: 0, z: -0.02 } },
 ];
 export const blenderGun = (weapon: string | undefined) => blenderGuns.find((g) => weapon && g.weapons.includes(weapon));
+/** All that is fetched to show one: the gun, what is fitted to it, its bayonet. */
+export function gunFiles(weapon: string | undefined): string[] {
+  const gun = blenderGun(weapon);
+  return gun ? [gun.file, gun.fitted?.[weapon!], gun.bayonet].filter((f): f is string => !!f) : [];
+}

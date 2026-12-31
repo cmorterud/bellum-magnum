@@ -1,10 +1,21 @@
 // Models made in Blender (art/), fetched once each when something first needs
 // them. While one is on its way, and if it never comes, the caller goes on
-// showing the shape made in code. A trial: only with `?blender` in the address.
+// showing the shape made in code. They go to players a group at a time (Cody,
+// 2026-12-31): the rest is a trial, seen only with `?blender` in the address.
 import { type GlbPart, readGlb } from "./glb-read";
 import { publicAsset } from "./public-assets";
 
-export const blenderAsked = () => typeof location !== "undefined" && new URLSearchParams(location.search).has("blender");
+/** What the player holds, with his own hands; soldiers' clothes; vehicles, field guns and aeroplanes; trenches, props and trees; brick walls that break in ways made ahead. */
+export type BlenderGroup = "held" | "clothes" | "vehicles" | "ground" | "walls";
+/** Those that everybody has. */
+export const forEverybody: readonly BlenderGroup[] = ["held"];
+/** Whether to show a group: `?blender` shows all of them, `?blender=ground,held` only those, `?blender=0` none, to compare. */
+export function blenderShown(group: BlenderGroup, address = typeof location === "undefined" ? undefined : location.search) {
+  // Safari before 16.4 can't unzip them.
+  if (address === undefined || typeof DecompressionStream === "undefined") return false;
+  const asked = new URLSearchParams(address).get("blender");
+  return asked === null ? forEverybody.includes(group) : asked === "" || asked === "1" || asked.split(",").includes(group);
+}
 
 const here = new Map<string, GlbPart[]>(),
   asked = new Map<string, Promise<GlbPart[] | undefined>>();

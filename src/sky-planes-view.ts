@@ -6,7 +6,7 @@ import { fighters, mapAircraft, twoSeaters, type Aircraft, type AircraftType } f
 import { basisFor, type BoxWriter, type Part } from "./sky-boxes";
 import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
-import { askForModel, blenderAsked, modelHere } from "./model-files";
+import { askForModel, blenderShown, modelHere } from "./model-files";
 
 /** Made in Blender (art/sky_plane.py), a trial: only with `?blender`. */
 const files: Record<string, string> = {
@@ -43,7 +43,7 @@ export class SkyPlanes {
   ) {
     const types = new Set([...(mapAircraft[map.id]?.types ?? []), ...Object.values(fighters), ...Object.values(twoSeaters)]);
     this.toMake = [...types].map((type) => ({ type, work: airframe(type) }));
-    if (!blenderAsked()) return;
+    if (!blenderShown("vehicles")) return;
     this.patience = 300;
     void Promise.all([...types].map((type) => askForModel(files[type.name]))).then(() => (this.patience = 0));
   }
@@ -55,7 +55,7 @@ export class SkyPlanes {
     }
     const next = this.toMake[0];
     if (!next) return;
-    let shape: Solid | undefined = blenderAsked() ? modelHere(files[next.type.name])?.[0] : undefined;
+    let shape: Solid | undefined = blenderShown("vehicles") ? modelHere(files[next.type.name])?.[0] : undefined;
     if (!shape) {
       const step = next.work.next();
       if (!step.done) return;

@@ -1,5 +1,5 @@
 // A solo battle run in a worker, with this page's copy fed from it.
-import { blenderAsked } from "../model-files";
+import { blenderShown } from "../model-files";
 import { resumeFor } from "./mission-resume";
 import { isCoopMap } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
@@ -94,7 +94,7 @@ export function startSimWorker() {
       zeroHour: params.get("zerohour") !== "0",
       scenes: params.get("scenes") !== "0",
       lulls: params.get("lulls") !== "0",
-      presetWalls: blenderAsked(),
+      presetWalls: blenderShown("walls"),
       standTo: game.standTo,
       closingTicks: game.closingTicks,
       missionFrom: map.mission && resumeFor(difficulty),

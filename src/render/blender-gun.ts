@@ -1,13 +1,13 @@
 // The guns made in Blender (art/), in the player's own hands in place of the
-// ones put together from the shapes in src/rifle-geometry.ts. A trial, seen
-// only with `?blender`. Only what the player holds changes. The gun on the
-// soldier, the sights' line and every rule stay as they are.
+// ones put together from the shapes in src/rifle-geometry.ts, which stay for
+// when a model can't be had. Only what the player holds changes. The gun on
+// the soldier, the sights' line and every rule stay as they are.
 import * as pc from "playcanvas";
 import type { FactionId } from "../loadouts";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { GlbPart } from "../glb-read";
 import type { Renderer } from "../rendering";
-import { type BlenderGun, blenderGun, type OwnGun } from "./blender-guns";
+import { type BlenderGun, blenderGun, gunFiles, type OwnGun } from "./blender-guns";
 import { type GunSurface, joined, metalPeak, shifted, surfaceOf } from "./blender-join";
 import type { FirstPersonRig, SoldierRig } from "./shared";
 
@@ -17,7 +17,7 @@ export type { OwnGun } from "./blender-guns";
 function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
   const gun = blenderGun(weapon);
   if (!gun || !self.app.graphicsDevice) return undefined;
-  const files = [gun.file, gun.fitted?.[weapon!], gun.bayonet].filter((f): f is string => !!f);
+  const files = gunFiles(weapon);
   if (files.every(modelHere)) return { gun, parts: modelHere(gun.file)!, fitted: gun.fitted?.[weapon!] };
   void Promise.all(files.map(askForModel)).then((came) => came.every(Boolean) && again());
   return undefined;
@@ -117,7 +117,7 @@ export function fitBlenderGun(
     faction,
   }: { root: pc.Entity; rifle: pc.Entity; keep: Set<pc.GraphNode>; source: SoldierRig; faction?: FactionId },
 ): OwnGun | undefined {
-  if (!blenderAsked()) return undefined;
+  if (!blenderShown("held")) return undefined;
   const found = gunFor(self, self.activeGame?.localPlayer?.weaponId, () => {
     // It came after the rig was made.
     if (self.firstPersonRig?.root === root) self.createFirstPersonRig(faction);
@@ -194,13 +194,15 @@ export function turnOnAxis(rig: Pick<FirstPersonRig, "bolt" | "own">, origin: re
 
 /** The club or the knife in the player's own fist, in the place of the shapes made in code. */
 export function fitBlenderMelee(self: Renderer, joint: pc.Entity, group: "club" | "knife") {
-  if (!blenderAsked() || !self.app.graphicsDevice) return;
-  void askForModel("melee").then((parts) => {
-    // The hands may have been made again meanwhile, and this joint with them.
-    if (!parts || !joint.parent) return;
+  if (!blenderShown("held") || !self.app.graphicsDevice) return;
+  const put = (parts: GlbPart[]) => {
     clear(joint);
     const e = new pc.Entity(`blender ${group}`);
     hang(self, "melee", group, parts, e);
     joint.addChild(e);
-  });
+  };
+  const here = modelHere("melee");
+  if (here) return put(here);
+  // The hands may have been made again meanwhile, and this joint with them.
+  void askForModel("melee").then((parts) => parts && joint.parent && put(parts));
 }

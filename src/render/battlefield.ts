@@ -73,6 +73,7 @@ import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { awaitPiece } from "./relight";
 import { awaitPropModels } from "./blender-props";
+import { awaitHeldModels } from "./held-models";
 import { askForVehicles, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
 import { drawDuckboard } from "./trench-panels";
@@ -1563,6 +1564,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   yield "soldiers";
   // The sky, and his own hands. The textures may come later: only the cover waits for them (src/main.ts).
   if (self.lit) yield self.lit;
+  yield* awaitHeldModels(g.localPlayer);
   // The player's own hands, a pose at a time so the page stays live.
   for (const [side, pose] of viewHandMeshes) {
     if (handIsLate(side, pose)) continue;

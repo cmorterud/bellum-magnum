@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { readGlb } from "./glb-read";
+import { blenderShown } from "./model-files";
 
 // What a model made in Blender (art/) may cost: triangles drawn, and kilobytes
 // to download as the site sends it. A visitor fetches a model only when he meets it.
@@ -100,4 +101,13 @@ it.each(Object.entries(models))("keeps %s within what a %s model may cost", asyn
   const triangles = parts.reduce((n, p) => n + p.indices.length / 3, 0);
   expect(triangles).toBeLessThanOrEqual(limits[kind].triangles);
   expect(file.length / 1024).toBeLessThanOrEqual(limits[kind].kilobytes);
+});
+
+it("shows the groups everybody has, or those the address asks for", () => {
+  const shown = (address: string) =>
+    (["held", "clothes", "vehicles", "ground", "walls"] as const).filter((group) => blenderShown(group, address));
+  expect(shown("?map=verdun")).toEqual(["held"]);
+  expect(shown("?blender")).toEqual(["held", "clothes", "vehicles", "ground", "walls"]);
+  expect(shown("?blender=ground")).toEqual(["ground"]);
+  expect(shown("?blender=0")).toEqual([]);
 });

@@ -7,7 +7,7 @@ import { fieldGunFor } from "../field-gun-stats";
 import type { GlbPart } from "../glb-read";
 import { factionFor } from "../loadouts";
 import type { MapDefinition } from "../map";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import { fieldsTanks, supportsTanks, tankModelFor, type TankModel } from "../tanks";
 
 export interface VehicleModel {
@@ -37,13 +37,13 @@ const askFor = (name: string) => Promise.all([askForModel(name), askForModel(`${
 /** A new battle: what the last one wore no longer counts. */
 export function askForVehicles(map: MapDefinition) {
   settled.clear();
-  if (blenderAsked()) for (const name of vehiclesOf(map)) void askFor(name);
+  if (blenderShown("vehicles")) for (const name of vehiclesOf(map)) void askFor(name);
 }
 
 /** The vehicle, or undefined for the shape made in code: the same answer all battle long. */
 export function vehicleModel(name: string): VehicleModel | undefined {
   if (!settled.has(name)) {
-    const whole = blenderAsked() ? modelHere(name) : undefined,
+    const whole = blenderShown("vehicles") ? modelHere(name) : undefined,
       wreck = whole && modelHere(`${name}_wreck`)?.[0];
     settled.set(name, whole && wreck && { whole: new Map(whole.map((part) => [part.group, part])), wreck });
   }
@@ -52,4 +52,4 @@ export function vehicleModel(name: string): VehicleModel | undefined {
 
 /** One that only some players ever see: asked for now, and waited for a little. */
 export const fetchVehicle = (name: string, patienceMs = 5000): Promise<unknown> | undefined =>
-  blenderAsked() ? Promise.race([askFor(name), new Promise((late) => setTimeout(late, patienceMs))]) : undefined;
+  blenderShown("vehicles") ? Promise.race([askFor(name), new Promise((late) => setTimeout(late, patienceMs))]) : undefined;
