@@ -48,8 +48,7 @@ test("the smoke comes from the engines' chimneys", () => {
   for (const { mesh, chimney } of trains.slice(0, 2)) {
     let top = -Infinity;
     const p = mesh.solid.positions;
-    for (let i = 0; i < p.length; i += 3)
-      if (Math.hypot(p[i] - chimney!.x, p[i + 2] - chimney!.z) < 0.5) top = Math.max(top, p[i + 1]);
+    for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - chimney!.x, p[i + 2] - chimney!.z) < 0.5) top = Math.max(top, p[i + 1]);
     expect(Math.abs(top - chimney!.y)).toBeLessThan(0.3);
   }
 });
