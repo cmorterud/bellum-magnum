@@ -142,7 +142,7 @@ function walnut(): (u: number, v: number) => Texel {
     const scratch = line(u * 5 + v * 11 + scratchAt(u, v) * 0.5, 0.025) * band(scratchAt2(u, v), 0.72, 0.85);
     set(color, pale);
     lay(color, light, band(heart, 0.3, 0.62));
-    lay(color, dark, clamp01(late * 0.6 + (streak - 0.3) * 0.55 + (fine - 0.5) * 0.25));
+    lay(color, dark, clamp01(late * 0.34 + (streak - 0.3) * 0.5 + (fine - 0.5) * 0.6));
     times(color, 0.94 + ripple * 0.1);
     lay(color, sweat, handled * 0.45);
     lay(color, hollow, pore * 0.7 + ding * 0.35);

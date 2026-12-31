@@ -6,7 +6,7 @@ import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate, settleBakedSurfaces } from "./materials";
 import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-light";
 import { askForPieces } from "./relight";
-import { askForHands, lateHands } from "./view-arms";
+import { askForHands, installOwnPictures, lateHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
 import { basicComputer } from "../basic-computer";
 import { phoneVisit } from "../phone-visit";
@@ -58,6 +58,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   if (!map.sky && !map.fort) foliageMaterial(self);
   installModelAtlas(self);
   installVehiclePlate(self);
+  installOwnPictures(self);
   // The cloaks' cloth too, for the armies on this field.
   if (self.cloaksOn)
     for (const team of ["blue", "red"] as const) installCloakCloth(self, cloakLooks[cloakArmyFor(factionFor(map, team))].cloth);

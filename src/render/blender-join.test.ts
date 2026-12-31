@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { GlbPart } from "../glb-read";
-import { joined, metalPeak, shifted, surfaceOf } from "./blender-join";
+import { joined, metalPeak, metals, shifted, surfaceOf } from "./blender-join";
 
 const corner = (material: string, x: number): GlbPart => ({
   group: "body",
@@ -19,7 +19,7 @@ it("draws a gun's metals as one piece, each in its own colour", () => {
   expect(mesh.positions[9]).toBe(5);
   // As lit: the corner's colour on a metal lifted to its peak.
   const lit = (at: number) => metalPeak.map((peak, i) => mesh.colors![at * 4 + i] * peak);
-  for (const v of lit(0)) expect(v).toBeCloseTo(0.5);
+  lit(0).forEach((v, i) => expect(v).toBeCloseTo(0.5 * metals.steel[i]));
   expect(lit(3)[0]).toBeGreaterThan(lit(3)[2] * 3);
   expect(Math.max(...mesh.colors!)).toBeLessThanOrEqual(1);
 });
