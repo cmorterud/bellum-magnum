@@ -1,5 +1,6 @@
 // The close-quarters weapons: the pump-action trench gun, the MP 18 and the
-// trench club. Nobody is issued one. A few lie waiting near every flag, in
+// trench club. Only the trench gun is ever issued, as the Assault's
+// mastery choice (src/class-mastery.ts). A few of each lie waiting near every flag, in
 // the lowest or most shut-in ground there (a trench bay, a dugout, a room),
 // and some of the bot dead had one slung, so a man who goes in close finds
 // the tools for it. Taking one up is the usual Interact (weapon-drops.ts).

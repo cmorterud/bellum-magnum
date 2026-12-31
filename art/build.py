@@ -14,6 +14,11 @@ started = time.time()
 reset()
 model = importlib.import_module(name)
 groups = model.build()
+if hasattr(model, "write"):
+    # It packs itself.
+    model.write(groups, out)
+    bpy.ops.wm.save_as_mainfile(filepath=out.replace(".glb", ".blend"))
+    sys.exit()
 made = {}
 for key, parts in groups.items():
     for p in parts:

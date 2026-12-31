@@ -134,7 +134,7 @@ export const weaponStats: WeaponStats[] = [
       muzzleVelocity: 380,
       note: "The Winchester M1897 cut down for the trenches: six shells, a slotted heat shield, and a shot for every stroke of the pump while the trigger is held.",
     },
-    roundsPerMinute: 82,
+    roundsPerMinute: 62,
     pellets: 9,
     spread: 0.042,
     shellByShell: true,

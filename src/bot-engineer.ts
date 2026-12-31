@@ -99,7 +99,7 @@ export function engineerBotCommand(g: Game, p: Soldier, base: () => Command): Co
   }
   if (g.tick % botEngineerRules.lookTicks !== p.id % botEngineerRules.lookTicks) return null;
   // Where a newcomer starts, nobody lays wire in his way.
-  if (g.hold || !worksOffered(g.map) || mapTraits(g.map).gentleStart || suppliesOf(p) < repairRules.cost) return null;
+  if (g.hold || !worksOffered(g.map) || mapTraits(g.map).botsBuildNothing || suppliesOf(p) < repairRules.cost) return null;
   return layWire(g, p, still) ?? goMend(g, p, still);
 }
 

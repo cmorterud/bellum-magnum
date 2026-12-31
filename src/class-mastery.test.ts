@@ -43,6 +43,28 @@ it("gives each class what its choice says, and takes what it says", () => {
   expect(carried("rifleman", "supplyMan", "bigCharge")).toEqual([2, 1, 3, 100]);
 });
 
+it("puts the trench gun in his hands with the next life, and the rifle back after it", () => {
+  const { g, p } = battle("assault"),
+    held = () => [p.weapon, p.weaponId, p.inventory!.primary.id === p.weaponId, p.ammo, p.reserve, p.grenades];
+  const rifle = held();
+  expect(rifle[0]).toBe("rifle");
+  g.step(idle());
+  p.lastShotAt = g.tick;
+  g.selectMasteries(p, ["trenchGun"]);
+  expect(held()).toEqual(rifle);
+  g.respawn(p);
+  expect(held()).toEqual(["shotgun", "Trench gun", true, 6, 24, 2]);
+  g.respawn(p);
+  expect(held()).toEqual(["shotgun", "Trench gun", true, 6, 24, 2]);
+  g.selectMasteries(p, []);
+  g.respawn(p);
+  expect(held()).toEqual(rifle);
+  // At once for a life not begun, as online.
+  p.masteries = undefined;
+  g.selectMasteries(p, ["trenchGun"]);
+  expect(p.weapon).toBe("shotgun");
+});
+
 it("comes with the next life when picked in a battle", () => {
   const { g, p } = battle("sapper");
   g.step(idle());
@@ -146,6 +168,9 @@ it("counts a class's own work and nobody else's", () => {
   expect(death("bullet", 3)).toBeUndefined();
   expect(hear({ type: "resupplied", actor: 4, by: p.id })).toBe("supplyMan");
   expect(hear({ type: "resupplied", actor: p.id, by: 4 })).toBeUndefined();
+  g.selectLoadout(p, "assault");
+  const shot = (distance?: number) => hear({ type: "death", actor: 15, killer: p.id, report: { kind: "bullet", distance } });
+  expect([shot(12), shot(30), shot()]).toEqual(["trenchGun", undefined, undefined]);
   g.selectLoadout(p, "sapper");
   const broken = (kind: string) => hear({ type: "destruction", actor: p.id, change: { kind, objects: [], breaks: { ids: ["a"] } } });
   expect(broken("grenade")).toBe("bigCharge");

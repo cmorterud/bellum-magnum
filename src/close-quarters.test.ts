@@ -85,7 +85,7 @@ describe("the trench gun", () => {
     const { g, p } = field();
     armWith(g, p, foundWeapon("shotgun"));
     wait(g, 20);
-    wait(g, 50, { ...idle(), fire: true });
+    wait(g, 65, { ...idle(), fire: true });
     expect(p.ammo).toBe(3);
   });
   it("loads a shell at a time, and the trigger breaks off the loading", () => {

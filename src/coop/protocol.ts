@@ -96,8 +96,8 @@ import { readParty, type Party } from "./party-id";
 // 136: engineers build in any battle (src/engineer-works.ts): Soldier.supplies and .working, DestructionChange.gapFor, and wire that cuts.
 // 137: the doors to Zeppelin's gun towers are open (src/zeppelin-map.ts): boxes both ends walk past.
 // 138: the longer Spring Offensive (src/maps/spring-offensive/layout.ts) and its gun cars (src/gun-cars.ts).
-// 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events. 140: the longer Ypres (src/ypres-layout.ts). 141: two class choices taken out (src/class-mastery.ts). 142: three slots a kit, no pistol for some and no steel shield (src/soldier-classes.ts). 143: engineers repair sandbag walls (src/repair.ts), Soldier.mending. 144: the spy (src/spy.ts): Soldier.coat, .spying and .wary, Grenade.gun, Snapshot.linesCut and "spy" events.
-export const coopProtocol = 144;
+// 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events. 140: the longer Ypres (src/ypres-layout.ts). 141: two class choices taken out (src/class-mastery.ts). 142: three slots a kit, no pistol for some and no steel shield (src/soldier-classes.ts). 143: engineers repair sandbag walls (src/repair.ts), Soldier.mending. 144: the spy (src/spy.ts): Soldier.coat, .spying and .wary, Grenade.gun, Snapshot.linesCut and "spy" events. 145: the trench gun as a class choice (src/class-mastery.ts).
+export const coopProtocol = 145;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

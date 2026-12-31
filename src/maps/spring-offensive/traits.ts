@@ -6,6 +6,7 @@ export const springOffensiveTraits: MapTraits = {
   armies: { blue: "british", red: "german" },
   ground: "chalk",
   brick: true,
+  gentleStart: true,
   mission: "eye-in-the-sky",
   tanks: true,
   gunCars: springGunCars,

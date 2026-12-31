@@ -60,7 +60,7 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
     coverSense: profile.coverSense,
   };
 }
-/** The enemy in a newcomer's first battles on a close map (src/green-enemy.ts): slower to fire and wider of the mark than Easy. */
+/** The enemy in a newcomer's first battles on some maps (src/green-enemy.ts): slower to fire and wider of the mark than Easy. */
 export const greenRules = { reaction: 1.5, aim: 1.63 };
 export const greener = (s: BotSettings): BotSettings => ({
   ...s,

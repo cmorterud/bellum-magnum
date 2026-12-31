@@ -112,8 +112,9 @@ for node in doc["nodes"]:
     for p, xyz in zip(mesh["primitives"], points):
         at = p["attributes"]
         place = np.rint((xyz - lo) / unit).astype(np.int64)
-        normal = np.rint(read(at["NORMAL"]) * slope).astype(np.int64)
-        uv = read(at["TEXCOORD_0"]).astype(np.float64)
+        # A skin that the game bends works out its own slopes and texture places: nothing to keep.
+        normal = np.rint(read(at["NORMAL"]) * slope).astype(np.int64) if "NORMAL" in at else np.zeros_like(place)
+        uv = read(at["TEXCOORD_0"]).astype(np.float64) if "TEXCOORD_0" in at else np.zeros((len(xyz), 2))
         uv = uv - np.floor(uv.min(0))
         # A quarter of a pixel in a sheet of many surfaces; coarser on one that repeats.
         fine = 4095 if uv.max() <= 1 else 1024
@@ -185,7 +186,7 @@ for node in doc["nodes"]:
 inside = json.dumps(parts, separators=(",", ":")).encode()
 packed = gzip.compress(struct.pack("<I", len(inside)) + inside + bytes(body), 9, mtime=0)
 # Its own length, since browsers refuse to unzip with anything after the end.
-head = json.dumps({"asset": {"version": "2.0", "generator": "art/pack.py"}, "extensionsUsed": ["BM_packed"], "extensionsRequired": ["BM_packed"], "extensions": {"BM_packed": {"bytes": len(packed)}}}, separators=(",", ":")).encode()
+head = json.dumps({"asset": {"version": "2.0", "generator": "art/pack.py", **({"copyright": c} if (c := doc["asset"].get("copyright")) else {})}, "extensionsUsed": ["BM_packed"], "extensionsRequired": ["BM_packed"], "extensions": {"BM_packed": {"bytes": len(packed)}}}, separators=(",", ":")).encode()
 head += b" " * (-len(head) % 4)
 packed += b"\0" * (-len(packed) % 4)
 with open(out, "wb") as f:
