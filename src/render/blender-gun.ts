@@ -8,6 +8,7 @@ import { askForModel, blenderAsked, modelHere } from "../model-files";
 import type { GlbPart } from "../glb-read";
 import type { Renderer } from "../rendering";
 import { type BlenderGun, blenderGun, type OwnGun } from "./blender-guns";
+import { type GunSurface, joined, metalPeak, shifted, surfaceOf } from "./blender-join";
 import type { FirstPersonRig, SoldierRig } from "./shared";
 
 export type { OwnGun } from "./blender-guns";
@@ -24,7 +25,7 @@ function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
 
 const edgeRoom = 1.45;
 /** The game's own weapon surface, with the shade and wear Blender painted on the vertices. */
-function paintedMaterial(self: Renderer, tint: string) {
+function paintedMaterial(self: Renderer, tint: GunSurface) {
   const key = `blender-${tint}`;
   let m = self.materials.get(key) as pc.StandardMaterial | undefined;
   if (!m) {
@@ -32,7 +33,9 @@ function paintedMaterial(self: Renderer, tint: string) {
     m = plain.clone();
     m.diffuseVertexColor = true;
     // The paint's plain level is 1 / 1.45, so that edges can go brighter (art/finish.py).
-    m.diffuse = new pc.Color(plain.diffuse.r * edgeRoom, plain.diffuse.g * edgeRoom, plain.diffuse.b * edgeRoom);
+    // A material's colour is raised to 2.2 on its way to the shader, a corner's is not.
+    const [r, g, b] = tint === "steel" ? metalPeak.map((v) => v ** (1 / 2.2)) : [1, 1, 1];
+    m.diffuse = new pc.Color(plain.diffuse.r * edgeRoom * r, plain.diffuse.g * edgeRoom * g, plain.diffuse.b * edgeRoom * b);
     m.update();
     self.materials.set(key, m);
   }
@@ -40,28 +43,32 @@ function paintedMaterial(self: Renderer, tint: string) {
 }
 
 /** The parts of one group as they hang under a joint that lies at `at` in the gun's frame (or lies in it as the matrix says). */
-function hang(self: Renderer, gun: Pick<BlenderGun, "file">, group: string, parts: GlbPart[], parent: pc.Entity, at?: pc.Mat4) {
+function hang(self: Renderer, key: string, group: string, all: readonly GlbPart[], parent: pc.Entity, at?: pc.Mat4) {
+  const parts = all.filter((part) => part.group === group),
+    surfaces = [...new Set(parts.map((part) => surfaceOf(part.material)))];
+  if (!parts.length) return false;
   const back = at?.clone().invert(),
     across = at?.clone().transpose();
-  const instances = parts
-    .filter((part) => part.group === group)
-    .map((part) => {
-      const mesh = self.modelMesh(`${gun.file}:${group}:${part.material}`, () => {
-        if (!back || !across) return part;
-        const positions = new Float32Array(part.positions.length),
-          normals = new Float32Array(part.normals.length),
-          v = new pc.Vec3();
-        for (let i = 0; i < positions.length; i += 3) {
-          back.transformPoint(v.set(part.positions[i], part.positions[i + 1], part.positions[i + 2]), v);
-          positions.set([v.x, v.y, v.z], i);
-          across.transformVector(v.set(part.normals[i], part.normals[i + 1], part.normals[i + 2]), v).normalize();
-          normals.set([v.x, v.y, v.z], i);
-        }
-        return { ...part, positions, normals };
-      });
-      return new pc.MeshInstance(mesh, paintedMaterial(self, part.material));
+  const instances = surfaces.map((surface) => {
+    const mesh = self.modelMesh(`${key}:${group}:${surface}`, () => {
+      const piece = joined(parts.filter((part) => surfaceOf(part.material) === surface));
+      if (!back || !across) return piece;
+      const { positions, normals } = piece,
+        v = new pc.Vec3();
+      for (let i = 0; i < positions.length; i += 3) {
+        back.transformPoint(v.set(positions[i], positions[i + 1], positions[i + 2]), v);
+        positions[i] = v.x;
+        positions[i + 1] = v.y;
+        positions[i + 2] = v.z;
+        across.transformVector(v.set(normals[i], normals[i + 1], normals[i + 2]), v).normalize();
+        normals[i] = v.x;
+        normals[i + 1] = v.y;
+        normals[i + 2] = v.z;
+      }
+      return piece;
     });
-  if (!instances.length) return false;
+    return new pc.MeshInstance(mesh, paintedMaterial(self, surface));
+  });
   if (parent.render) parent.render.meshInstances = instances;
   else parent.addComponent("render", { meshInstances: instances });
   parent.render!.castShadows = false;
@@ -80,7 +87,7 @@ function hangLoader(self: Renderer, gun: BlenderGun, parts: GlbPart[], root: pc.
     ["rounds", "clip rounds"],
   ]) {
     const e = new pc.Entity(name);
-    if (hang(self, gun, group, parts, e)) root.addChild(e);
+    if (hang(self, gun.file, group, parts, e)) root.addChild(e);
     else e.destroy();
   }
 }
@@ -95,7 +102,7 @@ function hangClip(self: Renderer, gun: BlenderGun, parts: GlbPart[], root: pc.En
   ]) {
     const e = new pc.Entity(name);
     root.addChild(e);
-    hang(self, gun, group, parts, e);
+    hang(self, gun.file, group, parts, e);
   }
 }
 
@@ -129,8 +136,8 @@ export function fitBlenderGun(
   const joint = new pc.Mat4().setTranslate(...origin),
     seat = magazine.getLocalTransform().clone();
   if (magazine.parent === bolt) seat.mul2(joint, seat);
-  if (!hang(self, gun, "magazine", parts, magazine, seat)) magazine.render!.enabled = false;
-  hang(self, gun, "bolt", parts, bolt, joint);
+  if (!hang(self, gun.file, "magazine", parts, magazine, seat)) magazine.render!.enabled = false;
+  hang(self, gun.file, "bolt", parts, bolt, joint);
   if (gun.toggle) {
     // The Luger's knee: the front link hangs on the rear one, the breech block on the front one.
     const { knee, pin } = gun.toggle,
@@ -138,8 +145,8 @@ export function fitBlenderGun(
       block = new pc.Entity("breech block");
     link.setLocalPosition(knee[0] - origin[0], knee[1] - origin[1], knee[2] - origin[2]);
     block.setLocalPosition(pin[0] - knee[0], pin[1] - knee[1], pin[2] - knee[2]);
-    hang(self, gun, "link", parts, link, new pc.Mat4().setTranslate(...knee));
-    hang(self, gun, "block", parts, block, new pc.Mat4().setTranslate(...pin));
+    hang(self, gun.file, "link", parts, link, new pc.Mat4().setTranslate(...knee));
+    hang(self, gun.file, "block", parts, block, new pc.Mat4().setTranslate(...pin));
     link.addChild(block);
     bolt.addChild(link);
   }
@@ -147,22 +154,15 @@ export function fitBlenderGun(
   if (lid) {
     clear(lid);
     const cover = new pc.Entity("blender cover");
-    hang(self, gun, "cover", parts, cover, lid.getLocalTransform().clone());
+    hang(self, gun.file, "cover", parts, cover, lid.getLocalTransform().clone());
     lid.addChild(cover);
   }
-  const body = new pc.Entity("blender body");
-  hang(self, gun, "body", parts, body);
+  // What is fixed to the gun is drawn with it: a telescope, the bayonet.
+  const more = (file: string | undefined, y = 0, z = 0) => ((file && modelHere(file)) || []).map((part) => shifted(part, y, z));
+  const body = new pc.Entity("blender body"),
+    whole = [...parts, ...more(fitted), ...more(gun.bayonet, gun.bore, gun.muzzle ?? source.design?.muzzle ?? -0.7)];
+  hang(self, `${gun.file}+${fitted}`, "body", whole, body);
   rifle.addChild(body);
-  const add = (file: string | undefined, y = 0, z = 0) => {
-    const more = file && modelHere(file);
-    if (!more) return;
-    const e = new pc.Entity(`blender ${file}`);
-    hang(self, { file }, "body", more, e);
-    e.setLocalPosition(0, y, z);
-    rifle.addChild(e);
-  };
-  add(fitted);
-  add(gun.bayonet, gun.bore, gun.muzzle ?? source.design?.muzzle ?? -0.7);
   for (const name of ["stripper clip", "seated clip"]) {
     const clip = root.findByName(name) as pc.Entity | null;
     if (clip) hangClip(self, gun, parts, clip);
@@ -200,7 +200,7 @@ export function fitBlenderMelee(self: Renderer, joint: pc.Entity, group: "club" 
     if (!parts || !joint.parent) return;
     clear(joint);
     const e = new pc.Entity(`blender ${group}`);
-    hang(self, { file: "melee" }, group, parts, e);
+    hang(self, "melee", group, parts, e);
     joint.addChild(e);
   });
 }
