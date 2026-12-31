@@ -1946,6 +1946,11 @@ b.behind, span.behind { color: #e0907e; }
 .build-shape { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .build-shape path { fill: #7fc4b32e; stroke: #a6e3d3; stroke-width: 2; stroke-linejoin: round; }
 .build-shape.refused path { fill: #c8613a2e; stroke: #e98d7b; }
+/* What a class can work on (src/app/class-view.ts): the enemy's wire, the length in reach, and a cross over hurt friends. */
+.class-shape .wire { fill: #f3d49a14; stroke: #f3d49a99; stroke-width: 1.5; }
+.class-shape .reach { fill: #f3d49a26; stroke: #ffe9b0cc; stroke-width: 2; }
+.class-shape .hurt { fill: #eafff0; stroke: #1d5a35; stroke-width: 1.5; }
+#ammo .class-line b { color: #f3d49a; }
 .hold-lines small { display: flex; gap: 3px; margin-top: 4px; }
 .hold-lines i { width: 16px; height: 4px; background: #dff1f255; }
 .hold-lines i.now { background: #8fd0ea; }

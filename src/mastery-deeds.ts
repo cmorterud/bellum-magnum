@@ -19,7 +19,6 @@ function deedIn(g: Battle, e: Event, p: Soldier): MasteryId | undefined {
   switch (e.type) {
     case "death": {
       if (e.killer !== p.id || p.tank !== undefined || p.aloft) return undefined;
-      if (cls === "rifleman" && e.report?.kind === "grenade") return "bomber";
       return e.report?.kind === "bullet" && scoped(p) ? "lightScope" : undefined;
     }
     case "resupplied":

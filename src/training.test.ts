@@ -247,7 +247,7 @@ describe("training grounds", () => {
       session.faction = faction;
       const { p, step, fireAt, done } = exercise(1, session);
       expect(p.faction).toBe(faction);
-      expect(p.inventory!.sidearm.kind).toBe("pistol");
+      expect(p.inventory!.sidearm!.kind).toBe("pistol");
       step({ equip: "sidearm" });
       step({}, 30);
       fireAt();
@@ -527,11 +527,11 @@ describe("training grounds", () => {
     expect(p.hp).toBe(100);
     expect(g.artillery.readyAt.blue).toBe(g.tick);
     p.inventory!.primary.ammo = 0;
-    p.inventory!.sidearm.ammo = 0;
+    p.inventory!.sidearm!.ammo = 0;
     step({ equip: "sidearm" });
     session.resupply(g);
     expect(p.inventory!.primary.ammo).toBe(10);
-    expect(p.inventory!.sidearm.ammo).toBe(6);
+    expect(p.inventory!.sidearm!.ammo).toBe(6);
     Object.assign(p, { x: 41, z: 24 });
     expect(session.interaction(g)).toBe(3);
     expect(() => session.select(-1)).toThrow();

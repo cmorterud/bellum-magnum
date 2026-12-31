@@ -148,7 +148,6 @@ import { structuralFailure, applyDestruction } from "./sim/destruction";
 import { shapedSoldier } from "./sim/soldier-shape";
 import { updateAmmoBoxes } from "./ammo-box";
 import { updateWireCutting } from "./sapper";
-import { botWantsPlate, isSniper, layPlate } from "./loophole-plate";
 
 const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
@@ -1026,12 +1025,6 @@ export class Game {
       if (tank) {
         operateTank(this, p, tank, c);
         continue;
-      }
-      // A sniper's set-up key props up his loophole plate (src/loophole-plate.ts).
-      if (!playerControlled && botWantsPlate(this, p)) c.deployGun = true;
-      if (c.deployGun && isSniper(p)) {
-        layPlate(this, p);
-        c.deployGun = false;
       }
       const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);

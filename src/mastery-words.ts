@@ -2,12 +2,6 @@
 import type { MasteryId } from "./class-mastery";
 
 export const masteryWords: Record<MasteryId, { name: string; gain: string; cost: string; deed: string; only?: string }> = {
-  bomber: {
-    name: "Bomber",
-    gain: "7 grenades instead of 4",
-    cost: "No rifle grenades",
-    deed: "Kill 3 enemies with grenades",
-  },
   lightScope: {
     name: "Light scope",
     gain: "Aims twice as fast, and its glass never glints",

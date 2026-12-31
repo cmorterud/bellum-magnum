@@ -48,7 +48,7 @@ export function selectLoadout(g: Game, p: Soldier, loadout: Loadout) {
 
 /** His kit in hand at once, with what goes with it. */
 export function issue(g: Game, p: Soldier, loadout: Loadout) {
-  equipLoadout(p, loadout, kitFor(g.map));
+  equipLoadout(p, loadout, kitFor(g.map), !masteryOffered(g.map));
   supply(p);
 }
 
@@ -73,7 +73,7 @@ export function selectMasteries(g: Game, p: Soldier, picked: readonly MasteryId[
   const full = weaponProfile(p);
   p.mastery = masteryFor(p.masteries, loadout);
   p.reserve = reserveCarried(p, full.reserve);
-  if (p.inventory) p.inventory[p.equippedSlot ?? "primary"].reserve = p.reserve;
+  if (p.inventory) p.inventory[p.equippedSlot ?? "primary"]!.reserve = p.reserve;
   supply(p);
 }
 
@@ -98,7 +98,7 @@ export function respawn(g: Game, p: Soldier) {
   p.flameThreatUntil = 0;
   p.plate = undefined;
   const retainedPrimary = p.pendingLoadout === p.loadout && !p.scavenged ? p.inventory?.primary : undefined;
-  const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"].kind !== p.weapon ? p.weapon : undefined;
+  const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"]!.kind !== p.weapon ? p.weapon : undefined;
   p.faction = factionFor(g.map, p.team);
   const rostered = rosterLoadout(p.teamIndex, g.teamSize, p.weapon, g.tanks.enabled, mortarMap(g.map));
   equipLoadout(
@@ -106,6 +106,7 @@ export function respawn(g: Game, p: Soldier) {
     p.pendingLoadout ??
       (g.humanPlayerIds.includes(p.id) ? "rifleman" : rostered === "marksman" && scopedAtPerches(g.map) ? "rifleman" : rostered),
     kitFor(g.map),
+    !masteryOffered(g.map),
   );
   clearLeftGun(g, p);
   const retainedKind = legacyWeapon ?? (retainedPrimary?.kind !== "flamethrower" ? retainedPrimary?.kind : undefined);
@@ -180,13 +181,12 @@ export function respawn(g: Game, p: Soldier) {
   const profile = weaponProfile(p);
   p.ammo = profile.magazine;
   p.reserve = reserveCarried(p, profile.reserve);
-  if (p.inventory) Object.assign(p.inventory[p.equippedSlot ?? "primary"], { ammo: p.ammo, reserve: p.reserve });
+  if (p.inventory) Object.assign(p.inventory[p.equippedSlot ?? "primary"]!, { ammo: p.ammo, reserve: p.reserve });
   supply(p);
   p.grenadeResupplyAt = 0;
   p.wireCut = p.working = undefined;
   p.nextSupply = 0;
   p.bagging = undefined;
-  p.plateLaid = false;
   p.marked = null;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;
   p.suppression = 0;

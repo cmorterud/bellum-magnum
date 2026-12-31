@@ -11,7 +11,6 @@ import { shipsOwn } from "../airship-wreck";
 import { KeptPieces } from "../engine/render/kept-pieces";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
-import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import type { ArchitectureMesh, ArchitectureSurface } from "../architecture-geometry";
@@ -863,14 +862,6 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     self.cube("aid flag", px - 0.38, top + 1.42, pz, 0.72, 0.5, 0.02, "#e6e0d0", false, root);
     self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.36, 0.11, 0.03, "#b3261e", false, root);
     self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.11, 0.36, 0.031, "#b3261e", false, root);
-    self.objectVisuals.set(object.id, root);
-    self.batchGroup = previousBatch;
-    return true;
-  }
-  if (isPlate(b)) {
-    // A sniper's loophole plate (src/loophole-plate.ts): blackened steel,
-    // rust-scarred once knocked about.
-    self.cube("loophole plate", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5a4c3f" : "#4f5550", true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

@@ -18,7 +18,8 @@
 .class-name { font-size: 19px; font-weight: 700; line-height: 1.15; color: #f4f2e6; }
 .class-card.selected .class-name { color: #f6e6b6; }
 .class-role { font-size: 13px; line-height: 1.35; color: #c4d0ca; }
-.class-guns { margin-top: auto; padding-top: 4px; font-size: 11px; color: #e8c776; }
+.class-own { margin-top: auto; padding-top: 6px; font-size: 13px; font-weight: 700; color: #f3d49a; }
+.class-guns { font-size: 11px; color: #e8c776; }
 /* The guns of the class picked, where it has more than one. */
 .kit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
 .kit-list[hidden], .kit-tile[hidden] { display: none !important; }
@@ -40,6 +41,18 @@
 .loadout-screen.disabled :is(.kit-tile, .class-card) { cursor: default; opacity: .6; }
 
 .kit-detail { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 4px 28px; align-content: start; padding: 20px 24px 22px; background: radial-gradient(ellipse at 30% 30%, #2b4240, #172626 70%); border: 1px solid #b5b39a44; border-top: 2px solid #c8ba8a; min-height: 360px; }
+/* The three slots: main weapon, pistol, equipment. */
+.kit-slots { grid-column: 1 / -1; display: grid; grid-template-columns: 1.3fr 1fr 1.3fr; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.kit-slots li { display: grid; grid-template-rows: auto 56px auto auto; align-content: start; gap: 4px; min-width: 0; padding: 10px 14px 12px; background: #0f1c1cb0; border: 1px solid #b5b39a44; }
+.kit-slots li:last-child { border-color: #f3d49a88; }
+.kit-slots .slot-label { color: #c8ba8a; font-size: 12px; }
+.kit-slots .slot-art { display: flex; align-items: center; min-width: 0; }
+.kit-slots .slot-art :is(img, svg) { width: auto; max-width: 100%; height: auto; max-height: 52px; filter: drop-shadow(0 2px 2px #0008); }
+.kit-slots .slot-art svg { height: 52px; }
+.kit-slots b { font-size: 16px; line-height: 1.2; color: #f4f2e6; }
+.kit-slots em { font-style: normal; color: #f3d49a; }
+.kit-slots small { font-size: 12px; line-height: 1.35; color: #b7c4bd; }
+.kit-slots .none { opacity: .55; }
 .kit-detail h3 { margin: 6px 0 2px; font-size: 32px; line-height: 1.05; letter-spacing: -.5px; }
 .kit-tagline { margin: 0; color: #e7d6a2; font-size: 14px; }
 .kit-hero { position: relative; display: grid; place-items: center; min-height: 190px; margin: 6px -8px 4px; }
@@ -107,6 +120,11 @@
   .kit-hero.carried > svg { max-height: 110px; }
   .kit-stats > div { grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }
   .kit-equipment ul { grid-template-columns: 1fr; }
+  .kit-slots { gap: 5px; margin-bottom: 12px; }
+  .kit-slots li { grid-template-rows: auto 40px auto auto; padding: 7px 8px 9px; }
+  .kit-slots .slot-art :is(img, svg) { max-height: 36px; }
+  .kit-slots b { font-size: 13px; }
+  .kit-slots small { font-size: 11px; }
 }
 
 /* Each class has its own colour (src/soldier-classes.ts). */

@@ -11,7 +11,6 @@ import { classHint, deployOptions, deployPick } from "./hud";
 import { glassesRules } from "../field-glasses";
 import { callIndex, mapCallKey } from "../artillery-map";
 import { canOpenBuilding, buildChoices } from "./hold-view";
-import { isSniper, platePlacement } from "../loophole-plate";
 import { saveControls, keyLabel } from "../controls";
 import { saveStore } from "../save-store";
 import { frontLineRules } from "../hud-preset";
@@ -20,6 +19,7 @@ import { pads } from "../pads";
 import { gasMap } from "../gas";
 import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
+import { kitName } from "../loadout-picker";
 import { masteryOffered, samePicks } from "../class-mastery";
 import { scoped } from "../loadouts";
 import { scopeZoom } from "../player-view";
@@ -58,6 +58,8 @@ import {
   audio,
   setCallout,
   setCalloutUntil,
+  setResupplyNoticeText,
+  setResupplyNoticeUntil,
 } from "./battle-state";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
@@ -349,9 +351,6 @@ window.addEventListener("keydown", (e) => {
     if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
     else buttons.placingGun = !buttons.placingGun;
   }
-  // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
-  if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
-    buttons.kitCommand = "deploy";
   if (isKey("view", e.code) && !e.repeat && renderer.flightView) renderer.flightView.chase = !renderer.flightView.chase;
   else if (isKey("view", e.code) && !e.repeat) {
     setPreferredFirstPerson(!preferredFirstPerson);
@@ -363,7 +362,13 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
-  if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
+  if (isKey("sidearm", e.code) && !e.repeat) {
+    buttons.pendingEquip = "sidearm";
+    if (player.hp > 0 && player.inventory && !player.inventory.sidearm) {
+      setResupplyNoticeText(`NO PISTOL · ${kitName(player.loadout ?? "rifleman").toUpperCase()} HAS NONE`);
+      setResupplyNoticeUntil(performance.now() + 2000);
+    }
+  }
   if (isKey("valour", e.code) && !e.repeat) pressValour();
   if (isKey("order", e.code) && !e.repeat) buttons.order = true;
   if (isKey("reload", e.code)) {

@@ -1,4 +1,4 @@
-// Class mastery: a choice that changes how a class plays, for four of the six. Every
+// Class mastery: a choice that changes how a class plays, for three of the six. Every
 // choice gains one thing and gives up another, so none is simply better, and
 // it is earned by doing the class's own work (src/mastery-deeds.ts), never by
 // score. A player carries at most one for each class, and it comes with a new
@@ -13,7 +13,7 @@ import { mapTraits } from "./map-traits";
 import type { Soldier } from "./sim-types";
 import { classOfLoadout, grenadesFor, standardSupply, type SoldierClass } from "./soldier-classes";
 
-export type MasteryId = "bomber" | "lightScope" | "supplyMan" | "bigCharge";
+export type MasteryId = "lightScope" | "supplyMan" | "bigCharge";
 
 export interface MasteryRules {
   soldierClass: SoldierClass;
@@ -22,13 +22,10 @@ export interface MasteryRules {
   /** How many of its deeds earn it. */
   need: number;
   grenades?: number;
-  /** Without rifle grenades. */
-  noRifleGrenades?: true;
   /** The share of the main gun's spare rounds he carries. */
   reserve?: number;
 }
 export const masteryRules: Record<MasteryId, MasteryRules> = {
-  bomber: { soldierClass: "rifleman", need: 3, grenades: 7, noRifleGrenades: true },
   lightScope: { soldierClass: "sniper", kits: ["marksman"], need: 5 },
   supplyMan: { soldierClass: "gunner", kits: ["support"], need: 10, reserve: 2 / 3 },
   bigCharge: { soldierClass: "sapper", need: 5, grenades: 1 },
@@ -41,9 +38,11 @@ export const lightScopeRules = { aimTicks: 8, stomachDamage: 65 };
 export const supplyReach = 16;
 
 export const isMastery = (id: unknown): id is MasteryId => masteryIds.includes(id as MasteryId);
+/** More than anybody sends, choices since taken out counted. */
+const mostPicks = 12;
 /** What was sent as somebody's picks: known ones only, one for each class. Undefined when it is no list. */
 export function readMasteries(value: unknown): MasteryId[] | undefined {
-  if (!Array.isArray(value) || value.length > masteryIds.length) return undefined;
+  if (!Array.isArray(value) || value.length > mostPicks) return undefined;
   const picked = new Map<SoldierClass, MasteryId>();
   for (const id of value) if (isMastery(id)) picked.set(masteryRules[id].soldierClass, id);
   return [...picked.values()];
@@ -64,13 +63,13 @@ const rulesOf = (p: Kitted): Partial<MasteryRules> => (p.mastery ? masteryRules[
 /** What he starts a life with, and the most an ammunition box fills him up to. */
 export const grenadesCarried = (p: Kitted) => rulesOf(p).grenades ?? grenadesFor(p.loadout);
 export const rifleGrenadesCarried = (p: Kitted) =>
-  classOfLoadout[p.loadout ?? "rifleman"] === "rifleman" && !rulesOf(p).noRifleGrenades ? standardSupply.rifleGrenades : 0;
+  classOfLoadout[p.loadout ?? "rifleman"] === "rifleman" ? standardSupply.rifleGrenades : 0;
 /** Spare rounds for the gun in his hands; the sidearm always has all of its own. */
 export const reserveCarried = (p: Kitted & Pick<Soldier, "equippedSlot">, full: number) =>
   p.equippedSlot === "sidearm" ? full : Math.floor(full * (rulesOf(p).reserve ?? 1));
 
-/** What an engineer has to build with each life (src/engineer-works.ts). */
-export const suppliesCarried = (p: Kitted) => (classOfLoadout[p.loadout ?? "rifleman"] === "sapper" ? 4 : 0);
+/** What an engineer has to build with each life (src/engineer-works.ts). The anti-tank man has charges instead. */
+export const suppliesCarried = (p: Kitted) => (p.loadout === "sapper" ? 4 : 0);
 
 /** Fills him up for a new life, all but the magazine. */
 export function supply(p: Soldier) {

@@ -92,7 +92,8 @@ export interface SoldierWeapons {
   weaponId?: string;
   weaponChange?: { tick: number; from: WeaponKind; fromId?: string; fromSlot?: WeaponSlot; startLower?: number };
   equippedSlot?: WeaponSlot;
-  inventory?: Record<WeaponSlot, WeaponState>;
+  /** Not every class has a pistol (src/soldier-classes.ts). */
+  inventory?: { primary: WeaponState; sidearm?: WeaponState };
   // The weapon in hand fell at death (src/weapon-drops.ts): draw the body without it.
   weaponDropped?: boolean;
   // Carrying a weapon taken from the ground; the next life brings the chosen kit's own.
@@ -136,8 +137,6 @@ export interface SoldierWeapons {
   rifleGrenades?: number;
   // A gunner's ammunition box (src/ammo-box.ts): when it may next hand this man a grenade.
   grenadeResupplyAt?: number;
-  // A sniper's loophole plate is down this life (src/loophole-plate.ts).
-  plateLaid?: boolean;
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
   // An engineer's supplies this life, when an ammunition box may next add to them, and what he is putting up (src/engineer-works.ts).

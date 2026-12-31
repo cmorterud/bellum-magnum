@@ -102,8 +102,8 @@ test("empty fire respects throw/stagger/death locks and an idle empty weapon doe
 
 test("switching and firing together cannot start a reload; a later empty pistol click follows the existing drawing delay", () => {
   const { g, p } = scene();
-  p.inventory!.sidearm.ammo = 0;
-  p.inventory!.sidearm.reserve = 12;
+  p.inventory!.sidearm!.ammo = 0;
+  p.inventory!.sidearm!.reserve = 12;
   g.step({ ...idle(), equip: "sidearm", fire: true });
   expect(p.weapon).toBe("pistol");
   expect(p.reloadAt).toBe(0);

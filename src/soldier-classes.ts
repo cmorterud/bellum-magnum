@@ -29,15 +29,14 @@ export interface ClassRules {
   grenades: number;
 }
 export const classRules: Record<SoldierClass, ClassRules> = {
-  // The most bombs, to clear a bay.
-  rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 4 },
-  // A self-loading rifle: quick shots, three to a kill.
-  assault: { name: "Assault", role: "Shoots fast up close", grenades: 3 },
-  // Hangs back; one bomb for a man who gets too close.
-  sniper: { name: "Sniper", role: "Kills from far away", grenades: 1 },
+  // Two bombs, as everybody, and three rifle grenades of his own.
+  rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 2 },
+  // A self-loading rifle, three hits to a kill, and a bag with two bombs more than anybody.
+  assault: { name: "Assault", role: "Shoots fast up close", grenades: 4 },
+  sniper: { name: "Sniper", role: "Kills from far away", grenades: 2 },
   gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
-  medic: { name: "Medic", role: "Heals and saves friends", grenades: 1 },
+  medic: { name: "Medic", role: "Heals and saves friends", grenades: 2 },
   sapper: { name: "Engineer", role: "Builds cover, cuts wire, blows up walls", grenades: 2 },
 };
 
@@ -45,12 +44,30 @@ export const classRules: Record<SoldierClass, ClassRules> = {
 export const byClass = (kits: readonly Loadout[]) =>
   soldierClassIds.map((id) => ({ id, kits: kits.filter((kit) => classOfLoadout[kit] === id) })).filter((c) => c.kits.length > 0);
 
-/** Hand grenades a soldier starts a life with (the mortar man carries one: the tube does the rest). */
-export const grenadesFor = (loadout: Loadout | undefined) =>
-  loadout === "mortar" ? 1 : classRules[classOfLoadout[loadout ?? "rifleman"]].grenades;
+/** Hand grenades a soldier starts a life with. */
+export const grenadesFor = (loadout: Loadout | undefined) => classRules[classOfLoadout[loadout ?? "rifleman"]].grenades;
+
+// Three slots a kit (Cody, 2026-12-31): a main weapon, a pistol for some, and
+// one piece of equipment that is the kit's own. The pistol goes to those whose
+// main weapon is slow, heavy or not in hand. Missions and training give everybody one.
+const pistolKits: ReadonlySet<Loadout> = new Set(["marksman", "periscope", "support", "emplacement", "mortar", "medic", "antiTank"]);
+/** The third slot of each kit, by name. */
+export const equipmentNames: Record<Loadout, string> = {
+  rifleman: "Rifle grenades",
+  assault: "Grenade bag",
+  marksman: "Scope",
+  periscope: "Periscope",
+  support: "Ammo box",
+  emplacement: "Ammo box",
+  mortar: "Ammo box",
+  medic: "Bandages",
+  sapper: "Tool kit",
+  antiTank: "Charges",
+};
+export const carriesPistol = (loadout: Loadout) => pistolKits.has(loadout);
 
 /** Besides hand grenades: smoke for everybody, and the rifleman's rifle grenades. */
-export const standardSupply = { smokes: 1, rifleGrenades: 3 };
+export const standardSupply = { grenades: 2, smokes: 1, rifleGrenades: 3 };
 
 // A sniper's hit marks the man he hit for his whole side: a diamond over him
 // on every friendly screen, and his own side's bots know where he is, for a

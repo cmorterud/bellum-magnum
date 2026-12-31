@@ -167,8 +167,6 @@ const local = [
   "supplies",
   "working",
   "bagging",
-  // Whether this life's loophole plate is down (src/loophole-plate.ts).
-  "plateLaid",
   "dressing",
   "dressingOf",
   "smokes",

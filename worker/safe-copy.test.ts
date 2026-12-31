@@ -38,15 +38,15 @@ describe("the safety copy of progress", () => {
       before = storage(),
       record = veteran();
     saveRecord(record, before);
-    addDeeds("bomber", 3, before);
-    pickMastery("rifleman", "bomber", before);
+    addDeeds("bigCharge", 5, before);
+    pickMastery("sapper", "bigCharge", before);
     expect(await bringBack(before, url, net)).toBe(false);
     await keepCopy(before, url, net);
     const after = storage();
     saveRecord(freshRecord(), after);
     expect(await bringBack(after, url, net)).toBe(true);
     expect(loadRecord(after)).toEqual(record);
-    expect(readMastery(after)).toEqual({ done: { bomber: 3 }, picked: ["bomber"] });
+    expect(readMastery(after)).toEqual({ done: { bigCharge: 5 }, picked: ["bigCharge"] });
     // Asked once: the next visit doesn't add it a second time.
     expect(await bringBack(after, url, net)).toBe(false);
   });

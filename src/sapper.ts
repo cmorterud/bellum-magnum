@@ -55,8 +55,9 @@ export const bigChargeExplosionProfile: ExplosionProfile = {
 
 export const isSapper = (p: Pick<Soldier, "loadout">) => classOf(p) === "sapper";
 
-/** A sapper always has them; a raiding party (src/missions/) carries a pair each. */
-const hasCutters = (g: Pick<Game, "map">, p: Soldier) => isSapper(p) || (!!g.map.mission?.cutters && p.team === g.map.mission.team);
+/** An engineer always has them (the anti-tank man, of the same class, only the charges); a raiding party (src/missions/) carries a pair each. */
+const hasCutters = (g: Pick<Game, "map">, p: Soldier) =>
+  p.loadout === "sapper" || (!!g.map.mission?.cutters && p.team === g.map.mission.team);
 
 const gap = (p: { x: number; z: number }, b: WireSegment) =>
   Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.w / 2), Math.max(0, Math.abs(p.z - b.z) - b.d / 2));
@@ -107,7 +108,7 @@ export function updateWireCutting(g: Game, p: Soldier, c: Command): boolean {
 
 // A bot sapper with nobody to shoot cuts the enemy wire in front of him.
 export function sapperBotCommand(g: Game, p: Soldier, base: () => Command): Command | null {
-  if (!isSapper(p) || p.target >= 0 || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) return null;
+  if (p.loadout !== "sapper" || p.target >= 0 || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) return null;
   const segment = wireInReach(g, p, sapperRules.botReach, true);
   if (!segment) return null;
   const c = base();

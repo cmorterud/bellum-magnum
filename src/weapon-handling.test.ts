@@ -10,6 +10,7 @@ const scene = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, unde
 test("switching lowers the old gun, replaces it out of view and raises the new gun within the existing readiness lock", () => {
   const g = scene(),
     p = g.players[0];
+  equipLoadout(p, "rifleman");
   switchWeapon(p, "sidearm", 10);
   expect(visualWeapon(p, 11).weapon).toBe("serviceRifle");
   expect(visualWeapon(p, 14).weapon).toBe("pistol");
@@ -25,7 +26,8 @@ test("switching lowers the old gun, replaces it out of view and raises the new g
 test("queued reload during drawing gets a full loading cycle, with no early ammo or burst and mechanical events at their real phases", () => {
   const g = scene(),
     p = g.players[0];
-  p.inventory!.sidearm.ammo = 2;
+  equipLoadout(p, "rifleman");
+  p.inventory!.sidearm!.ammo = 2;
   g.step({ ...idle(), equip: "sidearm" });
   g.step({ ...idle(), reload: true });
   expect(p.reloadAt).toBe(85);
