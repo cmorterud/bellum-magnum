@@ -14,7 +14,7 @@ import type { Soldier } from "./sim-types";
 import type { WeaponKind } from "./weapons";
 import { classOfLoadout, grenadesFor, standardSupply, type SoldierClass } from "./soldier-classes";
 
-export type MasteryId = "trenchGun" | "lightScope" | "supplyMan" | "bigCharge";
+export type MasteryId = "trenchGun" | "lightScope" | "supplyMan" | "bandageBag" | "bigCharge";
 
 export interface MasteryRules {
   soldierClass: SoldierClass;
@@ -32,6 +32,7 @@ export const masteryRules: Record<MasteryId, MasteryRules> = {
   trenchGun: { soldierClass: "assault", need: 5, grenades: 2, gun: { kind: "shotgun", id: "Trench gun" } },
   lightScope: { soldierClass: "sniper", kits: ["marksman"], need: 5 },
   supplyMan: { soldierClass: "gunner", kits: ["support"], need: 10, reserve: 2 / 3 },
+  bandageBag: { soldierClass: "medic", need: 5 },
   bigCharge: { soldierClass: "sapper", need: 5, grenades: 1 },
 };
 export const masteryIds = Object.keys(masteryRules) as MasteryId[];

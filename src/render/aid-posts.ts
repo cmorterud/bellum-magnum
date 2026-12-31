@@ -3,6 +3,8 @@
 // with it and none is left in the air.
 import * as pc from "playcanvas";
 import { aidPostsOpen } from "../aid-posts";
+import { bagsOut } from "../bandage-bag";
+import { bandageBagShape } from "../bandage-bag-shape";
 import { aidPostShape } from "../aid-post-shape";
 import { groundHeight } from "../map";
 import { telephoneShape } from "../telephone-shape";
@@ -49,7 +51,11 @@ function together(shapes: ReturnType<typeof aidPostsShape>[]) {
 }
 
 export function drawAidPosts(self: Renderer, g: RenderScene) {
-  if (!(g.aidPosts?.length || g.telephones?.length) || !self.app.graphicsDevice) return;
+  if (
+    (!(g.aidPosts?.length || g.telephones?.length || g.players.some((p) => p.bandageBag)) && !drawnFor.get(self.mapRoot)?.as) ||
+    !self.app.graphicsDevice
+  )
+    return;
   let kept = drawnFor.get(self.mapRoot);
   if (!kept) {
     const mesh = new pc.Mesh(self.app.graphicsDevice),
@@ -63,13 +69,15 @@ export function drawAidPosts(self: Renderer, g: RenderScene) {
       const set = telephoneOf(g, team);
       return set ? [{ x: set.x, y: groundHeight(set.x, set.z, g.map), z: set.z, cut: lineCut(g, team) }] : [];
     }),
-    as = [...places, ...sets].map((p) => `${p.x},${p.y},${p.z}${"cut" in p && p.cut ? "x" : ""}`).join(" ");
+    bags = bagsOut(g.players).map(({ bag }) => bag),
+    as = [...places, ...sets, ...bags].map((p) => `${p.x},${p.y},${p.z}${"cut" in p && p.cut ? "x" : ""}`).join(" ");
   if (as === kept.as) return;
   kept.as = as;
   kept.entity.enabled = as !== "";
   if (!as) return;
   const shape = together([
       aidPostsShape(places),
+      aidPostsShape(bags, bandageBagShape()),
       ...[false, true].map((cut) =>
         aidPostsShape(
           sets.filter((s) => s.cut === cut),

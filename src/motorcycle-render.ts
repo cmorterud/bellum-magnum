@@ -14,6 +14,8 @@ import {
   motorcycleWheelRadius,
 } from "./motorcycle-geometry";
 import { rulesOf } from "./car-rules";
+import type { GlbPart } from "./glb-read";
+import { blenderMotorcycle, blenderMotorcycleWreck } from "./render/blender-motorcycle";
 import type { TankMeshData } from "./tank-geometry";
 
 interface Machine {
@@ -22,13 +24,15 @@ interface Machine {
   fork: pc.Entity;
   wheels: pc.Entity[];
   lean: number;
+  /** The burnt one lies in its place. */
+  burnt?: pc.Entity;
 }
 /** How SidecarView makes a part of a machine. */
 export type MakePart = (
   name: string,
   parent: pc.Entity,
   key: string,
-  shape: () => TankMeshData,
+  shape: () => TankMeshData | GlbPart,
   x?: number,
   y?: number,
   z?: number,
@@ -50,6 +54,16 @@ export class MotorcycleView {
   }
 
   private build(b: Sidecar): Machine {
+    blenderMotorcycleWreck();
+    // Made in Blender, once it is here: those already in the field are built anew when it comes.
+    const own = blenderMotorcycle(() => {
+        for (const [id, m] of this.machines)
+          if (!m.burnt) {
+            m.root.destroy();
+            this.machines.delete(id);
+          }
+      }),
+      made = own ? "own " : "";
     const root = new pc.Entity("motorcycle"),
       frame = new pc.Entity("frame"),
       fork = new pc.Entity("fork"),
@@ -60,11 +74,12 @@ export class MotorcycleView {
     root.addChild(frame);
     frame.addChild(fork);
     fork.setLocalPosition(hx, hy, hz);
-    this.part("machine", frame, `solo:${b.team}`, () => motorcycleBodyGeometry(b.team));
-    this.part("bars", fork, `solo fork:${b.team}`, () => motorcycleForkGeometry(b.team));
+    this.part("machine", frame, `${made}solo:${b.team}`, () => own?.body(b.team) ?? motorcycleBodyGeometry(b.team));
+    this.part("bars", fork, `${made}solo fork:${b.team}`, () => own?.fork(b.team) ?? motorcycleForkGeometry(b.team));
+    const wheel = () => own?.wheel ?? motorcycleWheelGeometry();
     const wheels = [
-      this.part("wheel", frame, "solo wheel", motorcycleWheelGeometry, 0, R, axle),
-      this.part("wheel", fork, "solo wheel", motorcycleWheelGeometry, 0, R - hy, -axle - hz),
+      this.part("wheel", frame, `${made}solo wheel`, wheel, 0, R, axle),
+      this.part("wheel", fork, `${made}solo wheel`, wheel, 0, R - hy, -axle - hz),
     ];
     return { root, frame, fork, wheels, lean: 0 };
   }
@@ -94,11 +109,23 @@ export class MotorcycleView {
         lerp = (a: number, c: number) => a + (c - a) * alpha,
         wreck = b.state === "wreck",
         ridden = b.seats.driver !== undefined || b.seats.pillion !== undefined;
+      const burnt = wreck && !m.burnt && blenderMotorcycleWreck();
+      if (burnt) {
+        for (const child of [...m.frame.children]) child.enabled = false;
+        m.burnt = this.part("burnt motorcycle", m.frame, "solo wreck", () => burnt);
+        m.lean = 0;
+      }
       // Into the turn, further the faster; propped on its stand with nobody up; flat when wrecked.
-      const want = wreck ? 1.35 : ridden ? Math.max(-0.6, Math.min(0.6, b.steer * Math.min(1, Math.abs(b.speed) / 9) * 1.1)) : -0.14;
+      const want = m.burnt
+        ? 0
+        : wreck
+          ? 1.35
+          : ridden
+            ? Math.max(-0.6, Math.min(0.6, b.steer * Math.min(1, Math.abs(b.speed) / 9) * 1.1))
+            : -0.14;
       m.lean += (want - m.lean) * 0.18;
       const shake = wreck || !ridden ? 0 : Math.sin((tick + alpha) * 3.1 + b.id) * (0.002 + 0.003 * b.effort);
-      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake + (wreck ? 0.12 : 0), lerp(p.z, b.z));
+      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake + (wreck && !m.burnt ? 0.12 : 0), lerp(p.z, b.z));
       m.root.setEulerAngles(0, -(p.yaw + angleDelta(p.yaw, b.yaw) * alpha) * degrees, 0);
       m.frame.setLocalEulerAngles(lerp(p.pitch, b.pitch) * degrees, 0, -m.lean * degrees);
       m.fork.setLocalEulerAngles(0, -b.steer * 0.8 * degrees, 0);

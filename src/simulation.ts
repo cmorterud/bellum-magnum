@@ -10,6 +10,7 @@ import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
 import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type Emplacement } from "./emplacements";
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
+import { placeBag } from "./bandage-bag";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
 import { advanceDowned, restrainDowned, canDress, updateDressing, standing, updateTending, type DownedFate } from "./downed";
 import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
@@ -1030,7 +1031,7 @@ export class Game {
         operateTank(this, p, tank, c);
         continue;
       }
-      const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
+      const gunAction = placeBag(this, p, c) || emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);
       if (gun) {
         if (gun.mortar) operateMortar(this, p, gun, c);

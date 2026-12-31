@@ -304,8 +304,9 @@ export function sandbagMesh(b: Pick<Box, "w" | "d" | "id">, h: number, worn = fa
       for (let j = 0; j < 3; j++)
         for (let s = 0; s < 6; s++) {
           const q = [rings[j][s], rings[j + 1][s], rings[j + 1][s + 1], rings[j][s + 1]];
-          if (alongX) sheet.mesh.indices.push(q[0], q[2], q[1], q[0], q[3], q[2]);
-          else sheet.mesh.indices.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+          // Swapping x and z for a wall along z mirrors the bag, which turns its faces round.
+          if (alongX) sheet.mesh.indices.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+          else sheet.mesh.indices.push(q[0], q[2], q[1], q[0], q[3], q[2]);
         }
     }
   return sheet.mesh;

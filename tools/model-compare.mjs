@@ -2,7 +2,10 @@
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
 //   gun:british,rifleman,primary,0.5   and halfway through a reload; as many moments as you like
-//   wreck:mark-iv                      the first such tank in the field, destroyed
+//   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle; qf18, fk96, m1897)
+//   whole:aeroplane, wreck:aeroplane  the two-seaters of the mission Eye in the Sky
+//   whole:overhead,160                 the first aeroplane passing over the map so many seconds into a battle
+//   wreck:mark-iv                      the same, destroyed
 //   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
 import { mkdir, readFile } from "node:fs/promises";
@@ -12,7 +15,8 @@ import { launchBrowser } from "./browser-launch.mjs";
 
 const [out, what = "", dist = "dist"] = process.argv.slice(2);
 const [kind, rest = ""] = what.split(":");
-if (!out || !["gun", "wreck", "at"].includes(kind)) throw Error("node tools/model-compare.mjs <out.png> gun:…|wreck:…|at:… [dist]");
+if (!out || !["gun", "whole", "wreck", "at"].includes(kind))
+  throw Error("node tools/model-compare.mjs <out.png> gun:…|whole:…|wreck:…|at:… [dist]");
 const root = resolve(dist),
   types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
@@ -38,9 +42,10 @@ async function side(query) {
   const browser = await open();
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on("pageerror", (e) => console.error(e.message));
-  const map = process.env.COMPARE_MAP ?? "spring-offensive";
+  const map = process.env.COMPARE_MAP ?? "spring-offensive",
+    flown = rest === "aeroplane";
   await page.goto(
-    `http://127.0.0.1:${server.address().port}/?map=${map}&view=first&autoplay&playtest&renderReview&video=0&duration=600&quality=high${query}`,
+    `http://127.0.0.1:${server.address().port}/?map=${map}&view=first&autoplay&playtest&renderReview&video=0&duration=600&quality=high${flown ? "&mode=mission" : ""}${query}`,
   );
   const wait = { timeout: 300_000 };
   await page.waitForFunction(() => document.querySelector("#primary")?.textContent.trim().startsWith("Play"), null, wait);
@@ -97,27 +102,79 @@ async function side(query) {
       await shoot();
     }
     cost.push(await page.evaluate(() => window.sectorRenderReview.range.cost()));
-  } else if (kind === "wreck") {
+  } else if (rest.startsWith("overhead")) {
+    for (const [ahead, left, up] of [
+      [6, 4, -7],
+      [-7, 7, 4],
+    ])
+      for (const last of [false, true]) {
+        const seen = await page.evaluate(
+          ([seconds, ahead, left, up]) => {
+            const review = window.sectorRenderReview;
+            window.filmClock += 200;
+            const p = review.skyLife(seconds).planes[0];
+            if (!p) return undefined;
+            const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+            review.aerial({ x: p.x + s * ahead - c * left, y: p.y + up, z: p.z - c * ahead - s * left }, p);
+            return p.type.name;
+          },
+          [Number(rest.split(",")[1] ?? 160), ahead, left, up],
+        );
+        if (!seen) throw Error("Nothing in the sky then");
+        await settle();
+        if (last) await shoot();
+        else console.log(seen);
+      }
+  } else if (flown) {
+    await page.evaluate(() => void ((window.filmClock += 200), window.sectorRenderReview.advance(420)));
+    for (const [ahead, left, up] of kind === "wreck"
+      ? [
+          [6.5, 6, 2.2],
+          [3, -7.5, 3.5],
+        ]
+      : [
+          [9, 8, 2.5],
+          [-8, 9, 5],
+        ])
+      for (const last of [false, true]) {
+        await page.evaluate(
+          ([side, ahead, left, up]) => {
+            const review = window.sectorRenderReview,
+              p = review.mission().planes.find((p) => p.side === side),
+              [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+            window.filmClock += 200;
+            review.aerial({ x: p.x + s * ahead - c * left, y: p.y + up, z: p.z - c * ahead - s * left }, { x: p.x, y: p.y + 0.3, z: p.z });
+          },
+          [kind === "wreck" ? "wreck" : "ours", ahead, left, up],
+        );
+        await settle();
+        if (last) await shoot();
+      }
+  } else if (kind === "wreck" || kind === "whole") {
     await film({ x: 0, y: 3, z: 0, tx: 5, ty: 1, tz: 5, fov: 55 });
     await settle();
-    const at = await page.evaluate((m) => window.sectorRenderReview.wreckTank(m), rest);
+    const at = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]),
+      // A car is half a tank's length.
+      near = rest === "motorcycle" ? 0.34 : /^(car|qf18|fk96|m1897)$/.test(rest) ? 0.55 : 1;
     // Ahead and to its left, then square on its left side and from above.
     const from = (ahead, left, up) => ({
-      x: at.x + Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left,
-      z: at.z - Math.cos(at.yaw) * ahead - Math.sin(at.yaw) * left,
-      y: up,
+      x: at.x + (Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left) * near,
+      z: at.z - (Math.cos(at.yaw) * ahead + Math.sin(at.yaw) * left) * near,
+      y: up * near + (1 - near) * 0.8,
       tx: at.x,
-      ty: 1.4,
+      ty: 1.4 * near,
       tz: at.z,
       fov: 50,
     });
     await film(from(6.5, 7, 2.4));
     await settle();
-    for (const view of [from(6.5, 7, 2.4), from(1, 7.5, 4.5)]) {
+    for (const view of [from(6.5, 7, 2.4), kind === "whole" ? from(-6.5, -6.5, 4.2) : from(1, 7.5, 4.5)]) {
       await film(view);
       await settle();
       await shoot();
     }
+    const { triangles } = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]);
+    console.log(`${query ? "Blender" : "today"}: ${triangles} triangles`);
   } else {
     const [x, y, z, tx, ty, tz] = rest.split(",").map(Number);
     for (let i = 0; i < 2; i++) {

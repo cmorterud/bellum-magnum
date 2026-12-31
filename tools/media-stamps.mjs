@@ -70,7 +70,10 @@ export function lookFiles(inputs) {
 async function hashSource(files) {
   const parts = await Promise.all(
     files.map(async (file) => {
-      const { code } = await transform(readFileSync(join(root, file), "utf8"), { loader: "ts", minify: true });
+      const { code } = await transform(readFileSync(join(root, file), "utf8"), {
+        loader: file.endsWith(".json") ? "json" : "ts",
+        minify: true,
+      });
       return `${file}\n${code}`;
     }),
   );
