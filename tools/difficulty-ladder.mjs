@@ -5,8 +5,9 @@
 // bots of each difficulty. Each match writes one JSON file into --out, and a
 // file already there is kept, so an interrupted run picks up where it stopped.
 //   node tools/difficulty-ladder.mjs [--maps a,b] [--modes default,domination,ctf] [--seeds 1-6]
-//     [--standin-seeds 1-2] [--size N] [--seconds 900] [--standin-seconds 300] [--jobs N]
+//     [--standin-seeds 1-2] [--size N] [--seconds 2400] [--standin-seconds 300] [--jobs N]
 //     [--out playtest-artifacts/bot-scorecard] [--all-pairs] [--no-ladder] [--no-standins] [--no-report]
+// A match needs its whole length: Mons takes up to 24 minutes, and one cut short has no winner.
 // Defaults: Spring Offensive, Ypres and Gallipoli in their own mode.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
@@ -28,7 +29,7 @@ const wanted = flag("modes", "default").split(",");
 const seeds = range(flag("seeds", "1-6"));
 const standInSeeds = range(flag("standin-seeds", "1-2"));
 const size = flag("size");
-const seconds = flag("seconds", "900");
+const seconds = flag("seconds", "2400");
 const standInSeconds = flag("standin-seconds", "300");
 const jobs = Number(flag("jobs", Math.max(1, cpus().length - 1)));
 mkdirSync(out, { recursive: true });

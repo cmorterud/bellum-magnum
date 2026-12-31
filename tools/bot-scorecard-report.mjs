@@ -230,6 +230,11 @@ export function markdown(summary) {
         ]),
       ),
       `## Each level against itself`,
+      ...(summary.mirrors.some((r) => r.finished < r.matches)
+        ? [
+            "Some of these battles were cut short before anybody won. Don't judge a map's sides from the rest: the long battles are the ones the defenders win.",
+          ]
+        : []),
       table(
         [
           "Map",
@@ -238,6 +243,7 @@ export function markdown(summary) {
           "Matches",
           "Blue wins",
           "Red wins",
+          "Cut short",
           "Minutes",
           "Deaths/min",
           "Aimed hits/aimed shot",
@@ -260,6 +266,7 @@ export function markdown(summary) {
           r.matches,
           r.blueWins,
           r.redWins,
+          r.matches - r.finished,
           r.minutes,
           r.deathsPerMinute,
           r.hitsPerAimedShot,

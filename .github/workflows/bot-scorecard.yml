@@ -110,7 +110,9 @@ jobs:
           SIZE: ${{ github.event_name != 'workflow_dispatch' && '16' || inputs.size }}
           BRACKETS: ${{ github.event_name == 'workflow_dispatch' && inputs.brackets || 'ladder,standins' }}
           # A pull request only proves the tooling runs: two short minutes a match.
-          SECONDS_CAP: ${{ github.event_name == 'workflow_dispatch' && '1200' || '120' }}
+          # Otherwise every match plays to its end. Stopped at 20 minutes, the long battles, which
+          # defenders win, had no winner, and Mons looked lopsided when it was not (2026-12-31).
+          SECONDS_CAP: ${{ github.event_name == 'workflow_dispatch' && '2400' || '120' }}
           STANDIN_SECONDS: ${{ github.event_name == 'workflow_dispatch' && '300' || '60' }}
           SHARD: ${{ matrix.shard }}
           SHARD_LIST: ${{ needs.plan.outputs.shards }}
