@@ -1,3 +1,5 @@
+import { betrays } from "./spy";
+import type { Soldier } from "./sim-types";
 import { momentHeard } from "./moment-view";
 import { ownHit } from "./hit-beat";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
@@ -672,8 +674,7 @@ export class BattlefieldFeedback {
       } else this.nextDrip = g.tick + 6;
     }
     // The nearest eight, an enemy counted as nearer than he is: comrades never crowd his steps out.
-    const nearness = (p: Vec & { team: string; coat?: unknown }) =>
-      Math.hypot(p.x - listener.x, p.z - listener.z) - (p.team === listener.team || p.coat ? 0 : 8);
+    const nearness = (p: Soldier) => Math.hypot(p.x - listener.x, p.z - listener.z) - (p.team === listener.team || !betrays(g, p) ? 0 : 8);
     const nearby = g.players
       .filter((p) => p.hp > 0 && Math.hypot(p.x - listener.x, p.z - listener.z) < 18)
       .sort((a, b) => nearness(a) - nearness(b))
@@ -709,7 +710,7 @@ export class BattlefieldFeedback {
             p.id !== g.localPlayerId,
             g.tick + p.id,
             undefined,
-            { hostile: p.team !== listener.team && !p.coat },
+            { hostile: p.team !== listener.team && betrays(g, p) },
           );
           this.stats.footsteps++;
           this.stats[

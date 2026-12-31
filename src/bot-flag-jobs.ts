@@ -62,6 +62,7 @@ const fit = (g: Game, p: Soldier) =>
   p.sidecar === undefined &&
   !p.aloft &&
   !p.tending &&
+  !p.coat &&
   !g.humanPlayerIds.includes(p.id) &&
   !sectionOf(g, p.id);
 
