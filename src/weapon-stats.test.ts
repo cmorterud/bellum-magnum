@@ -156,7 +156,7 @@ it("derives hits and time to kill, and game velocity, from the stats", () => {
   expect(timeToKill(smle, "head")).toBe(0);
   expect(timeToKill(smle, "chest")).toBe(0);
   expect(timeToKill(smle, "stomach")).toBe(shotInterval(smle) / weaponTicksPerSecond);
-  expect(gameMuzzleVelocity(weaponStats.find((w) => w.id === "smle")!)).toBe(288);
+  expect(gameMuzzleVelocity(weaponStats.find((w) => w.id === "smle")!)).toBe(infantryMuzzleVelocity);
   const fastest = [...weaponStats].sort((a, b) => gameMuzzleVelocity(b) - gameMuzzleVelocity(a))[0];
   expect(fastest.faction).toBe("german");
 });

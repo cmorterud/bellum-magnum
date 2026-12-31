@@ -122,7 +122,7 @@ import type { MissionResume, MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
-import type { HitHistory } from "./lag-compensation";
+import { type HitHistory, screenBehind } from "./lag-compensation";
 import { advanceTactics, createTactics, observeTactics, type Tactics } from "./squads";
 import { advanceCharges, createChargeState, observeCharges, type ChargeState } from "./charge";
 import { advanceMusters, pressWhistle } from "./muster";
@@ -230,11 +230,11 @@ export class Game {
     return hooks;
   }
   projectiles: Projectile[] = [];
-  // Co-op only: where soldiers stood each tick, and how many ticks behind the
-  // server each player's screen is (src/lag-compensation.ts).
+  // Where soldiers stood each tick, and how many ticks behind the battle each
+  // player's screen is, online and alone (src/lag-compensation.ts).
   hitHistory?: HitHistory;
   viewLag = new Map<number, number>();
-  /** Alone: the tick the player's screen was drawing when he gave this step's command (src/gunship.ts planeOnScreen). */
+  /** Alone: the tick the player's screen was drawing when he gave this step's command. Undefined: nobody aims by a screen. */
   screenTick?: number;
   // Co-op only: players whose input for this tick hasn't arrived, who take no
   // step until it does (src/coop/room.ts).
@@ -671,6 +671,7 @@ export class Game {
   }
   step(human: Command) {
     // The browser and bot demos have always driven soldier zero through this entry point.
+    screenBehind(this);
     this.advance(localPlayerIds, (id) => (id === 0 ? human : undefined));
   }
   stepPlayers(commands: ReadonlyMap<number, Command>) {

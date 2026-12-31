@@ -496,7 +496,9 @@ describe("covered squad advances", () => {
     // second assault on seed 12345 starts just after its first one ends; 777
     // stopped fitting once sides deployed into their reserve trenches. 779 since
     // Ypres's ground moved (2026-12-24): 777, 779, 780 and 12345 fit, 778 has a ninth man out.
-    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 779, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
+    // 780 since rounds fly at 600 m/s (2026-12-31): 777, 778, 780 to 783 and 12345 fit, 779 has a
+    // ninth man out. On the slower rounds before it, 778, 779, 781 and 782 fit of the same eight.
+    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 780, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     const log = new PlaytestLog();
     for (let i = 0; i < 90 * 30; i++) {
       const c = botCommand(g, g.players[0]);
@@ -525,7 +527,7 @@ describe("covered squad advances", () => {
     // Keep covering fire active throughout the battle. Close-range melee is
     // verified by staged bot encounters in melee.test.ts; faster rifle rounds
     // need not leave a survivor in reach during this particular seeded assault.
-    // Rounds at 288 m/s end exchanges sooner, so a little less fire overall
+    // Rounds at 600 m/s end exchanges sooner, so a little less fire overall
     // (9 a second until gas strikes as wide as a fire mission reshuffled this
     // seeded battle).
     expect(summary.shots / 90).toBeGreaterThan(8);
