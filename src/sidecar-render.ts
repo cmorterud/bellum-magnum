@@ -26,6 +26,9 @@ import {
   carWheelRadius,
   steeringGrips,
 } from "./car-geometry";
+import type { GlbPart } from "./glb-read";
+import { blenderCar, blenderCarWreck } from "./render/blender-car";
+import { undustedMaterial } from "./render/blender-tank";
 import { MotorcycleView } from "./motorcycle-render";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
@@ -88,6 +91,8 @@ interface CarMesh {
   // The gun's pan and handle, moved by a reload.
   mounted: MountedParts;
   wrecked: boolean;
+  // Swapped for the burnt car of the Blender trial, which has its own lie on the ground.
+  burst?: boolean;
   lean: number;
   // Effects: time to the next exhaust puff and dust cloud, travel at the last tyre print.
   exhaust: number;
@@ -142,7 +147,7 @@ export class SidecarView {
     return e;
   }
 
-  private bake(key: string, make: () => TankMeshData) {
+  private bake(key: string, make: () => TankMeshData | GlbPart) {
     let mesh = this.baked.get(key);
     if (!mesh) {
       const data = make();
@@ -168,13 +173,40 @@ export class SidecarView {
     return e;
   }
 
+  // The car made in Blender, once it is here: cars already in the field are built anew when it comes.
+  private ownCar() {
+    return blenderCar(() => {
+      for (const [id, m] of this.meshes)
+        if (!m.wrecked) {
+          m.root.destroy();
+          this.meshes.delete(id);
+        }
+      this.baked.clear();
+    });
+  }
+
+  // Burst and burnt in the whole car's place. False while there is no such model.
+  private burstOpen(m: CarMesh) {
+    const part = blenderCarWreck();
+    if (!part) return false;
+    for (const child of [...m.frame.children]) child.enabled = false;
+    m.head.enabled = m.post.enabled = false;
+    const e = this.meshEntity(
+      "burnt car",
+      m.frame,
+      this.bake("wreck", () => part),
+    );
+    e.render!.meshInstances[0].material = undustedMaterial(e.render!.meshInstances[0].material!);
+    return true;
+  }
+
   // A wooden-spoked artillery wheel, hub at (x, wheelRadius, z) in its parent;
   // side -1 on the car's left, its hub cap facing out.
   private wheel(parent: pc.Entity, x: number, z: number, side: -1 | 1) {
     return this.meshEntity(
       "wheel",
       parent,
-      this.bake(`wheel:${side}`, () => carWheelGeometry(side)),
+      this.bake(`wheel:${side}`, () => this.ownCar()?.wheel(side) ?? carWheelGeometry(side)),
       x,
       wheelRadius,
       z,
@@ -182,6 +214,8 @@ export class SidecarView {
   }
 
   private build(b: Sidecar): CarMesh {
+    const own = this.ownCar();
+    blenderCarWreck();
     const root = new pc.Entity("patrol car");
     this.app.root.addChild(root);
     const frame = new pc.Entity("frame");
@@ -192,7 +226,7 @@ export class SidecarView {
     this.meshEntity(
       "body",
       frame,
-      this.bake(`body:${b.team}`, () => carBodyGeometry(b.team)),
+      this.bake(`body:${b.team}`, () => own?.body(b.team) ?? carBodyGeometry(b.team)),
     );
     // Rear wheels on the frame; front wheels on knuckles that steer.
     const wheels = [this.wheel(frame, -track, axle, -1), this.wheel(frame, track, axle, 1)];
@@ -207,7 +241,7 @@ export class SidecarView {
     const steering = this.meshEntity(
       "steering wheel",
       frame,
-      this.bake("steering", carSteeringWheelGeometry),
+      this.bake("steering", () => own?.steering ?? carSteeringWheelGeometry()),
       steeringHub.x,
       steeringHub.y,
       steeringHub.z,
@@ -220,9 +254,23 @@ export class SidecarView {
     const head = new pc.Entity("pedestal head");
     root.addChild(head);
     this.cylinder("gun yoke", head, 0, -0.07, 0, 0.06, 0.1, "#3b3c39", "y");
-    const gun = this.meshEntity("pedestal gun", head, this.bake("gun", carGunGeometry));
-    const pan = this.meshEntity("gun pan", gun, this.bake("gunPan", carGunPanGeometry), ...carGunPan);
-    const handle = this.meshEntity("gun handle", gun, this.bake("gunHandle", carGunHandleGeometry), ...carGunHandle);
+    const gun = this.meshEntity(
+      "pedestal gun",
+      head,
+      this.bake("gun", () => own?.gun ?? carGunGeometry()),
+    );
+    const pan = this.meshEntity(
+      "gun pan",
+      gun,
+      this.bake("gunPan", () => own?.pan ?? carGunPanGeometry()),
+      ...carGunPan,
+    );
+    const handle = this.meshEntity(
+      "gun handle",
+      gun,
+      this.bake("gunHandle", () => own?.handle ?? carGunHandleGeometry()),
+      ...carGunHandle,
+    );
     const mounted: MountedParts = {
       style: "pan",
       frame: gun,
@@ -302,19 +350,20 @@ export class SidecarView {
       const p = b.previous,
         lerp = (a: number, c: number) => a + (c - a) * alpha;
       const yaw = p.yaw + angleDelta(p.yaw, b.yaw) * alpha;
-      const wreck = b.state === "wreck";
+      const wreck = b.state === "wreck",
+        sunk = wreck && !m.burst;
       // A touch of body roll out of turns; an engine shake while it runs.
       const want = wreck ? 0 : b.steer * Math.min(1, Math.abs(b.speed) / 10) * 0.06 - (b.slip ?? 0) * 0.012;
       m.lean += (want - m.lean) * 0.2;
       // The engine shake, but not under the local soldier's own eye.
       const aboard = look !== undefined && Object.values(b.seats).includes(look.id);
       const shake = wreck || aboard ? 0 : Math.sin((g.tick + alpha) * 2.7 + b.id) * (0.004 + 0.006 * b.effort);
-      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (wreck ? 0.15 : 0), lerp(p.z, b.z));
+      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (sunk ? 0.15 : 0), lerp(p.z, b.z));
       m.root.setEulerAngles(0, (-yaw * 180) / Math.PI, 0);
       m.frame.setLocalEulerAngles(
         (lerp(p.pitch, b.pitch) * 180) / Math.PI,
         0,
-        ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.08 : 0)) * 180) / Math.PI,
+        ((-lerp(p.roll, b.roll) + m.lean + (sunk ? 0.08 : 0)) * 180) / Math.PI,
       );
       for (const k of m.steerers) k.setLocalEulerAngles(0, (-b.steer * 180) / Math.PI, 0);
       m.steering.setLocalRotation(
@@ -353,6 +402,7 @@ export class SidecarView {
         for (const render of m.root.findComponents("render") as pc.RenderComponent[])
           for (const mi of render.meshInstances) mi.material = merged && mi.material === merged ? this.charred : this.material("#2b2723");
       }
+      if (m.wrecked && !m.burst) m.burst = this.burstOpen(m);
       if (!wreck && dt > 0) this.exhaustAndEarth(b, m, dt, yaw);
     }
   }

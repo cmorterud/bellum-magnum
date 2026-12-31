@@ -32,9 +32,9 @@ it("reads the wreck at the tank's own size", () => {
   const [wreck, ...more] = readGlb(file("mark_iv_wreck.glb"));
   expect(more).toEqual([]);
   expect(wreck.indices.length / 3).toBeLessThan(14_000);
-  // Eight metres of hull and what fell off in front of it.
+  // Eight metres of hull, and the track that ran off in front of it.
   expect(reach(wreck.positions, 2)).toBeGreaterThan(7.5);
-  expect(reach(wreck.positions, 2)).toBeLessThan(9.5);
+  expect(reach(wreck.positions, 2)).toBeLessThan(11);
   expect(reach(wreck.positions, 1)).toBeLessThan(3.6);
 });
 

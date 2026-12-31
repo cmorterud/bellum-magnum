@@ -1,7 +1,8 @@
 // Today's model beside the one made in Blender (art/), in the real game and
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
-//   wreck:mark-iv                      the first such tank in the field, destroyed
+//   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle)
+//   wreck:mark-iv                      the same, destroyed
 //   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
 import { mkdir, readFile } from "node:fs/promises";
@@ -11,7 +12,8 @@ import { launchBrowser } from "./browser-launch.mjs";
 
 const [out, what = "", dist = "dist"] = process.argv.slice(2);
 const [kind, rest = ""] = what.split(":");
-if (!out || !["gun", "wreck", "at"].includes(kind)) throw Error("node tools/model-compare.mjs <out.png> gun:…|wreck:…|at:… [dist]");
+if (!out || !["gun", "whole", "wreck", "at"].includes(kind))
+  throw Error("node tools/model-compare.mjs <out.png> gun:…|whole:…|wreck:…|at:… [dist]");
 const root = resolve(dist),
   types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
@@ -78,27 +80,31 @@ async function side(query) {
       await settle();
       if (aimed !== null) await shoot();
     }
-  } else if (kind === "wreck") {
+  } else if (kind === "wreck" || kind === "whole") {
     await film({ x: 0, y: 3, z: 0, tx: 5, ty: 1, tz: 5, fov: 55 });
     await settle();
-    const at = await page.evaluate((m) => window.sectorRenderReview.wreckTank(m), rest);
+    const at = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]),
+      // A car is half a tank's length.
+      near = /car|motorcycle/.test(rest) ? 0.55 : 1;
     // Ahead and to its left, then square on its left side and from above.
     const from = (ahead, left, up) => ({
-      x: at.x + Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left,
-      z: at.z - Math.cos(at.yaw) * ahead - Math.sin(at.yaw) * left,
-      y: up,
+      x: at.x + (Math.sin(at.yaw) * ahead - Math.cos(at.yaw) * left) * near,
+      z: at.z - (Math.cos(at.yaw) * ahead + Math.sin(at.yaw) * left) * near,
+      y: up * near + (1 - near) * 0.8,
       tx: at.x,
-      ty: 1.4,
+      ty: 1.4 * near,
       tz: at.z,
       fov: 50,
     });
     await film(from(6.5, 7, 2.4));
     await settle();
-    for (const view of [from(6.5, 7, 2.4), from(1, 7.5, 4.5)]) {
+    for (const view of [from(6.5, 7, 2.4), kind === "whole" ? from(-6.5, -6.5, 4.2) : from(1, 7.5, 4.5)]) {
       await film(view);
       await settle();
       await shoot();
     }
+    const { triangles } = await page.evaluate(([m, w]) => window.sectorRenderReview.stageVehicle(m, w), [rest, kind === "wreck"]);
+    console.log(`${query ? "Blender" : "today"}: ${triangles} triangles`);
   } else {
     const [x, y, z, tx, ty, tz] = rest.split(",").map(Number);
     for (let i = 0; i < 2; i++) {

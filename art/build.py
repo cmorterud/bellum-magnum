@@ -29,7 +29,7 @@ for key, parts in groups.items():
 for ob in made.values():
     # The other groups shade it only as they do in the game: the bolt moves away.
     for other in made.values():
-        other.hide_render = other is not ob
+        other.hide_render = other is not ob and not {ob.name, other.name} <= set(getattr(model, "TOGETHER", ()))
     model.finish(ob) if hasattr(model, "finish") else paint(ob, made)
 for ob in made.values():
     ob.hide_render = False
