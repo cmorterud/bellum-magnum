@@ -1,7 +1,7 @@
 // Crates, barrels, stacked timber, logs, stumps and heaps of stone, put
 // together from models made in Blender (art/props.py, and the boards of
-// art/trench.py), in the place of plain cubes and cylinders while `?blender` is
-// a trial. Each fills the box the rules know, which stays what stops a round.
+// art/trench.py), in the place of plain cubes and cylinders. Each
+// fills the box the rules know, which stays what stops a round.
 //
 // About the middle of the box's foot: x, y, z as the box has them.
 import { scatterHash } from "./ground-scatter";

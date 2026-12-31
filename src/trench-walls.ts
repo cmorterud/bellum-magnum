@@ -1,6 +1,6 @@
 // What holds a trench's earth back, made in Blender (art/trench.py): boards on
 // stakes, iron sheets, hurdles, bags and poured slabs, in the place of the
-// plain boxes (revetment-damage.ts, buildDestructible) while `?blender` is a trial.
+// plain boxes (revetment-damage.ts, buildDestructible), which show when no model came.
 //
 // The rules' own panel is the lowest 45 cm of the wall and stays what it is.
 // These go up the whole bank, laid on its slope, so they are looks only: a

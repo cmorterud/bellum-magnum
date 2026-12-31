@@ -1,5 +1,5 @@
-// Scenery made in Blender (art/), a trial behind `?blender`. A battle is laid
-// out once its models have come. If one can't be had, or takes too long, what
+// Scenery made in Blender (art/). A battle is laid out
+// once its models have come. If one can't be had, or takes too long, what
 // it stands for is drawn as the shape made in code, for good: nothing is
 // swapped under a player's eyes.
 import { bagModel } from "../bag-walls";

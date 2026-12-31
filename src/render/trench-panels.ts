@@ -1,6 +1,6 @@
 // Trench walls and duckboards made in Blender (src/trench-walls.ts), drawn in
-// the place of the plain boxes of buildDestructible and battlefield.ts while
-// `?blender` is a trial. Panels much alike share a mesh.
+// the place of the plain boxes of buildDestructible and battlefield.ts.
+// Panels much alike share a mesh.
 import * as pc from "playcanvas";
 import { bagModel } from "../bag-walls";
 import type { Destructible } from "../destruction";
