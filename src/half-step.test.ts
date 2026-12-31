@@ -3,6 +3,7 @@
 import { expect, it } from "vitest";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
+import { equipLoadout } from "./loadouts";
 import { loadCoopMap } from "./coop/maps";
 import type { StepTicks } from "./engine/tick";
 import type { Event } from "./sim-types";
@@ -57,6 +58,8 @@ it("fires as many rounds, no faster, and reloads in the same time", async () => 
 it("answers a press made on a half step that only a whole tick can", async () => {
   // Pressed for one step, between two whole ticks.
   const { g, p } = await play(0.5, 10, () => ({}));
+  // A rifleman has no pistol to change to, a medic has.
+  equipLoadout(p, "medic");
   const grenades = p.grenades,
     weapon = p.weaponId;
   expect(Number.isInteger(g.tick)).toBe(true);

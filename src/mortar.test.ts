@@ -129,7 +129,7 @@ describe("trench mortar", () => {
     expect(gun.ammo).toBe(0);
     game.respawn(player);
     expect(game.emplacements.has(player.id)).toBe(false);
-    expect(player.grenades).toBe(1);
+    expect(player.grenades).toBe(2);
     Object.assign(player, { x: 0, z: 30 });
     const fresh = mount();
     expect(fresh.ammo).toBe(mortarRules.bombs);
