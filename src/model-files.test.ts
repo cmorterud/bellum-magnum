@@ -1,20 +1,23 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { readGlb } from "./glb-read";
 
 // What a model made in Blender (art/) may cost: triangles drawn, and kilobytes
-// to download once compressed. A visitor fetches a model only when he meets it.
+// to download as the site sends it. A visitor fetches a model only when he meets it.
 const limits = {
   /** In the player's own hands: seen from a hand's breadth, one at a time. */
-  held: { triangles: 14_000, kilobytes: 160 },
+  held: { triangles: 14_000, kilobytes: 80 },
   /** Tanks, cars, field guns and their wrecks: a few in a battle. */
-  vehicle: { triangles: 14_000, kilobytes: 200 },
+  vehicle: { triangles: 14_000, kilobytes: 110 },
   /** Scenery: many in a view. */
-  prop: { triangles: 1_500, kilobytes: 25 },
+  prop: { triangles: 1_500, kilobytes: 12 },
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
+  scope: "held",
+  luger: "held",
+  ruby: "held",
+  c96: "held",
   gewehr98: "held",
   webley: "held",
   lewis: "held",
@@ -38,10 +41,10 @@ it("lists every model file", () => {
   );
 });
 
-it.each(Object.entries(models))("keeps %s within what a %s model may cost", (name, kind) => {
+it.each(Object.entries(models))("keeps %s within what a %s model may cost", async (name, kind) => {
   const file = readFileSync(`public/models/${name}.glb`),
-    parts = readGlb(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    parts = await readGlb(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
   const triangles = parts.reduce((n, p) => n + p.indices.length / 3, 0);
   expect(triangles).toBeLessThanOrEqual(limits[kind].triangles);
-  expect(gzipSync(file).length / 1024).toBeLessThanOrEqual(limits[kind].kilobytes);
+  expect(file.length / 1024).toBeLessThanOrEqual(limits[kind].kilobytes);
 });

@@ -15,6 +15,8 @@ export interface OwnGun {
   sight?: number;
   /** The line the bolt turns about, or the hinge a revolver tips open on. */
   axis?: V3;
+  /** Its bolt only turns and never slides (the Luger's toggle), and breaks at these two pins: the knee and the breech block's. */
+  toggle?: { knee: At; pin: At };
   /** The bolt's knob, from the design's `actionOrigin`. */
   knob?: At;
   trigger?: At;
@@ -111,9 +113,21 @@ export const blenderGuns: BlenderGun[] = [
     muzzle: -0.178,
     sight: 0.0655,
     axis: { x: 0, y: -0.0105, z: -0.02 },
-    grip: { x: 0.02, y: -0.006, z: 0 },
+    grip: { x: 0.032, y: -0.012, z: -0.006 },
     holds: { bolt: [0, 0, 0.08] },
   },
+  {
+    file: "luger",
+    weapons: ["P08 Luger"],
+    bore: 0.036,
+    muzzle: -0.146,
+    sight: 0.056,
+    axis: { x: 0, y: 0.0365, z: 0.104 },
+    toggle: { knee: [0, 0.0365, 0.06], pin: [0, 0.0365, 0.016] },
+    grip: { x: 0.032, y: -0.012, z: 0 },
+  },
+  { file: "ruby", weapons: ["Ruby"], bore: 0.036, muzzle: -0.084, sight: 0.0555, grip: { x: 0.032, y: -0.012, z: -0.01 } },
+  { file: "c96", weapons: ["Mauser C96"], bore: 0.044, muzzle: -0.214, sight: 0.066, grip: { x: 0.032, y: -0.012, z: -0.01 } },
   { file: "lewis", weapons: ["Lewis Mk I"], bore: 0.036, grip: { x: 0.004, y: 0, z: -0.02 } },
 ];
 export const blenderGun = (weapon: string | undefined) => blenderGuns.find((g) => weapon && g.weapons.includes(weapon));

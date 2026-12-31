@@ -138,6 +138,18 @@ export function fitBlenderGun(
   if (magazine.parent === bolt) seat.mul2(joint, seat);
   if (!hang(self, gun, "magazine", parts, magazine, seat)) magazine.render!.enabled = false;
   hang(self, gun, "bolt", parts, bolt, joint);
+  if (gun.toggle) {
+    // The Luger's knee: the front link hangs on the rear one, the breech block on the front one.
+    const { knee, pin } = gun.toggle,
+      link = new pc.Entity("Luger toggle front link"),
+      block = new pc.Entity("breech block");
+    link.setLocalPosition(knee[0] - origin[0], knee[1] - origin[1], knee[2] - origin[2]);
+    block.setLocalPosition(pin[0] - knee[0], pin[1] - knee[1], pin[2] - knee[2]);
+    hang(self, gun, "link", parts, link, new pc.Mat4().setTranslate(...knee));
+    hang(self, gun, "block", parts, block, new pc.Mat4().setTranslate(...pin));
+    link.addChild(block);
+    bolt.addChild(link);
+  }
   const body = new pc.Entity("blender body");
   hang(self, gun, "body", parts, body);
   rifle.addChild(body);
@@ -162,6 +174,11 @@ const spin = new pc.Vec3();
 export function turnOnAxis(rig: Pick<FirstPersonRig, "bolt" | "own">, origin: readonly [number, number, number]) {
   const axis = rig.own?.axis;
   if (!axis) return;
+  if (rig.own?.toggle) {
+    rig.bolt.setLocalPosition(...origin);
+    // The front link leans the other way, and the block stays level.
+    rig.bolt.findByName("breech block")?.setLocalRotation(rig.bolt.getLocalRotation());
+  }
   const ax = axis.x - origin[0],
     ay = axis.y - origin[1],
     az = axis.z - origin[2];
