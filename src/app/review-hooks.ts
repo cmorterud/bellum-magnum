@@ -32,10 +32,11 @@ import type { HitZone } from "../weapon-stats";
 import { crownLevel } from "../vegetation";
 import type { DebrisKind } from "../environment-effects";
 import { emplacementRules, mountedGun, placementFor } from "../emplacements";
+import { fieldGunSpecs } from "../field-gun-stats";
 import { flightTicks, mortarAim, mortarSpread } from "../mortar";
-import type { Entity } from "playcanvas";
+import type { Entity, RenderComponent } from "playcanvas";
 import { trainingCue } from "../training-ui";
-import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExplosionProfile } from "../destruction";
+import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, type Destructible, grenadeExplosionProfile } from "../destruction";
 import { board as boardSidecar, type SeatName } from "../sidecar";
 import { equipLoadout, switchWeapon, factionFor, kitFor, type Loadout, type WeaponSlot, type FactionId } from "../loadouts";
 import type { Soldier } from "../sim-types";
@@ -93,6 +94,28 @@ export function installReviewHooks(host: ReviewHost) {
   // without waiting for a software GPU to display every intermediate frame.
   // Normal play never installs this bridge or changes its frame loop.
   const reviewScripts = new Map<number, (tick: number, soldier: Soldier) => Partial<Command>>();
+  /** Sets pieces of the map to a stage of damage, to be looked at. */
+  const setStage = (which: (o: Destructible) => boolean, at: { x: number; y: number; z: number }, stage: 1 | 2) => {
+    const state = host.game.map.destruction!,
+      objects = Object.values(state.objects).filter(which);
+    for (const o of objects) {
+      o.stage = stage;
+      o.hp = stage === 2 ? 0 : o.maxHp / 2;
+    }
+    state.revision++;
+    host.renderer.updateWorld({
+      revision: state.revision,
+      kind: "review",
+      at,
+      crater: null,
+      terrain: [],
+      objects: objects.map((o) => ({ id: o.id, hp: o.hp, stage: o.stage })),
+      patches: [],
+      geometry: false,
+    });
+    host.advanceReview(2);
+    return objects.map((o) => o.id);
+  };
   if (host.renderReview)
     Object.assign(window, {
       sectorRenderReview: {
@@ -1264,27 +1287,10 @@ export function installReviewHooks(host: ReviewHost) {
         },
         // Trench lining (polish D3): set the panels within 1.6 m of x, z to a
         // damage stage, as shellfire would, to look at broken revetments.
-        lining: (x: number, z: number, stage: 1 | 2 = 1) => {
-          const state = host.game.map.destruction!,
-            objects = Object.values(state.objects).filter((o) => o.lining && Math.hypot(o.original.x - x, o.original.z - z) < 1.6);
-          for (const o of objects) {
-            o.stage = stage;
-            o.hp = stage === 2 ? 0 : o.maxHp / 2;
-          }
-          state.revision++;
-          host.renderer.updateWorld({
-            revision: state.revision,
-            kind: "review",
-            at: { x, y: 0, z },
-            crater: null,
-            terrain: [],
-            objects: objects.map((o) => ({ id: o.id, hp: o.hp, stage: o.stage })),
-            patches: [],
-            geometry: false,
-          });
-          host.advanceReview(2);
-          return objects.map((o) => o.id);
-        },
+        lining: (x: number, z: number, stage: 1 | 2 = 1) =>
+          setStage((o) => o.lining && Math.hypot(o.original.x - x, o.original.z - z) < 1.6, { x, y: 0, z }, stage),
+        // Any piece of scenery whose name begins with `id` (tools/model-compare.mjs).
+        breakPieces: (id: string, stage: 1 | 2 = 1) => setStage((o) => o.id.startsWith(id), { x: 0, y: 0, z: 0 }, stage),
         // Kit collapse: knock out one wing's bearing walls of a kit building (by
         // id, or the first) with pinpoint blasts, so the rest of the wing leans
         // and falls; "step" advances that many ticks and reports what moved.
@@ -1705,12 +1711,42 @@ export function installReviewHooks(host: ReviewHost) {
           host.advanceReview(Math.round(ticks));
           return { tick: host.game.tick, ...host.renderer.batteries };
         },
-        // The first tank of a model in the field, destroyed where it stands (tools/model-compare.mjs).
-        wreckTank: (model: string) => {
-          const t = host.game.tanks.list.find((t) => t.model === model);
-          if (!t) throw Error(`No ${model} in the field: ${host.game.tanks.list.map((t) => t.model).join(", ") || "no tanks"}`);
-          Object.assign(t, { state: "wreck", hp: 0, speed: 0, driver: undefined });
-          return { x: t.x, z: t.z, yaw: t.yaw };
+        // The first vehicle of a kind in the field, whole or destroyed where it stands (tools/model-compare.mjs):
+        // a tank's model, "car" or "motorcycle".
+        stageVehicle: (kind: string, wreck: boolean) => {
+          // A field gun: the first in the field, of whichever make is asked for.
+          const make = Object.values(fieldGunSpecs).find((s) => s.model === kind),
+            gun = make && [...host.game.emplacements.values()].find((e) => e.field);
+          if (make && !gun) throw Error(`No field gun on this map`);
+          if (make && gun) {
+            gun.weaponId = make.name;
+            gun.field!.model = make.model;
+            if (wreck) gun.field!.downUntil = Infinity;
+          }
+          const { tanks, sidecars } = host.game,
+            // No map fields the French tank: another stands in, under a new number so that it is built afresh.
+            french = kind === "saint-chamond" && !tanks.list.some((t) => t.model === kind) && tanks.list[0];
+          if (french) Object.assign(french, { model: kind, id: 9000 });
+          const v = gun
+            ? { x: gun.at.x, z: gun.at.z, yaw: gun.yaw, name: make!.name }
+            : (tanks.list.find((t) => t.model === kind) ?? sidecars.list.find((b) => (b.solo ? "motorcycle" : "car") === kind));
+          if (!v)
+            throw Error(
+              `No ${kind} in the field: ${tanks.list.map((t) => t.model).join(", ") || "no tanks"}, ${sidecars.list.length} cars`,
+            );
+          if (wreck && !gun)
+            Object.assign(v, { state: "wreck", hp: 0, speed: 0, wreckedAt: host.game.tick }, "driver" in v ? { driver: undefined } : {});
+          // No new car from the shed, which would clear this one away.
+          if (wreck && "shed" in v) sidecars.due[v.shed] = Infinity;
+          // What it is drawn with, as it stands now.
+          const root = host.renderer.app.root.findByName(
+            gun ? gun.weaponId : "model" in v ? `${v.name} tank` : kind === "car" ? "patrol car" : kind,
+          ) as Entity | null;
+          let triangles = 0;
+          for (const part of (root?.findComponents("render") ?? []) as RenderComponent[])
+            if (part.enabled && part.entity.enabled)
+              for (const { mesh } of part.meshInstances) triangles += (mesh?.primitive[0].count ?? 0) / 3;
+          return { x: v.x, z: v.z, yaw: v.yaw, triangles };
         },
         // README set pieces (tools/readme-media.mjs). Put a free camera at
         // (x, y, z) looking at (tx, ty, tz), heights in metres above the ground

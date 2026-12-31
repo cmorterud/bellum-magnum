@@ -162,10 +162,10 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
   });
 }
 
-/** The enemy whose back is to this player at arm's length, if any: V takes him with the knife. Bots don't. */
+/** The enemy whose back is to this player at arm's length, if any: V takes him with the knife. Of the bots only a spy does (src/bot-spy.ts). */
 export function takedownTarget(g: Game, p: Soldier) {
   const rule = meleeRules.takedown;
-  if (!g.humanPlayerIds.includes(p.id) || p.hp <= 0 || p.downed) return undefined;
+  if ((!p.coat && !g.humanPlayerIds.includes(p.id)) || p.hp <= 0 || p.downed) return undefined;
   const q = enemyWithin(g, p, rule.range, rule.halfAngle);
   if (!q || q.downed || q.prone || q.mantle) return undefined;
   const at = seenBy(g, p)(q) ?? q;

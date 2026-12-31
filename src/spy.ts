@@ -87,6 +87,9 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 const tell = (g: Game, p: Soldier, phase: SpyEvent["phase"], more: Partial<SpyEvent> = {}) =>
   g.emit({ type: "spy", phase, actor: p.id, team: p.team, at: { x: p.x, y: p.y, z: p.z }, ...more });
 
+/** Whether his boots tell an enemy what he is: a player in the coat keeps his secret, a bot does not (src/bot-spy.ts). */
+export const betrays = (g: Pick<Game, "humanPlayerIds">, p: Pick<Soldier, "id" | "coat">) => !p.coat || !g.humanPlayerIds.includes(p.id);
+
 type SpyCount = Pick<Game, "players" | "humanPlayerIds" | "gunners">;
 /** The spies a side has besides this man: living ones, those whose next life it is, and one up at the aeroplane's gun. */
 export const otherSpies = (g: SpyCount, p: Pick<Soldier, "id" | "team">) =>
@@ -211,6 +214,8 @@ function putOn(g: Game, p: Soldier, drop: DroppedWeapon) {
   p.faction = theirs;
   p.protectedUntil = 0;
   p.wary = [];
+  // Whoever had him in his sights a moment ago has lost him: a bot would keep at him until it next looked about.
+  for (const q of g.players) if (q.target === p.id && !g.humanPlayerIds.includes(q.id)) q.target = -1;
   tell(g, p, "coat");
 }
 
@@ -281,21 +286,18 @@ const undone = (g: Game, p: Soldier) =>
   p.sidecar !== undefined ||
   p.lastShotAt >= p.coat!.at ||
   (!!p.throwAction && !p.throwAction.smoke) ||
-  !g.humanPlayerIds.includes(p.id) ||
   (!!g.ctf && !!carriedFlag(g, p));
 
 /** Once a tick. */
 export function advanceSpies(g: Game) {
-  for (const id of g.humanPlayerIds) {
-    const p = g.players[id];
-    if (p?.spied && !p.command.interact) p.spied = undefined;
-    if (p?.spying && !fit(p)) p.spying = undefined;
-  }
-  for (const p of g.players)
+  for (const p of g.players) {
+    if (p.spied && !p.command.interact) p.spied = undefined;
+    if (p.spying && !fit(p)) p.spying = undefined;
     if (p.coat) {
       if (undone(g, p)) takeOff(g, p, "own");
       else if (g.tick % spyRules.doubt.everyTicks === p.id % spyRules.doubt.everyTicks) suspect(g, p);
     }
+  }
 }
 
 /** How fast a man's doubt grows, a second, with the spy this far off and doing what he does. */

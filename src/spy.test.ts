@@ -66,6 +66,8 @@ it("takes the coat of a fallen enemy in three seconds, and looks like one of the
   expect(spyWork(g, p)).toBe("coat");
   expect(spyPrompt(g, p, "E")?.text).toBe("HOLD E · WEAR HIS COAT");
   expect(spyMarks(g, p).some((m) => m.kind === "coat")).toBe(true);
+  const far = foes[2];
+  far.target = p.id;
   run(g, spyRules.coat.ticks - 1, { interact: true });
   expect(p.coat).toBeUndefined();
   expect(spyPrompt(g, p, "E")?.done).toBeGreaterThan(0.9);
@@ -74,6 +76,7 @@ it("takes the coat of a fallen enemy in three seconds, and looks like one of the
   expect(p.faction).toBe(factionFor(g.map, foes[0].team));
   expect(p.loadout).toBe("spy");
   expect(targetable(g, p)).toBe(false);
+  expect(far.target).toBe(-1);
   expect(events.find((e) => e.type === "spy")).toMatchObject({ phase: "coat", actor: p.id });
   // The other side sees no badge on him; his own sees blue.
   const page = (team: "blue" | "red") => ({ viewer: { team }, shownTeam: (q: { team: string }) => (q.team === team ? "blue" : "red") });

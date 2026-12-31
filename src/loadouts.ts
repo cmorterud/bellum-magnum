@@ -105,7 +105,7 @@ export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId
 // rifles, where tanks fight, the anti-tank kit, and on maps with artillery,
 // a trench mortar or two (src/bot-mortar.ts), stretcher bearers (src/medic.ts) and
 // sappers with wire cutters and charges (src/sapper.ts), and a few assault men
-// with self-loading rifles. No bot is a spy.
+// with self-loading rifles. One bot of a side may come back as a spy (src/bot-spy.ts).
 export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04, assault: 0.06 };
 const rosterCache = new Map<string, Loadout[]>();
 export function rosterRoles(size: number, tanks = false, mortars = false): Loadout[] {

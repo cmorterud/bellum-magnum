@@ -10,6 +10,7 @@ import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
 import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type Emplacement } from "./emplacements";
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
+import { placeBag } from "./bandage-bag";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
 import { advanceDowned, restrainDowned, canDress, updateDressing, standing, updateTending, type DownedFate } from "./downed";
 import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
@@ -67,7 +68,7 @@ import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-sc
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
 import { busyHands, handWork } from "./hand-work";
-import { advanceSpies } from "./spy";
+import { stepSpies } from "./bot-spy";
 import { layTelephones, type Telephone } from "./telephones";
 import { advanceJob } from "./squad-job";
 import { jobWork, ledBy, type SquadJob } from "./job-state";
@@ -964,7 +965,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing || p.wireCut || p.bagging || p.mending ? { interact: p.command.interact } : {}),
+          ...(p.tending || busyHands(p) ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
@@ -1031,7 +1032,7 @@ export class Game {
         operateTank(this, p, tank, c);
         continue;
       }
-      const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
+      const gunAction = placeBag(this, p, c) || emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);
       if (gun) {
         if (gun.mortar) operateMortar(this, p, gun, c);
@@ -1119,7 +1120,7 @@ export class Game {
     }
     for (const p of this.players) advancePeriscope(this, p);
     advanceKicks(this);
-    advanceSpies(this);
+    stepSpies(this);
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",

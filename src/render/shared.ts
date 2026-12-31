@@ -406,6 +406,8 @@ export type EmplacementMesh = {
   near?: boolean;
   // A field gun's parts, drawn as one mesh a material.
   together?: Together;
+  // The one made in Blender, burst (blender-field-gun.ts).
+  burst?: pc.Entity;
   // A machine gun's belt or strip, cover, crank and grips.
   mounted?: MountedParts;
   // A field gun's breech door and the round going in; `mouth` is the chamber's z.

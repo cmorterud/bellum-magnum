@@ -7,6 +7,9 @@
 import { nightField } from "../night";
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
 import { castCoarsely } from "../engine/render/coarse-casters";
+import { shelledTree, treesModel } from "../shelled-trees";
+import { propModel } from "./blender-props";
+import { seenFromAfar } from "../engine/render/far-shapes";
 import { architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../engine/render/billboards";
 import { GasView } from "../gas-view";
@@ -360,6 +363,11 @@ export function foliageMaterial(self: Renderer) {
   return m;
 }
 
+const modelledTree = (shape: ForestShape, variant: number) => {
+  const models = propModel(treesModel);
+  return models && shelledTree(models, shape, variant);
+};
+
 export function forestPart(
   self: Renderer,
   name: string,
@@ -382,7 +390,7 @@ export function forestPart(
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
     const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
-      data: ForestGeometry = leafy ?? forestGeometry(shape as ForestShape, variant),
+      data: ForestGeometry = leafy ?? modelledTree(shape as ForestShape, variant) ?? forestGeometry(shape as ForestShape, variant),
       mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
@@ -524,6 +532,10 @@ export interface MeshNumbers {
   colors?: Numbers;
   /** Where a worker has worked them out. */
   tangents?: Float32Array;
+  /** Fewer triangles between the same corners, drawn from far off. */
+  far?: number[];
+  /** With the corners of the engine's own cube, no tangents and a second place on the picture, so that it is drawn in one go with those. */
+  likeCube?: boolean;
 }
 export function modelMesh(self: Renderer, key: string, build: () => MeshNumbers, vehicle = false) {
   self.kitMeshes ??= new Map();
@@ -533,12 +545,15 @@ export function modelMesh(self: Renderer, key: string, build: () => MeshNumbers,
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
     mesh.setUvs(0, data.uvs);
+    if (data.likeCube) mesh.setUvs(1, data.uvs);
     mesh.setIndices(data.indices);
     if (data.colors) mesh.setColors(data.colors);
     if (vehicle) mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
-    mesh.setVertexStream(pc.SEMANTIC_TANGENT, data.tangents ?? finiteTangents(data.positions, data.normals, data.uvs, data.indices), 4);
+    if (!data.likeCube)
+      mesh.setVertexStream(pc.SEMANTIC_TANGENT, data.tangents ?? finiteTangents(data.positions, data.normals, data.uvs, data.indices), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
+    if (data.far) seenFromAfar(mesh, data.far);
     self.kitMeshes.set(key, mesh);
   }
   return self.kitMeshes.get(key)!;

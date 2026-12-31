@@ -117,6 +117,8 @@ export function spyNews(g: Game, e: Event): string | undefined {
             : "THE COAT IS OFF";
   }
   const who = () => shownName(g, g.players[e.actor]).toUpperCase();
+  // Of a bot in the coat the players he is among are told: a player spy keeps his secret (src/bot-spy.ts).
+  if (e.phase === "coat" && !ours && !g.humanPlayerIds.includes(e.actor)) return "A SPY IS AMONG YOU · HE WEARS NO BLUE";
   if (e.phase === "line") return ours ? `${who()} CUT THEIR TELEPHONE LINE` : "A SPY CUT YOUR TELEPHONE LINE · ARTILLERY COMES LATE";
   if (e.phase === "gun") return ours ? `${who()} BLEW UP AN ENEMY GUN` : "A SPY BLEW UP ONE OF YOUR GUNS";
   if (e.phase === "off" && !ours && e.why !== "own" && dist(e.at, p) < spyViewRules.alarm) return "A SPY IS FOUND NEAR YOU";

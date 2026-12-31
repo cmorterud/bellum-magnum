@@ -2,6 +2,7 @@
 import { type Command, idle } from "../command";
 import { buttons } from "./buttons";
 import { rideOf } from "../sidecar";
+import { canPlaceBag } from "../bandage-bag";
 import { mountedGun, nearbyGun, setsUpKit, placementFor } from "../emplacements";
 import { coopState } from "./coop-state";
 import { coverUp } from "../loading-cover";
@@ -340,6 +341,7 @@ window.addEventListener("keydown", (e) => {
       // A number that chooses nothing here keeps its own meaning, such as the aeroplane's gun.
     }
   }
+  if (isKey("emplace", e.code) && !e.repeat && canPlaceBag(player)) buttons.kitCommand = "deploy";
   if (
     isKey("emplace", e.code) &&
     !e.repeat &&
@@ -607,7 +609,7 @@ if (phoneVisit.on)
       new TouchPlay(hands, padPlay!, {
         buttons,
         inputNames,
-        setsUpKit: (p) => setsUpKit(p) || canOpenBuilding(game, game.localPlayer),
+        setsUpKit: (p) => setsUpKit(p) || canPlaceBag(game.localPlayer) || canOpenBuilding(game, game.localPlayer),
         gasMap,
         planMantle,
         crewOf,

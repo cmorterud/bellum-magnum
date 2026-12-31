@@ -6,6 +6,18 @@ import { fighters, mapAircraft, twoSeaters, type Aircraft, type AircraftType } f
 import { basisFor, type BoxWriter, type Part } from "./sky-boxes";
 import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
+import { askForModel, blenderAsked } from "./model-files";
+
+/** Made in Blender (art/sky_plane.py), a trial: only with `?blender`. */
+const files: Record<string, string> = {
+  "R.E.8": "re8",
+  "B.E.2c": "be2c",
+  "Avro 504": "avro504",
+  "Halberstadt CL.II": "halberstadt",
+  "Albatros D.V": "albatros",
+  "Nieuport 11": "nieuport",
+  "Fokker E.III": "eindecker",
+};
 
 const propeller = (type: AircraftType): Part[] => [
   { c: [0, 0, aircraftNose(type) - 0.1], s: [type.kind === "twoSeater" ? 2.9 : 2.5, 0.2, 0.06], color: "#3b2e22", part: "prop" },
@@ -13,6 +25,7 @@ const propeller = (type: AircraftType): Part[] => [
 
 export class SkyPlanes {
   private made = new Map<AircraftType, { mesh: pc.Mesh; prop: Part[] }>();
+  private baked: pc.Mesh[] = [];
   private toMake: { type: AircraftType; work: ReturnType<typeof airframe> }[];
   private flying: pc.Entity[] = [];
   private turned = new pc.Mat4();
@@ -33,15 +46,23 @@ export class SkyPlanes {
       step = next?.work.next();
     if (!step?.done) return;
     this.toMake.shift();
-    const s = step.value,
-      mesh = new pc.Mesh(this.app.graphicsDevice);
-    mesh.setPositions(s.positions);
-    mesh.setNormals(s.normals);
+    this.made.set(next.type, { mesh: this.bake(step.value), prop: propeller(next.type) });
+    // The one made in Blender takes its place when it comes.
+    if (blenderAsked())
+      void askForModel(files[next.type.name]).then((parts) => {
+        if (parts && this.root.parent) this.made.set(next.type, { mesh: this.bake(parts[0]), prop: propeller(next.type) });
+      });
+  }
+  private bake(s: { positions: ArrayLike<number>; normals: ArrayLike<number>; colors: ArrayLike<number>; indices: ArrayLike<number> }) {
+    const mesh = new pc.Mesh(this.app.graphicsDevice);
+    mesh.setPositions(s.positions as number[]);
+    mesh.setNormals(s.normals as number[]);
     mesh.setColors32(Uint8Array.from(s.colors, (c) => Math.min(255, Math.round(c * 255))));
-    mesh.setIndices(s.indices);
+    mesh.setIndices(s.indices as number[]);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
-    this.made.set(next.type, { mesh, prop: propeller(next.type) });
+    this.baked.push(mesh);
+    return mesh;
   }
   draw(planes: readonly Aircraft[], boxes: BoxWriter) {
     this.makeNext();
@@ -74,6 +95,6 @@ export class SkyPlanes {
   }
   /** Call once its root is gone. */
   destroy() {
-    for (const { mesh } of this.made.values()) mesh.destroy();
+    for (const mesh of this.baked) mesh.destroy();
   }
 }
