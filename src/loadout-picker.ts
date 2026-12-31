@@ -117,7 +117,8 @@ const carried = (kind: WeaponKind, id: string): CarriedWeapon => {
     id,
     stats,
     role: stats ? roleLabels[stats.role] : kind === "rifle" ? "Semi-automatic trainer" : "Weapon",
-    damage: profile.damage,
+    // A shotgun's with every pellet home.
+    damage: profile.damage * (stats?.pellets ?? 1),
     roundsPerMinute: (60 * weaponTicksPerSecond) / profile.shotTicks,
     reloadSeconds: profile.reloadTicks / weaponTicksPerSecond,
     magazine: profile.magazine,
@@ -127,7 +128,7 @@ const carried = (kind: WeaponKind, id: string): CarriedWeapon => {
 // The bars compare against everything an infantryman can carry.
 const handWeapons = weaponStats.filter((w) => w.role !== "emplaced");
 const best = {
-  damage: Math.max(...handWeapons.map((w) => w.damage.chest)),
+  damage: Math.max(...handWeapons.map((w) => w.damage.chest * (w.pellets ?? 1))),
   rate: Math.max(...handWeapons.map((w) => w.roundsPerMinute)),
   reload: Math.min(...handWeapons.map((w) => w.reloadSeconds)),
   rounds: Math.max(...handWeapons.map((w) => w.magazine + w.reserve)),
@@ -174,7 +175,9 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
     {
       label: "Damage",
       value: `${w.damage}`,
-      note: `${hits === 1 ? `One chest ${w.stats && w.stats.damage.stomach >= soldierHealth ? "or stomach " : ""}hit kills` : `${hits} chest hits to kill`}${head === 1 && hits > 1 ? " · head shots kill" : ""}`,
+      note: w.stats?.pellets
+        ? "One shot to the chest kills up close"
+        : `${hits === 1 ? `One chest ${w.stats && w.stats.damage.stomach >= soldierHealth ? "or stomach " : ""}hit kills` : `${hits} chest hits to kill`}${head === 1 && hits > 1 ? " · head shots kill" : ""}`,
       score: clamp01(w.damage / best.damage),
     },
     {
@@ -307,6 +310,7 @@ function ownItem(map: MapDefinition, p: Soldier, loadout: Loadout, charge: Item)
     case "rifleman":
       return { name, icon: "grenade", count: rifleGrenadesCarried(p), detail: "Aim, then press the grenade key: fired up to 90 m" };
     case "assault":
+      if (p.mastery === "trenchGun") return { name: "Shell bag", icon: "bag", detail: "24 spare shells for the trench gun" };
       return { name, icon: "bag", count: grenadesCarried(p) - standardSupply.grenades, detail: "More grenades than anybody else" };
     case "marksman":
       return p.mastery === "lightScope"
@@ -433,7 +437,9 @@ export function kitDetail(
       ? [
           masteryWords[soldier.mastery].gain,
           masteryWords[soldier.mastery].cost,
-          ...signatureOf(loadout).filter((line) => !/grenade|ammo box/i.test(line)),
+          ...signatureOf(loadout).filter(
+            (line) => !(soldier.mastery === "trenchGun" ? /every click|grenade/i : /grenade|ammo box/i).test(line),
+          ),
         ]
       : signatureOf(loadout),
     description:
@@ -443,7 +449,9 @@ export function kitDetail(
           ? "Goes forward with the squad and takes the points with a semi-automatic training rifle."
           : soldier.mastery === "lightScope"
             ? about.description.replace("head, chest or stomach", "head or chest")
-            : about.description,
+            : soldier.mastery === "trenchGun"
+              ? "Run in close and fire once. A pump shotgun clears a trench or a room, but hardly hurts anyone across open ground."
+              : about.description,
     primary,
     sidearm,
     own,

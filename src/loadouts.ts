@@ -1,5 +1,5 @@
 import { beginWeaponChange, switchRules } from "./weapon-handling";
-import { masteryFor, reserveCarried } from "./class-mastery";
+import { gunOf, masteryFor, reserveCarried } from "./class-mastery";
 import type { Soldier } from "./sim-types";
 import { carriesPistol } from "./soldier-classes";
 import { weaponProfile, type WeaponKind } from "./weapons";
@@ -180,15 +180,18 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
   // with the service rifle.
   const gunner = loadout === "support" && !!f.support && kit !== "1914";
   const semiAuto = loadout === "assault" ? f.semiAuto : undefined;
+  const chosen = gunOf(p);
   p.inventory = {
-    primary: make(
-      gunner ? "machineGun" : semiAuto || (trainer && loadout === "rifleman") ? "rifle" : "serviceRifle",
-      gunner
-        ? f.support!
-        : loadout === "marksman"
-          ? f.scoped
-          : (semiAuto ?? periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
-    ),
+    primary: chosen
+      ? make(chosen.kind, chosen.id)
+      : make(
+          gunner ? "machineGun" : semiAuto || (trainer && loadout === "rifleman") ? "rifle" : "serviceRifle",
+          gunner
+            ? f.support!
+            : loadout === "marksman"
+              ? f.scoped
+              : (semiAuto ?? periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
+        ),
     ...((everyPistol || carriesPistol(loadout)) && { sidearm: make("pistol", f.pistol) }),
   };
   p.inventory.primary.reserve = reserveCarried(p, p.inventory.primary.reserve);

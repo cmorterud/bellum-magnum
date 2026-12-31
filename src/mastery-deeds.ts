@@ -1,7 +1,7 @@
 // What earns each class choice (src/class-mastery.ts), read from the battle's
 // events as the player's page hears them, alone and online alike. A deed
 // counts for the class he has as he does it.
-import type { MasteryId } from "./class-mastery";
+import { closeKill, type MasteryId } from "./class-mastery";
 import { scoped } from "./loadouts";
 import type { Event, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
@@ -19,7 +19,9 @@ function deedIn(g: Battle, e: Event, p: Soldier): MasteryId | undefined {
   switch (e.type) {
     case "death": {
       if (e.killer !== p.id || p.tank !== undefined || p.aloft) return undefined;
-      return e.report?.kind === "bullet" && scoped(p) ? "lightScope" : undefined;
+      if (e.report?.kind !== "bullet") return undefined;
+      if (cls === "assault") return (e.report.distance ?? Infinity) <= closeKill ? "trenchGun" : undefined;
+      return scoped(p) ? "lightScope" : undefined;
     }
     case "resupplied":
       return e.by === p.id && e.actor !== p.id ? "supplyMan" : undefined;

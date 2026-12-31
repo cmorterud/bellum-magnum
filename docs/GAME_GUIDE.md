@@ -79,10 +79,11 @@ Enemy bots don't shoot at a man in their coat. One who sees him from within 10 m
 
 With it or without it he has two jobs. **A bomb under an enemy gun** (once a life, two and a half seconds of holding **Interact**, seven until it goes off) destroys a machine gun, and puts a field gun out of action. **Their telephone** stands on a pole behind the flag they are fighting for (`src/telephones.ts`): cutting its line takes three seconds and makes their next artillery strike 30 seconds late. A side may have two spies at once. Bots never play one, and there are none in missions or training.
 
-**Class mastery** gives three of the classes a choice, picked under the class cards (Rifleman, Assault, Medic and Spy have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
+**Class mastery** gives four of the classes a choice, picked under the class cards (Rifleman, Medic and Spy have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
 | Class | Choice | You get | You give up | Earned by |
 | --- | --- | --- | --- | --- |
+| Assault | Trench gun | The pump shotgun, which kills with one shot up close | The rifle, and the grenade bag: 2 grenades instead of 4 | 5 kills with a gun within 15 m |
 | Sniper | Light scope | Sights up twice as fast, no glint | Half the zoom, and kills with one hit to the stomach | 5 kills with the scoped rifle |
 | Gunner | Supply man (light machine gun) | Ammo box reaches 16 m instead of 8 | A third of your own spare ammo | Giving friends ammo 10 times |
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |
@@ -181,7 +182,7 @@ Melee checks the victim's position at contact, so stepping away can make it miss
 
 ### Close-quarters weapons
 
-Three weapons are found on the field and never issued: the **trench gun**, the **MP 18** and the **trench club**. One lies near every flag, in the lowest or most shut-in ground within 16 m of it, and comes back a minute after someone takes it; about one bot in ten also had one slung when he fell. The corner map shows those within 40 m as white diamonds. Press **E** over one to take it. They are on every battlefield, whatever its year.
+Three weapons are found on the field and never issued, but for the trench gun an Assault player can earn (class mastery): the **trench gun**, the **MP 18** and the **trench club**. One lies near every flag, in the lowest or most shut-in ground within 16 m of it, and comes back a minute after someone takes it; about one bot in ten also had one slung when he fell. The corner map shows those within 40 m as white diamonds. Press **E** over one to take it. They are on every battlefield, whatever its year.
 
 - **Trench gun** (pump-action shotgun, 6 + 24): nine pellets a shot. One shot kills across a trench bay (up to about 8 m), and it is close to harmless past 28 m. Hold the trigger and it fires with every stroke of the pump. It loads a shell at a time, and pulling the trigger breaks off the loading.
 - **MP 18** (32 + 128): fully automatic at 450 rounds a minute and steady from the hip; full damage to 14 m.

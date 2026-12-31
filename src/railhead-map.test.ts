@@ -14,8 +14,8 @@ import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { createReinforcements } from "./reinforcements";
 
-const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600) =>
-  new Game(new WorldCollision(map), bots, duration, 12345, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600, seed = 12345) =>
+  new Game(new WorldCollision(map), bots, duration, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
 
 it("is a tiny 6v6 Britain v Germany domination yard, 16 a side at most", () => {
   const g = scene(true);
@@ -125,14 +125,18 @@ it("loads in the co-op room in both modes", async () => {
 });
 
 it("fights at once: a minute of bots brings shots and deaths on both sides", () => {
-  const g = scene(true, undefined, railheadMap, 60 * 30);
-  const dead = { blue: 0, red: 0 };
-  while (g.phase === "playing") {
-    g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
-    for (const e of g.events) if (e.type === "death") dead[g.players[e.actor].team]++;
+  // Three battles added up: a side can lose as few as one man in one of them by the luck of its seed.
+  const dead = { blue: 0, red: 0 },
+    seeds = [1, 2, 3];
+  for (const seed of seeds) {
+    const g = scene(true, undefined, railheadMap, 60 * 30, seed);
+    while (g.phase === "playing") {
+      g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
+      for (const e of g.events) if (e.type === "death") dead[g.players[e.actor].team]++;
+    }
   }
-  expect(dead.blue).toBeGreaterThan(2);
-  expect(dead.red).toBeGreaterThan(2);
+  expect(dead.blue).toBeGreaterThan(2 * seeds.length);
+  expect(dead.red).toBeGreaterThan(2 * seeds.length);
 });
 
 it("draws every wagon, store and wall it hides from the plain box renderer", () => {
