@@ -200,6 +200,14 @@ const stages = {
       r.tell({ type: "reinforcements", phase: "final", trigger: "score", pool: { blue: 40, red: 40 } });
       r.advance(1);`,
   },
+  // Gas drifting up to someone new: his mask takes the place of the way to a flag.
+  "gas-near": {
+    query: "map=trenches&mode=domination&teamSize=8",
+    run: `r.newcomer(); r.advance(1); kill(2); assist(); callout(); p.gasMask = null;
+      g.gas.clouds = [{ id: 2, team: foe.team, actor: foe.id, x: p.x + 6, z: p.z, heading: 0, scatter: 0, landAt: g.tick - 300, endsAt: g.tick + 900 }];
+      r.advance(1);
+      if (!document.querySelector(".first-step").textContent.includes("PUT ON MASK")) throw Error("A newcomer is not told of his mask");`,
+  },
   ctf: {
     query: "map=sawmill&teamSize=8",
     run: `kill(3); valour(); assist(); callout(); r.tell({ type: "respawn", actor: p.id });

@@ -209,6 +209,11 @@ it("has a bot caller pick gas for a tight knot of enemies clear of its own men",
   const knot = botGasTarget(g, caller);
   expect(knot).not.toBeNull();
   expect(Math.abs(knot!.x - 31)).toBeLessThan(2);
+  // Not yet in a newcomer's first battles (src/green-enemy.ts).
+  Object.assign(g, { noBotGasTicks: g.tick + 1 });
+  expect(botGasTarget(g, caller)).toBeNull();
+  Object.assign(g, { noBotGasTicks: g.tick });
+  expect(botGasTarget(g, caller)).not.toBeNull();
   // A friend inside the scatter circle rules it out.
   place(g, 25, 0, 1);
   expect(botGasTarget(g, caller)).toBeNull();

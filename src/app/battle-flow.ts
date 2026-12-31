@@ -17,7 +17,7 @@ import { ListenedCollision } from "../collision-world";
 import type { Work } from "../engine/sliced-work";
 import { standToSeconds } from "../match-intro";
 import { firstVisit } from "../first-visit";
-import { greenEnemy } from "../green-enemy";
+import { gasHeldFor, greenEnemy } from "../green-enemy";
 import { stillNew } from "../newcomer";
 import { enemyOf } from "../team-colors";
 import { TallyReporter } from "../war-tally";
@@ -262,6 +262,7 @@ const battleChoices = () => {
     humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
     humanTeam: playerSide(),
     greenSide: careerCounts && !autoplay && greenEnemy(map, career, difficulty) ? enemyOf(playerSide()) : undefined,
+    noBotGasTicks: careerCounts && !autoplay ? gasHeldFor(map, career, difficulty) : 0,
     ambientArtillery: training ? false : undefined,
     tanks: training ? training.tanks : tanksOn,
     rain: !training && rainOn,

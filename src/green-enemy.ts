@@ -1,4 +1,5 @@
-// Who gets the greener enemy of src/bot-settings.ts greener. Apart from src/newcomer.ts, which the website loads too.
+// What is made easier in somebody's first battles: who gets the greener enemy of src/bot-settings.ts greener,
+// and how long the bots leave gas alone. Apart from src/newcomer.ts, which the website loads too.
 import type { ServiceRecord } from "./career";
 import { mapTraits } from "./map-traits";
 import { newcomerBattles } from "./newcomer";
@@ -13,3 +14,12 @@ import type { Difficulty } from "./sim-types";
  */
 export const greenEnemy = (map: { id: string; mission?: unknown }, record: Pick<ServiceRecord, "battles">, difficulty: Difficulty) =>
   !!mapTraits(map).gentleStart && !map.mission && difficulty === "recruit" && record.battles < newcomerBattles;
+
+/**
+ * In a newcomer's first solo battles on Easy bots call no gas for this long, on any map: they send shells instead.
+ * On Verdun the first gas fell 10 s after the whistle in every battle of 16, before anybody had told him of his
+ * mask, and a scripted newcomer who never put it on died of it within 2 minutes in 9 of them (2026-12-31).
+ */
+export const newcomerGasTicks = 3 * 60 * 30;
+export const gasHeldFor = (map: { mission?: unknown }, record: Pick<ServiceRecord, "battles">, difficulty: Difficulty) =>
+  !map.mission && difficulty === "recruit" && record.battles < newcomerBattles ? newcomerGasTicks : 0;

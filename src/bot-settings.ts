@@ -60,6 +60,17 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
     coverSense: profile.coverSense,
   };
 }
+/** What the bots of one battle do otherwise than its difficulty says. */
+export interface BotSkillOptions {
+  // A difficulty for one side or both, over the shared one: the ladder
+  // matches of tools/difficulty-ladder.ts. Reaction, aim, grenades, squad
+  // memory, overwatch and hearing follow the side; the rest stay shared.
+  sideDifficulty?: Partial<Record<Team, Difficulty>>;
+  // A side slower and wilder than its difficulty: the enemy in a newcomer's first battles (src/green-enemy.ts).
+  greenSide?: Team;
+  // Bots of both sides call no gas for so long after the battle starts (src/green-enemy.ts).
+  noBotGasTicks?: number;
+}
 /** The enemy in a newcomer's first battles on some maps (src/green-enemy.ts): slower to fire and wider of the mark than Easy. */
 export const greenRules = { reaction: 1.5, aim: 1.63 };
 export const greener = (s: BotSettings): BotSettings => ({
@@ -73,7 +84,7 @@ export function sideSettingsFor(
   map: MapDefinition,
   shared: BotSettings,
   asked: Partial<BotSettings> | undefined,
-  options: { sideDifficulty?: Partial<Record<Team, Difficulty>>; greenSide?: Team },
+  options: BotSkillOptions,
 ): Partial<Record<Team, BotSettings>> | undefined {
   const { sideDifficulty, greenSide } = options;
   if (!sideDifficulty && !greenSide) return undefined;
