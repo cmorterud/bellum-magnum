@@ -58,8 +58,10 @@ it("prints at half strength unless the player or the address asks otherwise", ()
   expect(printStrength).toBe(0.5);
   expect(artStrength(undefined, "poster")).toBe(printStrength);
   expect(artStrength(0.8, "poster")).toBe(0.8);
-  // The comic look, which a battle starts with, has no strength to choose.
-  for (const comic of [null, "", "comic"]) expect(artStrength(0.8, comic)).toBe(1);
+  // A battle starts with the poster.
+  for (const unasked of [null, ""]) expect(artStrength(0.8, unasked)).toBe(0.8);
+  // The comic look has no strength to choose.
+  expect(artStrength(0.8, "comic")).toBe(1);
   expect(artStrength(0.8, "natural")).toBe(0);
   expect(artStrength(0.8, "0")).toBe(0);
   expect(artStrength(0.8, "25")).toBe(0.25);

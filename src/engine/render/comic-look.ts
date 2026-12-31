@@ -3,9 +3,8 @@ import { smokeVeilGLSL } from "./smoke-veil";
 import { sunHiddenGLSL } from "./sun-hidden";
 import { deviceChunks } from "./shader-chunks";
 
-// The look every battle starts with (Cody, 29 December 2026): drawn like an
-// inked comic. The lithograph poster (print-look.ts) is the other, one setting
-// away (src/art-look.ts); `?style=comic` and `?style=poster` ask for either.
+// The look one setting away (src/art-look.ts): drawn like an inked comic.
+// Every battle starts in the other, the lithograph poster (print-look.ts); `?style=comic` and `?style=poster` ask for either.
 //
 // - The sun's light falls in two flat steps and shadows have a hard edge,
 //   in each material.

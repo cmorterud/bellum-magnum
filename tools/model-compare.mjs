@@ -1,5 +1,5 @@
 // Today's model beside the one made in Blender (art/), in the real game and
-// the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
+// the look every battle starts with: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
 //   gun:british,rifleman,primary,0.5   and halfway through a reload; as many moments as you like
 //   whole:mark-iv                      the first such vehicle in the field (or car, motorcycle; qf18, fk96, m1897)
