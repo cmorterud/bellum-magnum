@@ -1,0 +1,1 @@
+export{Sn as dominationMap}from"./worker-main-BQFsMQ34.js";
