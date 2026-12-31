@@ -93,7 +93,6 @@ export const proneShare = (profile: Pick<ExplosionProfile, "prone">, distance: n
 // toward the blast. It stays `clearance` below the bank top, so the trench is
 // partly blocked but a soldier can still climb over it.
 export const slumpRules = { minSamples: 20, height: 0.8, radius: 1.6, out: 0.7, clearance: 0.6, step: 0.18 };
-// Heavy stray shells double the footprint, retaining trench-friendly cut depth.
 // Shells for soldiers who leave the play area: an ordinary strike, credited to no one.
 export const boundaryArtilleryExplosionProfile: ExplosionProfile = {
   ...artilleryExplosionProfile,
@@ -109,13 +108,13 @@ export const barrageExplosionProfile: ExplosionProfile = {
   kind: "artillery-barrage",
   label: "Barrage",
 };
+// A heavy stray shell: its blast reaches twice as far, but it digs like any
+// other shell (Cody, 2026-12-31). Twice the crater made it the slowest blast.
 export const ambientArtilleryExplosionProfile: ExplosionProfile = {
   ...artilleryExplosionProfile,
   kind: "artillery-ambient",
   radius: artilleryExplosionProfile.radius * 2,
   structuralRadius: artilleryExplosionProfile.structuralRadius * 2,
-  craterRadius: artilleryExplosionProfile.craterRadius * 2,
-  terrainReach: artilleryExplosionProfile.terrainReach * 2,
 };
 export { terrainResolution, terrainPatchSize } from "./map";
 // Structural artillery damage on buildings: full within a metre of contact,
