@@ -3,6 +3,7 @@
 // joints, so nothing else about a soldier changes.
 import type { CharacterShape } from "./character-geometry";
 import type { FigureMesh } from "./figure-geometry";
+import { inGoodTime } from "./in-good-time";
 import { askForModel, blenderShown, modelHere } from "./model-files";
 
 const file = "soldier_parts";
@@ -17,11 +18,16 @@ const pieces: Partial<Record<CharacterShape, string>> = {
   coatHem: "hem",
 };
 
-/** Before the soldiers are built. If the clothes can't be had, those made in code stay. */
-export const soldierClothes = () => (blenderShown("clothes") ? askForModel(file) : undefined);
+let clothes: Promise<unknown> | undefined,
+  came = false;
+/** Before the soldiers are built. If the clothes don't come in time, everybody wears those made in code for the whole visit: no two men differ. */
+export function soldierClothes(): Promise<unknown> | undefined {
+  if (!blenderShown("clothes")) return undefined;
+  return (clothes ??= inGoodTime(askForModel(file)).then((parts) => (came = !!parts)));
+}
 
 export function blenderShape(shape: CharacterShape, detail: "near" | "far"): FigureMesh | undefined {
-  const piece = blenderShown("clothes") && pieces[shape],
+  const piece = came && pieces[shape],
     made = piece && modelHere(file)?.find((p) => p.group === `${piece}-${detail}`);
   if (!made) return undefined;
   return {

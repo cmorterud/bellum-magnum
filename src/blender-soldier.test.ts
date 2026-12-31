@@ -50,3 +50,19 @@ it.each(shapes)("keeps %s where the joints expect it, turned outward", (shape) =
 it("leaves shapes nobody made in Blender to the code", () => {
   expect(blenderShape("stahlhelm", "near")).toBeUndefined();
 });
+
+it("dresses everybody alike: clothes that come too late are left for the next visit", async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  let send = (_: Response) => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((done) => (send = done)));
+  const late = await import("./blender-soldier");
+  const waited = late.soldierClothes();
+  await vi.advanceTimersByTimeAsync(5000);
+  await waited;
+  vi.useRealTimers();
+  send(new Response(readFileSync("public/models/soldier_parts.glb")));
+  const { modelHere } = await import("./model-files");
+  await vi.waitFor(() => expect(modelHere("soldier_parts")).toBeDefined());
+  expect(late.blenderShape("coat", "near")).toBeUndefined();
+});
