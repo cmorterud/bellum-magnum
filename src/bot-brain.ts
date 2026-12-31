@@ -443,7 +443,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // The farthest any line reaches; each enemy's own reach is read from the
   // ground between (lineReach): farther across open fields than through woods.
   const range = botReach(g.botSettings);
-  if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil && !attentive(g, p)) {
+  // A man on his way to steal a flag runs on past the guards (src/bot-foe-at-hand.ts).
+  if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil && (ctfRaid || !attentive(g, p))) {
     const min = g.botSettings.distractionMinTicks,
       max = Math.max(min, g.botSettings.distractionMaxTicks);
     p.distractedUntil = g.tick + min + Math.floor(botAttentionSample(p, g.tick, 53) * (max - min + 1));

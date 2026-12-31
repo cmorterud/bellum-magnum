@@ -6,7 +6,7 @@ import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import { villageMap } from "./village-map";
 import { groundHeight, dist, blocked, walkSegment } from "./map";
-import { planVillageMove, villageCover, villageSteering } from "./village-tactics";
+import { planVillageMove, steeringRules, villageCover, villageSteering } from "./village-tactics";
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 const scene = () =>
@@ -120,10 +120,18 @@ it("moves toward cover under distant fire, then crouches behind real low cover w
   p.objective = 3;
   plan(g, p);
   const c = { ...idle(), x: 1, fire: true, aim: true };
-  villageSteering(g, p, c, 20);
+  villageSteering(g, p, c, steeringRules.fight + 8);
   expect(c.sprint).toBe(true);
   expect(c.fire).toBe(false);
   expect(c.aim).toBe(false);
+  // Nearer than that he fights on the way, unless he is pinned down.
+  const near = { ...idle(), x: 1, fire: true, aim: true };
+  villageSteering(g, p, near, steeringRules.fight - 8);
+  expect(near).toMatchObject({ fire: true, aim: true });
+  p.suppression = steeringRules.pressed + 0.1;
+  villageSteering(g, p, near, steeringRules.fight - 8);
+  expect(near.aim).toBe(false);
+  p.suppression = 0;
   // Probe points behind the sandbags at the swing bridge, not an invented cover flag.
   const at = { x: 79.4, z: -3 };
   p.x = at.x;
