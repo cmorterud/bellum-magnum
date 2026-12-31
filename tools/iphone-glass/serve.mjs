@@ -39,7 +39,11 @@ function glass() {
       meta.content = asked;
     }, 1500);
   }
-  setTimeout(() => {
+  const began = Date.now();
+  const lay = setInterval(() => {
+    // Late enough for the fault to have come.
+    if (Date.now() - began < 4000 || !document.querySelector(".phone-start")) return;
+    clearInterval(lay);
     document.querySelector(".phone-start").style.visibility = "hidden";
     const picture = document.querySelector("#game"),
       grid = document.createElement("div");
@@ -48,7 +52,8 @@ function glass() {
     for (let y = 0; y < innerHeight + innerWidth; y += 50)
       for (let x = 0; x < innerHeight + innerWidth; x += 50) {
         const square = document.createElement("button");
-        square.textContent = square.dataset.at = `${x},${y}`;
+        square.dataset.at = `${x},${y}`;
+        square.textContent = x || y ? square.dataset.at : query.get("run");
         square.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:50px;height:50px;box-sizing:border-box;margin:0;padding:0;border:1px solid #fff;background:none;color:#fff;font:9px Arial`;
         grid.append(square);
       }
@@ -75,7 +80,7 @@ function glass() {
       };
       fetch(`/told?${new URLSearchParams(told)}`);
     });
-  }, 6000);
+  }, 250);
 }
 
 createServer(async (req, res) => {
