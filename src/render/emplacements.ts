@@ -22,6 +22,7 @@ import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
 import { color, type EmplacementMesh } from "./shared";
 import { hangBlenderFieldGun, showBurst } from "./blender-field-gun";
+import { hangPiece } from "./blender-gun";
 import { vehicleModel } from "./vehicle-models";
 import { paintVehiclePlate } from "./materials";
 import { finiteTangents } from "../engine/render/mesh-math";
@@ -160,10 +161,7 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
     .setLocalEulerAngles(0, 0, 30);
   self.riflePart("chamber", 0, 0, mouth - 0.012, 0.11, 0.03, 0.11, "dark", slide, "shroud").setLocalEulerAngles(90, 0, 0);
   const round = self.joint("loading round", slide);
-  self.riflePart("shell case", 0, 0, 0, 0.09, 0.3, 0.09, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
-  self.riflePart("shell rim", 0, 0, 0.147, 0.1, 0.008, 0.1, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
-  const shell = self.riflePart("shell nose", 0, 0, -0.22, 0.08, 0.19, 0.08, "edge", round, "pin");
-  shell.setLocalEulerAngles(-90, 0, 0);
+  const shell = loadingShell(self, round);
   const shellScale = shell.getLocalScale().clone();
   round.setLocalScale(0, 0, 0);
   part("bore", "bore", dark, slide);
@@ -181,6 +179,20 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
   hangBlenderFieldGun(self, mesh, model);
   drawFieldGunTogether(self, mesh);
   return mesh;
+}
+
+/** The case under `round`, and the shell in its mouth, which is gone once it is fired: made in Blender (art/explosives.py) if it is here. */
+function loadingShell(self: Renderer, round: pc.Entity): pc.Entity {
+  const made = hangPiece(self, "explosives", "nose", round);
+  if (made) {
+    hangPiece(self, "explosives", "case", round);
+    return made;
+  }
+  self.riflePart("shell case", 0, 0, 0, 0.09, 0.3, 0.09, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
+  self.riflePart("shell rim", 0, 0, 0.147, 0.1, 0.008, 0.1, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
+  const shell = self.riflePart("shell nose", 0, 0, -0.22, 0.08, 0.19, 0.08, "edge", round, "pin");
+  shell.setLocalEulerAngles(-90, 0, 0);
+  return shell;
 }
 
 // One mesh a material for the whole gun. The round is brought out for it: a part

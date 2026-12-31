@@ -192,6 +192,16 @@ export function turnOnAxis(rig: Pick<FirstPersonRig, "bolt" | "own">, origin: re
   rig.bolt.setLocalPosition(at.x + ax - spin.x, at.y + ay - spin.y, at.z + az - spin.z);
 }
 
+/** One piece of a held model under a joint of its own, if the file has come. */
+export function hangPiece(self: Renderer, file: string, group: string, parent: pc.Entity): pc.Entity | undefined {
+  const parts = blenderShown("held") && self.app.graphicsDevice ? modelHere(file) : undefined;
+  if (!parts) return undefined;
+  const e = new pc.Entity(`blender ${group}`);
+  if (!hang(self, file, group, parts, e)) return undefined;
+  parent.addChild(e);
+  return e;
+}
+
 /** The club or the knife in the player's own fist, in the place of the shapes made in code. */
 export function fitBlenderMelee(self: Renderer, joint: pc.Entity, group: "club" | "knife") {
   if (!blenderShown("held") || !self.app.graphicsDevice) return;

@@ -27,9 +27,9 @@ export const handsModel = () => (handsCame && blenderShown("held") ? modelHere("
 
 type Carrier = Pick<Soldier, "weaponId" | "inventory">;
 const filesOf = (p: Carrier) => [...new Set([p.weaponId, p.inventory?.primary.id, p.inventory?.sidearm?.id])].flatMap(gunFiles);
-/** Asks for the guns he carries, and the club and knife. */
+/** Asks for the guns he carries, the club and knife, and what is thrown. */
 export function askForGuns(p: Carrier) {
-  return blenderShown("held") ? Promise.all([...filesOf(p), "melee"].map(inTime)) : Promise.resolve([]);
+  return blenderShown("held") ? Promise.all([...filesOf(p), "melee", "explosives"].map(inTime)) : Promise.resolve([]);
 }
 
 /** Before his hands and gun are made. */

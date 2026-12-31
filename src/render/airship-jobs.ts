@@ -4,6 +4,7 @@
 // tied over, and the next airship swinging round in the windows until the two
 // meet. Built with the ship, so nothing is made as it happens.
 import * as pc from "playcanvas";
+import { bombScale, single } from "../airship-models";
 import { wreckHalf } from "../airship-wreck";
 import type { V3 } from "../engine/vec";
 import { carOf, looseCars } from "../missions/airship-jobs";
@@ -15,6 +16,7 @@ import { controlCar, undersideLevel } from "../zeppelin-underside";
 import { bomb, bombPlaces, type ColouredMesh } from "../zeppelin-interior";
 import { hullRadius, zeppelinHull } from "../zeppelin-map";
 import type { ZeppelinRaidView } from "../zeppelin-raid-view";
+import { airshipParts } from "./airship-fittings";
 import { heave } from "./airship-crash";
 import type { RenderScene } from "./scene";
 
@@ -168,8 +170,10 @@ export function readyJobs(self: Renderer, hung: pc.Entity[]) {
   ropes.enabled = false;
   self.batchGroup = batched;
   const bombs = bombPlaces.flatMap((at, i) => {
-    const m: ColouredMesh = { positions: [], normals: [], colors: [], indices: [] };
-    bomb(m, { ...at, x: 0, y: 0, z: 0 });
+    const m: ColouredMesh = { positions: [], normals: [], colors: [], indices: [] },
+      parts = airshipParts();
+    if (parts) Object.assign(m, single(parts, "bomb", { scale: bombScale(at) }).fine);
+    else bomb(m, { ...at, x: 0, y: 0, z: 0 });
     const mesh = new pc.Mesh(device);
     mesh.setPositions(m.positions);
     mesh.setNormals(m.normals);

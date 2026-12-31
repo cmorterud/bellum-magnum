@@ -3,6 +3,7 @@
 // it stands for is drawn as the shape made in code, for good: nothing is
 // swapped under a player's eyes.
 import { bagModel } from "../bag-walls";
+import { airshipModel } from "../airship-models";
 import type { Work } from "../engine/sliced-work";
 import { inGoodTime } from "../in-good-time";
 import type { MapDefinition } from "../map";
@@ -20,9 +21,13 @@ const of: Partial<Record<Dressing, string>> = { "railhead-yard": railwayModel };
 
 /** Those that the battle that stands was laid out with. */
 let inTime: ReadonlySet<string> = new Set();
-export function* awaitPropModels(map: Pick<MapDefinition, "id">): Work {
+export function* awaitPropModels(map: Pick<MapDefinition, "id" | "zeppelin">): Work {
   if (!blenderShown("ground")) return;
-  const props = [...everywhere, ...(mapTraits(map).dressing ?? []).flatMap((place) => of[place] ?? [])];
+  const props = [
+    ...everywhere,
+    ...(mapTraits(map).dressing ?? []).flatMap((place) => of[place] ?? []),
+    ...(map.zeppelin ? [airshipModel] : []),
+  ];
   if (!props.every(modelHere)) yield inGoodTime(Promise.all(props.map(askForModel)));
   inTime = new Set(props.filter(modelHere));
 }

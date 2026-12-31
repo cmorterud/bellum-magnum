@@ -49,6 +49,30 @@ describe("what a newcomer is told to do next", () => {
     expect(help.fought).toBe(true);
   });
 
+  it("tells him of his mask as gas comes near, in place of the way to a flag", () => {
+    const { g, help, p } = battle();
+    help.step(g);
+    p.x -= 8;
+    g.tick = g.offensive!.zeroHour!.at;
+    const flag = help.step(g);
+    const gas = (x: number) =>
+      (g.gas.clouds = [
+        { id: 1, team: "blue", actor: 1, x: p.x - x, z: p.z, heading: 0, scatter: 0, landAt: g.tick - 300, endsAt: g.tick + 900 },
+      ]);
+    gas(30);
+    expect(help.step(g)).toEqual(flag);
+    gas(12);
+    const near = help.step(g);
+    expect(near).toEqual({ do: "mask", inside: false });
+    expect(firstStepHTML(near, freshControls())).toBe("GAS NEAR! <kbd>M</kbd> PUT ON MASK");
+    // His flag stays marked in the world.
+    expect(help.goal).toEqual(flag);
+    gas(1);
+    expect(firstStepHTML(help.step(g), freshControls())).toBe("YOU ARE IN GAS! <kbd>M</kbd> PUT ON MASK");
+    p.gasMask = { worn: true, since: g.tick, from: 0 };
+    expect(help.step(g)).toEqual(flag);
+  });
+
   it("is quiet on the flag, shows the whole HUD after the first and leaves after the second", () => {
     const { g, help, p } = battle();
     help.step(g);
