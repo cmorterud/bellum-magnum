@@ -12,11 +12,14 @@ const limits = {
   vehicle: { triangles: 14_000, kilobytes: 200 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 25 },
+  /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
+  clothes: { triangles: 3_000, kilobytes: 40 },
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
   mark_iv_wreck: "vehicle",
   hands: "held",
+  soldier_parts: "clothes",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

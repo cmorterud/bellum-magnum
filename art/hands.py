@@ -9,6 +9,7 @@ import os
 import bmesh
 import bpy
 import numpy as np
+from glbfile import Glb
 from mathutils import Vector
 
 from kit import to_blender, use
@@ -331,44 +332,15 @@ def write(groups, path):
     share /= share.sum(1, keepdims=True)
     half = float(np.abs(points).max())
     shade = np.concatenate([shade, np.ones((count, -shade.shape[1] % 4))], 1)
-    buffer, views, accessors = bytearray(), [], []
-
-    def put(array, component, kind, target, normalized=False, **more):
-        b = array.tobytes()
-        views.append({"buffer": 0, "byteOffset": len(buffer), "byteLength": len(b), "target": target, **({"byteStride": len(b) // len(array)} if target == 34962 else {})})
-        buffer.extend(b + b"\0" * (-len(b) % 4))
-        accessors.append({"bufferView": len(views) - 1, "componentType": component, "count": len(array), "type": kind, **({"normalized": True} if normalized else {}), **more})
-        return len(accessors) - 1
-
     whole = np.concatenate([np.rint(points / half * 32767), np.zeros((count, 1))], 1).astype(np.int16)
-    attributes = {
-        "POSITION": put(whole, 5122, "VEC3", 34962, True, min=whole[:, :3].min(0).tolist(), max=whole[:, :3].max(0).tolist()),
-        "COLOR_0": put(np.rint(np.clip(made["tint"], 0, 1) * 255).astype(np.uint8), 5121, "VEC4", 34962, True),
-        "JOINTS_0": put(top.astype(np.uint8), 5121, "VEC4", 34962),
-        "WEIGHTS_0": put(np.rint(share * 255).astype(np.uint8), 5121, "VEC4", 34962, True),
-    }
+    byte = lambda a: np.rint(np.clip(a, 0, 1) * 255).astype(np.uint8)
+    attributes = {"POSITION": (whole, True, 3), "COLOR_0": (byte(made["tint"]), True), "JOINTS_0": (top.astype(np.uint8), False), "WEIGHTS_0": (byte(share), True)}
     for k in range(shade.shape[1] // 4):
-        attributes[f"_SHADE_{k}"] = put(np.rint(np.clip(shade[:, k * 4 : k * 4 + 4], 0, 1) * 255).astype(np.uint8), 5121, "VEC4", 34962, True)
-    index = put(np.array(made["tris"], np.uint16).reshape(-1), 5123, "SCALAR", 34963)
+        attributes[f"_SHADE_{k}"] = (byte(shade[:, k * 4 : k * 4 + 4]), True)
     bones = {n: [round(float(v), 5) for v in (*made["to"][n][:3, 3], *made["to"][n][:3, 1])] for n in names}
-    doc = {
-        "asset": {"version": "2.0", "generator": "Blender, packed for Bellum Magnum", "copyright": "Hand from the WebXR Input Profiles, MIT licence, (c) 2019 Amazon"},
-        "extensionsUsed": ["KHR_mesh_quantization"],
-        "extensionsRequired": ["KHR_mesh_quantization"],
-        "scene": 0,
-        "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "hand", "mesh": 0, "scale": [half] * 3}],
-        "meshes": [{"name": "hand", "primitives": [{"attributes": attributes, "indices": index, "material": 0, "extras": {"bones": bones, "poses": list(groups)}}]}],
-        "materials": [{"name": "skin"}],
-        "accessors": accessors,
-        "bufferViews": views,
-        "buffers": [{"byteLength": len(buffer)}],
-    }
-    head = json.dumps(doc, separators=(",", ":")).encode()
-    head += b" " * (-len(head) % 4)
-    with open(path, "wb") as f:
-        f.write(b"glTF" + (2).to_bytes(4, "little") + (28 + len(head) + len(buffer)).to_bytes(4, "little"))
-        f.write(len(head).to_bytes(4, "little") + b"JSON" + head + len(buffer).to_bytes(4, "little") + b"BIN\0" + buffer)
+    file = Glb("skin", "Hand from the WebXR Input Profiles, MIT licence, (c) 2019 Amazon")
+    file.mesh("hand", half, attributes, np.array(made["tris"], np.uint16).reshape(-1), {"bones": bones, "poses": list(groups)})
+    file.save(path)
 
 
 def skin_material():

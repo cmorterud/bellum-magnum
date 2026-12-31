@@ -24,6 +24,7 @@ import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "..
 import { finish, type Work } from "../engine/sliced-work";
 import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
+import { blenderShape } from "../blender-soldier";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { weaponSurfaceMaps, weaponSurfaceSize, weaponSurfaces, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
@@ -756,7 +757,8 @@ export function organic(
     for (const detail of ["near", "far"] as const) {
       const meshKey = `${key}-${detail}`;
       self.modelMesh(meshKey, () => {
-        const data = characterGeometry(shape, surface ? (detail === "near" ? (coarse ? 8 : 16) : 6) : 10);
+        const data =
+          (surface && blenderShape(shape, detail)) || characterGeometry(shape, surface ? (detail === "near" ? (coarse ? 8 : 16) : 6) : 10);
         if (surface) data.uvs = data.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface)));
         // Baked shade (eye sockets, helmet insides) for the merged torso
         // mesh only: batched limbs keep one vertex format. Alpha leaves out hair.
