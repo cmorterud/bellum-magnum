@@ -6,7 +6,6 @@ cd "$(dirname "$0")"
 mkdir -p out
 python=${PYTHON:-python3}
 bundle() { npx esbuild "$1" --bundle --platform=node --log-level=error | node; }
-if [ "$1" = mark_iv_wreck ]; then bundle tank-source.ts > out/mark-iv.json; fi
 # What the game's own code says about it, for its script to read.
 if [ -f "$1-source.ts" ]; then bundle "$1-source.ts" > "out/$1.json"; fi
 "$python" build.py "$1" "out/$1.glb"
