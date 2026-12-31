@@ -776,7 +776,7 @@ function classLine(host: HudHost, p: Soldier, plain: boolean) {
   const use = keyLabel(host.settings.bindings.interact);
   const own =
     p.loadout === "sapper"
-      ? `${use} · CUT WIRE`
+      ? `${use} · CUT WIRE, REPAIR`
       : p.loadout === "medic"
         ? `${use} · HEAL FRIENDS`
         : equipmentNames[p.loadout].toUpperCase();
