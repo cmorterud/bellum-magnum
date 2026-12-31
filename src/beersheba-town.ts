@@ -3,6 +3,7 @@
 // the edge of the field the rest of the town, its palms and the railway station.
 // One painted mesh. What stands in the field is solid there and is drawn inside
 // its own box, so what a player sees is what stops a round.
+import { type BeyondModels, type BeyondPaint, layBeyond, noBeyondModels } from "./beyond-models";
 import { houses, mosque, plainRise, walls, wellShape } from "./beersheba-map";
 import { beersheba } from "./cavalry/setting";
 import { Builder, type CampMesh } from "./painted-builder";
@@ -13,6 +14,8 @@ const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return s - Math.floor(s);
 };
+/** What a far house has besides its walls. */
+const mudPaint: BeyondPaint = { trim: "#d8c39a", dark: "#2b2119", wood: "#5b4630", brass: "#6b5a3a" };
 const mud = ["#c49a68", "#b98f60", "#cda673", "#b0875a", "#d0ae80"],
   lime = "#e6d6b8",
   shade = "#5a4030",
@@ -432,7 +435,7 @@ function cart(b: Builder, x: number, z: number, yaw: number) {
 }
 
 /** The whole town, a few houses a step. */
-export function* beershebaTown(): Generator<string, { near: CampMesh; far: CampMesh }> {
+export function* beershebaTown(models: BeyondModels = noBeyondModels): Generator<string, { near: CampMesh; far: CampMesh }> {
   const near = new Builder(),
     far = new Builder();
   for (const [i, h] of houses.entries()) {
@@ -473,6 +476,11 @@ export function* beershebaTown(): Generator<string, { near: CampMesh; far: CampM
     const y = base + plainRise(x, z) - 0.6,
       h = 3.8 + hash(i * 9.1) * 1.4,
       wall = i % 11 === 4 ? lime : mud[i % mud.length];
+    if (models("far_desert")) {
+      const name = i % 4 === 0 ? "mud_1" : i % 5 === 1 ? "mud_dome" : i % 3 ? "mud_0" : "mud_2";
+      layBeyond(far.mesh, models, { file: "far_desert", name, x, y, z, size: [w / 10, h / 4.4, d / 10], paint: { ...mudPaint, wall } });
+      continue;
+    }
     battered(far, x, y, z, w, d, h, wall);
     far.box(x, y + h, z, w - 0.2, 0.04, d - 0.2, mixed(wall, 0.82));
     for (const e of [-1, 1]) {
@@ -502,6 +510,12 @@ export function* beershebaTown(): Generator<string, { near: CampMesh; far: CampM
   const sx = -150,
     sz = -230,
     sy = base + plainRise(sx, sz) - 0.4;
+  if (models("far_desert")) {
+    const paint = { ...mudPaint, wall: "#cbb58c", roof: "#a5563a", metal: "#54504a" };
+    layBeyond(far.mesh, models, { file: "far_desert", name: "station", x: sx, y: sy, z: sz, paint });
+    layBeyond(far.mesh, models, { file: "far_desert", name: "tower", x: sx + 22, y: sy, z: sz + 20, paint });
+    return { near: near.mesh, far: far.mesh };
+  }
   far.box(sx, sy, sz, 12, 7, 26, "#cbb58c");
   far.prism(sx, sy + 7, sz, 27, 13, 3, "#a5563a", Math.PI / 2);
   far.frustum([sx + 22, sy, sz + 20], [0, 1, 0], 3, 3, 7, 12, "#cbb58c");

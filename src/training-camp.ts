@@ -1,3 +1,5 @@
+import { type BeyondModels, layBeyond, noBeyondModels } from "./beyond-models";
+import { englishVillage } from "./beyond-places";
 import type { MapDefinition } from "./map";
 import { campLayout, ground } from "./camp-life";
 import { Builder, hash, type CampMesh } from "./painted-builder";
@@ -15,7 +17,7 @@ import { Builder, hash, type CampMesh } from "./painted-builder";
 
 export type CampFlag = { x: number; y: number; z: number; length: number; height: number; kind: "union" | "range" | "redcross" };
 
-function boundary(solid: Builder, map: MapDefinition) {
+function boundary(solid: Builder, map: MapDefinition, models: BeyondModels) {
   const { gate } = campLayout.hedge,
     hx = map.width / 2,
     hz = map.depth / 2;
@@ -114,6 +116,10 @@ function boundary(solid: Builder, map: MapDefinition) {
   );
   // The village up the road: cottages and a squat church tower, half lost in haze.
   const village = { x: -30, z: 205 };
+  if (models("far_country")) {
+    for (const piece of englishVillage(village)) layBeyond(solid.mesh, models, piece);
+    return;
+  }
   for (let i = 0; i < 9; i++) {
     const x = village.x + (hash(i + 90) - 0.5) * 60,
       z = village.z + (hash(i + 120) - 0.5) * 30,
@@ -309,9 +315,9 @@ function flagpoles(solid: Builder, map: MapDefinition): CampFlag[] {
 }
 
 export type TrainingCamp = { solid: CampMesh; flags: CampFlag[] };
-export function trainingCamp(map: MapDefinition): TrainingCamp {
+export function trainingCamp(map: MapDefinition, models: BeyondModels = noBeyondModels): TrainingCamp {
   const solid = new Builder();
-  boundary(solid, map);
+  boundary(solid, map, models);
   tentLines(solid, map);
   paradeSquare(solid, map);
   eastCamp(solid, map);

@@ -6,7 +6,7 @@ import { type BeyondFile, type BeyondPiece, layBeyond, plainPaint } from "./beyo
 import { fieldScenery } from "./field-scenery";
 import { type GlbPart, readGlb } from "./glb-read";
 
-const files: BeyondFile[] = ["far_ruins", "far_town", "far_guns", "far_balloons"],
+const files: BeyondFile[] = ["far_ruins", "far_town", "far_guns", "far_balloons", "far_railway", "far_country", "far_desert"],
   models = new Map<BeyondFile, GlbPart[]>();
 beforeAll(async () => {
   for (const file of files) {

@@ -187,3 +187,69 @@ export const townSpoil = (x: number, y: number, z: number, r: number, h: number)
   yaw: x,
   size: [r * 2, h, r * 1.9],
 });
+
+const country = (name: string, x: number, y: number, z: number, yaw: number, paint: BeyondPaint = {}): BeyondPiece => ({
+  file: "far_country",
+  name,
+  x,
+  y,
+  z,
+  yaw,
+  paint: { dark: "#30363a", trim: "#cfc6ae", ...paint },
+});
+/** Up the road from the Training Grounds: cottages about a church, and the farms whose fields those are. */
+export function englishVillage({ x, z }: { x: number; z: number }): BeyondPiece[] {
+  const plaster = ["#cbbf9f", "#8b5a44", "#c2b08a", "#95634a"],
+    thatch = { cloth: "#8f7d57", paint: "#4b5d4a" },
+    tiled = { roof: "#7c4a37", paint: "#3f5648" };
+  const homes = Array.from({ length: 11 }, (_, i) => {
+    const row = i % 2 ? 1 : -1,
+      name = i % 3 === 1 ? "brick_house" : "thatched";
+    return country(name, x - 38 + i * 7.6, 0, z + 5 + row * 11 + hash(i) * 4, (row > 0 ? Math.PI : 0) + (hash(i + 5) - 0.5) * 0.4, {
+      ...thatch,
+      ...tiled,
+      wall: name === "brick_house" ? plaster[1 + (i % 2) * 2] : plaster[(i % 2) * 2],
+    });
+  });
+  const barn = { wall: "#8b5a44", wood: "#3b332a", roof: "#7a4b39" },
+    rick = { cloth: "#b09a5f" };
+  return [
+    ...homes,
+    country("parish_church", x + 10, 0, z - 24, 0.12, { wall: "#99927f", roof: "#5a5d5f", trim: "#b3aa94" }),
+    country("tithe_barn", 122, 0, 52, -2.0, barn),
+    country("brick_house", 134, 0, 34, -1.7, { ...tiled, wall: plaster[1] }),
+    country("tithe_barn", -132, 0, -8, 1.4, barn),
+    country("thatched", -138, 0, 14, 1.7, { ...thatch, wall: plaster[0] }),
+    ...(
+      [
+        [116, 76],
+        [124, 84],
+        [-118, 30],
+        [-126, 38],
+        [40, -128],
+        [50, -134],
+        [-92, -122],
+      ] as const
+    ).map(([rx, rz], i) => country("haystack", rx, 0, rz, i, rick)),
+  ];
+}
+
+/** The Vosges past both ends of Sawmill Valley (`end` metres out): a farm or two on the valley's floor, a chapel above, and what the saws were fed. */
+export function vosgesFarms(ground: Ground, end: number): BeyondPiece[] {
+  const farm = { wall: "#c9bfa6", roof: "#6d4335", wood: "#5a4330", paint: "#4d6350", heart: "#a98d5f" },
+    at = (name: string, x: number, z: number, yaw: number, paint: BeyondPaint = farm) =>
+      country(name, x, ground(x, z) - 0.15, z, yaw, paint);
+  return [-1, 1].flatMap((side) => {
+    const x = (out: number) => side * (end + out),
+      home = -side * quarter;
+    return [
+      at("vosges_farm", x(44), side * 9, home + 0.35),
+      at("vosges_farm", x(78), side * -14, home - 0.5, { ...farm, wall: "#b9b09b", roof: "#54575a" }),
+      at("chapel", x(66), side * 26, home + quarter, { ...farm, roof: "#54575a" }),
+      at("logs", x(20), side * -7, 0.3),
+      at("logs", x(24), side * -13, 0.1),
+      at("haystack", x(33), side * 20, 0, { cloth: "#a89560" }),
+      at("haystack", x(38), side * 25, 1, { cloth: "#a89560" }),
+    ];
+  });
+}

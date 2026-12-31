@@ -22,7 +22,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `railway.py` | Railhead's goods yard: wagons, engines, rails, footbridge, cranes, sheds and walls | `src/railway-models.ts` stands each where the map has it, for `src/render/railhead-kit.ts` |
 | `trees.py` | Trunks a barrage broke off, and the boughs left on them | `src/shelled-trees.ts` takes the place of those of `src/forest-geometry.ts` |
 | `wall_breaks.py`, `timber_breaks.py` (with `breaks.py`) | A brick or timber bay of a house, whole or with a window or a door, broken in each of the ways made ahead | `src/preset-walls.ts`; the rules are `src/wall-presets.ts` |
-| `far_ruins.py`, `far_town.py`, `far_guns.py`, `far_balloons.py` (with `far_kit.py`) | What stands past the edge of a battlefield: shelled villages and woods, the edge of Mons, the gun batteries, kite balloons | `src/beyond-places.ts` says where, `src/beyond-models.ts` lays them, `src/render/beyond-models.ts` loads them |
+| `far_ruins.py`, `far_town.py`, `far_guns.py`, `far_balloons.py`, `far_railway.py`, `far_country.py`, `far_desert.py` (with `far_kit.py`) | What stands past the edge of a battlefield: shelled villages and woods, the edge of Mons, the gun batteries, kite balloons, Railhead's sheds and trains, English and Vosges farms, Beersheba's far houses | `src/beyond-places.ts` says where, `src/beyond-models.ts` lays them, `src/render/beyond-models.ts` loads them |
 
 `pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. What it needs from the game's own code, `<name>-source.ts` hands it over. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
 
@@ -85,6 +85,7 @@ Nobody comes nearer than about 20 m, so a piece is an outline first: a broken ga
 - All of it on a map is one mesh with one plain material and no pictures, so it stays one draw however much there is. Only guns and balloons, which move, are apart.
 - A part's material says only what it is (`wall`, `roof`, `trim`...). `plainPaint` in `src/beyond-models.ts` colours it, and a place may paint a piece its own way, so one house makes a street.
 - Two faces in the same plane flicker, or turn into a black strip in the distance: set one back by a few centimetres.
+- Railhead, Beersheba and the Training Grounds lay their own (`src/railhead-backdrop.ts`, `src/beersheba-town.ts`, `src/training-camp.ts`), given the models by their kits in `src/render/`.
 - What the code's box stood for says so (`standsFor` in `src/backdrop.ts`), and is left out only when the model has come.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.

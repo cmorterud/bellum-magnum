@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { readGlb } from "./glb-read";
 import { railheadMap, railheadRules } from "./railhead-map";
 import { railheadDrawsBox, railheadYard } from "./railhead-yard";
 import { railheadBackdrop, railheadSmokeColumns } from "./railhead-backdrop";
@@ -16,6 +18,11 @@ import { createReinforcements } from "./reinforcements";
 
 const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600, seed = 12345) =>
   new Game(new WorldCollision(map), bots, duration, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+
+const modelOnDisk = (file: string) => {
+  const bytes = readFileSync(new URL(`../public/models/${file}.glb`, import.meta.url));
+  return readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+};
 
 it("is a tiny 6v6 Britain v Germany domination yard, 16 a side at most", () => {
   const g = scene(true);
@@ -155,15 +162,23 @@ it("draws every wagon, store and wall it hides from the plain box renderer", () 
   expect(mesh.positions.length / 3).toBeLessThan(200_000);
 });
 
-it("dresses the world outside the walls in one small mesh that never reaches the yard", () => {
-  const mesh = railheadBackdrop(),
-    half = railheadRules.yard / 2 + 1;
-  // One draw with 16-bit indices.
-  expect(mesh.positions.length / 3).toBeLessThan(65536);
-  for (let i = 0; i < mesh.positions.length; i += 3) {
-    const x = mesh.positions[i],
-      z = mesh.positions[i + 2];
-    expect(Math.abs(x) >= half - 1e-6 || Math.abs(z) >= half - 1e-6).toBe(true);
-  }
-  for (const c of railheadSmokeColumns()) expect(Math.abs(c.x) > half || Math.abs(c.z) > half).toBe(true);
-});
+it.each(["code", "Blender"])(
+  "dresses the world outside the walls in one small mesh, made in %s, that never reaches the yard",
+  async (made) => {
+    const models = new Map(
+        made === "Blender"
+          ? await Promise.all((["far_railway", "far_ruins", "far_balloons"] as const).map(async (f) => [f, await modelOnDisk(f)] as const))
+          : [],
+      ),
+      mesh = railheadBackdrop((file) => models.get(file as "far_ruins")),
+      half = railheadRules.yard / 2 + 1;
+    // One draw: with 16-bit indices from code, with 32-bit ones for what the models add.
+    expect(mesh.positions.length / 3).toBeLessThan(made === "Blender" ? 100_000 : 65_536);
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const x = mesh.positions[i],
+        z = mesh.positions[i + 2];
+      expect(Math.abs(x) >= half - 1e-6 || Math.abs(z) >= half - 1e-6).toBe(true);
+    }
+    for (const c of railheadSmokeColumns()) expect(Math.abs(c.x) > half || Math.abs(c.z) > half).toBe(true);
+  },
+);

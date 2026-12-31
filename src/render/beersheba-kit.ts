@@ -1,5 +1,6 @@
 // Beersheba's houses, mosque, wells and palms (src/beersheba-town.ts), fetched
 // only when the charge is ridden there (loadYardKit in yard-kits.ts).
+import { awaitBeyond, beyondModel } from "./beyond-models";
 import * as pc from "playcanvas";
 import { drawnByKit } from "../beersheba-map";
 import { beershebaTown } from "../beersheba-town";
@@ -34,6 +35,7 @@ function flatUvs(data: CampMesh) {
 }
 
 function* build(self: Renderer) {
+  yield* awaitBeyond(self.map);
   const root = self.joint("beersheba", self.mapRoot),
     walls = plaster(self),
     show = (name: string, data: CampMesh, shadows: boolean) => {
@@ -53,7 +55,7 @@ function* build(self: Renderer) {
         receiveShadows: true,
       });
     },
-    { near, far } = yield* beershebaTown();
+    { near, far } = yield* beershebaTown(beyondModel);
   show("beersheba town", near, true);
   yield "town";
   show("beersheba beyond", far, false);

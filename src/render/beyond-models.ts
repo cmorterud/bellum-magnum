@@ -10,14 +10,18 @@ import { fieldScenery } from "../field-scenery";
 import { isFarCrown } from "../foliage";
 import { inGoodTime } from "../in-good-time";
 import type { MapDefinition } from "../map";
-import { mapTraits } from "../map-traits";
+import { dressed, mapTraits } from "../map-traits";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { Renderer } from "../rendering";
 
 /** The files this battlefield can show. */
 export function beyondFiles(map: MapDefinition): BeyondFile[] {
+  // The yards and the camp lay their own surroundings.
+  if (dressed(map, "railhead-yard")) return ["far_railway", "far_ruins", "far_balloons"];
+  if (dressed(map, "training-camp")) return ["far_country"];
   if (!map.backdrop) return [];
   const files = new Set<BeyondFile>(fieldScenery(map).models.map((m) => m.file));
+  if (dressed(map, "beersheba-town")) files.add("far_desert");
   files.add("far_guns");
   if (!mapTraits(map).flight) files.add("far_balloons");
   return [...files];

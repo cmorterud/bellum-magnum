@@ -94,6 +94,9 @@ const models: Record<string, keyof typeof limits> = {
   far_town: "beyond",
   far_guns: "beyond",
   far_balloons: "beyond",
+  far_railway: "beyond",
+  far_country: "beyond",
+  far_desert: "beyond",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];
