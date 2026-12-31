@@ -295,6 +295,59 @@ export const plans: Record<string, Plan> = {
   lewis: { left: under(-0.22, 0.02), right: butt(0.138, -0.072, [0, -0.035, 0.078]) },
 };
 
+/** A bomb in the right hand, in the frame of its grip: where src/render/held-bomb.ts and src/render/first-person.ts put it. */
+interface Bomb {
+  reach: Reach;
+  move: V;
+  scale: number;
+  /** Degrees about x, then z. */
+  lean?: [number, number];
+}
+const fist = (y: number, more: Partial<Reach> = {}): Reach => ({
+  at: [0, y, -0.025],
+  along: [-0.3, 0.25, -0.9],
+  palm: [-1, 0, -0.1],
+  cross: 0.066,
+  thumb: [
+    [-0.5, 0.45, -0.7],
+    [-0.75, 0.15, -0.65],
+    [-0.55, -0.05, -0.83],
+  ],
+  ...more,
+});
+/** By the bomb's shape (src/grenade-look.ts), and the smoke canister. */
+export const bombs: Record<string, Bomb> = {
+  egg: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
+  pineapple: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
+  tin: { reach: fist(0.05), move: [0, 0.05, -0.025], scale: 1.2 },
+  ball: { reach: fist(0.055, { most: [56, 100, 58] }), move: [0, 0.05, -0.025], scale: 0.92 },
+  canister: { reach: fist(0.05), move: [0, 0.06, -0.025], scale: 1.2 },
+  stick: {
+    reach: fist(0.03, { at: [-0.012, 0.035, -0.018], along: [-0.33, -0.07, -0.94], palm: [-0.98, 0.21, -0.1] }),
+    move: [0, 0.09, -0.035],
+    scale: 1,
+    lean: [-18, -14],
+  },
+};
+export async function solidBomb(shape: string, { move, scale, lean = [0, 0], reach }: Bomb) {
+  const raw = readFileSync("public/models/explosives.glb"),
+    parts = await readGlb(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer),
+    [a, b] = lean.map((d) => (d * Math.PI) / 180),
+    put = ([x, y, z]: V): V => {
+      const v: V = [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+      return add(move, [v[0] * Math.cos(b) - v[1] * Math.sin(b), v[0] * Math.sin(b) + v[1] * Math.cos(b), v[2]], scale);
+    };
+  const triangles = parts
+    .filter((part) => part.group === shape)
+    .flatMap(({ positions, indices }) =>
+      Array.from({ length: indices.length / 3 }, (_, t) =>
+        [0, 1, 2].map((k) => put(Array.from(positions.subarray(indices[t * 3 + k] * 3, indices[t * 3 + k] * 3 + 3)) as unknown as V)),
+      ),
+    );
+  if (!triangles.length) throw Error(`No ${shape} among the bombs`);
+  return new Solid(triangles, reach.at);
+}
+
 /** The gun as it is at rest, without the rounds and clips that come and go. */
 export async function solidGun(file: string, middle: V) {
   const raw = readFileSync(`public/models/${file}.glb`),
@@ -311,25 +364,32 @@ export async function solidGun(file: string, middle: V) {
 async function main(only: string[]) {
   const path = "src/gun-holds.json",
     all = JSON.parse(readFileSync(path, "utf8")) as Record<string, { left?: GunHoldNumbers; right?: GunHoldNumbers }>;
+  const say = (file: string, side: HandSide, solid: Solid, hold: Hold) => {
+    const t = touches(solid, side, hold);
+    console.log(
+      `${file} ${side}: palm ${t.palm.toFixed(1)} mm in; ${t.digits.map((d) => d.map((n) => n.toFixed(0)).join("/")).join("  ")}`,
+    );
+    if (process.env.HOLDS_SAY) console.log("  ", hold.bend.fingers.map((f) => f.map(Math.round).join(",")).join("  "));
+  };
+  for (const [shape, bomb] of Object.entries(bombs)) {
+    if (only.length && !only.includes(shape)) continue;
+    const solid = await solidBomb(shape, bomb),
+      right = solve(solid, "right", bomb.reach);
+    say(shape, "right", solid, right);
+    all[shape] = { right: packHold(right) };
+  }
   for (const { file } of blenderGuns) {
     const plan = plans[file];
     if (only.length && !only.includes(file)) continue;
     if (!plan) throw Error(`Say in \`plans\` where the hands go on ${file}`);
-    const say = (side: HandSide, solid: Solid, hold: Hold) => {
-      const t = touches(solid, side, hold);
-      console.log(
-        `${file} ${side}: palm ${t.palm.toFixed(1)} mm in; ${t.digits.map((d) => d.map((n) => n.toFixed(0)).join("/")).join("  ")}`,
-      );
-      if (process.env.HOLDS_SAY) console.log("  ", hold.bend.fingers.map((f) => f.map(Math.round).join(",")).join("  "));
-    };
     const at = await solidGun(file, plan.right.at),
       right = solve(at, "right", plan.right);
-    say("right", at, right);
+    say(file, "right", at, right);
     const entry: (typeof all)[string] = { right: packHold(right) };
     if (plan.left) {
       const wood = await solidGun(file, plan.left.at),
         left = solve(wood, "left", plan.left);
-      say("left", wood, left);
+      say(file, "left", wood, left);
       entry.left = packHold(left);
     } else if (plan.over) {
       const wood = await solidGun(file, plan.over.at),
@@ -337,7 +397,7 @@ async function main(only: string[]) {
         toGun = (p: V): V => add(add(add(right.wrist, right.x, p[0]), right.y, p[1]), right.z, p[2]);
       for (const b of [...palm, ...digits.flat()]) wood.round(toGun(b.a), toGun(b.b), b.ra, b.rb);
       const left = solve(wood, "left", plan.over);
-      say("left", wood, left);
+      say(file, "left", wood, left);
       entry.left = packHold(left);
     }
     all[file] = entry;

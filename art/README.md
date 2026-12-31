@@ -14,6 +14,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `re8.py`, `be2c.py`, `avro504.py`, `halberstadt.py`, `albatros.py`, `nieuport.py`, `eindecker.py` | The aeroplanes that pass over, all made by `sky_plane.py` | `src/sky-planes-view.ts` |
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
+| `explosives.py` | Grenades, smoke canister, charge, and the round of a field gun | `src/render/held-bomb.ts`, `src/render/thrown-bombs.ts`, `src/render/emplacements.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
 | `soldier_kit.py` (`kit_shapes.py`) | Soldiers' helmets, hats and kit, for every army and class | `src/soldier-kit-models.ts` puts them on, `src/blender-soldier.ts` loads them |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |

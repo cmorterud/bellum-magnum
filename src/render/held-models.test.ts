@@ -43,7 +43,7 @@ it("asks for each file once, and goes on without those that can't be had", async
   void askForGuns(rifleman);
   expect(await handsInTime()).toBe(false);
   await runSliced(awaitHeldModels(rifleman));
-  expect(asked.sort()).toEqual(["bayonet_british.glb", "hands.glb", "melee.glb", "smle.glb"]);
+  expect(asked.sort()).toEqual(["bayonet_british.glb", "explosives.glb", "hands.glb", "melee.glb", "smle.glb"]);
 });
 it("asks for nothing when today's shapes are wanted", async () => {
   vi.stubGlobal("location", { search: "?blender=0" });
