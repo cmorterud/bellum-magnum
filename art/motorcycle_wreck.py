@@ -54,7 +54,7 @@ def build():
     # Its front wheel lies ahead.
     front = copies(made["wheel"])
     buckle(front, 0.016)
-    shift(front, by=(0.28, 0.1, -1.25), turns=((84, "z", (0, 0, 0)), (12, "x", (0, 0, 0))))
+    shift(front, by=(0.24, 0.04, -1.12), turns=((84, "z", (0, 0, 0)), (6, "x", (0, 0, 0))))
     for o in made["wheel"]:
         bpy.data.objects.remove(o, do_unlink=True)
     return {"wreck": parts + front}
