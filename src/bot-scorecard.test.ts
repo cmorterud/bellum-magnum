@@ -76,7 +76,8 @@ describe("bot scorecard", () => {
       expect(side.squadSpread).toBeGreaterThan(0);
     }
     expect(measured.result!.seconds).toBe(90);
-  });
+    // Two battles of 90 s: over 5 s on a busy runner. The limit is patience, not speed.
+  }, 180_000);
 });
 
 describe("a difficulty for each side", () => {
