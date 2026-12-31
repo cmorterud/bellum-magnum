@@ -1,3 +1,5 @@
+import { type BeyondModels, noBeyondModels } from "./beyond-models";
+import { standing } from "./railhead-backdrop";
 import { hash } from "./ballast-surface";
 import type { MapDefinition } from "./map";
 import { railheadRules } from "./railhead-map";
@@ -224,10 +226,18 @@ function walls(b: Builder) {
 
 // What shows over the walls: the station's water tower, a signal gantry and
 // the roofs of the sheds beyond, so the yard sits in a town, not a void.
-function beyond(b: Builder) {
+function beyond(b: Builder, models: BeyondModels) {
   // The ground out there, the line and the town are src/railhead-backdrop.ts.
   const tx = -14,
-    tz = -(half + 7);
+    tz = -(half + 7),
+    stand = standing(b, models);
+  if (stand("far_railway", "water_tower", tx, tz, { paint: { paint: "#3d4442" } })) {
+    stand("far_railway", "signals", 10, half + 6, { paint: { paint: "#8a2b22", trim: "#d8d2c4" } });
+    stand("far_railway", "store", 24, -half - 9);
+    stand("far_railway", "store", -28, half + 8.5, { yaw: Math.PI });
+    stand("far_railway", "store", 28, half + 10, { yaw: Math.PI, size: 0.8 });
+    return;
+  }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(tx + sx * 1.6, y0, tz + sz * 1.6, 0.4, 7, 0.4, "#6b3a2b");
   b.box(tx, y0 + 7, tz, 4.4, 2.4, 4.4, "#3d4442");
   b.box(tx, y0 + 9.4, tz, 4.6, 0.14, 4.6, "#2e3433");
@@ -248,7 +258,7 @@ function beyond(b: Builder) {
   }
 }
 
-export function railheadYard(map: MapDefinition): CampMesh {
+export function railheadYard(map: MapDefinition, models: BeyondModels = noBeyondModels): CampMesh {
   const b = new Builder();
   sidings(b);
   lightRailway(b);
@@ -259,7 +269,7 @@ export function railheadYard(map: MapDefinition): CampMesh {
   }
   for (const box of map.boxes) if (box.id?.startsWith("railhead-water-crane")) waterCrane(b, box.x, box.z, box.h, box.z > 0 ? 1 : -1);
   walls(b);
-  beyond(b);
+  beyond(b, models);
   return b.mesh;
 }
 
@@ -268,7 +278,7 @@ export function railheadYard(map: MapDefinition): CampMesh {
  * bring the rest: the dark body behind the walls' faces and what shows over
  * them, and apart from it what is too low to cast a shadow.
  */
-export function behindModels(): { solid: CampMesh; low: CampMesh } {
+export function behindModels(models: BeyondModels = noBeyondModels): { solid: CampMesh; low: CampMesh } {
   const b = new Builder(),
     low = new Builder(),
     h = railheadRules.wallHeight;
@@ -277,7 +287,7 @@ export function behindModels(): { solid: CampMesh; low: CampMesh } {
     b.box(0, y0, s * (half + 0.54), half * 2 + 2, h - 0.15, 0.98, "#2f261e");
     shedRoof(b, s);
   }
-  beyond(b);
+  beyond(b, models);
   for (const x of railheadRules.sidings) ballast(low, x, 1.55, half, x, 2200);
   lightRailway(low);
   return { solid: b.mesh, low: low.mesh };
