@@ -12,21 +12,22 @@ import { showBuildVersion } from "./build-version";
 import { lightBattle } from "./light-battle";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
 import { coverFailed, raiseCover } from "./loading-cover";
-import { isBattleRoom } from "./coop/squads";
+import { difficultyNames, isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { gameMissing } from "./newer-page";
 import { crashedPages } from "./open-pages";
-import { phoneAsked, phoneMaps, phoneVisit, straightOn } from "./phone-visit";
+import { phoneAsked, phoneMaps, phoneSizes, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
 import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
-import { coverPicture, fieldById, fieldPreview, lightSize, modeOf } from "./site/catalogue";
+import { armyName, coverPicture, fieldById, fieldPreview, lightSize, modeOf, onlySide, roleOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
 import { launch } from "./site/launch";
+import { byClass, classOfLoadout, classRules } from "./soldier-classes";
 import { startSite } from "./site/site";
 import { thisVisit } from "./this-visit";
 import { deploysItself, isGameVisit } from "./visit";
@@ -79,6 +80,10 @@ if (ahead.misplaced) {
       phoneMaps,
       straightOn,
       openPages,
+      ChoiceStore,
+      // Nobody meets better bots on a phone than he asked for.
+      levelPicked: saveStore.get(saveKeys.difficulty) !== null,
+      settings: { difficultyNames, mapTraits, armyName, onlySide, roleOf, byClass, classOfLoadout, classRules, phoneSizes },
     }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
