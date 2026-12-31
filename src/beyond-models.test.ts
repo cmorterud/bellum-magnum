@@ -5,8 +5,27 @@ import { emptyBoxMesh } from "./backdrop";
 import { type BeyondFile, type BeyondPiece, layBeyond, plainPaint } from "./beyond-models";
 import { fieldScenery } from "./field-scenery";
 import { type GlbPart, readGlb } from "./glb-read";
+import { sphinxPiece } from "./gallipoli-dressing";
+import { gallipoliMap } from "./gallipoli-map";
+import { groundHeight } from "./map";
+import { mapScenes } from "./maps/scenes";
+import { type Skyline, skylineMesh, skylineModel } from "./skylines";
 
-const files: BeyondFile[] = ["far_ruins", "far_town", "far_guns", "far_balloons", "far_railway", "far_country", "far_desert"],
+const files: BeyondFile[] = [
+    "far_ruins",
+    "far_town",
+    "far_guns",
+    "far_balloons",
+    "far_railway",
+    "far_country",
+    "far_desert",
+    "far_sea",
+    "far_stumps",
+    "skyline_cloth_hall",
+    "skyline_basilica",
+    "skyline_mons",
+    "skyline_douaumont",
+  ],
   models = new Map<BeyondFile, GlbPart[]>();
 beforeAll(async () => {
   for (const file of files) {
@@ -61,4 +80,44 @@ it("lays nothing for a model that never came", () => {
   const mesh = emptyBoxMesh();
   layBeyond(mesh, () => undefined, { file: "far_ruins", name: "church", x: 0, y: 0, z: 0 });
   expect(mesh.positions).toHaveLength(0);
+});
+
+const span = (values: ArrayLike<number>, axis: number) => {
+  let low = Infinity,
+    high = -Infinity;
+  for (let i = axis; i < values.length; i += 3) {
+    low = Math.min(low, values[i]);
+    high = Math.max(high, values[i]);
+  }
+  return [low, high];
+};
+it.each(Object.keys(skylineModel) as Skyline[])(
+  "stands the model of the %s where the shape made in code stands, its front to the field",
+  (kind) => {
+    const map = battlefields.find((m) => mapScenes[m.id]?.skyline === kind)!,
+      old = skylineMesh(map, kind).positions,
+      made = skylineMesh(map, kind, (file) => models.get(file)).positions;
+    expect(made).not.toEqual(old);
+    for (const axis of [1, 2]) {
+      const [a, b] = span(old, axis),
+        [c, d] = span(made, axis);
+      expect(Math.abs(d - b), `top or north end, axis ${axis}`).toBeLessThan(axis === 1 ? 6 : 30);
+      if (axis === 2) expect(Math.abs(c - a), "south end").toBeLessThan(30);
+    }
+    const [west, east] = span(made, 0);
+    expect(west > map.width / 2 || east < -map.width / 2).toBe(true);
+  },
+);
+
+it("keeps the Sphinx off Gallipoli's field", () => {
+  const { positions } = laid(sphinxPiece(gallipoliMap)),
+    { width, depth } = gallipoliMap.playArea!;
+  let inside = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
+    // Its foot runs on under the slope; nothing of it may show there.
+    if (Math.abs(x) < width / 2 && Math.abs(z) < depth / 2 && y > groundHeight(x, z, gallipoliMap) - 0.1) inside++;
+  }
+  expect(positions.length).toBeGreaterThan(0);
+  expect(inside).toBe(0);
 });

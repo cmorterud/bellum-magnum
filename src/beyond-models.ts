@@ -40,7 +40,19 @@ export interface BeyondPiece {
   size?: number | readonly [number, number, number];
   paint?: BeyondPaint;
 }
-export type BeyondFile = "far_ruins" | "far_town" | "far_guns" | "far_balloons" | "far_railway" | "far_country" | "far_desert";
+export type BeyondFile =
+  | "far_ruins"
+  | "far_town"
+  | "far_guns"
+  | "far_balloons"
+  | "far_railway"
+  | "far_country"
+  | "far_desert"
+  | "far_sea"
+  | "far_stumps"
+  | SkylineFile;
+/** Each battle fetches only the skyline it shows. */
+export type SkylineFile = "skyline_cloth_hall" | "skyline_basilica" | "skyline_mons" | "skyline_douaumont";
 export type BeyondModels = (file: BeyondFile) => readonly GlbPart[] | undefined;
 export const noBeyondModels: BeyondModels = () => undefined;
 

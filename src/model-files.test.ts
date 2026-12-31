@@ -111,6 +111,12 @@ const models: Record<string, keyof typeof limits> = {
   far_railway: "beyond",
   far_country: "beyond",
   far_desert: "beyond",
+  far_sea: "beyond",
+  far_stumps: "beyond",
+  skyline_cloth_hall: "beyond",
+  skyline_basilica: "beyond",
+  skyline_mons: "beyond",
+  skyline_douaumont: "beyond",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

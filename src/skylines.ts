@@ -4,11 +4,12 @@
 // March 1918, Fort Douaumont on its ridge at Verdun. They lie past the end of
 // the fog, so they are drawn as flat shapes a step darker than the sky
 // (src/render/set-pieces.ts), as a poster would print them. Presentation only.
-import { backdropHeight } from "./backdrop";
+import { backdropHeight, emptyBoxMesh } from "./backdrop";
 import { coastalRules } from "./coastal-scenery";
 import type { ArchitectureMesh } from "./architecture-geometry";
 import { scatterHash } from "./ground-scatter";
 import type { MapDefinition } from "./map";
+import { type BeyondModels, layBeyond, noBeyondModels, type SkylineFile } from "./beyond-models";
 import { pointedArch, Shape, type Band } from "./shape-builder";
 
 export type Skyline = "cloth-hall" | "basilica" | "douaumont" | "dardanelles" | "mons";
@@ -428,10 +429,27 @@ const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall,
 export const skylineFoot = (map: MapDefinition, kind: Skyline) =>
   Math.max(backdropHeight(map, skylineAt[kind].x, skylineAt[kind].z), map.coast ? coastalRules.seaLevel : -Infinity) - 1;
 
+/** Those made in Blender (art/far_skyline.py). The Dardanelles are hills, and stay in code. */
+export const skylineModel: Partial<Record<Skyline, SkylineFile>> = {
+  "cloth-hall": "skyline_cloth_hall",
+  basilica: "skyline_basilica",
+  mons: "skyline_mons",
+  douaumont: "skyline_douaumont",
+};
+// All in the one colour of the horizon, so the paints are only how light each part is.
+const inks = { wall: "#f4f4f4", trim: "#ffffff", roof: "#e4e4e4", dark: "#c6c6c6", wood: "#d2d2d2" };
+
 /** A skyline in the world's own coordinates; its colours are only light and shade. */
-export function skylineMesh(map: MapDefinition, kind: Skyline): ArchitectureMesh {
+export function skylineMesh(map: MapDefinition, kind: Skyline, models: BeyondModels = noBeyondModels): ArchitectureMesh {
   const { x, z } = skylineAt[kind],
-    s = new Shape();
+    file = skylineModel[kind];
+  if (file && models(file)) {
+    const mesh = emptyBoxMesh();
+    // Its front to the field.
+    layBeyond(mesh, models, { file, name: "skyline", x, y: skylineFoot(map, kind), z, yaw: (-Math.sign(x) * Math.PI) / 2, paint: inks });
+    return { surface: "stone", ...mesh, uvs: Array((mesh.positions.length / 3) * 2).fill(0) };
+  }
+  const s = new Shape();
   s.posed([x, skylineFoot(map, kind), z], 0, () => builders[kind](s));
   return s.meshes()[0];
 }
