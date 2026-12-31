@@ -95,7 +95,7 @@ import { battlefield } from "./app/sounds";
 import { trained } from "./app/controls";
 import { careerCounts, career, ownName, recordSeed, firstSoldier, playerSide } from "./app/soldier";
 import { supportsRain } from "./weather";
-import { battlefieldChoices, tanksOn, rainOn, chosenLoadout } from "./app/kit-choice";
+import { battlefieldChoices, tanksOn, rainOn, chosenLoadout, fetchKitGuns } from "./app/kit-choice";
 import { showTrainingDebrief } from "./app/training-page";
 import { glasses, setGlasses } from "./app/glasses";
 import { start, makeBattleAhead } from "./app/battle-flow";
@@ -250,6 +250,7 @@ try {
   // (scrolling, map cards, settings) while it loads. Begin shows the stage.
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+  fetchKitGuns();
   await Promise.all([physics, loadMapModels(map)]);
   performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });

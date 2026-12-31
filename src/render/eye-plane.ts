@@ -11,7 +11,7 @@ import { RingGunView } from "../flight/ring-gun-view";
 import { bomb } from "../flight/scenery";
 import type { Shape } from "../flight/shape";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked } from "../model-files";
+import { askForModel, blenderShown } from "../model-files";
 import type { Work } from "../engine/sliced-work";
 import type { Overhead } from "../gunship";
 import type { Plane } from "../missions/types";
@@ -91,7 +91,7 @@ export class EyePlaneView {
   }
   /** Her shape and her wreck's made in Blender (art/bristol.py), a trial: only with `?blender`. */
   private async wearBlender() {
-    if (!blenderAsked()) return;
+    if (!blenderShown("vehicles")) return;
     const [whole, burst] = await Promise.all([askForModel("bristol"), askForModel("bristol_wreck")]);
     if (!whole || !burst || !this.root.parent) return;
     const wear = (e: pc.Entity, part: GlbPart) => {

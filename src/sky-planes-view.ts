@@ -6,7 +6,7 @@ import { fighters, mapAircraft, twoSeaters, type Aircraft, type AircraftType } f
 import { basisFor, type BoxWriter, type Part } from "./sky-boxes";
 import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
-import { askForModel, blenderAsked } from "./model-files";
+import { askForModel, blenderShown } from "./model-files";
 
 /** Made in Blender (art/sky_plane.py), a trial: only with `?blender`. */
 const files: Record<string, string> = {
@@ -48,7 +48,7 @@ export class SkyPlanes {
     this.toMake.shift();
     this.made.set(next.type, { mesh: this.bake(step.value), prop: propeller(next.type) });
     // The one made in Blender takes its place when it comes.
-    if (blenderAsked())
+    if (blenderShown("vehicles"))
       void askForModel(files[next.type.name]).then((parts) => {
         if (parts && this.root.parent) this.made.set(next.type, { mesh: this.bake(parts[0]), prop: propeller(next.type) });
       });

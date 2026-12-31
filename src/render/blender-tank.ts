@@ -4,7 +4,7 @@
 // in code have it (src/tank-geometry.ts), so only one shoe is downloaded.
 import type * as pc from "playcanvas";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import { alongLoop, trackPhases, type TankMeshData } from "../tank-geometry";
 import tracks from "../tank-tracks.json";
 import type { TankModel } from "../tanks";
@@ -26,7 +26,7 @@ export interface BlenderTank {
 /** Undefined until it has come: `came` is called then. */
 export function blenderTank(model: TankModel, came: () => void): BlenderTank | undefined {
   const file = files[model]?.whole;
-  if (!file || !blenderAsked()) return undefined;
+  if (!file || !blenderShown("vehicles")) return undefined;
   const parts = modelHere(file);
   if (!parts) {
     void askForModel(file).then((made) => made && came());
@@ -39,7 +39,7 @@ export function blenderTank(model: TankModel, came: () => void): BlenderTank | u
 /** The wreck, or undefined; `came` as above. Asked for with the tank, long before it is needed. */
 export function blenderWreck(model: TankModel, came?: () => void): GlbPart | undefined {
   const file = files[model]?.wreck;
-  if (!file || !blenderAsked()) return undefined;
+  if (!file || !blenderShown("vehicles")) return undefined;
   const parts = modelHere(file);
   if (!parts) void askForModel(file).then((made) => made && came?.());
   return parts?.[0];

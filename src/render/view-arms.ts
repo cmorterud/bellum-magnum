@@ -16,7 +16,7 @@ import {
 } from "../view-hand";
 import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import { bendHand } from "../blender-hand";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { handsInTime, handsModel } from "./held-models";
 import type { Renderer } from "../rendering";
 import type { SurfaceBaker } from "../surface-bake";
 import type { FirstPersonRig } from "./shared";
@@ -47,8 +47,7 @@ function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
 // Hands a worker worked out while the battlefield was built, until they are made up.
 const handsMade = new Map<string, PackedMesh>();
 export function viewHandMesh(self: Renderer, side: HandSide, pose: ViewHandPose) {
-  // A trial (`?blender`): the hand made in Blender, once it has come.
-  const made = blenderAsked() && modelHere("hands")?.[0];
+  const made = handsModel();
   if (made) return self.modelMesh(`blender-hand-${side}-${pose}`, () => onSurface(bendHand(made, side, pose), "skin"));
   return self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
 }
@@ -60,6 +59,8 @@ const late = new Set<string>();
 export const handIsLate = (side: HandSide, pose: ViewHandPose) => late.has(side + pose);
 /** Starts them there: each is some 80 ms of the page's time. Done when they have come, or, `sparing`, the two that hold a rifle. */
 export async function askForHands(baker: SurfaceBaker, sparing = false) {
+  // The hand made in Blender only has to be bent, some 5 ms a pose: nothing for a worker.
+  if (await handsInTime()) return;
   const asked: Promise<void>[] = [],
     poses = sparing ? viewHandMeshes.filter(([, pose]) => pose === "cradle" || pose === "trigger") : viewHandMeshes;
   if (sparing) for (const hand of viewHandMeshes) if (!poses.includes(hand)) late.add(hand.join(""));
@@ -144,10 +145,6 @@ export function fitViewArms(
     return { side, frame, skin: e, pose, wrist: grip.wrist.clone(), turn: grip.turn.clone() };
   };
   const hands: [ViewHand, ViewHand] = [hand("left", left, supportHand, "cradle"), hand("right", right, right, "trigger")];
-  if (blenderAsked() && !modelHere("hands"))
-    void askForModel("hands").then((came) => {
-      if (came) for (const h of hands) if (h.skin.render) h.skin.render.meshInstances[0].mesh = viewHandMesh(self, h.side, h.pose);
-    });
   return hands;
 }
 

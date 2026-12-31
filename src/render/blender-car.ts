@@ -2,12 +2,12 @@
 // `?blender`. Its parts turn where those made in code do (src/car-geometry.ts).
 import { carPalette } from "../car-geometry";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import { hexRgb } from "../tank-geometry";
 
 /** Undefined until it has come: `came` is called then. */
 export function blenderCar(came: () => void) {
-  if (!blenderAsked()) return undefined;
+  if (!blenderShown("vehicles")) return undefined;
   const parts = modelHere("patrol_car");
   if (!parts) {
     void askForModel("patrol_car").then((made) => made && came());
@@ -28,7 +28,7 @@ export function blenderCar(came: () => void) {
 
 /** Burnt out where it stood. Asked for with the car, long before it is needed. */
 export function blenderCarWreck(): GlbPart | undefined {
-  if (!blenderAsked()) return undefined;
+  if (!blenderShown("vehicles")) return undefined;
   const parts = modelHere("patrol_car_wreck");
   if (!parts) void askForModel("patrol_car_wreck");
   return parts?.[0];

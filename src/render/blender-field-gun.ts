@@ -4,7 +4,7 @@
 import * as pc from "playcanvas";
 import type { FieldGunModel } from "../field-gun-stats";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { Renderer } from "../rendering";
 import { undustedMaterial } from "./blender-tank";
 import { vehicleMaterial } from "./materials";
@@ -18,7 +18,7 @@ export async function fitBlenderFieldGun(
   drawn: pc.Entity[],
   dressed: () => void,
 ) {
-  if (!blenderAsked() || !self.app.graphicsDevice) return;
+  if (!blenderShown("vehicles") || !self.app.graphicsDevice) return;
   const fit = () => {
     const whole = modelHere(model),
       burst = modelHere(`${model}_wreck`)?.[0];

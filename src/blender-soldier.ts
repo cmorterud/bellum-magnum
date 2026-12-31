@@ -3,7 +3,7 @@
 // joints, so nothing else about a soldier changes.
 import type { CharacterShape } from "./character-geometry";
 import type { FigureMesh } from "./figure-geometry";
-import { askForModel, blenderAsked, modelHere } from "./model-files";
+import { askForModel, blenderShown, modelHere } from "./model-files";
 
 const file = "soldier_parts";
 const pieces: Partial<Record<CharacterShape, string>> = {
@@ -18,10 +18,10 @@ const pieces: Partial<Record<CharacterShape, string>> = {
 };
 
 /** Before the soldiers are built. If the clothes can't be had, those made in code stay. */
-export const soldierClothes = () => (blenderAsked() ? askForModel(file) : undefined);
+export const soldierClothes = () => (blenderShown("clothes") ? askForModel(file) : undefined);
 
 export function blenderShape(shape: CharacterShape, detail: "near" | "far"): FigureMesh | undefined {
-  const piece = blenderAsked() && pieces[shape],
+  const piece = blenderShown("clothes") && pieces[shape],
     made = piece && modelHere(file)?.find((p) => p.group === `${piece}-${detail}`);
   if (!made) return undefined;
   return {

@@ -339,7 +339,7 @@ export type FallingTree = {
   landed: boolean;
 };
 export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" | "bolt" | "magazine" | "reloadMagazine"> & {
-  /** A gun modelled in Blender, and where it differs (src/render/blender-gun.ts, a trial). */
+  /** A gun modelled in Blender, and where it differs (src/render/blender-gun.ts). */
   own?: OwnGun;
   root: pc.Entity;
   grenade: pc.Entity;

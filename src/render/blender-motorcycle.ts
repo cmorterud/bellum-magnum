@@ -2,14 +2,14 @@
 // `?blender`. Its fork and wheels turn where those made in code do
 // (src/motorcycle-geometry.ts).
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
+import { askForModel, blenderShown, modelHere } from "../model-files";
 import { inPaint } from "./blender-car";
 
 type Team = "blue" | "red";
 
 /** Undefined until it has come: `came` is called then. */
 export function blenderMotorcycle(came: () => void) {
-  if (!blenderAsked()) return undefined;
+  if (!blenderShown("vehicles")) return undefined;
   const parts = modelHere("motorcycle");
   if (!parts) {
     void askForModel("motorcycle").then((made) => made && came());
@@ -25,7 +25,7 @@ export function blenderMotorcycle(came: () => void) {
 
 /** Over on its side and burnt. Asked for with the machine, long before it is needed. */
 export function blenderMotorcycleWreck(): GlbPart | undefined {
-  if (!blenderAsked()) return undefined;
+  if (!blenderShown("vehicles")) return undefined;
   const parts = modelHere("motorcycle_wreck");
   if (!parts) void askForModel("motorcycle_wreck");
   return parts?.[0];
