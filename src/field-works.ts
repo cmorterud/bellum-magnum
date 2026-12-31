@@ -2,7 +2,7 @@
 // up. Hold the Line builds with these between waves (src/hold-works.ts), and an
 // engineer in any battle (src/engineer-works.ts). Both break as the map's own do.
 import { addDestructible, layWire, type CoverShape, type DestructionChange } from "./destruction";
-import { bodyBlocked, dist, groundHeight, type Box, type WireSegment } from "./map";
+import { bodyBlocker, dist, groundHeight, type Box, type WireSegment } from "./map";
 import type { V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -42,14 +42,17 @@ export const wiredAlready = (g: Pick<Game, "map">, { x, z, w, d }: Site) =>
     (b) => !g.map.destruction?.wire?.[b.id] && Math.abs(b.x - x) < (b.w + w) / 2 - 0.4 && Math.abs(b.z - z) < (b.d + d) / 2 - 0.4,
   );
 
-/** Why cover can't stand here. Settles the site on its ground as it looks. */
-export function coverTrouble(g: Pick<Game, "map" | "players">, site: Site): string | undefined {
+/**
+ * Why cover can't stand here. Settles the site on its ground as it looks. `inset`: how far inside its
+ * ends to look for something in the way, and `ignore` what never is.
+ */
+export function coverTrouble(g: Pick<Game, "map" | "players">, site: Site, inset = 0.1, ignore?: ReadonlySet<unknown>): string | undefined {
   const { x, y, z, w, d } = site;
   // Nobody is walled in: clear of every man.
   if (g.players.some((q) => q.hp > 0 && Math.abs(q.x - x) < w / 2 + 0.45 && Math.abs(q.z - z) < d / 2 + 0.45 && Math.abs(q.y - y) < 1.5))
     return "A man is in the way";
   const spots = [-1, 0, 1].flatMap((a) =>
-    [-1, 1].map((b) => ({ x: x + (w > d ? a : b) * (w / 2 - 0.1), z: z + (w > d ? b : a) * (d / 2 - 0.1) })),
+    [-1, 1].map((b) => ({ x: x + (w > d ? a : b) * (w / 2 - inset), z: z + (w > d ? b : a) * (d / 2 - inset) })),
   );
   const heights = spots.map((q) => groundHeight(q.x, q.z, g.map)),
     low = Math.min(...heights),
@@ -57,7 +60,7 @@ export function coverTrouble(g: Pick<Game, "map" | "players">, site: Site): stri
   if (high - low > siteRules.slope || Math.abs(heights[0] - y) > 0.9) return "Find level ground";
   site.y = low - 0.02;
   site.packed = (high - low) * 0.7;
-  if (spots.some((q) => bodyBlocked(q.x, q.z, y, 0.12, g.map, 0.8))) return "Something is in the way";
+  if (spots.some((q) => bodyBlocker(q.x, q.z, y, 0.12, g.map, 0.8, ignore))) return "Something is in the way";
 }
 
 const change = (g: Game, at: V3): DestructionChange => ({

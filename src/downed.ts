@@ -229,6 +229,10 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   return true;
 }
 
+/** Whether holding Interact would dress a wound of his own. */
+export const canDress = (g: Game, p: Soldier) =>
+  p.hp > 0 && (isMedic(p) ? p.hp < soldierHealth : !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow));
+
 // Hold Interact with a light wound to dress it yourself, once a life. A
 // stretcher bearer dresses a hurt comrade beside him first, and himself as
 // often as he likes, back to full (src/medic.ts).

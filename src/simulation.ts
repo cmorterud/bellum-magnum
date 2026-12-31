@@ -11,7 +11,7 @@ import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type E
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
-import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
+import { advanceDowned, restrainDowned, canDress, updateDressing, updateTending, type DownedFate } from "./downed";
 import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
@@ -147,6 +147,7 @@ import { nearestFlags } from "./flag-order";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 import { shapedSoldier } from "./sim/soldier-shape";
 import { updateAmmoBoxes } from "./ammo-box";
+import { updateRepair } from "./repair";
 import { updateWireCutting } from "./sapper";
 
 const aiHooks = new WeakMap<Game, AiHooks>();
@@ -1034,7 +1035,7 @@ export class Game {
         continue;
       }
       if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this, p)) pickUpWeapon(this, p);
-      if (!rescuing && !updateWireCutting(this, p, c)) updateDressing(this, p, c);
+      if (!rescuing && !updateWireCutting(this, p, c) && !(!canDress(this, p) && updateRepair(this, p, c))) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)

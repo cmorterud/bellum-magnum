@@ -1,12 +1,13 @@
 import { aidPostAt, aidPostFor, aidPostsOpen } from "./aid-posts";
-import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
+import { canDress, bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
 import { barricadeAt, barricadeRules } from "./barricades";
 import { bodyInReach } from "./missions/bodies";
 import { isMedic, medicRules, patientInReach } from "./medic";
-import { sapperRules, wireInReach } from "./sapper";
+import { isSapper, sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
-import { engineerRules, wireHurts } from "./engineer-works";
+import { suppliesOf, engineerRules, wireHurts } from "./engineer-works";
+import { brokenWalls, mendSite, repairRules } from "./repair";
 import { dist, enemyWire } from "./map";
 import { momentPrompt } from "./moment-view";
 import { soldierHealth } from "./weapon-stats";
@@ -69,6 +70,11 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A sapper at the wire (src/sapper.ts).
   if (p.wireCut) return `<small>CUTTING WIRE · KEEP HOLDING ${use}</small>${bar(p.wireCut.ticks / sapperRules.cutTicks)}`;
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
+  // An engineer beside a broken wall (src/repair.ts).
+  if (p.mending) return `<small>REPAIRING · KEEP HOLDING ${use}</small>${bar(p.mending.ticks / repairRules.ticks)}`;
+  const broken = isSapper(p) && !canDress(g, p) ? brokenWalls(g, p, repairRules.reach)[0] : undefined;
+  if (broken)
+    return `<small class="care-prompt">${suppliesOf(p) < repairRules.cost ? "NO SUPPLIES TO REPAIR SANDBAGS" : mendSite(g, broken.wall) ? `HOLD ${use} · REPAIR SANDBAGS` : "STEP BACK TO REPAIR SANDBAGS"}</small>`;
   // An engineer at work (src/engineer-works.ts).
   if (p.working) return `<small>BUILDING · STAND STILL</small>${bar(p.working.ticks / engineerRules.ticks[p.working.kind])}`;
   // The charge of the battlefield's great moment (src/moments.ts).
