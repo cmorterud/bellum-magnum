@@ -15,6 +15,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
+| `soldier_kit.py` (`kit_shapes.py`) | Soldiers' helmets, hats and kit, for every army and class | `src/soldier-kit-models.ts` puts them on, `src/blender-soldier.ts` loads them |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
 | `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
 | `props.py` | Logs, stumps, barrels and broken stone | `src/scenery-props.ts` stacks them, and nails crates from the trench's boards |
