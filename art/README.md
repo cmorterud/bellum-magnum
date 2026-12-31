@@ -15,6 +15,10 @@ Each model is a Python script that Blender runs without its window. Players don'
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
+| `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
+| `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
+| `props.py` | Logs, stumps, barrels and broken stone | `src/scenery-props.ts` stacks them, and nails crates from the trench's boards |
+| `trees.py` | Trunks a barrage broke off, and the boughs left on them | `src/shelled-trees.ts` takes the place of those of `src/forest-geometry.ts` |
 
 `pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. What it needs from the game's own code, `<name>-source.ts` hands it over. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
 
@@ -53,6 +57,18 @@ Each model is a Python script that Blender runs without its window. Players don'
 - Its parts by group: `body`, `bolt` (what the hand works), `magazine` (what comes off), `clip` and `rounds` (what the hand brings to a rifle, noses up), `loader` (what goes in along the gun: a revolver's six, a pistol's clip, a shell). Two guns have more: `cover` (the MG 08/15's lid), and `link` and `block` (the Luger's toggle). The game moves them as it moved the old ones.
 - Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
 - Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. `fitted` hangs something more on a gun (a telescope, the periscope's frame), and `bayonet` fixes a blade at the muzzle. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
+
+## Scenery
+
+There is a lot of it, so what it costs to draw comes first (`npm run check:drawing -- <map> --with blender` on a build).
+
+- The model is a box of pieces, and code puts them together to fit each wall. `src/prop-parts.ts` finds a piece by its group, `src/prop-build.ts` lays it.
+- Leave out the faces nobody can see: a bag in a wall has only its front.
+- Name fewer triangles between the same corners in the material `far`, as `grid()` in `sandbags.py` does. A batch changes to them 22 m away (`src/engine/render/far-shapes.ts`), so close up may cost more than the shape it replaces.
+- Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
+- Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
+- A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
+- Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use today's shapes for good.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.
 

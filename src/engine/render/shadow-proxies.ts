@@ -45,7 +45,7 @@ type Proxy = { shape: StillShape; indices: Uint32Array; mask: number; sources: S
 
 export const shadowProxyRules = {
   // A group with fewer mergeable batches than this keeps its own casters.
-  minBatches: 2,
+  minBatches: 1,
   // Milliseconds a frame spent making proxies (at least one group a frame).
   budgetMs: 2,
 };

@@ -16,6 +16,11 @@ import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import type { ArchitectureMesh, ArchitectureSurface } from "../architecture-geometry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
+import { bagModel, bagWallMesh } from "../bag-walls";
+import { propModel } from "./blender-props";
+import { sandbagMaterial } from "./pale-materials";
+import { drawSceneryModel } from "./scenery-models";
+import { drawBrokenDuckboard, drawTrenchPanel, unsettledPanels } from "./trench-panels";
 import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
@@ -489,17 +494,7 @@ export function architectureMaterial(self: Renderer, surface: ArchitectureSurfac
   }
   return self.materials.get(key)!;
 }
-function sandbagMaterial(self: Renderer) {
-  if (!self.materials.has("sandbags")) {
-    const material = (self.revetmentMaterial("sandbag") as pc.StandardMaterial).clone();
-    material.diffuseVertexColor = true;
-    // Sun-bleached hessian: the revetment's bags are dark with trench damp.
-    material.diffuse = new pc.Color(1.75, 1.75, 1.75);
-    material.update();
-    self.materials.set("sandbags", material);
-  }
-  return self.materials.get("sandbags")!;
-}
+
 // One merged mesh standing on a box's foot.
 function solidMesh(
   self: Renderer,
@@ -548,6 +543,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   self.objectVisuals.get(object.id)?.destroy();
   self.objectVisuals.delete(object.id);
   if (object.stage === 2 && !object.lining) return true;
+  if (drawTrenchPanel(self, object, batch ?? self.worldBatch(self.coverBatch, b.x, b.z))) return true;
   if (object.lining && object.stage > 0) return self.buildBrokenLining(object);
   const previousBatch = self.batchGroup;
   self.batchGroup = batch ?? self.worldBatch(self.coverBatch, b.x, b.z);
@@ -611,6 +607,12 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         (m: { surface: ArchitectureSurface; meshKey: string }) =>
           new pc.MeshInstance(self.kitMeshes.get(m.meshKey)!, architectureMaterial(self, m.surface), skin),
       );
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (drawSceneryModel(self, root, object, b, base, h, () => architectureMaterial(self, "plaster"))) {
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;
@@ -874,8 +876,17 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   }
   if (b.kind === "sandbag" && !object.lining) {
     self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
-    const bags = sandbagMesh(b, h, object.stage === 1);
-    solidMesh(self, `sandbag-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`, bags, sandbagMaterial(self), b, base, root);
+    const made = propModel(bagModel),
+      bags = made ? bagWallMesh(made, b, h, object.stage === 1) : sandbagMesh(b, h, object.stage === 1);
+    solidMesh(
+      self,
+      `sandbag-${made ? "b-" : ""}${object.id}-${object.stage}-${b.w}-${h}-${b.d}`,
+      bags,
+      sandbagMaterial(self),
+      b,
+      base,
+      root,
+    );
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;
@@ -926,6 +937,11 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
 export function buildBrokenBoard(self: Renderer, board: { x: number; z: number }) {
   const previousBatch = self.batchGroup;
   self.batchGroup = self.worldBatch(self.boardBatch, board.x, board.z);
+  const made = drawBrokenDuckboard(self, board, self.batchGroup);
+  if (made) {
+    self.batchGroup = previousBatch;
+    return made;
+  }
   const root = self.joint("broken duckboard", self.mapRoot);
   for (const piece of brokenDuckboard(board, (x, z) => groundHeight(x, z, self.map))) {
     const e = self.cube(piece.name, piece.x, piece.y, piece.z, piece.w, piece.h, piece.d, piece.tint, false, root);
@@ -1050,6 +1066,11 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     // took 6 ms a crater.
     const patches = new Set(change.patches),
       moved = (x: number, z: number) => patches.has(`${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`);
+    // A trench wall goes up the whole bank, and is laid again on what a shell left of it.
+    for (const object of unsettledPanels(self, moved)) {
+      self.objectStates.delete(object.id);
+      self.pieceWork.waiting.add(object.id);
+    }
     for (const board of self.boardVisuals) {
       if (!boardOffsets.some(([dx, dz]) => moved(board.x + dx, board.z + dz))) continue;
       const enabled = intactBoard(board, self.map);

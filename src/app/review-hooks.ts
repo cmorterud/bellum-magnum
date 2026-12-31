@@ -36,7 +36,7 @@ import { fieldGunSpecs } from "../field-gun-stats";
 import { flightTicks, mortarAim, mortarSpread } from "../mortar";
 import type { Entity, RenderComponent } from "playcanvas";
 import { trainingCue } from "../training-ui";
-import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExplosionProfile } from "../destruction";
+import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, type Destructible, grenadeExplosionProfile } from "../destruction";
 import { board as boardSidecar, type SeatName } from "../sidecar";
 import { equipLoadout, switchWeapon, factionFor, kitFor, type Loadout, type WeaponSlot, type FactionId } from "../loadouts";
 import type { Soldier } from "../sim-types";
@@ -94,6 +94,28 @@ export function installReviewHooks(host: ReviewHost) {
   // without waiting for a software GPU to display every intermediate frame.
   // Normal play never installs this bridge or changes its frame loop.
   const reviewScripts = new Map<number, (tick: number, soldier: Soldier) => Partial<Command>>();
+  /** Sets pieces of the map to a stage of damage, to be looked at. */
+  const setStage = (which: (o: Destructible) => boolean, at: { x: number; y: number; z: number }, stage: 1 | 2) => {
+    const state = host.game.map.destruction!,
+      objects = Object.values(state.objects).filter(which);
+    for (const o of objects) {
+      o.stage = stage;
+      o.hp = stage === 2 ? 0 : o.maxHp / 2;
+    }
+    state.revision++;
+    host.renderer.updateWorld({
+      revision: state.revision,
+      kind: "review",
+      at,
+      crater: null,
+      terrain: [],
+      objects: objects.map((o) => ({ id: o.id, hp: o.hp, stage: o.stage })),
+      patches: [],
+      geometry: false,
+    });
+    host.advanceReview(2);
+    return objects.map((o) => o.id);
+  };
   if (host.renderReview)
     Object.assign(window, {
       sectorRenderReview: {
@@ -1265,27 +1287,10 @@ export function installReviewHooks(host: ReviewHost) {
         },
         // Trench lining (polish D3): set the panels within 1.6 m of x, z to a
         // damage stage, as shellfire would, to look at broken revetments.
-        lining: (x: number, z: number, stage: 1 | 2 = 1) => {
-          const state = host.game.map.destruction!,
-            objects = Object.values(state.objects).filter((o) => o.lining && Math.hypot(o.original.x - x, o.original.z - z) < 1.6);
-          for (const o of objects) {
-            o.stage = stage;
-            o.hp = stage === 2 ? 0 : o.maxHp / 2;
-          }
-          state.revision++;
-          host.renderer.updateWorld({
-            revision: state.revision,
-            kind: "review",
-            at: { x, y: 0, z },
-            crater: null,
-            terrain: [],
-            objects: objects.map((o) => ({ id: o.id, hp: o.hp, stage: o.stage })),
-            patches: [],
-            geometry: false,
-          });
-          host.advanceReview(2);
-          return objects.map((o) => o.id);
-        },
+        lining: (x: number, z: number, stage: 1 | 2 = 1) =>
+          setStage((o) => o.lining && Math.hypot(o.original.x - x, o.original.z - z) < 1.6, { x, y: 0, z }, stage),
+        // Any piece of scenery whose name begins with `id` (tools/model-compare.mjs).
+        breakPieces: (id: string, stage: 1 | 2 = 1) => setStage((o) => o.id.startsWith(id), { x: 0, y: 0, z: 0 }, stage),
         // Kit collapse: knock out one wing's bearing walls of a kit building (by
         // id, or the first) with pinpoint blasts, so the rest of the wing leans
         // and falls; "step" advances that many ticks and reports what moved.
