@@ -6,7 +6,7 @@ import { fighters, mapAircraft, twoSeaters, type Aircraft, type AircraftType } f
 import { basisFor, type BoxWriter, type Part } from "./sky-boxes";
 import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
-import { askForModel, blenderShown } from "./model-files";
+import { askForModel, blenderShown, modelHere } from "./model-files";
 
 /** Made in Blender (art/sky_plane.py), a trial: only with `?blender`. */
 const files: Record<string, string> = {
@@ -19,6 +19,8 @@ const files: Record<string, string> = {
   "Fokker E.III": "eindecker",
 };
 
+type Solid = Record<"positions" | "normals" | "colors" | "indices", ArrayLike<number>>;
+
 const propeller = (type: AircraftType): Part[] => [
   { c: [0, 0, aircraftNose(type) - 0.1], s: [type.kind === "twoSeater" ? 2.9 : 2.5, 0.2, 0.06], color: "#3b2e22", part: "prop" },
 ];
@@ -27,6 +29,8 @@ export class SkyPlanes {
   private made = new Map<AircraftType, { mesh: pc.Mesh; prop: Part[] }>();
   private baked: pc.Mesh[] = [];
   private toMake: { type: AircraftType; work: ReturnType<typeof airframe> }[];
+  /** Frames still given to those made in Blender to come: none is overhead so soon. */
+  private patience = 0;
   private flying: pc.Entity[] = [];
   private turned = new pc.Mat4();
   private turn = new pc.Quat();
@@ -39,21 +43,28 @@ export class SkyPlanes {
   ) {
     const types = new Set([...(mapAircraft[map.id]?.types ?? []), ...Object.values(fighters), ...Object.values(twoSeaters)]);
     this.toMake = [...types].map((type) => ({ type, work: airframe(type) }));
+    if (!blenderShown("vehicles")) return;
+    this.patience = 300;
+    void Promise.all([...types].map((type) => askForModel(files[type.name]))).then(() => (this.patience = 0));
   }
   /** One piece of one type to a frame, so that none of them holds a frame up. */
   private makeNext() {
-    const next = this.toMake[0],
-      step = next?.work.next();
-    if (!step?.done) return;
+    if (this.patience > 0) {
+      this.patience--;
+      return;
+    }
+    const next = this.toMake[0];
+    if (!next) return;
+    let shape: Solid | undefined = blenderShown("vehicles") ? modelHere(files[next.type.name])?.[0] : undefined;
+    if (!shape) {
+      const step = next.work.next();
+      if (!step.done) return;
+      shape = step.value;
+    }
     this.toMake.shift();
-    this.made.set(next.type, { mesh: this.bake(step.value), prop: propeller(next.type) });
-    // The one made in Blender takes its place when it comes.
-    if (blenderShown("vehicles"))
-      void askForModel(files[next.type.name]).then((parts) => {
-        if (parts && this.root.parent) this.made.set(next.type, { mesh: this.bake(parts[0]), prop: propeller(next.type) });
-      });
+    this.made.set(next.type, { mesh: this.bake(shape), prop: propeller(next.type) });
   }
-  private bake(s: { positions: ArrayLike<number>; normals: ArrayLike<number>; colors: ArrayLike<number>; indices: ArrayLike<number> }) {
+  private bake(s: Solid) {
     const mesh = new pc.Mesh(this.app.graphicsDevice);
     mesh.setPositions(s.positions as number[]);
     mesh.setNormals(s.normals as number[]);

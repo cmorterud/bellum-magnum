@@ -3,17 +3,16 @@
 // that he never sees one gun turn into another. If they can't be had, or take
 // too long, he has the ones made in code.
 import type { Work } from "../engine/sliced-work";
+import { inGoodTime } from "../in-good-time";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { Soldier } from "../sim-types";
 import { gunFiles } from "./blender-guns";
 
-/** The longest a battle's making waits for one, from when it was first asked for: one that never comes holds nothing up twice. */
-const patienceMs = 5000;
 const waits = new Map<string, Promise<unknown>>();
+/** One wait a file, from when it was first asked for: one that never comes holds nothing up twice. */
 function inTime(file: string) {
   let wait = waits.get(file);
-  if (!wait)
-    waits.set(file, (wait = Promise.race([askForModel(file), new Promise((late) => setTimeout(() => late(undefined), patienceMs))])));
+  if (!wait) waits.set(file, (wait = inGoodTime(askForModel(file))));
   return wait;
 }
 

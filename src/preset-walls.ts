@@ -23,8 +23,10 @@ export interface PanelPaint {
 const lift = 1.25;
 
 const shapeOf = (b: Box) => {
-  const { preset, wallRow } = b.architecture!;
-  return shapes?.filter((p) => p.group === `${wallRow ? "mid" : "low"}-${preset!.form}`);
+  const { preset, wallRow } = b.architecture!,
+    name = `${wallRow ? "mid" : "low"}-${preset!.form}`;
+  // The same hole with a tenth of the triangles goes in beside it, for when it is far off.
+  return shapes?.filter((p) => p.group === name || p.group === `far-${name}`);
 };
 
 /** Draws the whole of a broken panel with the first of its pieces. False if the shapes haven't come. */
@@ -47,7 +49,8 @@ export function drawPreset(b: Box, paint: PanelPaint, sheet: (surface: Architect
       (v, i) => v * 0.7 + [0.74, 0.68, 0.6][i] * 0.3,
     ) as RGB;
   for (const part of parts) {
-    const broken = part.material === "core",
+    const far = part.group.startsWith("far-"),
+      broken = part.material === "core",
       { surface, tint } = broken ? { surface: "brick" as const, tint: "" } : paint[part.material as "face" | "inside"],
       [red, green, blue] = broken ? core : rgb(tint),
       mesh = sheet(surface),
@@ -69,8 +72,9 @@ export function drawPreset(b: Box, paint: PanelPaint, sheet: (surface: Architect
       if (broken) mesh.uvs.push(uvs[k * 2], uvs[k * 2 + 1]);
       else mesh.uvs.push((((alongX ? b.x + x : b.z + z) + t) / tile) % 64, ((middle + y) / tile) % 64);
     }
+    const triangles = far ? (mesh.far ??= []) : mesh.indices;
     for (let i = 0; i < indices.length; i += 3)
-      mesh.indices.push(start + indices[i], start + indices[i + (turned ? 2 : 1)], start + indices[i + (turned ? 1 : 2)]);
+      triangles.push(start + indices[i], start + indices[i + (turned ? 2 : 1)], start + indices[i + (turned ? 1 : 2)]);
   }
   return true;
 }

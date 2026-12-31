@@ -1,32 +1,18 @@
-// The motorcycle made in Blender (art/motorcycle.py), a trial: only with
-// `?blender`. Its fork and wheels turn where those made in code do
-// (src/motorcycle-geometry.ts).
-import type { GlbPart } from "../glb-read";
-import { askForModel, blenderShown, modelHere } from "../model-files";
+// The motorcycle made in Blender (art/motorcycle.py, src/render/vehicle-models.ts).
+// Its fork and wheels turn where those made in code do (src/motorcycle-geometry.ts).
 import { inPaint } from "./blender-car";
+import { vehicleModel } from "./vehicle-models";
 
 type Team = "blue" | "red";
 
-/** Undefined until it has come: `came` is called then. */
-export function blenderMotorcycle(came: () => void) {
-  if (!blenderShown("vehicles")) return undefined;
-  const parts = modelHere("motorcycle");
-  if (!parts) {
-    void askForModel("motorcycle").then((made) => made && came());
-    return undefined;
-  }
-  const part = (group: string) => parts.find((p) => p.group === group)!;
+/** Undefined for the one made in code. */
+export function blenderMotorcycle() {
+  const own = vehicleModel("motorcycle")?.whole;
+  if (!own) return undefined;
+  const part = (group: string) => own.get(group)!;
   return {
     body: (team: Team) => inPaint(part("body"), part("painted"), team),
     fork: (team: Team) => inPaint(part("bars"), part("bars painted"), team),
     wheel: part("wheel"),
   };
-}
-
-/** Over on its side and burnt. Asked for with the machine, long before it is needed. */
-export function blenderMotorcycleWreck(): GlbPart | undefined {
-  if (!blenderShown("vehicles")) return undefined;
-  const parts = modelHere("motorcycle_wreck");
-  if (!parts) void askForModel("motorcycle_wreck");
-  return parts?.[0];
 }

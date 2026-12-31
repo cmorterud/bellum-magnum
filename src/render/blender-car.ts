@@ -1,19 +1,15 @@
-// The patrol car made in Blender (art/patrol_car.py), a trial: only with
-// `?blender`. Its parts turn where those made in code do (src/car-geometry.ts).
+// The patrol car made in Blender (art/patrol_car.py, src/render/vehicle-models.ts).
+// Its parts turn where those made in code do (src/car-geometry.ts).
 import { carPalette } from "../car-geometry";
 import type { GlbPart } from "../glb-read";
-import { askForModel, blenderShown, modelHere } from "../model-files";
 import { hexRgb } from "../tank-geometry";
+import { vehicleModel } from "./vehicle-models";
 
-/** Undefined until it has come: `came` is called then. */
-export function blenderCar(came: () => void) {
-  if (!blenderShown("vehicles")) return undefined;
-  const parts = modelHere("patrol_car");
-  if (!parts) {
-    void askForModel("patrol_car").then((made) => made && came());
-    return undefined;
-  }
-  const part = (group: string) => parts.find((p) => p.group === group)!;
+/** Undefined for the one made in code. */
+export function blenderCar() {
+  const own = vehicleModel("patrol_car")?.whole;
+  if (!own) return undefined;
+  const part = (group: string) => own.get(group)!;
   return {
     /** The painted plates are dyed for the side, and the rest is as it is. */
     body: (team: "blue" | "red") => inPaint(part("body"), part("painted"), team),
@@ -24,14 +20,6 @@ export function blenderCar(came: () => void) {
     /** Its hub cap faces out on either side. */
     wheel: (side: -1 | 1) => (side > 0 ? part("wheel") : mirrored(part("wheel"))),
   };
-}
-
-/** Burnt out where it stood. Asked for with the car, long before it is needed. */
-export function blenderCarWreck(): GlbPart | undefined {
-  if (!blenderShown("vehicles")) return undefined;
-  const parts = modelHere("patrol_car_wreck");
-  if (!parts) void askForModel("patrol_car_wreck");
-  return parts?.[0];
 }
 
 // The model is painted for blue; red's cars are as much browner as those made in code.
