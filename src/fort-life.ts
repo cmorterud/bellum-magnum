@@ -6,7 +6,9 @@
 import type { BackdropBox } from "./backdrop";
 import { inFortRect, type FortRect } from "./fort-vaux-map";
 import { faces, wallAt, wallFace, type Face } from "./fort-marks";
+import { sackings, wools } from "./garrison-models";
 import type { Box, MapDefinition } from "./map";
+import type { PartPlace } from "./painted-parts";
 
 const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 7.177) * 43758.5453;
@@ -17,7 +19,11 @@ export const vaultArches = { width: 0.56, drop: 0.24, off: 0.2, pier: 0.2, offse
 const wool = ["#4d585f", "#566168", "#454f56", "#575c50"],
   timber = ["#6b5337", "#5c4730", "#765d3f"];
 
-export function fortLife(map: MapDefinition): BackdropBox[] {
+/** Stands one of the Blender pieces of art/garrison.py. */
+export type StandPiece = (piece: string, place: PartPlace) => void;
+
+/** The boxes it is all drawn with. With `piece`, what there is a model for goes to that instead. */
+export function fortLife(map: MapDefinition, piece?: StandPiece): BackdropBox[] {
   const fort = map.fort;
   if (!fort) return [];
   const out: BackdropBox[] = [],
@@ -37,10 +43,27 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
       color,
       ...more,
     });
+  // The same for a piece with its back to the wall.
+  const pin = (what: string, f: Face, floor: number, along: number, y: number, off = 0, more: PartPlace = {}) =>
+    piece?.(what, {
+      x: f.x + f.nx * (wallFace + off) - f.nz * along,
+      y: floor + y,
+      z: f.z + f.nz * (wallFace + off) + f.nx * along,
+      yaw: Math.atan2(f.nx, f.nz),
+      ...more,
+    });
   // A greatcoat by its collar: shoulders, arms hanging, the skirts swinging wider below the belt.
   const coat = (f: Face, floor: number, at: number, color: string) => {
     const long = 0.92 + r() * 0.14,
       foot = 1.76 - long;
+    if (piece) {
+      const wide = 0.84 + (long - 0.92) * 0.5;
+      pin(long > 0.985 ? "coat_a" : "coat_b", f, floor, at, 1.86, 0.02, {
+        scale: [wide, 0.94 + (long - 0.92) * 0.6, 0.95],
+        dye: wools[wool.indexOf(color)],
+      });
+      return;
+    }
     hang(f, floor, at, 1.66, 0.08, 0.15, 0.12, 0.1, color);
     hang(f, floor, at, 1.6, 0.085, 0.31, 0.1, 0.11, color);
     hang(f, floor, at, foot + 0.4, 0.09, 0.28, long - 0.52, 0.12, color);
@@ -69,15 +92,22 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
       const roll = r();
       if (roll < 0.5) {
         // A peg rail: greatcoats, helmets over them, a haversack or a water bottle.
-        hang(f, y, 0, 1.82, 0.02, 1.9, 0.09, 0.035, timber[k % 3]);
+        if (piece) pin("rail", f, y, 0, 1.865);
+        else hang(f, y, 0, 1.82, 0.02, 1.9, 0.09, 0.035, timber[k % 3]);
         for (let i = 0; i < 5; i++) {
           const at = -0.76 + i * 0.38,
             what = r();
           if (onPier(f, at)) continue;
-          hang(f, y, at, 1.79, 0.06, 0.03, 0.03, 0.09, "#3a3129");
+          if (!piece) hang(f, y, at, 1.79, 0.06, 0.03, 0.03, 0.09, "#3a3129");
           if (what < 0.5) {
             coat(f, y, at, wool[Math.floor(r() * 4)]);
-            if (r() < 0.6) hang(f, y, at, 1.84, 0.12, 0.25, 0.15, 0.29, "#4f5a60", { shape: "crown" });
+            const covered = r() < 0.6;
+            if (piece) {
+              if (covered) pin("helmet", f, y, at, 1.95, 0.01, { yaw: Math.atan2(f.nx, f.nz) + (hash(k) - 0.5) * 0.5 });
+              if (hash(k + 0.5) < 0.22) pin("boots", f, y, at, 0.022, 0.18, { yaw: Math.atan2(f.nx, f.nz) + (hash(k) - 0.5) * 0.4 });
+            } else if (covered) hang(f, y, at, 1.84, 0.12, 0.25, 0.15, 0.29, "#4f5a60", { shape: "crown" });
+          } else if (piece) {
+            if (what < 0.88) pin(what < 0.75 ? "haversack" : "bidon", f, y, at, 1.87, 0.02);
           } else if (what < 0.75) {
             hang(f, y, at, 1.36, 0.07, 0.27, 0.23, 0.1, "#6f6650");
             hang(f, y, at, 1.45, 0.075, 0.28, 0.15, 0.115, "#7a7058");
@@ -86,11 +116,18 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
         }
       } else if (roll < 0.72 && clear(f, 0.7)) {
         // A rack of Lebels.
-        for (const h of [0.32, 1.08]) hang(f, y, 0, h, 0.11, 1.5, 0.07, 0.1, timber[k % 3]);
-        hang(f, y, 0, 0, 0.16, 1.5, 0.05, 0.32, timber[(k + 1) % 3]);
+        if (piece) pin("rack", f, y, 0, 0.02);
+        else {
+          for (const h of [0.32, 1.08]) hang(f, y, 0, h, 0.11, 1.5, 0.07, 0.1, timber[k % 3]);
+          hang(f, y, 0, 0, 0.16, 1.5, 0.05, 0.32, timber[(k + 1) % 3]);
+        }
         for (let i = 0; i < 7; i++) {
           const at = -0.62 + i * 0.205;
           if (r() < 0.2 || onPier(f, at)) continue;
+          if (piece) {
+            pin("rifle", f, y, at, 0.08);
+            continue;
+          }
           hang(f, y, at, 0.05, 0.19, 0.045, 0.78, 0.09, "#5a3a22");
           hang(f, y, at, 0.8, 0.17, 0.028, 0.52, 0.03, "#2b2c2b");
         }
@@ -100,7 +137,15 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
         for (let row = 0; row < 3; row++)
           for (let i = 0; i < 3 - row; i++) {
             const at = (i - (2 - row) / 2) * 0.62 + (r() - 0.5) * 0.06;
-            if (sacks)
+            if (piece) {
+              const yaw = Math.atan2(f.nx, f.nz) + (r() - 0.5) * 0.14;
+              if (sacks)
+                pin(k % 2 ? "sack_a" : "sack_b", f, y, at, 0.02 + row * 0.235, 0.24, {
+                  yaw: yaw + (k % 4 > 1 ? Math.PI : 0),
+                  dye: sackings[k % 3],
+                });
+              else pin("cartridges", f, y, at, 0.02 + row * 0.27, 0.22, { yaw });
+            } else if (sacks)
               hang(f, y, at, row * 0.23, 0.24, 0.64, 0.28, 0.42, ["#a5946e", "#97875f", "#b0a07a"][k % 3], {
                 shape: "bag",
                 yaw: (r() - 0.5) * 0.14,
@@ -142,6 +187,8 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
   }
   // On the bunks: a rolled greatcoat for a pillow, a blanket thrown back, a mess tin. On the tables: bread, bottles, candles.
   for (const b of furniture) {
+    // The models have these on them already (src/garrison-models.ts).
+    if (piece) break;
     const base = b.baseY ?? 0,
       feature = b.architecture?.feature;
     if (feature === "bed") {
@@ -201,6 +248,12 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
       if (!sides.every((f) => unbroken(f, 0.5) && clear(f, 0.3)) || fort.rooms.some((room) => inFortRect({ x, z }, room))) continue;
       const floor = fort.levels.gallery,
         tint = timber[k % 3];
+      if (piece) {
+        for (const f of sides) pin("shore", f, floor, 0, 0.02);
+        piece("cap", { x, y: floor + 2.66, z, yaw: alongX ? 0 : Math.PI / 2, scale: [1, 0.95, wide - 0.4] });
+        r();
+        continue;
+      }
       for (const f of sides) hang(f, floor, 0, 0, 0.09, 0.17, 2.66, 0.17, tint);
       out.push({
         x,
@@ -223,6 +276,10 @@ export function fortLife(map: MapDefinition): BackdropBox[] {
     for (let s = 0.75; s < long - 0.5; s += 1.5) {
       const f = along(s);
       if (!unbroken(f, 0.72)) continue;
+      if (piece) {
+        pin("pipe", f, fort.levels.gallery, 0, 2.3);
+        continue;
+      }
       hang(f, fort.levels.gallery, 0, 2.3, 0.06, 1.5, 0.07, 0.07, "#4d4a42");
       hang(f, fort.levels.gallery, 0.5, 2.27, 0.05, 0.05, 0.13, 0.1, "#35322c");
       hang(f, fort.levels.gallery, 0, 2.18, 0.025, 1.5, 0.018, 0.018, "#1d1b18");

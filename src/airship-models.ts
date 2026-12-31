@@ -10,7 +10,7 @@ import { underZeppelinSkin } from "./zeppelin-light";
 import { hullRadius, type Rect, zeppelinHull, zeppelinLevels, zeppelinStep } from "./zeppelin-map";
 import { undersideLevel, undersideStairs } from "./zeppelin-underside";
 
-export const airshipModel = "airship";
+export { airshipModel } from "./place-models";
 const { keel } = zeppelinLevels,
   /** The length and the thickness of the girder in the file, and about how long a bay of it is drawn: longer where it is thin. */
   bay = 0.6,

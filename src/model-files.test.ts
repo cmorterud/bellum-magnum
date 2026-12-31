@@ -102,6 +102,7 @@ const models: Record<string, keyof typeof limits> = {
   trees: "pieces",
   railway: "place",
   airship: "place",
+  garrison: "place",
   wall_breaks: "walls",
   timber_breaks: "walls",
   far_ruins: "beyond",
