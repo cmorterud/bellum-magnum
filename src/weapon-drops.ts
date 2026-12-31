@@ -9,7 +9,7 @@
 // every client and every replay, and the pickup reach is measured from where
 // it is drawn. The toss is seeded from the soldier and the tick rather than
 // the game's random stream, so dropping weapons changes no seeded battle.
-import { foundWeapon, slungWeapon } from "./close-quarters";
+import { foundWeapon, slungClub } from "./close-quarters";
 import { mapTraits } from "./map-traits";
 import { beginWeaponChange } from "./weapon-handling";
 import { bodyBlocked, supportHeight, type MapDefinition } from "./map";
@@ -276,8 +276,7 @@ export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
   p.club = p.slung = undefined;
   if (club) spawn(g, p, foundWeapon("club"), toss, false);
   else if (p.id !== 0 && !g.humanPlayerIds.includes(p.id) && !mapTraits(g.map).practice && !mapTraits(g.map).testRange) {
-    const slung = slungWeapon(p.id, g.tick);
-    if (slung) spawn(g, p, foundWeapon(slung), toss, false);
+    if (slungClub(p.id, g.tick)) spawn(g, p, foundWeapon("club"), toss, false);
   }
   const primary = primaryToDrop(p);
   if (!primary) return;

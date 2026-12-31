@@ -2,7 +2,7 @@ import { beginWeaponChange, switchRules } from "./weapon-handling";
 import { gunOf, masteryFor, reserveCarried } from "./class-mastery";
 import type { Soldier } from "./sim-types";
 import { carriesPistol } from "./soldier-classes";
-import { weaponProfile, type WeaponKind } from "./weapons";
+import { gunnerSlots, weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
@@ -104,17 +104,17 @@ export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId
 // rosterWeapon), gunners who set up an emplaced gun, marksmen with scoped
 // rifles, where tanks fight, the anti-tank kit, and on maps with artillery,
 // a trench mortar or two (src/bot-mortar.ts), stretcher bearers (src/medic.ts) and
-// sappers with wire cutters and charges (src/sapper.ts), and a few assault men
-// with self-loading rifles. One bot of a side may come back as a spy (src/bot-spy.ts).
-export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04, assault: 0.06 };
+// sappers with wire cutters and charges (src/sapper.ts). One bot of a side may come
+// back as a spy (src/bot-spy.ts). No bot is an assault man: hardly a soldier of the
+// real war had a self-loading rifle, so only players carry one (Cody, 2026-12-31).
+export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04 };
 const rosterCache = new Map<string, Loadout[]>();
 export function rosterRoles(size: number, tanks = false, mortars = false): Loadout[] {
   const key = `${size}:${tanks}:${mortars}`;
   const cached = rosterCache.get(key);
   if (cached) return cached;
   const roles: Loadout[] = Array.from({ length: size }, () => "rifleman");
-  const gunners = Math.floor(size / 12);
-  for (let i = 0; i < gunners; i++) roles[Math.floor(((i + 0.5) * size) / gunners)] = "support";
+  for (const i of gunnerSlots(size)) roles[i] = "support";
   const count = (share: number, from: number) => (size >= from ? Math.max(1, Math.round(size * share)) : 0);
   const spread: [Loadout, number, number][] = [
     ["marksman", count(rosterShares.marksman, 12), 0.2],
@@ -124,7 +124,6 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
     ["medic", count(rosterShares.medic, 10), 0.55],
     // Where tanks fight one man is enough: the anti-tank men have charges for the wire too.
     ["sapper", tanks ? (size >= 24 ? 1 : 0) : count(rosterShares.sapper, 10), 0.3],
-    ["assault", count(rosterShares.assault, 12), 0.4],
   ];
   for (const [role, n, phase] of spread)
     for (let i = 0; i < n; i++) {
