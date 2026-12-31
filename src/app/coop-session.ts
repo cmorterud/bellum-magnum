@@ -1,4 +1,5 @@
 import { coopState } from "./coop-state";
+import { fetchPresetShapes } from "./preset-shapes";
 import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { gunAim, mountedGun } from "../emplacements";
@@ -201,6 +202,7 @@ export function joinCoop(host: CoopSessionHost) {
                   : "",
         );
         if (newRound) {
+          if (snapshot.setup.presetWalls) void fetchPresetShapes(host.renderer);
           host.hitFeel.reset();
           if (host.autoJoin) {
             const url = new URL(location.href);
@@ -214,6 +216,7 @@ export function joinCoop(host: CoopSessionHost) {
             teamSize: snapshot.teamSize,
             tanks: snapshot.setup.tanks,
             rain: snapshot.setup.rain,
+            presetWalls: snapshot.setup.presetWalls,
             humanTeam: snapshot.setup.side,
             humanSides: seatSides(snapshot.setup),
           });
@@ -636,6 +639,7 @@ export function bindMatch(host: CoopSessionHost) {
       readDifficulty(levelPick.value),
       readCoopMode(modePick.value),
       splitPick.value === "split",
+      last.presetWalls,
     );
   };
   const offer = () => {

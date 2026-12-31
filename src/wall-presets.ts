@@ -58,6 +58,12 @@ export interface PresetState {
 const named = /^(kit-.*-wall-)(\d+)(-[xz]-\d+-\d+-)([012]|pier-[ab]|sill)$/;
 type Named = 0 | 1 | 2 | "pier-a" | "pier-b" | "sill";
 const place = (id: string) => {
+  let known = places.get(id);
+  if (known === undefined) places.set(id, (known = placeOf(id)));
+  return known;
+};
+const places = new Map<string, ReturnType<typeof placeOf>>();
+const placeOf = (id: string) => {
   const m = named.exec(id);
   if (!m) return null;
   const part = m[4].startsWith("pier") ? ("pier" as const) : m[4] === "sill" ? ("sill" as const) : undefined;
@@ -117,8 +123,14 @@ export function settlePresets(map: MapDefinition, changes: Change[], lay: (piece
   const state = map.destruction!,
     presets = state.presets;
   if (!presets) return;
+  // Only in the houses the change touched: late in a battle hundreds of panels are broken.
+  const houseOf = (id: string) => state.objects[id]?.original.architecture?.building,
+    houses = new Set(changes.map((c) => houseOf(c.id)));
+  houses.delete(undefined);
+  if (!houses.size) return;
   // From the ground up, since each stands on the one below.
-  const ids = Object.keys(presets).sort((a, b) => {
+  const touched = Object.keys(presets).filter((id) => houses.has(houseOf(id)));
+  const ids = touched.sort((a, b) => {
     const p = place(a)!,
       q = place(b)!;
     return p.level - q.level || p.row - q.row || (a < b ? -1 : 1);

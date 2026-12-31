@@ -225,6 +225,7 @@ export class CoopRoom {
         teamSize: coopTeamSize(map),
         tanks: setup.tanks,
         rain: setup.rain,
+        presetWalls: setup.presetWalls,
         humanTeam: setup.side,
         humanSides: seatSides(setup),
         standTo,

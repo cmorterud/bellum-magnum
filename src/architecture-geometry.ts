@@ -6,7 +6,7 @@ import { tornEdges } from "./broken-boards";
 import { fineFace } from "./engine/render/fine-faces";
 import { fineArea } from "./wall-faces";
 import { laySlates } from "./roof-slates";
-import { drawPreset } from "./preset-walls";
+import { drawPreset, presetShapesHere } from "./preset-walls";
 import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
@@ -1016,6 +1016,8 @@ export const architectureKey = (b: Box, stage: number) =>
     variant(b.id ?? ""),
     b.rubbleStyle ?? null,
     b.architecture?.ruin || b.rubbleStyle ? dressing(b.id ?? "") : 0,
+    // Plain blocks until its shape has come.
+    b.architecture?.preset ? presetShapesHere() : 0,
     // Walls weather by where they stand.
     b.architecture && (b.architecture.part === "wall" || (b.architecture.part === "detail" && !b.architecture.feature))
       ? [b.x, b.z, b.baseY]
