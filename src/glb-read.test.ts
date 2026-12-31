@@ -6,7 +6,7 @@ const file = (name: string) => {
   const b = readFileSync(`public/models/${name}`);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
-const reach = (values: number[], axis: number) => {
+const reach = (values: ArrayLike<number>, axis: number) => {
   let lo = Infinity,
     hi = -Infinity;
   for (let i = axis; i < values.length; i += 3) {

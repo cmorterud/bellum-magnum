@@ -3,14 +3,11 @@
 // src/rifle-geometry.ts. Only what the player holds changes. The rifle on the
 // soldier, the sights' line and every rule stay as they are.
 import * as pc from "playcanvas";
-import { readGlb, type GlbPart } from "../glb-read";
-import { publicAsset } from "../public-assets";
+import { askForModel, blenderAsked, modelHere } from "../model-files";
 import type { Renderer } from "../rendering";
 import type { V3 } from "../engine/vec";
 import type { FactionId } from "../loadouts";
 import type { FirstPersonRig, SoldierRig } from "./shared";
-
-export const blenderAsked = () => typeof location !== "undefined" && new URLSearchParams(location.search).has("blender");
 
 /** Where this gun differs from the one the game's designs describe. */
 export interface OwnGun {
@@ -30,7 +27,7 @@ interface Gun extends OwnGun {
 }
 const guns: Gun[] = [
   {
-    file: "models/smle.glb",
+    file: "smle",
     weapons: ["SMLE Mk III"],
     axis: { x: 0, y: 0.066, z: 0.13 },
     knob: [0.058 - 0.036, 0 - 0.045, 0.0105],
@@ -40,23 +37,14 @@ const guns: Gun[] = [
     rise: 0.041,
   },
 ];
-const loaded = new Map<string, GlbPart[]>();
-const asked = new Map<string, Promise<void>>();
 
 /** The gun for this weapon once it has come. Until then the player holds the usual one. */
 function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
   const gun = guns.find((g) => weapon && g.weapons.includes(weapon));
   if (!gun || !self.app.graphicsDevice) return undefined;
-  const parts = loaded.get(gun.file);
+  const parts = modelHere(gun.file);
   if (parts) return { gun, parts };
-  if (!asked.has(gun.file))
-    asked.set(
-      gun.file,
-      fetch(publicAsset(gun.file))
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(`${gun.file}: ${r.status}`))))
-        .then((file) => void loaded.set(gun.file, readGlb(file))),
-    );
-  asked.get(gun.file)!.then(again, () => {});
+  void askForModel(gun.file).then((came) => came && again());
   return undefined;
 }
 
