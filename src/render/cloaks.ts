@@ -6,6 +6,7 @@
 import * as pc from "playcanvas";
 import { uploadInstances } from "../engine/render/used-upload";
 import { cloakClothPixels, cloakClothSize } from "../cloak-cloth";
+import { capeBake, capePixels } from "../cloak-cape";
 import { cloakLink, cloakMesh, type CloakDetail } from "../cloak-geometry";
 import { cloakArmyFor, cloakFade, cloakLooks, cloakPatch, type CloakArmy, type CloakCloth } from "../cloak-look";
 import { classDress, classIndex, cloakFinish } from "../class-dress";
@@ -394,15 +395,19 @@ export class CloakView {
   }
 }
 
-/** A cloth's two tiles: from the worker when it baked them, else drawn here. */
+/** A cloth's weave, and the picture of a whole cloak of it: from the worker when it baked them, else drawn here. */
 export function installCloakCloth(self: Renderer, cloth: CloakCloth) {
   if (self.textures.has(`cloak-${cloth}-diffuse`)) return;
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
     data = baker ? undefined : cloakClothPixels(cloth);
-  for (const channel of ["diffuse", "normal"] as const) {
-    const texture = self.texture(`cloak-${cloth}-${channel}`, cloakClothSize, cloakClothSize, () => data?.[channel]);
-    baker?.fill(texture, `cloak-${cloth}`, channel);
-  }
+  const weave = self.texture(`cloak-${cloth}-diffuse`, cloakClothSize, cloakClothSize, () => data);
+  baker?.fill(weave, `cloak-${cloth}`, "diffuse");
+  const kind = capeBake(cloth, self.weaponBakeSizes?.walnut !== 512),
+    size = Number(kind.split("-")[2]),
+    cape = self.texture(`cape-${cloth}`, size, size, () => (baker ? undefined : capePixels(cloth, size)), false);
+  // Slopes in two channels, which leaves two for the light and the mud.
+  cape.type = pc.TEXTURETYPE_SWIZZLEGGGR;
+  baker?.fill(cape, kind, "normal");
 }
 
 function clothMaterial(self: Renderer, army: CloakArmy) {
@@ -419,8 +424,9 @@ function clothMaterial(self: Renderer, army: CloakArmy) {
   m = new pc.StandardMaterial();
   m.diffuse = color(look.tint);
   m.diffuseMap = self.textures.get(`cloak-${look.cloth}-diffuse`)!;
-  m.normalMap = self.textures.get(`cloak-${look.cloth}-normal`)!;
-  m.bumpiness = look.cloth === "wool" ? 0.5 : 0.6;
+  m.normalMap = self.textures.get(`cape-${look.cloth}`)!;
+  m.setParameter("cloakCape", m.normalMap);
+  m.bumpiness = 0.9;
   m.diffuseVertexColor = true;
   // Proofed cotton has a dull shine, and rain makes both shine.
   m.gloss = (look.cloth === "wool" ? 0.12 : 0.34) + (self.raining ? 0.16 : 0);

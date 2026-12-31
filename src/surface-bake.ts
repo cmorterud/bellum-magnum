@@ -8,6 +8,8 @@ import { architecturalTextures, architecturePixels, architectureSize, type Archi
 import { ballastPixels } from "./ballast-surface";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { cloakClothPixels } from "./cloak-cloth";
+import { capeBake, type CapeBake, capePixels } from "./cloak-cape";
+import type { CloakCloth } from "./cloak-look";
 import { sleevePicture } from "./view-sleeve";
 import { skinPixels } from "./view-skin";
 import { modelSurfaceAtlas } from "./model-surfaces";
@@ -54,6 +56,7 @@ export type BakeKind =
   | "prop-detail"
   | "cloak-wool"
   | "cloak-canvas"
+  | CapeBake
   | `revetment-${Finish}`
   | WeaponBake
   | OwnBake;
@@ -69,6 +72,7 @@ const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (arc
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
 const isRevetment = (kind: BakeKind): kind is `revetment-${Finish}` => kind.startsWith("revetment-");
 const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
+const isCape = (kind: BakeKind): kind is CapeBake => kind.startsWith("cape-");
 const isOwnBake = (kind: BakeKind): kind is OwnBake => kind.startsWith("own-");
 const inHand = (kind: BakeKind) => isWeaponBake(kind) || isOwnBake(kind);
 export function bakeSurface(kind: BakeKind): SurfaceSet {
@@ -85,8 +89,13 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const size = Number(kind.split("-")[2]);
     return { ...(kind.startsWith("own-sleeve") ? sleevePicture(size) : skinPixels(size)), gloss: new Uint8Array(0) };
   }
+  if (isCape(kind)) {
+    const [, cloth, size] = kind.split("-"),
+      empty = new Uint8Array(0);
+    return { diffuse: empty, normal: capePixels(cloth as CloakCloth, Number(size)), gloss: new Uint8Array(0) };
+  }
   if (kind === "cloak-wool" || kind === "cloak-canvas")
-    return { ...cloakClothPixels(kind === "cloak-wool" ? "wool" : "canvas"), gloss: new Uint8Array(0) };
+    return { diffuse: cloakClothPixels(kind === "cloak-wool" ? "wool" : "canvas"), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
   if (kind === "prop-detail") {
     const empty = new Uint8Array(0);
     return { diffuse: propDetailPixels(), normal: empty, gloss: new Uint8Array(0) };
@@ -128,6 +137,8 @@ export const everyPicture = (fine: boolean): BakeKind[] => {
     "prop-detail",
     "cloak-wool",
     "cloak-canvas",
+    capeBake("canvas", fine),
+    capeBake("wool", fine),
   ];
 };
 

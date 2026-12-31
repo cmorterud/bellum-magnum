@@ -1,5 +1,6 @@
 // The cloak's shader: bends one shared cloth along each wearer's strings
 // (src/cloak-motion.ts), and lays weave, seams, wear and the map's mud on it.
+import { weaves } from "./cloak-cape";
 import { cloakChain } from "./cloak-motion";
 import { clothLight, printClothPS } from "./model-wear";
 import { soldierClassIds } from "./soldier-classes";
@@ -120,17 +121,21 @@ uniform vec3 wearSoil;
 uniform vec3 wearDust;
 uniform vec2 wearAmount;
 uniform float cloakWet;
+// The whole cloak laid flat (src/cloak-cape.ts): r how open to the light, b how readily mud gets there.
+uniform sampler2D cloakCape;
 varying vec4 vCloak;
 ${printClothPS}
 void getAlbedo() {
   vec4 kind = vVertexColor;
   float weave = 1.0, broad = 0.5;
   #ifdef STD_DIFFUSE_TEXTURE
-    vec2 uv = {STD_DIFFUSE_TEXTURE_UV};
+    vec2 uv = vUv0 * vec2(${weaves.map((n) => n.toFixed(3)).join(", ")});
     weave = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, uv, {STD_TEXTURE_BIAS}).r;
     broad = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, uv * 0.17 + mod(floor(vCloak.w + 0.1), 2.0) * 0.31, {STD_TEXTURE_BIAS}).a;
   #endif
   bool outside = gl_FrontFacing;
+  vec4 cape = texture2DBias(cloakCape, vUv0, {STD_TEXTURE_BIAS});
+  float open = clamp(kind.r * (0.36 + 1.28 * cape.r), 0.0, 1.0);
   float side = floor(vCloak.w + 0.1);
   float bare = step(63.5, side);
   side -= bare * 64.0;
@@ -156,13 +161,13 @@ void getAlbedo() {
   float edge = kind.b;
   float seam = smoothstep(0.62, 0.74, edge) * (1.0 - smoothstep(0.86, 0.97, edge)) * (1.0 - patchOn);
   float rim = 1.0 - smoothstep(0.0, 0.3, edge);
-  dye *= 1.0 + rim * 0.28 - seam * 0.36;
+  dye *= 1.0 + rim * 0.2 - seam * 0.36;
   // Lightness picks a poster's ink, so there the folds are cut deeper and the weave goes.
-  dAlbedo = dye * mix(weave * (0.35 + 0.65 * kind.r), 0.12 + 0.98 * smoothstep(0.3, 1.0, kind.r), wearPrint);
+  dAlbedo = dye * mix(weave * (0.2 + 0.86 * open), 0.12 + 0.98 * smoothstep(0.3, 1.0, open), wearPrint);
   // Mud climbs from the hem in splashes, darkest where it is still wet.
-  float reach = kind.g + (broad - 0.5) * 0.9;
-  float mud = smoothstep(0.5, 1.0, reach) * wearAmount.x * vCloak.z;
-  dAlbedo = mix(dAlbedo, wearSoil * (0.5 + 0.6 * weave) * (0.6 + 0.4 * kind.r), mud);
+  float reach = kind.g + (cape.b - 0.5) * 0.95 + (broad - 0.5) * 0.4;
+  float mud = 0.8 * smoothstep(0.68, 0.92, reach) * wearAmount.x * vCloak.z;
+  dAlbedo = mix(dAlbedo, wearSoil * (0.36 + 0.44 * weave) * (0.5 + 0.6 * open), mud);
   float up = smoothstep(0.55, 1.0, outside ? dVertexNormalW.y : 0.0) * wearAmount.y;
   dAlbedo = mix(dAlbedo, wearDust * (0.65 + 0.4 * broad), up);
   // Fibres standing off the cloth catch the light at the outline.

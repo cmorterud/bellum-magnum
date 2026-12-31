@@ -38,12 +38,14 @@ const averages: Partial<Record<string, string>> = {
   "prop-detail": "863420",
   "cloak-wool": "e0e0e073",
   "cloak-canvas": "dfdfdf73",
+  "cape-wool": "|80808080",
+  "cape-canvas": "|80808080",
   "own-sleeve": "c8c8c8e7|8080fe10",
   "own-skin": "e1dedcf8|8080fe42",
 };
 
 export function plainSurface(kind: BakeKind): SurfaceSet | undefined {
-  const text = averages[kind.replace(/^((?:weapon|own)-\w+)-\d+$/, "$1")];
+  const text = averages[kind.replace(/^((?:weapon|own|cape)-\w+)-\d+$/, "$1")];
   if (!text) return undefined;
   const [diffuse, normal, gloss] = [...text.split("|"), "", ""].map((v) =>
     Uint8Array.from([0, 2, 4, 6], (at) => parseInt((v || flat).padEnd(8, "f").slice(at, at + 2), 16)),

@@ -41,6 +41,10 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // The soldiers and the shaders wait for the sky and his hands, and only the cover for the textures.
   // The sky is lit from where the look puts the sun.
   applyLookLight(self);
+  // The cloth of the cloaks, for the armies on this field.
+  const cloths = self.cloaksOn
+    ? [...new Set((["blue", "red"] as const).map((team) => cloakLooks[cloakArmyFor(factionFor(map, team))].cloth))]
+    : [];
   const asked = { sky: askForSky(self, baker), hands: askForHands(baker, sparing) };
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
@@ -49,7 +53,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
     "model-atlas",
     "vehicle-plate",
     "prop-detail",
-    ...(self.cloaksOn ? (["cloak-wool", "cloak-canvas"] as const) : []),
+    ...cloths.map((cloth) => `cloak-${cloth}` as const),
     ...battlefieldSurfaces(!!map.fort),
   ]);
   const sizes = (self.weaponBakeSizes = weaponSurfaceSizes(quality));
@@ -59,9 +63,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   installModelAtlas(self);
   installVehiclePlate(self);
   installOwnPictures(self);
-  // The cloaks' cloth too, for the armies on this field.
-  if (self.cloaksOn)
-    for (const team of ["blue", "red"] as const) installCloakCloth(self, cloakLooks[cloakArmyFor(factionFor(map, team))].cloth);
+  for (const cloth of cloths) installCloakCloth(self, cloth);
   return asked;
 }
 

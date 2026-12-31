@@ -10,6 +10,7 @@ import { smoothNormals } from "./figure-geometry";
 export interface CloakMesh {
   positions: number[];
   normals: number[];
+  /** Where on the picture of a whole cloak (src/cloak-cape.ts). */
   uvs: number[];
   /** r the folds' shade, g nearness to the hem, b distance in from the edge, a cloth 1, patch 0.5, metal 0. */
   colors: number[];
@@ -148,7 +149,7 @@ export function cloakSheet(look: CloakLook, u: number, v: number): { at: P3; fol
     middle = 1 - Math.abs(u),
     // A corner at the spine for the tent cloth; else a hem that rises or falls to the sides.
     drop = look.length - (0.5 - cloakChain.top) + look.point * middle ** 1.15 + look.sides * (1 - c),
-    rag = look.wear * smooth(0.85, 1, t) * (noise(u * 23 + 2) + 0.6 * noise(u * 57)),
+    rag = look.wear * smooth(0.85, 1, t) * (1.3 * noise(u * 5 + 7) + noise(u * 23 + 2) + 0.6 * noise(u * 57)),
     wide = mix(1, look.flare, t ** 0.85),
     deep = look.depth * mix(0.34, 1, smooth(0, 0.8, t)) * fold,
     x = (0.4 * wide + deep) * s,
@@ -188,25 +189,21 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
       if (rigidTo) mesh.skin[mesh.skin.length - 1] = 1 * smooth(0.1, 2.6, (cloakChain.top - rigidTo[1]) / link);
     });
   };
-  // Metres of cloth to one repeat of the weave.
-  const repeat = 0.34;
-  const grid = (us: number[], vs: number[], at: (u: number, v: number) => P3, color: (u: number, v: number) => number[]) => {
+  const grid = (
+    us: number[],
+    vs: number[],
+    at: (u: number, v: number) => P3,
+    color: (u: number, v: number) => number[],
+    cape: (u: number, v: number) => [number, number] = (u, v) => [u * 0.5 + 0.5, v],
+  ) => {
     const points: P3[] = [],
       indices: number[] = [],
-      uvs: [number, number][] = [],
       colors: number[][] = [],
       w = us.length;
     for (const [r, v] of vs.entries())
       for (const [c, u] of us.entries()) {
-        const p = at(u, v);
-        points.push(p);
+        points.push(at(u, v));
         colors.push(color(u, v));
-        // Along the cloth in metres, so the weave keeps its size.
-        const left = c ? points[r * w + c - 1] : p,
-          above = r ? points[(r - 1) * w + c] : p,
-          du = c ? uvs[r * w + c - 1][0] + Math.hypot(p[0] - left[0], p[2] - left[2]) / repeat : -0.5 * w * 0.06,
-          dv = r ? uvs[(r - 1) * w + c][1] + Math.hypot(p[0] - above[0], p[1] - above[1], p[2] - above[2]) / repeat : 0;
-        uvs.push([du, dv]);
         if (r && c) {
           const d = r * w + c;
           indices.push(d - w - 1, d - 1, d, d - w - 1, d, d - w);
@@ -215,7 +212,7 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
     add(
       points,
       indices,
-      (i) => uvs[i],
+      (i) => cape(us[i % w], vs[Math.floor(i / w)]),
       (i) => colors[i],
     );
   };
@@ -286,6 +283,7 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
           ];
         },
         (u, i) => [i === 0 ? 0.6 : 0.92, 0, clamp01(Math.min((lines.length - 1 - i) / 1.4, (1 - Math.abs(u)) / 0.1)), 1],
+        (u, i) => [u * 0.42 + 0.5, 0.02 + (i / lines.length) * 0.12],
       );
     } else {
       // A hood thrown back: a thick roll round the neck, sagging into a pocket behind.
@@ -309,6 +307,8 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
           ];
         },
         (u, v) => [clamp01(0.84 + 0.16 * Math.sin(-v * Math.PI * 2 + 2.4) + 0.12 * noise(u * 6 + 3)), 0, 1, 1],
+        // The hood falls in folds of its own.
+        (u, v) => [u * 0.4 + 0.5, 0.12 + v * 0.3],
       );
     }
   }
@@ -335,7 +335,7 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
       add(
         points,
         indices,
-        () => [0, 0],
+        () => [0.5 + 0.02, 0.01],
         (i) => [i ? 0.6 : 1, 0, 1, 0],
         at,
       );
