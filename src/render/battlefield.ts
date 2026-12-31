@@ -72,6 +72,8 @@ import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { awaitPiece } from "./relight";
+import { awaitPropModels } from "./blender-props";
+import { drawDuckboard } from "./trench-panels";
 import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 import { vertexTangents } from "../engine/render/mesh-math";
@@ -178,6 +180,7 @@ export function* buildMapSteps(self: Renderer): Work {
     if (b.kind === "container" && !yardDrawn)
       for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
+  yield* awaitPropModels();
   for (const object of Object.values(map.destruction!.objects)) {
     if (yard?.drawsBox?.(object.original)) continue;
     if (baker) yield* awaitPiece(self, baker, object);
@@ -432,7 +435,7 @@ export function* buildTrenchTerrain(self: Renderer): Work {
     const floor = (z: number) => hillHeight(b.x, z, self.map),
       root = self.joint("duckboard walkway", self.mapRoot, b.x, floor(b.z), b.z);
     root.setLocalEulerAngles((-Math.atan2(floor(b.z + 0.85) - floor(b.z - 0.85), 1.7) * 180) / Math.PI, 0, 0);
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 9 && !drawDuckboard(self, root, b); i++) {
       const wear = Math.sin(b.x * 19 + b.z * 31 + i * 13);
       const plank = self.cube(
         "duckboard",

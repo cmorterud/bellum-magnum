@@ -11,6 +11,8 @@ const limits = {
   vehicle: { triangles: 14_000, kilobytes: 110 },
   /** Scenery: many in a view. */
   prop: { triangles: 1_500, kilobytes: 12 },
+  /** A box of pieces that many kinds of scenery are put together from: what one of those draws is its own test's matter. */
+  pieces: { triangles: 5_000, kilobytes: 24 },
   /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
   clothes: { triangles: 3_000, kilobytes: 40 },
 };
@@ -19,6 +21,8 @@ const models: Record<string, keyof typeof limits> = {
   mark_iv_wreck: "vehicle",
   hands: "held",
   soldier_parts: "clothes",
+  sandbags: "prop",
+  trench: "pieces",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];

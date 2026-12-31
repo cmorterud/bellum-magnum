@@ -2,7 +2,8 @@
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
 //   wreck:mark-iv                      the first such tank in the field, destroyed
-//   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
+//   at:x,y,z,tx,ty,tz[;x,y,z,…]        a camera, metres above the ground under each point, for each picture
+//   break:id,stage;at:…                 the same with the pieces of scenery whose name begins so half down (1) or gone (2)
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -10,8 +11,10 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { launchBrowser } from "./browser-launch.mjs";
 
 const [out, what = "", dist = "dist"] = process.argv.slice(2);
-const [kind, rest = ""] = what.split(":");
-if (!out || !["gun", "wreck", "at"].includes(kind)) throw Error("node tools/model-compare.mjs <out.png> gun:…|wreck:…|at:… [dist]");
+const kind = what.split(":")[0],
+  rest = what.slice(kind.length + 1);
+if (!out || !["gun", "wreck", "at", "break"].includes(kind))
+  throw Error("node tools/model-compare.mjs <out.png> gun:…|wreck:…|[break:…;]at:… [dist]");
 const root = resolve(dist),
   types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
@@ -100,12 +103,20 @@ async function side(query) {
       await shoot();
     }
   } else {
-    const [x, y, z, tx, ty, tz] = rest.split(",").map(Number);
-    for (let i = 0; i < 2; i++) {
-      await film({ x, y, z, tx, ty, tz, fov: 50 });
-      await settle();
+    const [broken, views] = kind === "break" ? rest.split(";at:") : [undefined, rest];
+    const shots = views.split(";").map((v) => v.split(",").map(Number));
+    if (broken) {
+      const [id, stage] = broken.split(",");
+      const changed = await page.evaluate(([id, stage]) => window.sectorRenderReview.breakPieces(id, stage), [id, Number(stage)]);
+      console.log(`${changed.length} pieces broken`);
     }
-    await shoot();
+    for (const [i, [x, y, z, tx, ty, tz]] of shots.entries()) {
+      for (let k = i ? 1 : 0; k < 2; k++) {
+        await film({ x, y, z, tx, ty, tz, fov: 50 });
+        await settle();
+      }
+      await shoot();
+    }
   }
   await browser.close();
   return shots;
