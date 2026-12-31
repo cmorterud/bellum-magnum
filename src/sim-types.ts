@@ -144,6 +144,8 @@ export interface SoldierWeapons {
   rifleGrenades?: number;
   // A gunner's ammunition box (src/ammo-box.ts): when it may next hand this man a grenade.
   grenadeResupplyAt?: number;
+  // The bandage bag a medic has put down this life (src/bandage-bag.ts).
+  bandageBag?: import("./bandage-bag").BandageBag;
   // An engineer putting a broken wall back (src/repair.ts): which, and ticks so far.
   mending?: { id: string; ticks: number };
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.

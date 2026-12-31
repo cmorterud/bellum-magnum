@@ -1,4 +1,5 @@
 import { aidPostAt, aidPostFor, aidPostsOpen } from "./aid-posts";
+import { bagBy, bagsOut, hasBandageBag } from "./bandage-bag";
 import { canDress, bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
 import { barricadeAt, barricadeRules } from "./barricades";
 import { bodyInReach } from "./missions/bodies";
@@ -95,6 +96,8 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   const patient = patientInReach(g, p);
   if (patient) return `<small class="care-prompt">HOLD ${use} · HEAL ${shownName(g, patient).toUpperCase()}</small>`;
   const post = p.hp < soldierHealth ? aidPostAt(aidPostsOpen(g), p) : undefined;
+  const bag = p.hp < soldierHealth && !post ? bagBy(bagsOut(g.players), p) : undefined;
+  if (bag) return `<small>BANDAGE BAG · HEALING</small>${bar(p.hp / soldierHealth)}`;
   if (post) return `<small>AID POST · HEALING</small>${bar(p.hp / soldierHealth)}`;
   if (wireHurts(g) && enemyWire(p.x, p.z, g.map, p.team)) return `<small class="care-prompt">WIRE CUTS YOU · FIND A GAP</small>`;
   return "";
@@ -104,7 +107,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
 export function dressingHint(g: Pick<Game, "aidPosts" | "offensive" | "sectors" | "tick" | "phase">, p: Soldier, use: string): string {
   const post = aidPostFor(aidPostsOpen(g), p),
     way = post && !aidPostAt([post], p) ? `<small>AID POST · ${Math.round(dist(post, p))} m</small>` : "";
-  if (isMedic(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · HEAL</small>` : way;
+  if (isMedic(p) && !hasBandageBag(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · HEAL</small>` : way;
   return p.hp > 0 && !p.downed && !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow)
     ? `<small>HOLD ${use} · HEAL (ONCE)</small>`
     : way;

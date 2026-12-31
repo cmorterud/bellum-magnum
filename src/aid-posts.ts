@@ -6,6 +6,7 @@
 // Where they stand is worked out once from the map as it was drawn, before any
 // shell has dug it, so the room and every client agree without a word sent.
 // They are scenery and take no part in cover, movement or the bots' orders.
+import { advanceBandageBags } from "./bandage-bag";
 import type { Vec } from "./engine/vec";
 import { beyondPlayArea, blocked, dist, groundHeight, inWire, offLand, type MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
@@ -114,8 +115,9 @@ export function aidPostFor(posts: readonly AidPost[], p: Soldier): AidPost | und
   return best;
 }
 
-/** Once a tick. */
+/** Once a tick: the posts, and the bags medics have put down. */
 export function advanceAidPosts(g: Game) {
+  advanceBandageBags(g);
   if (!g.aidPosts.length || g.tick % aidPostRules.healTicks) return;
   const posts = aidPostsOpen(g);
   for (const p of g.players) {

@@ -11,6 +11,7 @@ import { canOpenBuilding } from "./hold-view";
 import type { ControlSettings } from "../controls";
 import { fieldGunSpecs } from "../field-gun-stats";
 import { loadingFor } from "../field-guns";
+import { canPlaceBag } from "../bandage-bag";
 import { emplacementRules, emplacementWeapon, kitOwns, mountedGun, nearbyGun, setsUpKit } from "../emplacements";
 import { flightTicks, mortarAim, mortarSpread, mortarTargetBlocked } from "../mortar";
 import { mortarRules } from "../mortar-stats";
@@ -792,7 +793,9 @@ function classLine(host: HudHost, p: Soldier, plain: boolean) {
     p.loadout === "sapper"
       ? `${use} · CUT WIRE, REPAIR`
       : p.loadout === "medic"
-        ? `${use} · HEAL FRIENDS`
+        ? canPlaceBag(p)
+          ? `${keyLabel(host.settings.bindings.emplace)} · PUT DOWN BAG`
+          : `${use} · HEAL FRIENDS`
         : p.coat
           ? "IN THE ENEMY'S COAT"
           : p.mastery === "trenchGun"

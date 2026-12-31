@@ -22,6 +22,12 @@ export const masteryWords: Record<MasteryId, { name: string; gain: string; cost:
     deed: "Give friends ammo 10 times",
     only: "Only with the light machine gun",
   },
+  bandageBag: {
+    name: "Bandage bag",
+    gain: "Put down a bag that heals friends who stay by it",
+    cost: "One bag a life, and you can heal yourself only once",
+    deed: "Heal 5 hurt friends",
+  },
   bigCharge: {
     name: "Big charge",
     gain: "One charge that breaks far more wall and wire",

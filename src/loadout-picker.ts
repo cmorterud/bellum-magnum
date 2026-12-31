@@ -7,6 +7,7 @@
 // onchange), so the briefing, the co-op lobby and the rematch screen drive it
 // the same way.
 import "./loadout-picker.css";
+import { bandageBagRules } from "./bandage-bag";
 import {
   emplacedGunName,
   equipLoadout,
@@ -319,6 +320,12 @@ function ownItem(map: MapDefinition, p: Soldier, loadout: Loadout, charge: Item)
     case "periscope":
       return { name, icon: "scope", detail: "Aim over the trench with your head below it" };
     case "medic":
+      if (p.mastery === "bandageBag")
+        return {
+          name: "Bandage bag",
+          icon: "dressing",
+          detail: `Set-up key: put it down once a life. Hurt friends within ${bandageBagRules.reach} m of it heal`,
+        };
       return { name, icon: "dressing", detail: "Save downed friends in 1.5 s, heal hurt ones to full" };
     case "sapper":
       return {
@@ -438,7 +445,14 @@ export function kitDetail(
           masteryWords[soldier.mastery].gain,
           masteryWords[soldier.mastery].cost,
           ...signatureOf(loadout).filter(
-            (line) => !(soldier.mastery === "trenchGun" ? /every click|grenade/i : /grenade|ammo box/i).test(line),
+            (line) =>
+              !(
+                soldier.mastery === "bandageBag"
+                  ? /heal himself/
+                  : soldier.mastery === "trenchGun"
+                    ? /every click|grenade/i
+                    : /grenade|ammo box/i
+              ).test(line),
           ),
         ]
       : signatureOf(loadout),
