@@ -1,6 +1,6 @@
 # Game health
 
-The owner's private page at `https://bellummagnum.com/health?key=…`, opened with the same key as [the page of who is playing now](PLAYING_NOW.md). It answers three questions: how many people play, what happens in their visits and how the game loads and runs for them, and which errors were reported.
+The owner's private page at `https://bellummagnum.com/health`, opened in the same way as [the page of who is playing now](PLAYING_NOW.md): [OWNER_SIGN_IN.md](OWNER_SIGN_IN.md). It answers three questions: how many people play, what happens in their visits and how the game loads and runs for them, and which errors were reported.
 
 ## What a page reports
 

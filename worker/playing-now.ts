@@ -19,7 +19,8 @@ import {
 import { RateLimit } from "../src/war-tally";
 
 // Who is playing now (src/playing-now.ts). Anyone's page may POST a beat;
-// only the owner, with their private link (worker/owner-only.ts), may read the count, at /playing and /playing/data.
+// only the owner (worker/owner-only.ts) may read the count, at /health/playing
+// and /health/playing/data: under /health, so that one sign-in guards both pages.
 export interface PlayingEnv extends JoinMailEnv {
   PLAYING_NOW: DurableObjectNamespace<PlayingNow>;
   COOP_ORIGIN?: string;
@@ -35,12 +36,14 @@ export const maxBattles = 5_000;
 /** Rows written in a day, of the 100,000 the free plan gives everything here: the rest is the co-op rooms'. */
 export const maxRowsWritten = 30_000;
 
-/** Handles /playing-now, /playing and /playing/data; returns null for any other path. */
+/** Handles /playing-now, /health/playing and its old address /playing; returns null for any other path. */
 export async function playingRequest(request: Request, env: PlayingEnv, allowed = ownerAllowed): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname === playingPath) return beatRequest(request, env);
-  const data = url.pathname === "/playing/data";
-  if (!data && url.pathname !== "/playing" && url.pathname !== "/playing/") return null;
+  if (/^\/playing(\/|\/data)?$/.test(url.pathname))
+    return new Response(null, { status: 302, headers: { Location: `/health${url.pathname}${url.search}`, "Cache-Control": "no-store" } });
+  const data = url.pathname === "/health/playing/data";
+  if (!data && url.pathname !== "/health/playing" && url.pathname !== "/health/playing/") return null;
   if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
   if (!data) return playingPage();

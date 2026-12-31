@@ -9,8 +9,8 @@ import { websiteReport } from "./survey-mail";
 
 // The owner's page at /health: how many people play, what happens in their
 // visits, how the game loads and runs for them, and every error reported.
-// Served by the Worker like /playing, so nobody gets even the page without
-// the private link (worker/health.ts). docs/HEALTH.md says what each part means.
+// Served by the Worker like /health/playing, so nobody gets even the page without
+// signing in (worker/owner-only.ts). docs/HEALTH.md says what each part means.
 const names = Object.fromEntries(mapCards.map((card) => [card.id, card.name]));
 /** When the game first sent visits (src/visits.ts): an empty day before it says nothing. */
 const began = Date.UTC(2026, 11, 29);
@@ -252,6 +252,13 @@ const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"),
   make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
   make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, ].filter(Boolean).join(", ")),
   make("small", [fromNow(e), e.kind === "lost" ? "A crash is reported on the player's next visit, so it happened before that" : ""].filter(Boolean).join(". ")));
+// The private link's key, when there is one, goes along with every question.
+const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams([...new URLSearchParams(location.search), ...Object.entries(more)]), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
+  // Sent to the sign-in page: the sign-in ran out, so go there.
+  if (reply.type === "opaqueredirect") location.reload();
+  if (!reply.ok) throw Error(reply.status);
+  return reply;
+});
 const answer = (a) => {
   const b = make("button", "Delete");
   b.type = "button";
@@ -260,8 +267,7 @@ const answer = (a) => {
     if (!confirm("Delete this answer for good?")) return;
     b.disabled = true;
     try {
-      const reply = await fetch("/health/forget-answer" + location.search + "&id=" + encodeURIComponent(a.id), { method: "POST" });
-      if (!reply.ok) throw Error(reply.status);
+      await ask("/health/forget-answer", { id: a.id }, "POST");
       b.closest("li").remove();
       look();
     } catch { b.disabled = false; b.textContent = "Not deleted, try again"; }
@@ -321,8 +327,7 @@ async function look() {
   asking = true;
   try {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-    const reply = await fetch("/health/data" + location.search + "&since=" + midnight.getTime(), { cache: "no-store" });
-    if (!reply.ok) throw Error("down");
+    const reply = await ask("/health/data", { since: midnight.getTime() });
     show(await reply.json());
     el("problem").hidden = true;
     missed = false;
@@ -348,7 +353,7 @@ async function github() {
   } catch { fill("github", [], "GitHub can't be read just now."); }
 }
 for (const b of document.querySelectorAll("[data-span]")) b.onclick = () => { span = b.dataset.span; chosen = undefined; if (latest) chart(); };
-el("playing").href = "/playing" + location.search;
+el("playing").href = "/health/playing" + location.search;
 const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
 try {
   mine.checked = localStorage.getItem(key) === "1";
@@ -446,7 +451,7 @@ export function healthPage(): Response {
 <p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one: each browser only says roughly how long ago it last played, which is how new players and those who came back are told apart.</p>
 <p id="tests"></p>
 <p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
-<p><a id="playing" href="/playing">Who is playing now</a></p>
+<p><a id="playing" href="/health/playing">Who is playing now</a></p>
 </div>
 </main>
 <script nonce="${nonce}">${script}</script>

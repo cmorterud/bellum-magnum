@@ -1,8 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { keepPlayingMs, stillPlayingMs, type PlayingBeat } from "../src/playing-now";
-import { ownerAllowed } from "./owner-only";
 import { maxBattles, maxRowsWritten, PlayingNow, playingRequest, type PlayingEnv } from "./playing-now";
 
 vi.mock("cloudflare:workers", () => ({
@@ -168,7 +166,7 @@ function env(report = vi.fn(() => ({ secret: true })), beats = vi.fn()) {
 
 it("keeps the page and its numbers from everyone without the link", async () => {
   const { env: settings, report } = env();
-  for (const path of ["/playing", "/playing/", "/playing/data?since=1", "/playing?key=guess"]) {
+  for (const path of ["/health/playing", "/health/playing/", "/health/playing/data?since=1", "/health/playing?key=guess"]) {
     const reply = await playingRequest(new Request(site + path), settings);
     expect(reply!.status, path).toBe(403);
     expect(await reply!.text()).toBe("This page is private.");
@@ -176,9 +174,24 @@ it("keeps the page and its numbers from everyone without the link", async () => 
   expect(report).not.toHaveBeenCalled();
   expect(await playingRequest(new Request(`${site}/playing-soon`), settings)).toBeNull();
   const owner = async () => true;
-  expect(await (await playingRequest(new Request(`${site}/playing/data?since=5`), settings, owner))!.json()).toEqual({ secret: true });
+  expect(await (await playingRequest(new Request(`${site}/health/playing/data?since=5`), settings, owner))!.json()).toEqual({
+    secret: true,
+  });
   expect(report).toHaveBeenCalledWith(5);
-  expect(await (await playingRequest(new Request(`${site}/playing`), settings, owner))!.text()).toContain("Playing Bellum Magnum now");
+  expect(await (await playingRequest(new Request(`${site}/health/playing`), settings, owner))!.text()).toContain(
+    "Playing Bellum Magnum now",
+  );
+});
+
+it("sends the old address on to the new one, with the key", async () => {
+  const { env: settings } = env();
+  for (const [from, to] of [
+    ["/playing?key=k", "/health/playing?key=k"],
+    ["/playing/data?key=k&since=1", "/health/playing/data?key=k&since=1"],
+  ]) {
+    const reply = await playingRequest(new Request(site + from), settings);
+    expect([reply!.status, reply!.headers.get("Location")]).toEqual([302, to]);
+  }
 });
 
 it("takes beats from the site's own pages only", async () => {
@@ -194,14 +207,6 @@ it("takes beats from the site's own pages only", async () => {
   expect((await post({ ...beat(1, 1), map: "<b>" }))!.status).toBe(422);
   expect((await post("x".repeat(600)))!.status).toBe(413);
   expect(beats).toHaveBeenCalledTimes(1);
-});
-
-it("knows the owner by the key in the link", async () => {
-  const hash = createHash("sha256").update("the-owners-key").digest("hex");
-  const allowed = (query: string) => ownerAllowed(new Request(`${site}/playing${query}`), hash);
-  expect(await allowed("?key=the-owners-key")).toBe(true);
-  for (const query of ["", "?key=", "?key=another-key", `?key=${hash}`, `?key=${"x".repeat(5000)}`])
-    expect(await allowed(query)).toBe(false);
 });
 
 it("keeps the health page's answers for a day", async () => {
