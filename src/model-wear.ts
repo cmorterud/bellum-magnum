@@ -43,7 +43,7 @@ export function modelWear(map: Pick<MapDefinition, "id">): ModelWear {
 }
 
 /** How light the print makes cloth. Inked as a comic, a man is lighter: he has an outline to stand clear by. */
-const clothLight = comicLook() ? 1.25 : 0.88;
+export const clothLight = comicLook() ? 1.25 : 0.88;
 
 /** The poster's dye for cloth, for every shader that draws some: uniforms here, cloaks in cloak-shader.ts. */
 export const printClothPS = `uniform float wearPrint;

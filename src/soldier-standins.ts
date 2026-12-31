@@ -109,10 +109,15 @@ export class SoldierStandIns {
   has(key: string) {
     return this.kits.has(key);
   }
-  // Some baked kit whose key starts with `prefix` (a team), if any.
-  anyKey(prefix: string) {
-    for (const key of this.kits.keys()) if (key.startsWith(prefix)) return key;
-    return undefined;
+  // Some baked kit whose key starts with `prefix` (a team), if any; one with `rather` in it before another.
+  anyKey(prefix: string, rather = "") {
+    let any: string | undefined;
+    for (const key of this.kits.keys())
+      if (key.startsWith(prefix)) {
+        if (key.includes(rather)) return key;
+        any ??= key;
+      }
+    return any;
   }
   // Bake one kit from a posed soldier. `joints` are the world transforms of the
   // root, the body and each hip joint at that moment.

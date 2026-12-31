@@ -31,6 +31,7 @@ import { finish, type Work } from "../engine/sliced-work";
 import { settleSoldierShadows } from "./soldier-shadows";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
+import { classDress } from "../class-dress";
 import { classKitLook } from "../class-kit-look";
 import { dress, earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
@@ -158,7 +159,10 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   // the training figures keep their chunkier pattern.
   const fit = bodyFit(refined);
   part("pelvis", 0, -0.015, 0, ...fit.pelvis, trousers, hips);
-  part("torso", 0, 0.25, 0, ...fit.torso, shirt, upper, "tunic");
+  // His class's jerkin, smock or apron, over his army's sleeves (src/class-dress.ts). Only what merges
+  // into the torso's mesh takes the class's colour: on the hips each colour would be a draw of its own.
+  const { chest = shirt, leather: hide } = refined ? classDress[worn] : { chest: shirt };
+  part("torso", 0, 0.25, 0, ...fit.torso, chest, upper, "tunic", false, hide ? "leather" : undefined);
   if (!refined) part("vest", 0, 0.27, -0.166, 0.39, 0.34, 0.035, equipment, upper, "tunic");
   // The national armies carry their own back kit (soldier-kit.ts backKit). A
   // cloak (src/render/cloaks.ts) hangs where a pack would be, so its wearer has none.
@@ -181,8 +185,10 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   const helmetTint = faction.helmet;
   const brodie = p.faction === "british" && refined;
   // Hats and the kabalak are kit parts (src/soldier-kit.ts), not a shaped helmet.
-  const hat = wearsHat(p.faction, self.map.era);
-  if (hat) {
+  const hat = wearsHat(p.faction, self.map.era),
+    // A sniper's hood goes over his bare head.
+    hooded = refined && worn === "sniper";
+  if (hat || hooded) {
     /* drawn with the faction kit below */
   } else if (brodie) part("helmet", 0, 0.79, -0.008, 0.47, 0.19, 0.5, helmetTint, upper, "helmet");
   else
@@ -212,7 +218,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
       "disc",
     );
   if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
-  if (p.faction === "french") {
+  if (p.faction === "french" && !hooded) {
     if (refined) part("Adrian helmet crest", 0, 0.781, 0, 0.036, 0.37, 0.386, helmetTint, upper, "adrianCrest");
     else part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
   }
@@ -271,6 +277,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
       ...faceParts(look, p.faction),
     ]) {
       if (self.cloaksOn && underCloak(kit)) continue;
+      if (hooded && kit.parent !== "hips" && onTop(kit.at[1])) continue;
       const e = part(
         kit.name,
         ...kit.at,

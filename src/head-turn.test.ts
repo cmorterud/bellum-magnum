@@ -45,7 +45,7 @@ test("a stretcher or a spade on his back stays put as his head turns, and his ha
           // As soldier-build.ts draws what is on a head.
           const scale = at[1] > 0.55 ? headScale : 1,
             [near, far] = [-1, 1].map((end) => (at[2] + (end * size[2]) / 2) * scale);
-          if (/stretcher|spade|tool/.test(name)) expect(near, `${army} ${name}`).toBeGreaterThan(headRules.back);
+          if (/stretcher|spade|tool|back strap|drum|coil/.test(name)) expect(near, `${army} ${name}`).toBeGreaterThan(headRules.back);
           else expect(far, `${army} ${name}`).toBeLessThan(headRules.back);
         }
 });

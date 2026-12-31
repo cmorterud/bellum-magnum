@@ -8,6 +8,8 @@ import { uploadInstances } from "../engine/render/used-upload";
 import { cloakClothPixels, cloakClothSize } from "../cloak-cloth";
 import { cloakLink, cloakMesh, type CloakDetail } from "../cloak-geometry";
 import { cloakArmyFor, cloakFade, cloakLooks, cloakPatch, type CloakArmy, type CloakCloth } from "../cloak-look";
+import { classDress, classIndex, cloakFinish } from "../class-dress";
+import { soldierClassIds, type SoldierClass } from "../soldier-classes";
 import { cloakRules, hangCloak, moveCloak, newCloak, type CloakState, type CloakSurroundings } from "../cloak-motion";
 import { cloakDiffusePS, cloakInstancingVS, cloakNormalVS, cloakStride, cloakTransformVS } from "../cloak-shader";
 import { nearCascades, viewDistanceScale } from "../detail-budget";
@@ -15,8 +17,9 @@ import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { groundHeight } from "../map";
 import { modelWear } from "../model-wear";
 import type { Renderer } from "../rendering";
+import { isKitFaction } from "../soldier-kit";
 import { windStrength } from "../wind";
-import { color, soldierCadence, type SoldierRig } from "./shared";
+import { color, soldierCadence, wornClass, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
 
 /** Metres from the eye at which a cloak's full folds give way to the plainer sheet. */
@@ -27,7 +30,7 @@ const slots: Slot[] = ["near", "mid", "far", "shadow"];
 type Bucket = { instance: pc.MeshInstance; buffer: pc.VertexBuffer; data: Float32Array; count: number };
 type Army = { buckets: Record<Slot, Bucket>; link: number };
 /** One man's cloak: how it hangs, and what the shader last read of it. */
-export type Cloak = { state: CloakState; army: CloakArmy; data: Float32Array; owed: number; far: boolean };
+export type Cloak = { state: CloakState; army: CloakArmy; data: Float32Array; owed: number; far: boolean; link: number };
 
 const semantics = [
   pc.SEMANTIC_ATTR2,
@@ -131,18 +134,25 @@ export class CloakView {
     bucket.data.set(cloak.data, bucket.count++ * cloakStride);
   }
 
-  private cloakOf(id: number, faction: string | undefined, team: "blue" | "red") {
+  private cloakOf(id: number, faction: string | undefined, team: "blue" | "red", cls: SoldierClass) {
     const army = cloakArmyFor(faction);
     let cloak = this.worn.get(id);
     if (!cloak || cloak.army !== army) {
-      cloak = { state: newCloak(id), army, data: new Float32Array(cloakStride), owed: 0, far: false };
+      cloak = { state: newCloak(id), army, data: new Float32Array(cloakStride), owed: 0, far: false, link: 0 };
       this.worn.set(id, cloak);
       cloak.data[30] = cloakFade(id);
       cloak.data[31] = 0.7 + 0.6 * (cloakFade(id * 7 + 1) - 0.92) * 6.25;
       cloak.data[33] = (id * 2.399) % 6.283;
-      cloak.data[35] = this.army(army).link;
     }
-    cloak.data[34] = this.self.shownTeam({ team }) === "blue" ? 1 : 0;
+    // The training figures all wear the one pattern.
+    const worn = isKitFaction(faction) ? cls : "rifleman",
+      link = this.army(army).link * classDress[worn].length;
+    // Another class, another cut: it is hung afresh.
+    if (cloak.link !== link) {
+      cloak.link = cloak.data[35] = link;
+      cloak.state.hung = false;
+    }
+    cloak.data[34] = (this.self.shownTeam({ team }) === "blue" ? 1 : 0) + 2 * classIndex(worn);
     return cloak;
   }
 
@@ -169,7 +179,8 @@ export class CloakView {
    */
   standIn(id: number | undefined, key: string, x: number, y: number, z: number, yaw: number, pace: number, swing: number, drop: number) {
     const [team, kit] = key.split("|", 2) as ["blue" | "red", string],
-      cloak = this.cloakOf(id ?? (team === "blue" ? -1 : -2), kit.split("-", 1)[0], team),
+      [army, cls] = kit.split("-", 2) as [string, SoldierClass],
+      cloak = this.cloakOf(id ?? (team === "blue" ? -1 : -2), army, team, cls),
       m = this.matrix,
       a = (yaw * Math.PI) / 180,
       sin = Math.sin(a),
@@ -186,7 +197,7 @@ export class CloakView {
     m[13] = y + 1.02 - drop;
     m[14] = z;
     m[15] = 1;
-    const { link } = this.army(cloak.army),
+    const { link } = cloak,
       { at } = cloak.state;
     hangCloak(cloak.state, m, link);
     // The air's push back along his heading and across it, as a slope.
@@ -254,7 +265,7 @@ export class CloakView {
       cloak.state.z = m[14];
       cloak.state.speed.fill(0);
     }
-    moveCloak(cloak.state, m, this.army(cloak.army).link, around, dt);
+    moveCloak(cloak.state, m, cloak.link, around, dt);
     this.write(cloak, m);
   }
 
@@ -275,8 +286,8 @@ export class CloakView {
     around.legs = undefined;
     around.groundAt = this.groundBelow;
     this.lift = 0.1;
-    hangCloak(cloak.state, m, this.army(cloak.army).link);
-    for (let i = 0; i < 20; i++) moveCloak(cloak.state, m, this.army(cloak.army).link, around, 0.04);
+    hangCloak(cloak.state, m, cloak.link);
+    for (let i = 0; i < 20; i++) moveCloak(cloak.state, m, cloak.link, around, 0.04);
     cloak.state.flutter = 0;
     this.write(cloak, m);
     this.left.push(cloak);
@@ -306,7 +317,7 @@ export class CloakView {
       const rig = self.soldiers[p.id],
         root = self.people[p.id];
       if (!rig || !root || rig.standIn || root.getLocalScale().x === 0) continue;
-      const cloak = this.cloakOf(p.id, p.faction, p.team),
+      const cloak = this.cloakOf(p.id, p.faction, p.team, wornClass(p, self.actorKits.get(p.id))),
         at = root.getPosition();
       cloak.owed += dt;
       const { every } = soldierCadence(p.id === self.localPlayerId, at.x - eye.x, at.y + 1 - eye.y, at.z - eye.z, look, fov < 45);
@@ -329,7 +340,7 @@ export class CloakView {
       this.around.legs = this.legs;
       this.around.groundAt = this.groundBelow;
       this.lift = Math.max(0, m[9]) * 0.12;
-      moveCloak(cloak.state, m, this.army(cloak.army).link, this.around, dt);
+      moveCloak(cloak.state, m, cloak.link, this.around, dt);
       this.write(cloak, m);
       this.place(cloak, m[12], m[13], m[14], eye, look, scale);
     }
@@ -418,6 +429,15 @@ function clothMaterial(self: Renderer, army: CloakArmy) {
   m.setParameter("cloakMetal", linear(look.metal));
   m.setParameter("cloakBlue", linear(cloakPatch.blue));
   m.setParameter("cloakRed", linear(cloakPatch.red));
+  const dress = soldierClassIds.map((cls) => classDress[cls]);
+  m.setParameter(
+    "cloakDye[0]",
+    dress.flatMap((d) => [...linear(d.cloak ?? look.tint), cloakFinish(d)]),
+  );
+  m.setParameter(
+    "cloakWidth[0]",
+    dress.map((d) => d.width),
+  );
   m.setParameter("cloakWet", self.raining ? 1 : 0);
   m.setParameter("wearSoil", wear.soil);
   m.setParameter("wearDust", wear.dust);

@@ -33,6 +33,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
 - Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.
+- Each class is told apart by his dress from across a field (Cody, 2026-12-30): a cut and colour of cloak, a tunic front and one big shape of his own (`src/class-dress.ts`, `src/class-kit-look.ts`), the rifleman in his army's plain one. Sleeves, trousers, armband and cloak patch stay the army's and the side's, and the patch must stay plain to see.
 - Soldiers walk, run, stop and turn from recordings of real people (`src/render/recorded-motion.ts`), which Cody chose over the drawn movement on film. Only add recordings whose licence allows a public game and a public repository, and credit them in the README.
 - Lettering looks like memorial capitals, not military stencils.
 - The Training Grounds' time trial is the shoot house: a short run, room to room past pop-up figures, after the first level of Call of Duty 4 but never a ship. The ten exercises have no clock.

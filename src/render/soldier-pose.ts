@@ -135,7 +135,7 @@ export function drawRearFigures(self: Renderer, g: RenderScene, eye: { x: number
   if (!self.rearPlan.figures.length) return;
   const seconds = g.tick / 30;
   for (const team of ["blue", "red"] as const) {
-    let key = self.distantSoldiers.anyKey(`${team}|`);
+    let key = self.distantSoldiers.anyKey(`${team}|`, "-rifleman-");
     // The depot's figures are drawn near the course, where every soldier
     // may still be close enough to be fully modelled: bake one to borrow.
     if (!key && self.rearPlan.figures.some((f) => f.team === team && f.near !== undefined)) {
