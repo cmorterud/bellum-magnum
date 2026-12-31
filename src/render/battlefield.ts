@@ -22,6 +22,7 @@ import { bakedTextures, foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
 import { prepareClouds } from "./sky-light";
+import { emptyWardrobe } from "./change-clothes";
 import { soldierWork } from "./soldier-build";
 import { hasWire, layWire, WireBelts, type LaidSegment } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
@@ -1489,6 +1490,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     for (const mesh of self.emplacementMeshes.values()) mesh.root.destroy();
     self.emplacementMeshes.clear();
   }
+  emptyWardrobe(self);
   const keptRoots = new Set([...kept.values()].map((v) => v.root));
   self.activeGame = g;
   self.deathHits.clear();

@@ -191,6 +191,7 @@ a method on one renderer (tests do) still catches every call:
 | `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |
 | `materials.ts` | materials, textures, shared meshes |
 | `soldier-build.ts` | soldier rigs and their weapons |
+| `change-clothes.ts` | a soldier who changes class or coat in the battle: made over some frames in a small batch of his own, the old model kept |
 | `soldier-pose.ts` | per-frame soldier posing, feet, grips |
 | `stance-pose.ts`, `head.ts` | how he stands, kneels and braces (`src/stance.ts`) and where he looks (`src/head-turn.ts`; the head turns in the shader, as it is part of the torso mesh) |
 | `first-person.ts` | the first-person rig and death camera |

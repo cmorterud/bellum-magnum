@@ -3,12 +3,12 @@ import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { idle } from "./command";
 import { factions } from "./loadouts";
-import { refitSoldier } from "./render/soldier-build";
+import { refitSoldier } from "./render/change-clothes";
 import type { Soldier } from "./sim-types";
 
 // The player's soldier draws in a batch with every other soldier. Making that
 // batch again froze the game for 100 to 300 ms at each weapon change.
-function batched(p: Soldier) {
+function batched(p: Soldier, players = true) {
   const scene = modelScene("french"),
     { r } = scene,
     batcher = new pc.BatchManager(r.app.graphicsDevice, r.app.root, r.app.scene);
@@ -25,11 +25,13 @@ function batched(p: Soldier) {
   r.people[0].destroy();
   r.people = [];
   r.soldiers = [];
+  // Someone else's soldier, as every bot is.
+  if (!players) r.activeGame = { localPlayerId: 7 };
   r.batchGroup = r.actorBatches[0];
   r.createSoldier(p);
   r.batchGroup = -1;
   batcher.generate();
-  r.createFirstPersonRig(p.faction);
+  if (players) r.createFirstPersonRig(p.faction);
   made = [];
   return { ...scene, dirty, made: () => made };
 }
@@ -114,8 +116,77 @@ test("a rifleman who takes up a machine gun keeps the kit he wears until his nex
     refitSoldier(r, gunner, gunner);
     expect(r.people[0]).not.toBe(model);
     expect(worn()).toContain("-gunner-");
-    expect(made().at(-1)).toEqual(all);
+    // In a group of his own: what he had on stays in the batch of all.
+    expect(made().at(-1)).toEqual(r.takenBatches);
+    for (const id of all) expect(dirty).not.toContain(id);
   } finally {
     destroy();
+  }
+}, 30_000);
+
+// Each time a bot spy changed clothes the batch of all 80 soldiers was made again: 100 to 200 ms, five
+// times in three minutes of Mons (2026-12-31).
+test("a spy's coat is put on and taken off without the soldiers' batch being made again", () => {
+  const spy = {
+      ...modelScene("british").p,
+      loadout: "spy" as const,
+      weapon: "pistol" as const,
+      weaponId: factions.british.pistol,
+    } as Soldier,
+    coated = { ...spy, faction: "german" as const, coat: { own: "british" as const, at: 0 } } as Soldier,
+    rifleman = { ...spy, loadout: "rifleman" as const, weapon: "serviceRifle" as const, weaponId: factions.british.rifle } as Soldier,
+    parts = (root: pc.Entity) =>
+      (root.findComponents("render") as pc.RenderComponent[])
+        .filter((c) => c.entity.enabled)
+        .map((c) => `${c.entity.name} ${c.meshInstances[0]?.mesh?.vertexBuffer?.numVertices} ${c.batchGroupId >= 0}`)
+        .sort();
+  const scene = batched(rifleman, false),
+    { r, made, dirty } = scene,
+    [own] = r.people as pc.Entity[];
+  Object.assign(r, { drawCount: 0, actorKits: new Map() });
+  /** Frames until he has changed. */
+  const change = (p: Soldier) => {
+    for (let frame = 1; frame < 40; frame++) {
+      const before = r.people[0];
+      r.drawCount++;
+      const waiting = refitSoldier(r, p, p);
+      expect(dirty).toEqual([]);
+      if (r.people[0] !== before) return frame;
+      expect(waiting).toBe(r.soldiers[0].deathAt !== null);
+    }
+    throw Error("never dressed");
+  };
+  try {
+    refitSoldier(r, rifleman, rifleman);
+    // He fell a rifleman and comes back a spy.
+    r.soldiers[0].deathAt = 5;
+    expect(change(spy)).toBeGreaterThan(3);
+    const plain = r.people[0] as pc.Entity;
+    expect(own.getLocalScale().x).toBe(0);
+    // In the coat, over some frames, with his own tunic on until then.
+    expect(change(coated)).toBeGreaterThan(3);
+    const coat = r.people[0] as pc.Entity;
+    expect(r.actorKits.get(0)).toMatch(/^german-rifleman-pistol/);
+    expect(new Set(made().flat())).toEqual(new Set(r.takenBatches));
+    // From then on he only changes from one to the other.
+    const times = made().length;
+    expect(change(spy)).toBe(1);
+    expect(r.people[0]).toBe(plain);
+    expect(change(coated)).toBe(1);
+    expect(r.people[0]).toBe(coat);
+    expect(change(rifleman)).toBe(1);
+    expect(r.people[0]).toBe(own);
+    expect(own.getLocalScale().x).toBe(1);
+    expect(r.soldiers[0].weaponKey).toContain("serviceRifle");
+    expect(made()).toHaveLength(times);
+    // Made over several frames he is put together as one made at once.
+    const once = batched({ ...coated, loadout: "rifleman" }, false);
+    try {
+      expect(parts(coat)).toEqual(parts(once.r.people[0]));
+    } finally {
+      once.destroy();
+    }
+  } finally {
+    scene.destroy();
   }
 }, 30_000);
