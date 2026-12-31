@@ -104,13 +104,16 @@ type Alone = {
   viewLag: Map<number, number>;
   hitHistory?: HitHistory;
 };
+// Battles whose last step was given by a screen.
+const byScreen = new WeakSet<Alone>();
 /** Alone, before a step: how far behind it the screen was that its command was given by. */
 export function screenBehind(g: Alone) {
   if (g.screenTick === undefined) {
     // A bot has the player's place: he sees the battle as it is.
-    if (g.hitHistory) g.viewLag.delete(g.localPlayerId);
+    if (byScreen.delete(g)) g.viewLag.delete(g.localPlayerId);
     return;
   }
+  byScreen.add(g);
   g.hitHistory ??= new HitHistory();
   g.viewLag.set(g.localPlayerId, rewindTicks(g.tick + g.stepTicks, g.screenTick, g.stepTicks));
 }

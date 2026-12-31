@@ -5,7 +5,16 @@ export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "f
 // held down, it goes off with every stroke of the pump.)
 export const automaticWeapon = (weapon: WeaponKind) => weapon === "machineGun" || weapon === "smg" || weapon === "shotgun";
 export const weaponProfiles = {
-  pistol: { magazine: 8, reserve: 40, shotTicks: 6, reloadTicks: 36, damage: 25, projectileSpeed: infantryMuzzleVelocity, muzzle: 0.7, label: "PISTOL" },
+  pistol: {
+    magazine: 8,
+    reserve: 40,
+    shotTicks: 6,
+    reloadTicks: 36,
+    damage: 25,
+    projectileSpeed: infantryMuzzleVelocity,
+    muzzle: 0.7,
+    label: "PISTOL",
+  },
   flamethrower: {
     magazine: 240,
     reserve: 0,
@@ -46,7 +55,16 @@ export const weaponProfiles = {
     muzzle: 1.27,
     label: "LIGHT MACHINE GUN",
   },
-  shotgun: { magazine: 6, reserve: 24, shotTicks: 22, reloadTicks: 15, damage: 18, projectileSpeed: infantryMuzzleVelocity, muzzle: 0.9, label: "SHOTGUN" },
+  shotgun: {
+    magazine: 6,
+    reserve: 24,
+    shotTicks: 22,
+    reloadTicks: 15,
+    damage: 18,
+    projectileSpeed: infantryMuzzleVelocity,
+    muzzle: 0.9,
+    label: "SHOTGUN",
+  },
   smg: {
     magazine: 32,
     reserve: 128,
