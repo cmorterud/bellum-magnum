@@ -12,6 +12,20 @@ The bots are a chain of command over a shared picture, built one layer at a time
 | Morale | `src/ai/morale.ts` | On for bots outside capture the flag. Each soldier's nerve (1 steady to 0) drains when comrades fall within 15 m, when he is hit and while he is suppressed, and comes back once calm, faster beside his squad. Shaken (below 0.55): no sprinting, walking pace. Pinned (shaken and suppressed): stays down and shoots back. Broken (below 0.2): runs about 22 m back toward his own side for 12 s without firing, then rallies. Event `morale` marks each change. |
 | Section leaders, soldier scoring | | Partly built (fix and flank, target choice, committing to a firing post). Otherwise a soldier decides by the cascade in `src/simulation.ts`. |
 
+## What a soldier never does
+
+Small habits that keep a soldier from looking foolish. They wrap or interrupt the cascade in `src/bot-brain.ts`, on every map and both sides:
+
+| Habit | File |
+| --- | --- |
+| Runs from a live grenade beside him, or lies flat with nowhere to go. He takes a moment, and some never notice, more of them on Easy. | `src/bot-grenade.ts` |
+| Keeps the stance he has taken for about a second, unless he is hit, shelled or charging. | `src/bot-steady.ts` |
+| Leaves the wounded, the sandbags and the shelter alone while an enemy he can see is within 11 m, and above Easy doesn't look away from one within 14 m. A man on his way to steal a flag runs on. | `src/bot-foe-at-hand.ts` |
+| Holds his fire with a comrade or the player in the line, and steps aside for a clear one. | `src/bot-fire-lane.ts` |
+| On his way to a post, fights an enemy close by instead of running past with his rifle down: within 12 m if he is out to take a flag, 7 m if he holds it. Farther than that and attacks stall. | `steeringRules` in `src/village-tactics.ts` |
+
+`tools/bot-mistakes.ts` counts the opposite in a headless battle: men who stare at an enemy, stay by a grenade, reload in the open, press at a wall, walk to and fro or bob up and down, for each hour a soldier lives. Compare two builds on the same maps and seeds, and add `--trace <mistake>` to see each one.
+
 ## Which maps play it
 
 Every battlefield and mode, for both sides, solo and co-op. The maps moved over one at a time from 2026-12-11, each once its hitch rate (stall ticks per ten minutes) had been checked against the old priority-cascade brain; the Training Grounds went last, and the old brain and its switch (`BotSettings.brain`, the maps' `botBrain` and `modeBrain`, the scorecard's hive-against-legacy bracket) were removed on 2026-12-13.

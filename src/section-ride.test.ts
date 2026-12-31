@@ -104,7 +104,7 @@ test("they leave the wheel to another player close by, and never board a car on 
   const friend = men[3];
   g.humanPlayerIds.push(friend.id);
   board(g, bike, p, "gunner");
-  for (let i = 0; i < 60; i++) g.stepPlayers(new Map([0, friend.id].map((id) => [id, { ...idle(), yaw: g.players[id].yaw }])));
+  for (let i = 0; i < 90; i++) g.stepPlayers(new Map([0, friend.id].map((id) => [id, { ...idle(), yaw: g.players[id].yaw }])));
   expect(g.sections[0].men.length).toBeGreaterThan(1);
   expect(mates(g, bike)).toEqual(["pillion"]);
   const other = valley();

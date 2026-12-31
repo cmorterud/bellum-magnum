@@ -35,6 +35,10 @@ import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
 import { botGuns } from "./bot-guns";
 import { escapeGas } from "./gas";
+import { clearLane, comradeInLine } from "./bot-fire-lane";
+import { evadeGrenade } from "./bot-grenade";
+import { attentive, foeAtHand } from "./bot-foe-at-hand";
+import { steadyStance } from "./bot-steady";
 import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
@@ -183,7 +187,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   searchWork.room = botWorkRules.ceiling * g.scheduler.pace - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
-    return lullCommand(g, p, jobManCommand(g, p) ?? jobBotCommand(g, p, pickBotCommand(g, p)));
+    return steadyStance(g, p, lullCommand(g, p, jobManCommand(g, p) ?? jobBotCommand(g, p, pickBotCommand(g, p))));
   } finally {
     searchWork.room = Infinity;
     searchWork.floor = Infinity;
@@ -201,6 +205,9 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
   // In a gun car on an attack he drives, fires or rides, and nothing else (src/bot-gun-car.ts).
   const inCar = gunCarBotCommand(g, p);
   if (inCar) return inCar;
+  // From a grenade everybody runs, whatever he was about (src/bot-grenade.ts).
+  const bomb = evadeGrenade(g, p);
+  if (bomb) return bomb;
   if (g.mission) return crewBotCommand(g, p, unstick(g, p, chooseBotCommand(g, p)));
   // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
@@ -209,7 +216,8 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
   // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
   const spying = spyBotCommand(g, p);
   if (spying) return spying;
-  const riding = p.sidecar !== undefined;
+  // Nor with an enemy a few steps off (src/bot-foe-at-hand.ts): the wounded wait until he is dealt with.
+  const riding = p.sidecar !== undefined || foeAtHand(g, p);
   return (
     (riding
       ? undefined
@@ -330,7 +338,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const low = lieLow(g, p);
   if (low) return low;
   const evasion = chargingOver(g, p) || keepsPlace(g, p) ? null : evadeArtillery(g, p);
-  if (evasion) return evasion;
+  // Under cover from the shells he still answers an enemy who is on top of him (src/bot-foe-at-hand.ts).
+  if (evasion && !(p.mode === "Artillery shelter" && foeAtHand(g, p))) return evasion;
   const gasEscape = escapeGas(g, p);
   if (gasEscape) return gasEscape;
   const escape = collapseEscape(g, p);
@@ -434,7 +443,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // The farthest any line reaches; each enemy's own reach is read from the
   // ground between (lineReach): farther across open fields than through woods.
   const range = botReach(g.botSettings);
-  if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil) {
+  // A man on his way to steal a flag runs on past the guards (src/bot-foe-at-hand.ts).
+  if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil && (ctfRaid || !attentive(g, p))) {
     const min = g.botSettings.distractionMinTicks,
       max = Math.max(min, g.botSettings.distractionMaxTicks);
     p.distractedUntil = g.tick + min + Math.floor(botAttentionSample(p, g.tick, 53) * (max - min + 1));
@@ -586,10 +596,13 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         : "Capture";
     if (station) c.yaw = p.team === "blue" ? Math.PI / 2 : -Math.PI / 2;
   }
-  const personal = station ? 0.75 : 1.4;
+  // Men who have arrived don't shove, which pressed them at a full trench's
+  // walls: they step aside for each other (src/bot-elbow-room.ts).
+  const personal = station ? 0.75 : 1.4,
+    alone = !!p.villagePlan || p.mode === "Capture";
   for (const q of g.players)
     if (
-      (!p.villagePlan || q.team !== p.team) &&
+      (!alone || q.team !== p.team) &&
       q !== p &&
       q.hp > 0 &&
       // A box test first: the exact distance only for those close by.
@@ -606,6 +619,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const lost = !target && !station && !hidden && g.tick < p.distractedUntil ? soldierById(g, p.distractedFrom) : undefined,
     lapsed = lost && lost.hp > 0 ? lost : undefined;
   let holding = false;
+  // The man of his own side who stands in his line of fire (src/bot-fire-lane.ts).
+  let mate: Soldier | undefined;
   if (lapsed) {
     if (!p.villagePlan) {
       c.x *= 0.2;
@@ -678,6 +693,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         : g.tick % g.botSettings.burstPeriodTicks < g.botSettings.burstFireTicks) &&
       (!g.botSettings.awareness || (p.awareness.confidence >= 0.75 && Math.abs(angleDelta(c.yaw, aimYaw)) < 0.12));
     if (p.combatReaction && g.tick < p.combatReaction.pauseUntil) c.fire = false;
+    if (c.fire) mate = comradeInLine(g, p, seen);
+    if (mate) c.fire = false;
     if (c.fire) {
       c.fire = semiAutoIntent(g, p);
       if (c.fire && p.weapon === "machineGun" && botHoldsFire(p.barrel)) c.fire = false;
@@ -706,6 +723,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       c.z += Math.sin(c.yaw) * 0.5;
       p.mode = "Reposition";
     }
+    if (mate) clearLane(g, p, c, seen, mate, !!station);
   } else if (Math.hypot(c.x, c.z) > 0.1) c.yaw = Math.atan2(c.x, -c.z);
   if (!target && g.botSettings.awareness && p.awareness.observed && g.tick - p.awareness.seenAt < 60) {
     const seen = p.awareness.observed;
