@@ -610,6 +610,7 @@ if (phoneVisit.on)
         setsUpKit: (p) => setsUpKit(p) || canOpenBuilding(game, game.localPlayer),
         gasMap,
         planMantle,
+        crewOf,
         autoMove: autoMoveAsked(params),
       }),
   );
