@@ -9,7 +9,7 @@ import random
 
 import bmesh
 
-from kit import bevel, cross, loft, oval, plate, rod, turn, turned
+from kit import bevel, cross, loft, plate, rod, turn, turned
 from vehicle import along, box, clip, finish as lay, inset, name, paints, rivets, rounded, side
 
 GEAR = json.load(open(os.path.join(os.path.dirname(__file__), "..", "src", "tank-tracks.json")))["mark-iv"]

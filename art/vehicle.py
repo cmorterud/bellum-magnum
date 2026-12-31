@@ -192,7 +192,7 @@ def lips(name, frame, outline, rng, material, bend=1, long=0.8, thick=0.025, ski
     ragged edge to the next, curling out (bend 1) or in (-1)."""
     parts, k = [], len(outline)
     for i in range(0, k, 2):
-        a, b, tip = Vector(outline[(i + 1) % k]), Vector(outline[i - 1]), Vector(outline[i])
+        a, b = Vector(outline[(i + 1) % k]), Vector(outline[i - 1])
         if rng.random() < skip:
             continue
         mid = (a + b) / 2
