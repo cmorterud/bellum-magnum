@@ -1,40 +1,93 @@
-// Serves the build with a coloured picture and a fixed grid laid into the phone page, and keeps what each touch reports.
-import { createServer } from "node:http";
+// The phone page with a two-coloured picture under it and fifty-pixel squares
+// fixed over it, for an iPhone to touch (Touches.swift). Every touch is told
+// with the square it landed on: that, where it was, and the square drawn there
+// must agree, and the picture must start where the screen does.
+//
+//   node tools/iphone-glass/serve.mjs     serves dist/ at 127.0.0.1:4173, a TOLD line for each touch
+//
+// &way=late in the address asks for the whole screen late, as the page did until
+// 31 December 2026, and lets nothing put it right: the fault, to compare with.
+// &way=mended asks late too, but leaves the page to put itself right.
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { extname } from "node:path";
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2" };
-const dist = process.env.DIST ?? "dist";
-const inject = `<script>(()=>{
- const q=new URLSearchParams(location.search), way=q.get("way")||"now"; 
- if(way==="early") document.querySelector('meta[name="viewport"]').setAttribute("content","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
- const tell=(o)=>fetch("/told?"+new URLSearchParams(o));
- const facts=()=>({way,run:q.get("run"),w:innerWidth,h:innerHeight,sx:scrollX,sy:scrollY,vx:visualViewport.offsetLeft,vy:visualViewport.offsetTop,px:visualViewport.pageLeft,py:visualViewport.pageTop,vw:visualViewport.width,fit:(document.querySelector('meta[name="viewport"]').content.match(/viewport-fit=\\w+/)||["none"])[0],canvasLeft:document.querySelector("#game").getBoundingClientRect().left});
- if(!q.has("phone")) return;
- setTimeout(()=>{
-  document.querySelector(".phone-start")?.style.setProperty("visibility","hidden");
-  const c=document.querySelector("#game"); c.style.background="linear-gradient(90deg,#c22 0 50%,#2a2 50%)";
-  const g=document.createElement("div"); g.id="grid"; g.style.cssText="position:fixed;inset:0;z-index:99;touch-action:none";
-  for(let x=0;x<=1000;x+=50) g.innerHTML+='<i style="position:absolute;left:'+x+'px;top:0;bottom:0;width:1px;background:#fff;color:#fff;font:10px Arial">'+x+'</i>';
-  for(let y=50;y<=1000;y+=50) g.innerHTML+='<i style="position:absolute;top:'+y+'px;left:0;right:0;height:1px;background:#fff;color:#fff;font:10px Arial">'+y+'</i>';
-  g.innerHTML+='<b style="position:absolute;left:calc(50% - 10px);top:calc(50% - 10px);width:20px;height:20px;background:#00f"></b>';
-  document.body.append(g);
-  g.addEventListener("pointerdown",(e)=>{const d=document.createElement("u");d.style.cssText="position:absolute;width:14px;height:14px;margin:-7px;border-radius:7px;background:#ff0;left:"+e.clientX+"px;top:"+e.clientY+"px";g.append(d);tell({what:"touch",x:e.clientX,y:e.clientY,...facts()})});
-  tell({what:"ready",...facts()});
- },6000);
-})()</script>`;
+
+const types = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+};
+
+/** Runs in the page. */
+function glass() {
+  const query = new URLSearchParams(location.search),
+    way = query.get("way");
+  if (!query.has("phone")) return;
+  if (way) {
+    const meta = document.querySelector('meta[name="viewport"]'),
+      asked = meta.content;
+    meta.content = "width=device-width, initial-scale=1";
+    if (way === "late") window.scrollTo = () => {};
+    setTimeout(() => {
+      meta.content = asked;
+    }, 1500);
+  }
+  setTimeout(() => {
+    document.querySelector(".phone-start").style.visibility = "hidden";
+    const picture = document.querySelector("#game"),
+      grid = document.createElement("div");
+    picture.style.background = "linear-gradient(90deg, #c22 0 50%, #2a2 50%)";
+    grid.style.cssText = "position:fixed;inset:0;z-index:99;overflow:hidden;touch-action:none";
+    for (let y = 0; y < innerHeight + innerWidth; y += 50)
+      for (let x = 0; x < innerHeight + innerWidth; x += 50) {
+        const square = document.createElement("button");
+        square.textContent = square.dataset.at = `${x},${y}`;
+        square.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:50px;height:50px;box-sizing:border-box;margin:0;padding:0;border:1px solid #fff;background:none;color:#fff;font:9px Arial`;
+        grid.append(square);
+      }
+    grid.insertAdjacentHTML(
+      "beforeend",
+      '<b style="position:absolute;left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;background:#00f;pointer-events:none"></b>',
+    );
+    document.body.append(grid);
+    grid.addEventListener("pointerdown", (e) => {
+      const x = Math.round(e.clientX),
+        y = Math.round(e.clientY),
+        drawn = `${Math.floor(e.clientX / 50) * 50},${Math.floor(e.clientY / 50) * 50}`,
+        picture = document.querySelector("#game").getBoundingClientRect().left;
+      e.target.style.background = "#ff0c";
+      const told = {
+        run: query.get("run"),
+        x,
+        y,
+        landed: e.target.dataset.at,
+        drawn,
+        picture,
+        width: innerWidth,
+        scroll: `${scrollX},${scrollY}`,
+      };
+      fetch(`/told?${new URLSearchParams(told)}`);
+    });
+  }, 6000);
+}
+
 createServer(async (req, res) => {
-  const url = new URL(req.url, "http://x");
+  const url = new URL(req.url, "http://phone");
   if (url.pathname === "/told") {
     console.log("TOLD", JSON.stringify(Object.fromEntries(url.searchParams)));
     return res.writeHead(204).end();
   }
   const path = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
   try {
-    let body = await readFile(dist + path);
-    if (path === "/index.html") body = String(body).replace("<body>", `<body>${inject}`);
-    // The way under trial is in the page's address, which its scripts are asked for with.
-    const from = req.headers.referer ?? "";
-    if (extname(path) === ".js" && /way=contain/.test(from)) body = String(body).replaceAll(", viewport-fit=cover", "");
+    let body = await readFile(`dist${path}`);
+    if (path === "/index.html") body = String(body).replace("<body>", `<body><script>(${glass})()</script>`);
     res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream", "cache-control": "no-store" }).end(body);
   } catch {
     res.writeHead(404).end();

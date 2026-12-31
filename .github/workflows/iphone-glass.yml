@@ -18,7 +18,7 @@ jobs:
           xcrun simctl list runtimes
           phone=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro Max \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
           echo "PHONE=$phone" >> "$GITHUB_ENV"
-          xcrun simctl boot "$phone"
+      # Built before the phone starts: that keeps the Mac busy for minutes.
       - run: npm ci
       - run: npm run build
       - run: brew install xcodegen
@@ -27,10 +27,10 @@ jobs:
         run: |
           mkdir -p /tmp/glass
           node tools/iphone-glass/serve.mjs > /tmp/glass/told.log 2>&1 &
+          xcrun simctl boot "$PHONE"
           xcrun simctl bootstatus "$PHONE" -b | tail -1
           cd tools/iphone-glass
           xcodebuild test -project Glass.xcodeproj -scheme Touches -destination "id=$PHONE" CODE_SIGNING_ALLOWED=NO > /tmp/glass/xcode.log 2>&1 || tail -60 /tmp/glass/xcode.log
-          grep SCREEN /tmp/glass/xcode.log || true
       - name: Told
         if: always()
         run: |

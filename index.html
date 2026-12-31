@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The phone version's screen, before anything is drawn: asked for later, Safari leaves the picture and what a thumb touches a notch's width to the right of the buttons (tools/iphone-glass/). -->
+    <script>if (new URLSearchParams(location.search).has("phone")) document.querySelector('meta[name="viewport"]').content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";</script>
     <!-- Names, addresses and structured data come from tools/site.mjs (tools/seo-plugin.mjs fills them in). -->
     <title>{{site.title}}</title>
     <meta name="description" content="{{site.description}}" />

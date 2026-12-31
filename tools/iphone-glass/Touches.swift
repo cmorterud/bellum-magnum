@@ -1,3 +1,4 @@
+// Real fingers on Apple's iPhone simulator, which Safari's own driver can't give: opens the page of serve.mjs in Safari and touches it.
 import XCTest
 
 final class Touches: XCTestCase {
@@ -11,30 +12,29 @@ final class Touches: XCTestCase {
   }
   func turn(_ way: UIDeviceOrientation) { XCUIDevice.shared.orientation = way; sleep(3) }
   func look(_ name: String) {
-    let at = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 400, dy: 250))
+    let at = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 420, dy: 255))
     at.tap()
     sleep(2)
-    print("SCREEN \(name) \(safari.frame) touched 400,250")
     let picture = XCUIScreen.main.screenshot().pngRepresentation
     try? picture.write(to: URL(fileURLWithPath: "/tmp/glass/\(name).png"))
   }
-  func testAll() {
-    continueAfterFailure = true
+  /// The page opened sideways, turned round and back, and opened upright and then turned; then the fault itself, and the page putting it right.
+  func testTouches() {
     turn(.portrait)
-    open("/", 12)
-    for way in ["now", "early", "contain"] {
-      turn(.landscapeLeft)
-      open("/?phone=1&way=\(way)&run=opened-sideways", 11)
-      look("\(way)-1-opened-sideways")
-      turn(.portrait)
-      turn(.landscapeLeft)
-      look("\(way)-2-turned-twice")
-      turn(.portrait)
-      open("/?phone=1&way=\(way)&run=opened-upright", 11)
-      turn(.landscapeRight)
-      look("\(way)-3-turned-after")
-      turn(.landscapeLeft)
-      look("\(way)-4-other-side")
+    open("/", 10)
+    turn(.landscapeLeft)
+    open("/?phone=1&run=sideways", 9)
+    look("1-sideways")
+    turn(.landscapeRight)
+    look("2-turned-round")
+    turn(.portrait)
+    open("/?phone=1&run=upright", 9)
+    turn(.landscapeRight)
+    look("3-upright-then-sideways")
+    turn(.landscapeLeft)
+    for way in ["late", "mended"] {
+      open("/?phone=1&way=\(way)&run=\(way)", 9)
+      look("4-\(way)")
     }
   }
 }

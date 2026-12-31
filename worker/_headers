@@ -18,9 +18,10 @@
 # (tools/site-headers.mjs), so a change it would break fails there first.
 # What it allows and why:
 # - scripts and workers from this origin only (Cloudflare's /cdn-cgi/ scripts
-#   included), with WebAssembly compilation for the physics engine, and two
+#   included), with WebAssembly compilation for the physics engine, and three
 #   inline scripts by their hashes: tools/boot-retry-plugin.mjs, on every page,
-#   and the old Armory address's redirect (public/armoury/index.html).
+#   the phone version's screen (index.html), and the old Armory address's
+#   redirect (public/armoury/index.html).
 #   Cloudflare's own inline bot-detection snippet is blocked: it changes with
 #   every request, so only a nonce could let it in, which these static files
 #   can't have. The console says so once a page, and the report endpoint drops it;
@@ -40,4 +41,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-k8NZQyG01atzmCNtTcE3eR+R0TQFMA5wluv8JQ1lGEQ=' 'sha256-PH/UEoHf4GLBCanFNj0GKVuLEp7vA/niqgvrdclqB1c=' 'wasm-unsafe-eval' https://static.cloudflareinsights.com 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-v7HBLV+Y11uBia+K+r6kRGyWyQpmZ9MsF5QKq1So5HU=' 'sha256-k8NZQyG01atzmCNtTcE3eR+R0TQFMA5wluv8JQ1lGEQ=' 'sha256-PH/UEoHf4GLBCanFNj0GKVuLEp7vA/niqgvrdclqB1c=' 'wasm-unsafe-eval' https://static.cloudflareinsights.com 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report
