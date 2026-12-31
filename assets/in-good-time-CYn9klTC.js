@@ -1,0 +1,1 @@
+var e=(e,t=5e3)=>Promise.race([e,new Promise(e=>setTimeout(e,t))]);export{e as t};
