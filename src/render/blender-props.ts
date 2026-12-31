@@ -4,6 +4,7 @@
 // swapped under a player's eyes.
 import { bagModel } from "../bag-walls";
 import type { Work } from "../engine/sliced-work";
+import { inGoodTime } from "../in-good-time";
 import { askForModel, blenderAsked, modelHere } from "../model-files";
 import { type PropPart, propParts } from "../prop-parts";
 import { propsModel } from "../scenery-props";
@@ -11,15 +12,12 @@ import { treesModel } from "../shelled-trees";
 import { trenchModel } from "../trench-walls";
 
 const props = [bagModel, trenchModel, propsModel, treesModel];
-/** The longest a battle's making waits for them. */
-const patienceMs = 5000;
 
 /** Whether the battle that stands was laid out with them. */
 let inTime = false;
 export function* awaitPropModels(): Work {
   if (!blenderAsked()) return;
-  if (!props.every(modelHere))
-    yield Promise.race([Promise.all(props.map(askForModel)), new Promise((late) => setTimeout(late, patienceMs))]);
+  if (!props.every(modelHere)) yield inGoodTime(Promise.all(props.map(askForModel)));
   inTime = props.every(modelHere);
 }
 const sorted = new Map<string, ReadonlyMap<string, PropPart>>();
