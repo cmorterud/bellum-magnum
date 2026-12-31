@@ -27,6 +27,7 @@ export const botEngineerRules = {
   mend: { atFlag: 24, reach: 14, giveUpTicks: 14 * 30, stand: 0.95 },
 };
 const rested = new WeakMap<Soldier, number>();
+const mendAgain = new WeakMap<Soldier, number>();
 const mending = new WeakMap<Soldier, { wall: Destructible; at: Vec; until: number; begun?: true }>();
 
 /** Where he stands to work on a wall: at its foot, on his own side of it if he can. */
@@ -94,20 +95,16 @@ export function engineerBotCommand(g: Game, p: Soldier, base: () => Command): Co
       if (walkSegment(p, at, g.map)) return { ...c, x: (at.x - p.x) / far, z: (at.z - p.z) / far, interact: false, sprint: far > 5 };
     }
     mending.delete(p);
-    rested.set(p, Math.max(rested.get(p) ?? 0, g.tick + botEngineerRules.lookTicks));
+    mendAgain.set(p, g.tick + botEngineerRules.lookTicks);
   }
-  if (g.tick % botEngineerRules.lookTicks !== p.id % botEngineerRules.lookTicks || g.tick < (rested.get(p) ?? 0)) return null;
+  if (g.tick % botEngineerRules.lookTicks !== p.id % botEngineerRules.lookTicks) return null;
   // Where a newcomer starts, nobody lays wire in his way.
   if (g.hold || !worksOffered(g.map) || mapTraits(g.map).gentleStart || suppliesOf(p) < repairRules.cost) return null;
-  // Interact beside wire cuts it, his own side's too.
-  if (calm(p) && !wireInReach(g, p)) {
-    const found = wallToMend(g, p);
-    if (found && !wireInReach(g, { ...p, ...found.at })) {
-      mending.set(p, found);
-      return { ...still(), interact: false };
-    }
-  }
-  if (suppliesOf(p) < engineerRules.cost.wire) return null;
+  return layWire(g, p, still) ?? goMend(g, p, still);
+}
+
+function layWire(g: Game, p: Soldier, still: () => Command): Command | null {
+  if (g.tick < (rested.get(p) ?? 0) || suppliesOf(p) < engineerRules.cost.wire) return null;
   const flag = g.sectors[p.objective];
   if (!flag || flag.owner !== p.team || flag.contested || dist(p, flag) > botEngineerRules.atFlag || swimming(g.map, p)) return null;
   // Theirs is not worth taking down a length that stands.
@@ -123,4 +120,19 @@ export function engineerBotCommand(g: Game, p: Soldier, base: () => Command): Co
       return { ...still(), interact: false, crouch: true, yaw, build };
     }
   return null;
+}
+
+/** Wire holds up an attack more than a wall does, so what a length of it costs is not spent on walls while his side can use more. */
+const spare = (g: Game, p: Soldier) => {
+  const left = suppliesOf(p) - repairRules.cost,
+    { cost, most } = engineerRules;
+  return left >= cost.wire || left + repairRules.cost < cost.wire || worksStanding(g, p.team, "wire").length >= most.wire;
+};
+function goMend(g: Game, p: Soldier, still: () => Command): Command | null {
+  // Interact beside wire cuts it, his own side's too.
+  if (g.tick < (mendAgain.get(p) ?? 0) || !calm(p) || !spare(g, p) || wireInReach(g, p)) return null;
+  const found = wallToMend(g, p);
+  if (!found || wireInReach(g, { ...p, ...found.at })) return null;
+  mending.set(p, found);
+  return { ...still(), interact: false };
 }
