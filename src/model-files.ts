@@ -5,10 +5,10 @@
 import { type GlbPart, readGlb } from "./glb-read";
 import { publicAsset } from "./public-assets";
 
-/** What the player holds, with his own hands; soldiers' clothes; vehicles, field guns and aeroplanes; trenches, props and trees; brick walls that break in ways made ahead. */
-export type BlenderGroup = "held" | "clothes" | "vehicles" | "ground" | "walls";
+/** What the player holds, with his own hands; soldiers' clothes; vehicles, field guns and aeroplanes; trenches, props and trees; brick walls that break in ways made ahead; what stands past the edge of the battlefield. */
+export type BlenderGroup = "held" | "clothes" | "vehicles" | "ground" | "walls" | "beyond";
 /** Those that everybody has. */
-export const forEverybody: readonly BlenderGroup[] = ["held", "vehicles", "ground", "clothes"];
+export const forEverybody: readonly BlenderGroup[] = ["held", "vehicles", "ground", "clothes", "beyond"];
 /** Whether to show a group: `?blender` shows all of them, `?blender=ground,held` only those, `?blender=0` none, to compare. */
 export function blenderShown(group: BlenderGroup, address = typeof location === "undefined" ? undefined : location.search) {
   // Safari before 16.4 can't unzip them.

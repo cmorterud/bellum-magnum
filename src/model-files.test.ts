@@ -26,6 +26,8 @@ const limits = {
   kit: { triangles: 17_000, kilobytes: 110 },
   /** The ways a wall breaks, all in one file: about a tenth of it is drawn for a broken panel. */
   walls: { triangles: 10_000, kilobytes: 100 },
+  /** Whole houses and guns past the edge of the field, a box of them for a kind of country. */
+  beyond: { triangles: 10_000, kilobytes: 75 },
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
@@ -91,6 +93,10 @@ const models: Record<string, keyof typeof limits> = {
   railway: "yard",
   wall_breaks: "walls",
   timber_breaks: "walls",
+  far_ruins: "beyond",
+  far_town: "beyond",
+  far_guns: "beyond",
+  far_balloons: "beyond",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];
@@ -114,9 +120,9 @@ it.each(Object.entries(models))("keeps %s within what a %s model may cost", asyn
 
 it("shows the groups everybody has, or those the address asks for", () => {
   const shown = (address: string) =>
-    (["held", "clothes", "vehicles", "ground", "walls"] as const).filter((group) => blenderShown(group, address));
-  expect(shown("?map=verdun")).toEqual(["held", "clothes", "vehicles", "ground"]);
-  expect(shown("?blender")).toEqual(["held", "clothes", "vehicles", "ground", "walls"]);
+    (["held", "clothes", "vehicles", "ground", "walls", "beyond"] as const).filter((group) => blenderShown(group, address));
+  expect(shown("?map=verdun")).toEqual(["held", "clothes", "vehicles", "ground", "beyond"]);
+  expect(shown("?blender")).toEqual(["held", "clothes", "vehicles", "ground", "walls", "beyond"]);
   expect(shown("?blender=ground")).toEqual(["ground"]);
   expect(shown("?blender=0")).toEqual([]);
 });
