@@ -4,8 +4,15 @@ Each model is a Python script that Blender runs without its window. Players don'
 
 | Script | What | In the game |
 | --- | --- | --- |
-| `smle.py` | The British rifle in the player's own hands | `src/render/blender-gun.ts` |
-| `mark_iv_wreck.py` | Our own Mark IV (`src/tank-geometry.ts`), burst open | `burstModels` in `src/tank-render.ts` |
+| `smle.py`, `gewehr98.py`, `webley.py`... | Every gun in the player's own hands, a script each; `gun_parts.py`, `mauser.py` and `french.py` hold what they share | the table in `src/render/blender-guns.ts` |
+| `scope.py` | The marksmen's telescope, one for every rifle | `fitted` in the same table |
+| `mark_iv.py`, `mark_iv_wreck.py` | The British tank, whole and burst open | `src/render/blender-tank.ts` |
+| `a7v.py`, `saint_chamond.py` and their `_wreck.py` | The German and the French tank | `src/render/blender-tank.ts` |
+| `motorcycle.py`, `motorcycle_wreck.py` | The solo motorcycle, whole and burnt on its side | `src/render/blender-motorcycle.ts` |
+| `qf18.py`, `fk96.py`, `m1897.py` and their `_wreck.py` | The three field guns, all made by `field_gun.py` and `field_gun_wreck.py` | `src/render/blender-field-gun.ts` |
+| `bristol.py`, `bristol_wreck.py` | The Bristol Fighter a gunner rides, and one down between the lines | `src/render/eye-plane.ts` |
+| `re8.py`, `be2c.py`, `avro504.py`, `halberstadt.py`, `albatros.py`, `nieuport.py`, `eindecker.py` | The aeroplanes that pass over, all made by `sky_plane.py` | `src/sky-planes-view.ts` |
+| `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 | `hands.py` | The player's own hands, one skin bent to every grip | `src/blender-hand.ts` |
 | `soldier_parts.py` | What a soldier wears, piece by piece | `src/blender-soldier.ts` |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
@@ -17,6 +24,12 @@ Each model is a Python script that Blender runs without its window. Players don'
 
 - `kit.py`: shapes in the game's own axes (metres, -Z forward).
 - `finish.py`: smooth edges, texture positions, and the shade and wear painted on the corners. The surface itself stays the game's.
+- `vehicle.py`: what every vehicle shares: paint, plates, rivets, holes with torn lips, and `finish()`, which lays on shade, mud, wear and fire.
+- `wreck.py`: taking a vehicle to pieces: dropping, bending and crumpling parts, and laying a track on the ground.
+- `aeroplane.py`: wings of cloth over ribs, whole or torn, struts, wires, wheels and the marks painted on.
+- `look_fleet.py out.png out/re8.blend ...`: aeroplanes side by side, from below and from above.
+- `look_vehicle.py out/<name>.blend out.png`: a sheet of four views in about ten seconds.
+- `weigh.py <name>`: which pieces the triangles go to.
 - `glbfile.py`: a file written straight from numbers, for a model with its own `write()`.
 - `pack.py`: the file in about a quarter of the bytes, zipped, since the site sends `.glb` as it is; `src/glb-read.ts` reads it. Places are kept to 1 part in 4,096 of the model's length: a millimetre or two on a tank. A model held close may say `BITS = 16` at the start of a line, which costs about a sixth more.
 - `look.py`: pictures from a few sides.
@@ -28,7 +41,22 @@ Each model is a Python script that Blender runs without its window. Players don'
 3. The comic look inks an edge about 8 cm wide or more and flattens the light. Big clear shapes read; a crowd of small ones turns to black specks. Folds a few millimetres deep don't show on a soldier at all: change his outline.
 4. `art/make.sh <name>`, then name it in `src/model-files.test.ts` under its kind, which says how many triangles and kilobytes it may cost.
 5. Fetch it with `askForModel` (`src/model-files.ts`) when it is first needed, only if `blenderAsked()`. Go on showing the shape made in code until it comes: a model may come late or never.
-6. `node tools/model-compare.mjs out.png gun:british,rifleman` (or `wreck:`, `at:`) on a build puts it beside today's. It takes about three minutes without a graphics card.
+6. `node tools/model-compare.mjs out.png gun:british,rifleman` (or `whole:mark-iv`, `wreck:car`, `at:`) on a build puts it beside today's. It takes about three minutes without a graphics card.
+
+## Vehicles
+
+- Parts that move (wheels, guns, one track shoe) are groups of their own, standing at their own hinge. The code runs the shoe round the outline in `src/tank-tracks.json`, which the script reads too.
+- A wreck starts from the whole vehicle's `build()`, then cuts, bends and drops pieces. So it has the same size and stands in the same place.
+- Paint that takes the player's blue must be a little greener than it is red (`#575a3e`): only greens are dyed.
+- A wreck must read as one from across the field: nearly black, with rust and torn edges (`burnt` of 0.6 to 0.8). Its paint is kept from being dyed.
+- The country's marks and torn plate stay lighter, so that a burnt tank still says whose it was.
+- Drop faces nobody can see (undersides, inside of the hull) before anything else.
+
+## A gun
+
+- Its parts by group: `body`, `bolt` (what the hand works), `magazine` (what comes off), `clip` and `rounds` (what the hand brings to a rifle, noses up), `loader` (what goes in along the gun: a revolver's six, a pistol's clip, a shell). Two guns have more: `cover` (the MG 08/15's lid), and `link` and `block` (the Luger's toggle). The game moves them as it moved the old ones.
+- Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
+- Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. `fitted` hangs something more on a gun (a telescope, the periscope's frame), and `bayonet` fixes a blade at the muzzle. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
 
 ## Scenery
 

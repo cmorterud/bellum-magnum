@@ -21,6 +21,7 @@ import { groundHeight } from "../map";
 import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
 import { color, type EmplacementMesh } from "./shared";
+import { fitBlenderFieldGun, showBurst } from "./blender-field-gun";
 import { paintVehiclePlate } from "./materials";
 import { finiteTangents } from "../engine/render/mesh-math";
 
@@ -110,7 +111,12 @@ export function buildMortar(self: Renderer, name: string): EmplacementMesh {
 // A field gun (src/field-guns.ts): carriage, wheels and shield on the
 // traverse joint, cradle and sight on the elevation joint, the barrel and
 // breech on the recoiling slide. One mesh per material on each.
-export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel): EmplacementMesh {
+export function buildFieldGun(
+  self: Renderer,
+  name: string,
+  model: FieldGunModel,
+  burst?: (mesh: EmplacementMesh) => void,
+): EmplacementMesh {
   const root = self.joint(name, self.app.root);
   const yaw = self.joint("traverse", root);
   // The carriage tilts to sit on rough ground: wheels and spade on the earth.
@@ -123,8 +129,10 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
   const edge = self.materials.get("rifle-material-edge") ?? self.weaponMaterial("edge", "#6f716e");
   const steel = self.materials.get("rifle-material-steel") ?? self.weaponMaterial("steel", "#2c2f33");
   const dark = self.materials.get("rifle-material-dark") ?? self.weaponMaterial("dark", "#131517");
+  const drawn: pc.Entity[] = [];
   const part = (label: string, key: keyof typeof meshes, material: pc.Material, parent: pc.Entity) => {
     const entity = new pc.Entity(label);
+    drawn.push(entity);
     parent.addChild(entity);
     if (!self.app.graphicsDevice) return entity;
     const mesh = self.modelMesh(`field-gun-${model}-${key}`, () => meshes[key], true);
@@ -176,6 +184,10 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
     loading: { door, round, shell, shellScale, mouth },
   };
   drawFieldGunTogether(self, mesh);
+  fitBlenderFieldGun(self, mesh, model, drawn, () => {
+    mesh.near = undefined;
+    drawFieldGunTogether(self, mesh);
+  }).then(() => mesh.burst && burst?.(mesh));
   return mesh;
 }
 
@@ -187,9 +199,10 @@ function drawFieldGunTogether(self: Renderer, mesh: EmplacementMesh) {
   const { round, shell, shellScale } = mesh.loading!,
     size = round.getLocalScale().clone(),
     nose = shell.getLocalScale().clone();
+  const parts = (mesh.root.findComponents("render") as pc.RenderComponent[]).filter((r) => r.entity !== mesh.burst);
   round.setLocalScale(pc.Vec3.ONE);
   shell.setLocalScale(shellScale);
-  mesh.together = drawTogether(self.app, mesh.root, mesh.root.findComponents("render") as pc.RenderComponent[]);
+  mesh.together = drawTogether(self.app, mesh.root, parts);
   round.setLocalScale(size);
   shell.setLocalScale(nose);
 }
@@ -206,6 +219,8 @@ export function fieldGunViewMaterial(self: Renderer, material: pc.Material) {
   const d = self.weaponTints.get(material) ?? copy.diffuse,
     k = self.weaponTints.has(material) ? 0.8 : 1;
   copy.emissive = new pc.Color(d.r * k + 0.02, d.g * k + 0.02, d.b * k + 0.02);
+  // One painted by its corners gives those colours back.
+  copy.emissiveVertexColor = copy.diffuseVertexColor;
   copy.update();
   self.materials.set(key, copy);
   return copy;
@@ -451,8 +466,10 @@ export function drawFieldGun(self: Renderer, gun: Emplacement, mesh: Emplacement
   const jump = age >= 0 ? Math.exp(-9 * age) * Math.sin(Math.min(Math.PI, age * 14)) : 0;
   const down = gun.field?.downUntil !== undefined;
   self.setFieldGunView(mesh, gun.operator === self.localPlayerId && !self.filmCamera);
-  mesh.root.setPosition(gun.at.x, gun.at.y + (down ? -0.18 : 0), gun.at.z);
-  mesh.root.setEulerAngles(down ? -7 : jump * -1.6, -gun.baseYaw * pc.math.RAD_TO_DEG, down ? 16 : 0);
+  // The one made in Blender is shaped lying over.
+  const tipped = !showBurst(mesh, down) && down;
+  mesh.root.setPosition(gun.at.x, gun.at.y + (tipped ? -0.18 : 0), gun.at.z);
+  mesh.root.setEulerAngles(tipped ? -7 : jump * -1.6, -gun.baseYaw * pc.math.RAD_TO_DEG, tipped ? 16 : 0);
   mesh.yaw.setLocalEulerAngles(0, (gun.baseYaw - gun.yaw) * pc.math.RAD_TO_DEG, 0);
   // Sit the wheels and the spade on the ground under them.
   const fx = Math.sin(gun.yaw),
@@ -469,6 +486,11 @@ export function drawFieldGun(self: Renderer, gun: Emplacement, mesh: Emplacement
     roll = Math.atan2(right - left, half * 2);
   mesh.tilt?.setLocalPosition(0, lift, 0);
   mesh.tilt?.setLocalEulerAngles(pitch * pc.math.RAD_TO_DEG, 0, roll * pc.math.RAD_TO_DEG);
+  if (down && mesh.burst) {
+    // It lies on the ground, turned the way the gun was laid.
+    mesh.burst.setLocalPosition(0, lift, 0);
+    mesh.burst.setLocalEulerAngles(pitch * pc.math.RAD_TO_DEG, (gun.baseYaw - gun.yaw) * pc.math.RAD_TO_DEG, roll * pc.math.RAD_TO_DEG);
+  }
   mesh.barrel.setLocalEulerAngles(((down ? -0.12 : gun.pitch) - pitch) * pc.math.RAD_TO_DEG, 0, 0);
   mesh.slide.setLocalPosition(0, 0, run * 0.42);
   if (mesh.loading) loadFieldGun(gun, mesh.loading, tick);

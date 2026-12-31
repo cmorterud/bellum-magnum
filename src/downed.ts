@@ -10,6 +10,7 @@ import type { Wound } from "./combat-history";
 import { partyOf, sendStretchers } from "./stretcher";
 import { dressLimit, rescueReach } from "./lull";
 import { mapTraits } from "./map-traits";
+import { hasBandageBag } from "./bandage-bag";
 import { isMedic, medicRules, updateMedicDressing } from "./medic";
 import { soldierHealth } from "./weapon-stats";
 
@@ -228,16 +229,18 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   return true;
 }
 
+/** A medic without the bandage bag heals himself to full, as often as he likes; everybody else dresses one wound a life. */
+const healsHimself = (p: Soldier) => isMedic(p) && !hasBandageBag(p);
 /** Whether holding Interact would dress a wound of his own. */
 export const canDress = (g: Game, p: Soldier) =>
-  p.hp > 0 && (isMedic(p) ? p.hp < soldierHealth : !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow));
+  p.hp > 0 && (healsHimself(p) ? p.hp < soldierHealth : !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow));
 
 // Hold Interact with a light wound to dress it yourself, once a life. A
 // stretcher bearer dresses a hurt comrade beside him first, and himself as
 // often as he likes, back to full (src/medic.ts).
 export function updateDressing(g: Game, p: Soldier, c: Command) {
   if (updateMedicDressing(g, p, c)) return;
-  const medic = isMedic(p);
+  const medic = healsHimself(p);
   if (
     !c.interact ||
     p.downed ||

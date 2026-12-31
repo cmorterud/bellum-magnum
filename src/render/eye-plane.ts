@@ -10,6 +10,8 @@ import { attitude } from "../flight/pose";
 import { RingGunView } from "../flight/ring-gun-view";
 import { bomb } from "../flight/scenery";
 import type { Shape } from "../flight/shape";
+import type { GlbPart } from "../glb-read";
+import { askForModel, blenderAsked } from "../model-files";
 import type { Work } from "../engine/sliced-work";
 import type { Overhead } from "../gunship";
 import type { Plane } from "../missions/types";
@@ -36,6 +38,8 @@ export class EyePlaneView {
   private meshes = new Map<string, pc.Mesh>();
   private body!: pc.Entity;
   private wreck!: pc.Entity;
+  /** The wreck is shaped lying on the ground, right side down. */
+  private wreckLies = false;
   private blur!: pc.Entity;
   private prop!: pc.Entity;
   private rudder!: pc.Entity;
@@ -83,8 +87,38 @@ export class EyePlaneView {
     on("propeller", () => propeller(), brisfit.prop, this.wreck).setLocalEulerAngles(0, 0, 63);
     this.body.enabled = this.wreck.enabled = false;
     this.root.enabled = this.built = true;
+    void this.wearBlender();
   }
-  private hang(name: string, make: () => Shape, at: { x: number; y: number; z: number }, on: pc.Entity, material = this.paint.solid) {
+  /** Her shape and her wreck's made in Blender (art/bristol.py), a trial: only with `?blender`. */
+  private async wearBlender() {
+    if (!blenderAsked()) return;
+    const [whole, burst] = await Promise.all([askForModel("bristol"), askForModel("bristol_wreck")]);
+    if (!whole || !burst || !this.root.parent) return;
+    const wear = (e: pc.Entity, part: GlbPart) => {
+      const drawn = e.render!.meshInstances[0],
+        { castShadow, material } = drawn;
+      e.render!.meshInstances = [
+        new pc.MeshInstance(
+          this.mesh(`blender ${part.group}`, () => part),
+          material!,
+          e,
+        ),
+      ];
+      e.render!.meshInstances[0].castShadow = castShadow;
+    };
+    for (const [group, e] of [
+      ["body", this.body],
+      ["rudder", this.rudder],
+      ["elevator", this.elevator],
+      ["propeller", this.prop],
+    ] as const)
+      wear(e, whole.find((p) => p.group === group)!);
+    wear(this.wreck, burst[0]);
+    // It has all her parts in it, and lies as the ground does.
+    for (const part of [...this.wreck.children]) part.destroy();
+    this.wreckLies = true;
+  }
+  private mesh(name: string, make: () => Shape | GlbPart) {
     let m = this.meshes.get(name);
     if (!m) {
       const s = make();
@@ -97,7 +131,11 @@ export class EyePlaneView {
       m.incRefCount();
       this.meshes.set(name, m);
     }
-    const e = new pc.Entity(name),
+    return m;
+  }
+  private hang(name: string, make: () => Shape, at: { x: number; y: number; z: number }, on: pc.Entity, material = this.paint.solid) {
+    const m = this.mesh(name, make),
+      e = new pc.Entity(name),
       lit = material === this.paint.solid;
     e.addComponent("render", { meshInstances: [new pc.MeshInstance(m, material, e)], castShadows: lit, receiveShadows: lit });
     on.addChild(e);
@@ -159,7 +197,9 @@ export class EyePlaneView {
     this.wreck.enabled = !!down;
     if (down) {
       this.wreck.setPosition(down.x, down.y, down.z);
-      this.wreck.setRotation(attitude(down, this.turn));
+      this.wreck.setRotation(attitude(this.wreckLies ? { yaw: down.yaw, pitch: 0, roll: 0 } : down, this.turn));
+      // The other side down: she is as good in a mirror.
+      if (this.wreckLies) this.wreck.setLocalScale(down.roll < 0 ? -1 : 1, 1, 1);
     }
     this.body.enabled = !!own;
     this.gun.manned = undefined;

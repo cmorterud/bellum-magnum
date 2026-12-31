@@ -1952,8 +1952,8 @@ export class Renderer {
   // A field gun (src/field-guns.ts): carriage, wheels and shield on the
   // traverse joint, cradle and sight on the elevation joint, the barrel and
   // breech on the recoiling slide. One mesh per material on each.
-  buildFieldGun(name: string, model: FieldGunModel) {
-    return buildFieldGun(this, name, model);
+  buildFieldGun(name: string, model: FieldGunModel, burst?: (mesh: EmplacementMesh) => void) {
+    return buildFieldGun(this, name, model, burst);
   }
   // Seen from the layer's seat the backs of the shield and carriage face
   // away from the sun and would go black: there each material is swapped for

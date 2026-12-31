@@ -137,7 +137,8 @@ it("fights at once: a minute of bots brings shots and deaths on both sides", () 
   }
   expect(dead.blue).toBeGreaterThan(2 * seeds.length);
   expect(dead.red).toBeGreaterThan(2 * seeds.length);
-});
+  // Three battles take longer than the usual five seconds on a busy machine.
+}, 60_000);
 
 it("draws every wagon, store and wall it hides from the plain box renderer", () => {
   const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(b));

@@ -18,7 +18,7 @@ import type { Work } from "./engine/sliced-work";
 import type { MapDefinition } from "./map";
 import { hullGeometry, runningGear, tankPalette, trackGeometry, trackPhases, trackPitch, type TankMeshData } from "./tank-geometry";
 import type { GlbPart } from "./glb-read";
-import { askForModel, blenderAsked, modelHere } from "./model-files";
+import { blenderTank, blenderWreck, runTrack, undustedMaterial } from "./render/blender-tank";
 import { machineGunMounts, mountAt, tankRules, type Tank, type TankModel } from "./tanks";
 
 type Cube = (
@@ -91,9 +91,6 @@ interface TankMesh {
   motion: Motion;
 }
 
-// Destroyed tanks made in Blender (art/), where there is one: burst open in place of whole and black.
-const burstModels: Partial<Record<TankModel, string>> = { "mark-iv": "mark_iv_wreck" };
-
 // Shells in flight, from a small fixed pool. The main gun's flash and barrel
 // smoke come from the shared weapon effects (src/weapon-fx.ts).
 const shellPool = 4;
@@ -129,8 +126,10 @@ export class TankView {
   private hullMeshes = new Map<TankModel, pc.Mesh>();
   private trackMeshes = new Map<string, pc.Mesh>();
   private charred?: pc.Material;
-  private burst = new Map<TankModel, pc.Mesh>();
-  private burstPlates?: pc.Material;
+  // Guns and wrecks made in Blender.
+  private parts = new Map<string, pc.Mesh>();
+  // How a tank was riding when its new model came.
+  private riding = new Map<number, Motion>();
   private lastTime = -1;
   constructor(
     private app: pc.Application,
@@ -214,7 +213,8 @@ export class TankView {
     e.setLocalPosition(x, y, z);
     return e;
   }
-  private barrel(name: string, parent: pc.Entity, length: number, radius: number, c: string) {
+  private barrel(name: string, parent: pc.Entity, length: number, radius: number, c: string, own?: pc.Mesh) {
+    if (own) return this.meshEntity(name, parent, own);
     const tube = this.joint(name, parent, 0, 0, -length / 2);
     tube.addComponent("render", { type: "cylinder", material: this.material(c), castShadows: true, receiveShadows: true });
     tube.setLocalEulerAngles(90, 0, 0);
@@ -239,9 +239,29 @@ export class TankView {
     e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material)], castShadows: true, receiveShadows: true });
     return e;
   }
+  /** The model made in Blender, once it is here. Tanks already in the field are built anew when it comes. */
+  private ownModel(model: TankModel) {
+    return blenderTank(model, () => {
+      for (const [id, mesh] of this.meshes)
+        if (mesh.model === model && !mesh.wrecked) {
+          mesh.root.destroy();
+          this.meshes.delete(id);
+          this.riding.set(id, mesh.motion);
+        }
+      this.hullMeshes.delete(model);
+      for (const key of this.trackMeshes.keys()) if (key.startsWith(`${model}:`)) this.trackMeshes.delete(key);
+    });
+  }
+  private part(key: string, part: GlbPart) {
+    let mesh = this.parts.get(key);
+    if (!mesh) this.parts.set(key, (mesh = this.upload(part)));
+    return mesh;
+  }
   private trackMesh(model: TankModel, side: -1 | 1, phase: number) {
     const key = `${model}:${side}:${phase}`;
     let mesh = this.trackMeshes.get(key);
+    const own = !mesh && this.ownModel(model);
+    if (own) this.trackMeshes.set(key, (mesh = this.upload(runTrack(model, side, phase, own.shoe))));
     if (!mesh) {
       const c = tankPalette[model];
       this.trackMeshes.set(
@@ -273,34 +293,23 @@ export class TankView {
 
   // The burst hull of the Blender trial in the whole tank's place (`?blender`). False while there is none.
   private burstOpen(mesh: TankMesh) {
-    const part = blenderAsked() && modelHere(burstModels[mesh.model] ?? "")?.[0];
+    const part = blenderWreck(mesh.model);
     if (!part) return false;
-    let burst = this.burst.get(mesh.model);
-    if (!burst) this.burst.set(mesh.model, (burst = this.upload(part)));
     mesh.arms?.apart();
     for (const child of [...mesh.hull.children]) child.enabled = false;
-    const e = this.meshEntity("burst hull", mesh.hull, burst);
-    // Seen through its holes, so the plates have an inside too.
-    if (!this.burstPlates) {
-      this.burstPlates = e.render!.meshInstances[0].material!.clone();
-      this.burstPlates.cull = pc.CULLFACE_NONE;
-      if (this.burstPlates instanceof pc.StandardMaterial) this.burstPlates.twoSidedLighting = true;
-      // No pale dust: it settled on the floor inside, and a fresh wreck has none.
-      this.burstPlates.setParameter("wearAmount", [0.5, 0]);
-      this.burstPlates.update();
-    }
-    e.render!.meshInstances[0].material = this.burstPlates;
+    const e = this.meshEntity("burst hull", mesh.hull, this.part(`${mesh.model} wreck`, part));
+    e.render!.meshInstances[0].material = undustedMaterial(e.render!.meshInstances[0].material!);
     return true;
   }
 
   private build(t: Tank): TankMesh {
-    const burst = burstModels[t.model];
-    if (burst && blenderAsked()) void askForModel(burst);
+    blenderWreck(t.model);
+    const own = this.ownModel(t.model);
     const root = this.joint(`${t.name} tank`, this.app.root);
     const hull = this.joint("hull", root);
     const c = tankPalette[t.model];
     let hullMesh = this.hullMeshes.get(t.model);
-    if (!hullMesh) this.hullMeshes.set(t.model, (hullMesh = this.upload(hullGeometry(t.model))));
+    if (!hullMesh) this.hullMeshes.set(t.model, (hullMesh = this.upload(own?.hull ?? hullGeometry(t.model))));
     this.meshEntity("hull plates", hull, hullMesh);
     const mesh: TankMesh = {
       root,
@@ -310,7 +319,7 @@ export class TankView {
       mgs: [],
       wrecked: false,
       model: t.model,
-      motion: {
+      motion: this.riding.get(t.id) ?? {
         time: -1,
         pitch: t.pitch,
         pitchV: 0,
@@ -338,21 +347,28 @@ export class TankView {
       mesh.tracks.push({ e, side, phase: 0 });
     }
     // Main guns.
+    const gun = own && this.part(`${t.model} gun`, own.gun);
     if (t.model === "mark-iv")
       for (const side of [-1, 1]) {
         const pivot = this.joint("sponson gun", hull, side * 2.15, 1.25, -1.25);
-        mesh.guns.push({ pivot, tube: this.barrel("6-pounder", pivot, 1.25, 0.065, c.dark), length: 1.25, side });
+        mesh.guns.push({ pivot, tube: this.barrel("6-pounder", pivot, 1.25, 0.065, c.dark, gun), length: 1.25, side });
       }
     else if (t.model === "a7v") {
       const pivot = this.joint("57 mm gun", hull, 0, 1.45, -3.55);
-      mesh.guns.push({ pivot, tube: this.barrel("57 mm gun", pivot, 1.0, 0.07, c.dark), length: 1, side: 0 });
+      mesh.guns.push({ pivot, tube: this.barrel("57 mm gun", pivot, 1.0, 0.07, c.dark, gun), length: 1, side: 0 });
     } else {
       const pivot = this.joint("75 mm gun", hull, 0, 1.25, -3.95);
-      mesh.guns.push({ pivot, tube: this.barrel("75 mm gun", pivot, 1.5, 0.085, c.dark), length: 1.5, side: 0 });
+      mesh.guns.push({ pivot, tube: this.barrel("75 mm gun", pivot, 1.5, 0.085, c.dark, gun), length: 1.5, side: 0 });
     }
     // The machine guns, where the simulation fires them from: a ball mount
     // and a water-jacketed barrel.
     for (const m of machineGunMounts[t.model]) {
+      if (own) {
+        const pivot = this.joint(m.name, hull, m.s, m.y, -m.f);
+        this.meshEntity("machine gun", pivot, this.part(`${t.model} machine gun`, own.machineGun));
+        mesh.mgs.push(pivot);
+        continue;
+      }
       this.cube("gun mount", m.s, m.y, -m.f, 0.3, 0.3, 0.3, c.frame, false, hull);
       const pivot = this.joint(m.name, hull, m.s, m.y, -m.f);
       this.barrel("machine gun jacket", pivot, 0.45, 0.06, c.dark);
@@ -486,12 +502,11 @@ export class TankView {
     mesh.guns.forEach((gun, i) =>
       gun.pivot.setLocalEulerAngles(-4 - i * 3, (-(gun.side ? (gun.side * Math.PI) / 2 : 0) * 180) / Math.PI + (i ? 25 : -10), 0),
     );
-    const burst = burstModels[d.model];
-    if (burst && blenderAsked()) void askForModel(burst).then(() => mesh.hull.parent && this.burstOpen(mesh));
     this.charred ??= this.charredMaterial();
     const merged = this.options?.meshMaterial();
     for (const render of mesh.root.findComponents("render") as pc.RenderComponent[])
       for (const mi of render.meshInstances) mi.material = merged && mi.material === merged ? this.charred : this.material("#2b2723");
+    if (blenderWreck(d.model, () => mesh.hull.parent && this.burstOpen(mesh))) this.burstOpen(mesh);
     return mesh.root;
   }
 

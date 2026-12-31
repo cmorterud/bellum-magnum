@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { showBurst } from "./blender-field-gun";
 import { yardKit } from "./yard-kits";
 import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
@@ -771,7 +772,12 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
       // crews man (src/field-guns.ts), lying over in its pit, laid on the
       // far side's line and left there.
       const side = b.x > 0 ? "red" : "blue";
-      const wreck = self.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(self.map, side)));
+      const wreck = self.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(self.map, side)), (gun) => {
+        // The one made in Blender is shaped lying over, on level ground.
+        showBurst(gun, true);
+        gun.root.setPosition(b.x + 0.4, base, b.z);
+        gun.root.setEulerAngles(0, side === "red" ? 79 : -101, 0);
+      });
       root.addChild(wreck.root);
       wreck.root.setPosition(b.x + 0.4, base - 0.12, b.z);
       wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);

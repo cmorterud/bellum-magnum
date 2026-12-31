@@ -25,6 +25,8 @@ function deedIn(g: Battle, e: Event, p: Soldier): MasteryId | undefined {
     }
     case "resupplied":
       return e.by === p.id && e.actor !== p.id ? "supplyMan" : undefined;
+    case "dressed":
+      return cls === "medic" && e.by === p.id && e.actor !== p.id ? "bandageBag" : undefined;
     case "destruction":
       return cls === "sapper" && e.actor === p.id && e.change.kind === "grenade" && brokeWall(g, e.change) ? "bigCharge" : undefined;
     default:
