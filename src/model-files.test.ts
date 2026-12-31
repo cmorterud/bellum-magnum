@@ -17,8 +17,8 @@ const limits = {
   pieces: { triangles: 5_000, kilobytes: 24 },
   /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
   clothes: { triangles: 3_000, kilobytes: 40 },
-  /** The ways a wall breaks, all in one file: about an eighth of it is drawn for a broken panel. */
-  walls: { triangles: 9_000, kilobytes: 90 },
+  /** The ways a wall breaks, all in one file: about a tenth of it is drawn for a broken panel. */
+  walls: { triangles: 10_000, kilobytes: 100 },
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
@@ -80,6 +80,7 @@ const models: Record<string, keyof typeof limits> = {
   props: "pieces",
   trees: "pieces",
   wall_breaks: "walls",
+  timber_breaks: "walls",
 };
 // The friend's church was not packed by art/pack.py.
 const others = ["church.glb"];
