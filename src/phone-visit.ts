@@ -5,6 +5,8 @@ export const phoneVisit = { on: false };
 
 /** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. The big ones take more memory than phones give a page. */
 export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "sawmill"];
+/** The battlefields whose mission a phone is offered. The other missions take more memory than any battle a phone gets. */
+export const phoneMissions: readonly string[] = ["zeppelin", "flanders-sky"];
 /** The most a side a phone is offered, where the battlefield's own largest battle takes more memory than any other a phone gets. */
 const phoneLargest: Readonly<Record<string, number>> = { sawmill: 8 };
 export const phoneSizes = (field: { id: string; sizes: readonly number[] }) =>

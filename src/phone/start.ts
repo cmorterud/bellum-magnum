@@ -3,7 +3,7 @@
 // phone that ran out of memory is told so instead of trying again for ever.
 import type { launch } from "../site/launch";
 import type { coverCard } from "../site/card";
-import type { fieldById, fieldPreview, lightSize, modeOf } from "../site/catalogue";
+import type { fieldById, fieldPreview, lightSize, missionPicture, modeOf } from "../site/catalogue";
 import type { lightBattle } from "../light-battle";
 import type { ChoiceStore } from "../site/choices";
 import { type SettingTools, settingsBox } from "./settings";
@@ -19,7 +19,9 @@ export interface PhoneTools {
   lightSize: typeof lightSize;
   modeOf: typeof modeOf;
   lightBattle: typeof lightBattle;
+  missionPicture: typeof missionPicture;
   phoneMaps: readonly string[];
+  phoneMissions: readonly string[];
   straightOn: string;
   /** The notes of pages the browser closed (src/open-pages.ts crashedPages). */
   openPages: unknown;
@@ -45,6 +47,14 @@ const thumbs = [
   ["Auto move", "Tap it and he walks to the flags himself"],
 ] as const;
 
+const aboard = thumbs.slice(0, 3);
+const inThePlane = [
+  ["Right thumb", "Steer. The plane goes where you look"],
+  ["Left thumb", "Up is faster, down is slower"],
+  ["Fire, Bomb", "Buttons on the right"],
+  ["Swap", "Fly, or use the rear gun"],
+] as const;
+
 type Lost = { stage?: string; seconds?: number };
 /** The last battle here that the browser closed without a word (src/open-pages.ts keeps the note). */
 export function lostBattle(notes: unknown): string {
@@ -62,7 +72,8 @@ function fillGaps() {
 }
 
 export function openPhone(params: URLSearchParams, tools: PhoneTools) {
-  const { launch, coverCard, fieldById, fieldPreview, lightSize, modeOf, lightBattle, phoneMaps, straightOn, openPages } = tools;
+  const { launch, coverCard, fieldById, fieldPreview, lightSize, modeOf, lightBattle, phoneMaps, straightOn, openPages } = tools,
+    { phoneMissions, missionPicture } = tools;
   fillGaps();
   document
     .querySelector('meta[name="viewport"]')
@@ -74,7 +85,11 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
   const query = phoneQuery(params, lightBattle),
     lightest = fieldById(lightBattle.map)!,
     lost = lostBattle(openPages),
-    fields = phoneMaps.map((id) => fieldById(id)!);
+    /** What there is to play: the battles, then the missions. */
+    offers = [
+      ...phoneMaps.map((id) => ({ field: fieldById(id)!, mission: undefined })),
+      ...phoneMissions.map((id) => ({ field: fieldById(id)!, mission: fieldById(id)!.modes.find((m) => m.mission)! })),
+    ];
   const asked = new URLSearchParams(query);
   if (!fieldById(asked.get("map"))) asked.set("map", lightest.id);
   if (tools.levelPicked && !params.has("difficulty")) asked.delete("difficulty");
@@ -91,12 +106,14 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
     const { field, difficulty, size } = choices.now,
       mode = modeOf(field, choices.now.mode);
     query.set("map", field.id);
-    query.set("teamSize", String(addressSize || size));
+    if (mode.mission) query.delete("teamSize");
+    else query.set("teamSize", String(addressSize || size));
     query.set("difficulty", difficulty);
     if (mode.id === "default") query.delete("mode");
     else query.set("mode", mode.id);
     const goal = mode.mission || mode.name === "Capture the flag" ? mode.brief : "Stand by a flag to take it.";
-    launch(query, { ...coverCard("Now loading", field), first: { goal, keys: thumbs } }, putAway);
+    const keys = !mode.mission ? thumbs : mode.mission.id === "dawn-patrol" ? inThePlane : aboard;
+    launch(query, { ...coverCard("Now loading", field, mode.mission && mode.id), first: { goal, keys } }, putAway);
   };
   // Picked on the results of the last battle. A battle the browser closed stops here instead.
   if (params.has(straightOn) && !lost) {
@@ -105,9 +122,10 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
     return play(() => {});
   }
   // A battle that was too much for this phone gives way to the lightest, unless it needs no more than that itself.
-  const last = choices.now.field;
+  const last = choices.now.field,
+    mission = () => modeOf(choices.now.field, choices.now.mode).mission;
   let lighter = "";
-  if (lost && !phoneMaps.slice(0, 2).includes(last.id)) {
+  if (lost && (mission() || !phoneMaps.slice(0, 2).includes(last.id))) {
     lighter = ` ${lightest.name} needs less, so it is picked below.`;
     choices.set({ field: lightest.id, mode: "default" });
   } else if (lost && (addressSize || choices.now.size) > lightSize(last)) {
@@ -126,11 +144,11 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
       </div>
       </div><div>
       ${lost ? `<p class="phone-lost" role="status">${lost}${lighter}</p>` : ""}
-      <div class="phone-maps" role="group" aria-label="Map">${fields
-        .map(
-          (f) =>
-            `<button type="button" data-map="${f.id}" aria-pressed="${f === choices.now.field}"><img src="${fieldPreview(f)}" alt="" width="320" height="180"><strong>${f.name}</strong><small>${f.modes[0].name}</small></button>`,
-        )
+      <div class="phone-maps" role="group" aria-label="Battle or mission">${offers
+        .map(({ field: f, mission: m }, i) => {
+          const [picture, name, kind] = m ? [missionPicture(m.mission!.id), m.name, "Mission"] : [fieldPreview(f), f.name, f.modes[0].name];
+          return `<button type="button" data-offer="${i}" data-map="${f.id}${m ? "-mission" : ""}"><img src="${picture}" alt="" width="320" height="180"><strong>${name}</strong><small>${kind}</small></button>`;
+        })
         .join("")}</div>
       <button type="button" class="phone-go">Try it here</button>
       <p class="phone-turn">Turn your phone sideways to see more.</p>
@@ -141,9 +159,19 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
     play(() => page.remove());
   };
   page.querySelector(".phone-go")!.before(settingsBox(choices, tools.settings));
-  const cards = Array.from(page.querySelectorAll<HTMLButtonElement>("[data-map]"));
-  for (const card of cards) card.onclick = () => choices.set({ field: card.dataset.map });
-  choices.listen(() => {
-    for (const card of cards) card.setAttribute("aria-pressed", String(card.dataset.map === choices.now.field.id));
+  const cards = Array.from(page.querySelectorAll<HTMLButtonElement>("[data-offer]"));
+  const paint = () =>
+    cards.forEach((card, i) => {
+      const { field, mission: m } = offers[i];
+      card.setAttribute("aria-pressed", String(field === choices.now.field && !!m === !!mission()));
+    });
+  cards.forEach((card, i) => {
+    const { field, mission: m } = offers[i];
+    card.onclick = () => {
+      // Back on a battle's card, the mode he picked for it stays.
+      if (m || field !== choices.now.field || mission()) choices.set({ field: field.id, mode: m?.id ?? field.modes[0].id });
+    };
   });
+  choices.listen(paint);
+  paint();
 }

@@ -5,7 +5,7 @@ import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
 import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
-import { autoMoveKey, phoneMaps, phoneVisit, straightOn } from "../phone-visit";
+import { autoMoveKey, phoneMaps, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, missionPicture, modeOf } from "../site/catalogue";
 import { trialKeys } from "../trial-keys";
@@ -25,7 +25,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
   if (training || !here) return { html: "", label: again, go: () => start(), bind() {} };
   const fought = modeOf(here, pageCoopMode),
     offers = nextBattles({
-      fields: phoneVisit.on ? fields.filter((f) => phoneMaps.includes(f.id)) : fields,
+      fields: phoneVisit.on ? fields.filter((f) => phoneMaps.includes(f.id) || phoneMissions.includes(f.id)) : fields,
       field: here,
       mode: fought,
       won,

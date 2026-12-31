@@ -6,6 +6,7 @@ import type { buttons as Buttons } from "../app/buttons";
 import type { PadHost, PadPlay } from "../app/pad-play";
 import type { ControlAction } from "../controls";
 import type { gasMap } from "../gas";
+import type { crewOf } from "../missions/dawn/state";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
 import type { planMantle } from "../movement";
@@ -21,6 +22,7 @@ export interface TouchTools {
   setsUpKit: typeof setsUpKit;
   gasMap: typeof gasMap;
   planMantle: typeof planMantle;
+  crewOf: typeof crewOf;
   /** The switch for walking by himself starts on. */
   autoMove: boolean;
 }
@@ -52,6 +54,13 @@ const more: readonly Button[] = [
   { id: "tactical", name: "MAP" },
   { id: "scoreboard", name: "SCORES" },
 ];
+/** What there is for the hands in an aeroplane, by seat; and hanging on under one, on the way to a mission. */
+const seats: Record<Exclude<Seat, "">, readonly Press[]> = {
+  pilot: ["fire", "grenade", "swap"],
+  gunner: ["fire", "grenade", "swap", "reload", "interact"],
+  aloft: ["fire", "aim", "reload", "mantle", "interact", "swap"],
+};
+type Seat = "" | "pilot" | "gunner" | "aloft";
 /** Down for as long as the thumb is; the others are pressed once. */
 const heldDown: readonly Press[] = ["fire", "interact"];
 /** Pressed as the thumb lands. The others wait for it to lift without having slid: the view is turned from there too, and a thumb that only came to look must not throw a grenade. */
@@ -79,6 +88,8 @@ export class TouchPlay {
   private wasPlaying = false;
   private frames = { count: 0, since: 0 };
   private checked = 0;
+  /** Where he sits, when not on his feet. */
+  private seat: Seat = "";
   /** The switch, and when a thumb last walked, and last turned the view or pressed a button. */
   private auto = false;
   private walkedAt = -Infinity;
@@ -127,7 +138,12 @@ export class TouchPlay {
     for (const b of [...main, ...more])
       if (b.id === "swap") for (const slot of ["primary", "sidearm"] as const) keys.set(bindings[slot], b.name);
       else if (b.id in bindings) keys.set(bindings[b.id as ControlAction], b.name);
-    for (const way of ["forward", "backward", "left", "right"] as const) keys.set(bindings[way], "LEFT THUMB");
+    const flying = this.seat === "pilot";
+    keys.set(bindings.forward, flying ? "LEFT THUMB UP" : "LEFT THUMB");
+    keys.set(bindings.backward, flying ? "LEFT THUMB DOWN" : "LEFT THUMB");
+    keys.set(bindings.left, "LEFT THUMB");
+    // Prompts name left and right one after the other.
+    keys.set(bindings.right, flying ? "" : "LEFT THUMB");
     keys.set(bindings.sprint, "PUSH FURTHER");
     this.tools.inputNames.touch = {
       keys,
@@ -171,6 +187,7 @@ export class TouchPlay {
       // His own speed figure is the one he wants, also against a wall.
       speed = (Math.hypot(p.x - this.stood.x, p.z - this.stood.z) * 1000) / (now - this.checked);
     this.checked = now;
+    this.sit();
     this.stood = { x: p.x, z: p.z };
     this.layer.classList.toggle("map-open", this.host.map.open);
     this.layer.classList.toggle("down", p.hp <= 0);
@@ -195,6 +212,21 @@ export class TouchPlay {
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
     for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
   }
+  /** Only the buttons that do something where he sits. */
+  private sit() {
+    const { game } = this.host,
+      p = game.localPlayer,
+      crew = this.tools.crewOf(game.mission, p.id),
+      seat: Seat = crew ? (crew.pilot === p.id ? "pilot" : "gunner") : p.aloft ? "aloft" : "";
+    // Missions have no flags to walk to (src/auto-walk.ts); the switch keeps its place for the next battle.
+    this.layer.classList.toggle("on-mission", !!game.mission);
+    if (seat === this.seat) return;
+    this.seat = seat;
+    this.layer.classList.toggle("in-plane", !!crew);
+    document.documentElement.classList.toggle("phone-flying", !!crew);
+    for (const b of main) this.shown.get(b.id)!.hidden = !!seat && !seats[seat].includes(b.id);
+    this.nameButtons();
+  }
   private setAuto(on: boolean) {
     this.auto = this.walk.autoMove = on;
     const face = this.layer.querySelector<HTMLElement>("[data-auto]")!;
@@ -205,7 +237,7 @@ export class TouchPlay {
   /** While he walks by himself, where the left thumb would be says so. */
   private signAuto() {
     const sign = this.layer.querySelector<HTMLElement>(".touch-auto-on")!,
-      hide = !this.auto || !this.stick.hidden;
+      hide = !this.auto || !this.stick.hidden || !!this.host.game.mission;
     if (sign.hidden !== hide) sign.hidden = hide;
   }
   /** With the switch on and no thumb on the stick he goes by himself, and the view comes round to where he goes while it is left alone. */
@@ -214,7 +246,7 @@ export class TouchPlay {
       p = this.host.game.localPlayer;
     this.drawn = now;
     this.signAuto();
-    if (!this.auto) return void (this.walk.walksItself = false);
+    if (!this.auto || this.host.game.mission) return void (this.walk.walksItself = false);
     for (const t of this.touches.values())
       if (t.kind === "walk") this.walkedAt = now;
       else this.busyAt = now;
@@ -231,6 +263,7 @@ export class TouchPlay {
       { x, z } = this.walk.move;
     if (p.hp <= 0 || p.downed || p.prone || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined)
       return false;
+    if (this.seat) return false;
     // Aiming over a wall, he means to stay behind it.
     if (this.tools.buttons.aim || this.host.map.open) return false;
     const way = {
@@ -409,6 +442,8 @@ export class TouchPlay {
 /** The lines on screen that may ask for a button, hidden ones too. */
 const promptText = () =>
   Array.from(
-    document.querySelectorAll("#capture small, #health small, #capture p, .hud-news > *, .hud-prompts > :not(#capture)"),
+    document.querySelectorAll(
+      "#capture small, #health small, #capture p, .fl-prompt:not([hidden]), .hud-news > *, .hud-prompts > :not(#capture)",
+    ),
     (el) => el.textContent,
   ).join("\n");
