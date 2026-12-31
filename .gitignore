@@ -9,3 +9,7 @@ dist-load/
 worker/battles/build/
 worker/battles/timing.jsonc
 worker/battles/.dev.vars
+
+# Blender working files (art/make.sh)
+art/out/
+__pycache__/

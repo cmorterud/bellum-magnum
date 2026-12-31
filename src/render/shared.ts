@@ -1,3 +1,4 @@
+import type { OwnGun } from "./blender-gun";
 import type { MountedParts } from "./mounted-gun";
 import type { ReloadView } from "./view-reload";
 import type { FoliageShape } from "../foliage";
@@ -338,6 +339,8 @@ export type FallingTree = {
   landed: boolean;
 };
 export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" | "bolt" | "magazine" | "reloadMagazine"> & {
+  /** A gun modelled in Blender, and where it differs (src/render/blender-gun.ts, a trial). */
+  own?: OwnGun;
   root: pc.Entity;
   grenade: pc.Entity;
   explosive: pc.Entity;

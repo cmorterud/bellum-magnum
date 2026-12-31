@@ -265,8 +265,8 @@ import {
   drawFlagHands,
   drawMantleHands,
   showViewClips,
-  showWounds,
 } from "./render/first-person";
+import { showWounds } from "./render/wound-patches";
 import {
   easeLocalHandover,
   createSoldier,
