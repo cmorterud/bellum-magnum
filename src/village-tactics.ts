@@ -535,12 +535,11 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
   }
 }
 
-export const steeringRules = {
-  // On his way to a post he stops running to fight an enemy within this,
-  fight: 22,
-  // unless he is under this much fire: then the post comes first.
-  pressed: 0.45,
-};
+// On his way to a post a man stops running to fight an enemy within this:
+// farther off when he is out to take a flag than when he has one to get back
+// to. At 22 m, or at 12 for both, attacks stalled: they took 0 of 12 battles on
+// Gallipoli where they had taken 6 (2026-12-31).
+export const steeringRules = { attacker: 12, defender: 7 };
 export function villageSteering(
   g: Game,
   p: Soldier,
@@ -552,11 +551,7 @@ export function villageSteering(
   const plan = p.villagePlan;
   if (!plan) return;
   const relocating = walkLeft(p, plan.goal) > 1.4 && !holding;
-  // An enemy this near is fought, not run past; and a man who isn't going
-  // anywhere keeps his rifle up. Four soldiers in ten with an enemy inside
-  // 25 m had it down, half of them standing still (Verdun, 2026-12-31).
-  const fights = targetDistance < steeringRules.fight && p.ammo > 0 && !p.reloadAt && p.suppression < steeringRules.pressed;
-  if (relocating && targetDistance > 7 && !fights && Math.hypot(c.x, c.z) > 0.1) {
+  if (relocating && targetDistance > (g.sectors[p.objective]?.owner === p.team ? steeringRules.defender : steeringRules.attacker)) {
     c.aim = false;
     c.sprint = dist(p, plan.goal) > 3 && p.suppression < 0.3;
     if (c.sprint) c.fire = false;

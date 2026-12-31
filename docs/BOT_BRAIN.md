@@ -22,7 +22,7 @@ Small habits that keep a soldier from looking foolish. They wrap or interrupt th
 | Keeps the stance he has taken for about a second, unless he is hit, shelled or charging. | `src/bot-steady.ts` |
 | Leaves the wounded, the sandbags and the shelter alone while an enemy he can see is within 11 m, and above Easy doesn't look away from one within 14 m. A man on his way to steal a flag runs on. | `src/bot-foe-at-hand.ts` |
 | Holds his fire with a comrade or the player in the line, and steps aside for a clear one. | `src/bot-fire-lane.ts` |
-| On his way to a post, fights an enemy within 22 m instead of running past with his rifle down. | `steeringRules` in `src/village-tactics.ts` |
+| On his way to a post, fights an enemy close by instead of running past with his rifle down: within 12 m if he is out to take a flag, 7 m if he holds it. Farther than that and attacks stall. | `steeringRules` in `src/village-tactics.ts` |
 
 `tools/bot-mistakes.ts` counts the opposite in a headless battle: men who stare at an enemy, stay by a grenade, reload in the open, press at a wall, walk to and fro or bob up and down, for each hour a soldier lives. Compare two builds on the same maps and seeds, and add `--trace <mistake>` to see each one.
 

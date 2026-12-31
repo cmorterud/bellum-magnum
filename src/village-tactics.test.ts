@@ -120,18 +120,20 @@ it("moves toward cover under distant fire, then crouches behind real low cover w
   p.objective = 3;
   plan(g, p);
   const c = { ...idle(), x: 1, fire: true, aim: true };
-  villageSteering(g, p, c, steeringRules.fight + 8);
+  villageSteering(g, p, c, 20);
   expect(c.sprint).toBe(true);
   expect(c.fire).toBe(false);
   expect(c.aim).toBe(false);
-  // Nearer than that he fights on the way, unless he is pinned down.
-  const near = { ...idle(), x: 1, fire: true, aim: true };
-  villageSteering(g, p, near, steeringRules.fight - 8);
-  expect(near).toMatchObject({ fire: true, aim: true });
-  p.suppression = steeringRules.pressed + 0.1;
-  villageSteering(g, p, near, steeringRules.fight - 8);
-  expect(near.aim).toBe(false);
-  p.suppression = 0;
+  // Close by he fights on the way: from farther off when he is out to take a flag.
+  const between = (steeringRules.attacker + steeringRules.defender) / 2,
+    steered = (team: Soldier["team"]) => {
+      g.sectors[p.objective].owner = team;
+      const near = { ...idle(), x: 1, fire: true, aim: true };
+      villageSteering(g, p, near, between);
+      return near.aim;
+    };
+  expect(steered(p.team === "blue" ? "red" : "blue")).toBe(true);
+  expect(steered(p.team)).toBe(false);
   // Probe points behind the sandbags at the swing bridge, not an invented cover flag.
   const at = { x: 79.4, z: -3 };
   p.x = at.x;
