@@ -355,3 +355,23 @@ export const setPieces = [
     shot: () => ({ ...from(-2.2, 3.2, 1.2), y: 1.2, tx: 0, ty: 0.9, tz: 0, fov: 50, follow: { soldier: carried } }),
   },
 ];
+
+// The website's pictures of the game (codymorterud.com), 1280x800 stills in
+// docs/media/site. That site copies them from here, so they are retaken
+// with the rest and keep up with the game's look. Each takes the staging and
+// camera of a piece above, at its first frame.
+const pieceNamed = (name) => setPieces.find((piece) => piece.name === name);
+const siteStill = (from, name, file, changes = {}) => {
+  const { frames, fps, ticks, clipSize, crf, clipOnly, poster, gop, colors, budget, events, ...piece } = pieceNamed(from);
+  return { ...piece, name, file: `site/${file}`, size: [1280, 800], budget: 350_000, ...changes };
+};
+setPieces.push(
+  siteStill("zerohour", "site-zerohour", "zero-hour.jpg"),
+  siteStill("tanks", "site-spring-offensive", "spring-offensive.jpg"),
+  // The bearers a few seconds into their walk, from a little higher and further back than the clip.
+  siteStill("wounded", "site-verdun", "verdun.jpg", {
+    events: { 0: "advance(90)" },
+    shot: () => ({ ...from(-2.2, 5.5, -3), y: 2.4, tx: 0, ty: 1, tz: 0, fov: 50, follow: { soldier: carried } }),
+  }),
+  siteStill("social-gallipoli", "site-gallipoli", "gallipoli.jpg", { social: false }),
+);
