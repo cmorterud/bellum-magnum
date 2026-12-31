@@ -7,7 +7,7 @@
 
 <p align="center"><b>A First World War trench shooter that runs in your browser.</b><br>
 Fight battles of up to 64 a side with bots at Ypres, Verdun, Gallipoli and on seven other maps, play co-op with friends, or join PvP battles for up to 32 players.<br>
-Artillery, gas, tanks, and trenches you can blow apart, drawn like an inked comic.<br>
+Artillery, gas, tanks, and trenches you can blow apart, drawn like a war poster of the time.<br>
 Free, no install, no sign-in.</p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Free, no install, no sign-in.</p>
 - **Bots that fight as squads.** They move in bounds under covering fire, clear houses room by room, throw grenades, mask up against gas and go over the top when the whistle blows.
 - **Everything breaks.** Shells crater the ground, cut the wire, fell trees and bring buildings down, and the bots reroute around the damage.
 - **The whole arsenal of 1916 and 1917.** Bolt-action rifles, scoped rifles, machine guns you emplace yourself, trench mortars, flamethrowers, artillery, smoke and gas shells you call in through field glasses, and tanks you can command.
-- **An inked comic look.** Outlines, flat light and a palette of its own for each map. The older lithograph poster look is one setting away.
+- **The look of a lithograph war poster.** A few inks of its own for each map, laid over the scene's own light. An inked comic look is one setting away.
 - **Co-op missions.** Five short ones for one to four players: ride in the cavalry charge at Beersheba, fly a bomber, burn an airship, raid a trench at night or bring two pilots home.
 - **Plays well on a desktop browser.** Keyboard and mouse or a game controller (Xbox, PS4, PS5), first or third person, with Auto, Low, Medium or High graphics.
 

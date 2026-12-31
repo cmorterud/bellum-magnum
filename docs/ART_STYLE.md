@@ -1,6 +1,6 @@
 # Art style
 
-The game has two looks, printed from the same inks. Every battle starts in the **comic** (Cody, 29 December 2026): ink outlines, sunlight in two flat steps with hard shadows, and texture washed out into patches (`src/engine/render/comic-look.ts`). Low has the flat light and the inks without the outlines. The **poster** below is the player's to choose under *Look* in the settings, and stays in the game. The page draws one of them for as long as it is open, since the shaders are written for it. Judge new art in both: `?style=comic` and `?style=poster` ask for either. How the comic differs:
+The game has two looks, printed from the same inks. Every battle starts in the **poster** (Cody, 31 December 2026, once the models were made in Blender: the comic hides their finer detail). The **comic**, which was the start for the two days before, is the player's to choose under *Look* in the settings, and stays in the game: ink outlines, sunlight in two flat steps with hard shadows, and texture washed out into patches (`src/engine/render/comic-look.ts`). Low has the flat light and the inks without the outlines. The page draws one of them for as long as it is open, since the shaders are written for it. Judge new art in both: `?style=comic` and `?style=poster` ask for either. How the comic differs:
 
 - Only what is 8 cm across or more is outlined, and only steep faces take a line along a fold: grass came out as black specks and craters as loose wire.
 - Cloth is lighter (`clothLight` in `src/model-wear.ts`), as a man has his outline to stand clear by.
