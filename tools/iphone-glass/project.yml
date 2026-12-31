@@ -1,0 +1,18 @@
+name: Glass
+options: { bundleIdPrefix: com.bellummagnum.glass, deploymentTarget: { iOS: "17.0" } }
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources: [App.swift]
+    info: { path: App.plist, properties: { UILaunchScreen: {} } }
+  Touches:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Touches.swift]
+    dependencies: [{ target: App }]
+    settings: { GENERATE_INFOPLIST_FILE: YES }
+schemes:
+  Touches:
+    build: { targets: { App: all, Touches: [test] } }
+    test: { targets: [Touches] }
