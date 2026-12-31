@@ -1,8 +1,8 @@
-// Vehicles made in Blender (art/), a trial: only with `?blender`. A battle's
-// are asked for as it starts to be built, and nothing waits for them. Each is
-// settled the first time it is needed: come by then, whole and wrecked, or
-// drawn as the shape made in code until the next battle. So nothing changes
-// shape before a player's eyes, and the warm-up makes every mesh.
+// Vehicles made in Blender (art/). A battle's are asked for as it starts to be
+// built, and nothing waits for them. Each is settled the first time it is
+// needed: come by then, whole and wrecked, or drawn as the shape made in code
+// until the next battle. So nothing changes shape before a player's eyes, and
+// the warm-up makes every mesh.
 import { fieldGunFor } from "../field-gun-stats";
 import type { GlbPart } from "../glb-read";
 import { factionFor } from "../loadouts";

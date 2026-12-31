@@ -93,7 +93,7 @@ interface CarMesh {
   // The gun's pan and handle, moved by a reload.
   mounted: MountedParts;
   wrecked: boolean;
-  // Swapped for the burnt car of the Blender trial, which has its own lie on the ground.
+  // Swapped for the burnt car made in Blender, which has its own lie on the ground.
   burst?: boolean;
   lean: number;
   // Effects: time to the next exhaust puff and dust cloud, travel at the last tyre print.

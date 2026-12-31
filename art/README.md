@@ -1,6 +1,6 @@
 # Models made in Blender
 
-Each model is a Python script that Blender runs without its window. They go to players a group at a time (Cody, 2026-12-31), once a group's speed and loading are checked: `forEverybody` in `src/model-files.ts` lists those they have. The guns and hands came first, then the trenches, props and shelled trees. `?blender` in the address shows every group, `?blender=ground` only that one, and `?blender=0` none, to compare. Where a model can't be had, the shape made in code is shown in its place, so that one stays too.
+Each model is a Python script that Blender runs without its window. They go to players a group at a time (Cody, 2026-12-31), once a group's speed and loading are checked: `forEverybody` in `src/model-files.ts` lists those they have. The guns and hands came first, then the trenches, props and shelled trees, then the vehicles, field guns and aeroplanes. `?blender` in the address shows every group, `?blender=ground` only that one, and `?blender=0` none, to compare. Where a model can't be had, the shape made in code is shown in its place, so that one stays too.
 
 | Script | What | In the game |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 2. Draw it with the game's surfaces (`steel`, `walnut`...) and paint only shade and wear on the corners. No textures of its own, no letters, no realistic faces.
 3. The comic look inks an edge about 8 cm wide or more and flattens the light. Big clear shapes read; a crowd of small ones turns to black specks. Folds a few millimetres deep don't show on a soldier at all: change his outline.
 4. `art/make.sh <name>`, then name it in `src/model-files.test.ts` under its kind, which says how many triangles and kilobytes it may cost.
-5. Fetch it with `askForModel` (`src/model-files.ts`) when it is first needed, only if `blenderAsked()`. Go on showing the shape made in code until it comes: a model may come late or never.
+5. Fetch it with `askForModel` (`src/model-files.ts`) when it is first needed, only if `blenderShown()` says so for its group. Go on showing the shape made in code until it comes: a model may come late or never.
 6. `node tools/model-compare.mjs out.png gun:british,rifleman` (or `whole:mark-iv`, `wreck:car`, `at:`) on a build puts it beside today's. It takes about three minutes without a graphics card.
 
 ## Vehicles
