@@ -1,9 +1,7 @@
 // Trench revetment finishes as full material maps: colour, relief and shine,
 // laid once across a revetment panel's face (1 m by 0.45 m of wall, see
 // src/render/destruction.ts). Each is a height field first, so the normals
-// and the shading agree:
-// - sandbag: two staggered courses of filled hessian bags, coarse weave,
-//   tied necks, stitched seams, damp and earth soaking up from below;
+// and the shading agree (sandbags have a picture of their own, src/sandbag-cloth.ts):
 // - corrugated: nine galvanised ribs, rust bleeding down from the bolt
 //   holes and the top edge, scrapes to bright metal;
 // - wicker: hazel withies woven between stakes, each rod its own shade;
@@ -12,7 +10,7 @@
 import type { RevetmentStyle } from "./trench-dressing";
 
 export const revetmentSize = { width: 512, height: 256 } as const;
-export type Finish = Exclude<RevetmentStyle, "timber">;
+export type Finish = Exclude<RevetmentStyle, "timber" | "sandbag">;
 
 const fract = (n: number) => n - Math.floor(n);
 const hash2 = (x: number, y: number) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
@@ -46,55 +44,19 @@ interface Texel {
   shine: number;
 }
 
-function sandbag(x: number, y: number, u: number, v: number, t: Texel) {
-  // Two courses, the upper offset by half a bag, each bag a little different.
-  const row = Math.floor(v * 2),
-    shift = row % 2 ? 0.25 : 0,
-    bag = Math.floor((u + shift) * 2),
-    bu = fract((u + shift) * 2),
-    bv = fract(v * 2),
-    seed = row * 7 + bag;
-  // A filled bag sags: rounder at the bottom, flatter on top, uneven sides.
-  const sag = 0.06 * (hash2(seed, 1) - 0.5),
-    ex = Math.abs(bu - 0.5 - sag) * 2,
-    ey = Math.abs(bv - 0.45) * 2.1,
-    edge = Math.max(ex ** 4 + ey ** 3.5, 0) * 0.92,
-    bulge = Math.sqrt(Math.max(0, 1 - Math.min(1, edge))) * (0.85 + hash2(seed, 2) * 0.3);
-  const gap = 1 - smooth(0.9, 1.02, edge);
-  // Hessian: an open plain weave about 3 mm, slubby threads.
-  const warp = Math.sin((x * Math.PI) / 1.5),
-    weft = Math.sin((y * Math.PI) / 1.5),
-    weave = (warp * weft > 0 ? 1 : 0) * 0.5 + Math.abs(warp) * 0.25 + Math.abs(weft) * 0.25,
-    slub = noise(u * 6, v * 40, 8, 31) * 0.3;
-  // A tied neck on one end, a stitched seam along the top.
-  const neck = hash2(seed, 3) > 0.5 ? smooth(0.12, 0.0, bu) : smooth(0.88, 1.0, bu),
-    stitch = Math.abs(bv - 0.8) < 0.012 && x % 6 < 3 ? 1 : 0;
-  // Damp and earth wick up from the lower course and the bag's belly.
-  const damp = smooth(0.55, 0.0, v) * (0.6 + fbm(u, v, 6, 41) * 0.6) + smooth(0.6, 1, ey) * (bv < 0.45 ? 0.35 : 0);
-  const stain = smooth(0.55, 0.8, fbm(u, v, 5, 43)) + smooth(0.7, 0.9, fbm(u, v, 14, 45)) * 0.5,
-    fade = hash2(seed, 4) - 0.5;
-  t.h = bulge * 1.4 + weave * 0.12 + slub * 0.1 - neck * 0.25 - stitch * 0.1;
-  const tone =
-    (0.52 + fade * 0.12 + weave * 0.08 + slub * 0.2 - stain * 0.12 - damp * 0.2 - stitch * 0.1) *
-    (0.35 + 0.65 * gap) *
-    (0.8 + bulge * 0.25);
-  t.rgb = [tone * 236, tone * 206, tone * 150];
-  t.shine = 12 + damp * 40;
-}
-
 function corrugated(x: number, _y: number, u: number, v: number, t: Texel) {
   const rib = 0.5 + 0.5 * Math.cos(u * Math.PI * 2 * 9);
   // Rust: bleeding down from bolt holes along the top and from the cut edge.
   const bolt = [0.08, 0.92].some((bv) => Math.hypot((fract(u * 4.5) - 0.5) / 2, v - bv) < 0.012),
-    run = smooth(0.35, 0.8, noise(u * 9, 0, 9, 51) + 0.2) * smooth(0.0, 0.9, v) * (0.6 + noise(u * 30, v * 6, 30, 53) * 0.6),
+    run = smooth(0.3, 0.75, noise(u * 9, 0, 9, 51) + 0.25) * smooth(0.0, 0.9, v) * (0.6 + noise(u * 30, v * 6, 30, 53) * 0.6),
     blotch = smooth(0.5, 0.85, fbm(u, v, 5, 57)),
     rust = Math.min(1, run * 0.7 + blotch * 0.6 * noise(u * 3, v * 3, 24, 63) + smooth(0.15, 0, v) * 0.5),
     scrape = Math.abs(Math.sin(u * 23 + v * 3)) > 0.9993 && noise(u, v, 6, 59) > 0.82 ? 1 : 0;
   const galv = 0.55 + rib * 0.18 + noise(u * 2, v * 2, 16, 61) * 0.12 + (x % 2) * 0.01;
-  const rr = [galv * 200, galv * 198, galv * 192],
-    rs = [118 * (0.65 + blotch * 0.35), 72 * (0.65 + blotch * 0.35), 44];
+  const rr = [galv * 164, galv * 165, galv * 162],
+    rs = [112 * (0.65 + blotch * 0.35), 74 * (0.65 + blotch * 0.35), 42];
   t.h = rib * 1.2 - (bolt ? 0.5 : 0);
-  t.rgb = scrape ? [205, 205, 200] : bolt ? [40, 30, 25] : (rr.map((c, i) => c + (rs[i] - c) * rust) as [number, number, number]);
+  t.rgb = scrape ? [185, 186, 182] : bolt ? [40, 30, 25] : (rr.map((c, i) => c + (rs[i] - c) * rust) as [number, number, number]);
   t.shine = scrape ? 200 : 90 - rust * 70 + rib * 20;
 }
 
@@ -132,7 +94,6 @@ function concrete(x: number, y: number, u: number, v: number, t: Texel) {
 }
 
 const finishes: Record<Finish, { at: (x: number, y: number, u: number, v: number, t: Texel) => void; bump: number }> = {
-  sandbag: { at: sandbag, bump: 3 },
   corrugated: { at: corrugated, bump: 6 },
   wicker: { at: wicker, bump: 4 },
   concrete: { at: concrete, bump: 3 },

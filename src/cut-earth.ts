@@ -1,9 +1,10 @@
 // The face of dug earth: trench walls, crater sides, cut banks. One shared
 // 3 m tile, drawn on the terrain's side projections (src/environment-surface.ts)
-// while the top projection keeps the clod tile. Level strata of differing
-// tone, stones bedded in them, roots hanging through, and the scoops a spade
-// leaves, all neutral brown so the map's own vertex colour and cut tint
-// still decide what earth it is.
+// while the top projection keeps the clod tile. Heavy clay as a spade and the
+// weather leave it: broken into slabs and clods with cracks between them, ledges
+// where one bed stands out over the next, clean spade cuts, stones and roots.
+// All neutral brown, so the map's own vertex colour and cut tint still decide
+// what earth it is.
 import { reliefNormals } from "./engine/render/relief-normals";
 import { finish, type Work } from "./engine/sliced-work";
 
@@ -33,37 +34,85 @@ const noiseTable = (period: number) => {
     return (lattice[z0 + x0] * (1 - u) + lattice[z0 + x1] * u) * (1 - v) + (lattice[z1 + x0] * (1 - u) + lattice[z1 + x1] * u) * v;
   };
 };
-// How far up a rounded clod a point is, 0 in the gaps to 1 on top: cells of a
-// jittered grid, their edges broken up by `rough`.
-const clodTable = (cells: number) => {
-  const table = (a: number, b: number) =>
-      Float32Array.from({ length: cells * cells }, (_, i) => hash((i % cells) + a, Math.floor(i / cells) + b, cells)),
+
+/** What a point of broken earth belongs to: which piece, how far from its middle and from its edge. */
+interface Piece {
+  id: number;
+  dx: number;
+  dy: number;
+  /** 0 in the crack, growing inwards, in cells. */
+  edge: number;
+}
+/** Earth broken into `cells` pieces a side, flat-faced and angular; `squash` lays them down. */
+const pieceTable = (cells: number, seed: number, squash = 1.35) => {
+  const down = Math.round(cells * squash),
+    table = (a: number, b: number) =>
+      Float32Array.from({ length: cells * down }, (_, i) => hash((i % cells) * 1.7 + a + seed, Math.floor(i / cells) * 2.3 + b, 4099)),
     ox = table(0, 0),
     oy = table(39, 17),
-    size = table(5, 3).map((v) => 1 / (0.7 + v * 0.5));
-  return (u: number, v: number, rough: number) => {
-    const gx = u * cells + (rough - 0.5) * 0.7,
-      gy = v * cells + (rough - 0.5) * 0.5,
-      ix = Math.floor(gx),
-      iy = Math.floor(gy);
-    let near = 1;
-    const left = (((ix - 1) % cells) + cells) % cells;
-    let row = (((iy - 1) % cells) + cells) % cells;
-    for (let cy = iy - 1; cy <= iy + 1; cy++) {
-      let column = left;
-      for (let cx = ix - 1; cx <= ix + 1; cx++) {
-        const i = row * cells + column,
-          dx = gx - cx - ox[i],
-          dy = gy - cy - oy[i],
-          d = (dx * dx + dy * dy) * size[i] * size[i];
-        if (d < near) near = d;
-        if (++column === cells) column = 0;
+    out: Piece = { id: 0, dx: 0, dy: 0, edge: 0 };
+  return {
+    count: cells * down,
+    /** Something of its own for each piece. */
+    own: (k: number) => table(k * 7 + 3, k * 13 + 5),
+    at(u: number, v: number) {
+      const gx = u * cells,
+        gy = v * down,
+        ix = Math.floor(gx),
+        iy = Math.floor(gy);
+      let near = 9,
+        next = 9;
+      for (let cy = iy - 1; cy <= iy + 1; cy++) {
+        const row = ((cy + down) % down) * cells;
+        for (let cx = ix - 1; cx <= ix + 1; cx++) {
+          const i = row + ((cx + cells) % cells),
+            dx = gx - cx - ox[i],
+            dy = gy - cy - oy[i],
+            d = dx * dx + dy * dy;
+          if (d < near) {
+            next = near;
+            near = d;
+            out.id = i;
+            out.dx = dx;
+            out.dy = dy;
+          } else if (d < next) next = d;
+        }
       }
-      if (++row === cells) row = 0;
-    }
-    return near < 1 ? (1 - Math.sqrt(near)) ** 1.3 : 0;
+      out.edge = Math.sqrt(next) - Math.sqrt(near);
+      return out;
+    },
   };
 };
+
+/** Each height less the mean of those within `reach`, on a tile whose edges meet. */
+function above(heights: Float32Array, size: number, reach: number) {
+  const pass = (from: Float32Array, step: number, line: number) => {
+    const to = new Float32Array(from.length),
+      n = reach * 2 + 1;
+    for (let l = 0; l < size; l++) {
+      const o = l * line;
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += from[o + ((k + size) % size) * step];
+      for (let k = 0; k < size; k++) {
+        to[o + k * step] = sum / n;
+        sum += from[o + ((k + reach + 1) % size) * step] - from[o + ((k - reach + size) % size) * step];
+      }
+    }
+    return to;
+  };
+  const mean = pass(pass(heights, 1, size), size, 1);
+  for (let i = 0; i < mean.length; i++) mean[i] = heights[i] - mean[i];
+  return mean;
+}
+
+interface Root {
+  x: number;
+  top: number;
+  length: number;
+  sway: number;
+  width: number;
+  lean: number;
+}
 
 /** World metres one tile covers on a side. */
 export const cutEarthTile = 3;
@@ -76,170 +125,172 @@ export function cutEarthPixels(size = cutEarthSize) {
 export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8Array; normal: Uint8Array }> {
   const diffuse = new Uint8Array(size * size * 4),
     height = new Float32Array(size * size),
+    tones = new Float32Array(size * size),
+    // How far from soil to stone a texel's colour is.
+    greys = new Float32Array(size * size),
     shine = new Uint8Array(size * size);
-  // Roots: thin strands wandering down, each over part of the height, some forked.
-  const roots = Array.from({ length: 9 }, (_, i) => ({
-    x: hash(i, 3, 97),
-    top: 0.5 + hash(i, 5, 97) * 0.5,
-    length: 0.1 + hash(i, 7, 97) * 0.26,
-    sway: 0.008 + hash(i, 9, 97) * 0.02,
-    width: 0.0014 + hash(i, 11, 97) * 0.0022,
-    fork: hash(i, 13, 97) < 0.5 ? (hash(i, 15, 97) - 0.5) * 0.22 : 0,
-  }));
+  // Roots: a few as thick as a finger, and bunches of threads.
+  const roots: Root[] = Array.from({ length: 34 }, (_, i) => {
+    const thick = i < 5,
+      bunch = Math.floor(i / 6);
+    return {
+      x: fract(hash(thick ? i : bunch + 60, 3, 97) + (thick ? 0 : (hash(i, 4, 97) - 0.5) * 0.09)),
+      top: fract(hash(thick ? i : bunch + 60, 5, 97) + (thick ? 0 : hash(i, 6, 97) * 0.04)),
+      length: thick ? 0.12 + hash(i, 7, 97) * 0.16 : 0.03 + hash(i, 7, 97) * 0.1,
+      sway: 0.004 + hash(i, 9, 97) * 0.012,
+      width: thick ? 0.0022 + hash(i, 11, 97) * 0.0018 : 0.0008 + hash(i, 11, 97) * 0.0006,
+      lean: (hash(i, 13, 97) - 0.5) * 0.7,
+    };
+  });
   const noise4 = noiseTable(4),
     noise8 = noiseTable(8),
-    noise9 = noiseTable(9),
     noise24 = noiseTable(24),
     noise64 = noiseTable(64),
     noise256 = noiseTable(256),
-    speck = Float32Array.from({ length: 8191 }, (_, i) => hash(i * 1.31, i * 0.73, 4096)),
-    lumps = clodTable(26),
-    crumbs = clodTable(61);
-  // The few cells that hold a stone, so a texel asks a table and not five hashes,
-  // and for each cell whether it or one beside it does.
-  const beds = [
-    { cells: 12, share: 0.1, shift: 0 },
-    { cells: 30, share: 0.08, shift: 50 },
-  ].map(({ cells, share, shift }) => {
-    const stones = Array.from({ length: cells * cells }, (_, i) => {
-      const cx = i % cells,
-        cy = Math.floor(i / cells),
-        lean = (hash(cx + 1, cy + 5, cells) - 0.5) * 1.2;
-      if (hash(cx + 7 + shift, cy + 13, cells) > share) return undefined;
-      return {
-        r: 0.16 + hash(cx + 3, cy + 1 + shift, cells) * 0.3,
-        cos: Math.cos(lean),
-        sin: Math.sin(lean),
-        x: 0.25 + hash(cx + shift, cy, cells) * 0.5,
-        y: 0.25 + hash(cx + 39, cy + 17, cells) * 0.5,
-        tone: hash(cx + 5, cy + 9, cells),
-      };
-    });
-    const near = stones.map((_, i) =>
-      [-1, 0, 1].some((y) =>
-        [-1, 0, 1].some((x) => stones[((Math.floor(i / cells) + y + cells) % cells) * cells + (((i % cells) + x + cells) % cells)]),
-      ),
-    );
-    return { cells, stones, near };
-  });
-  const rowStarts = Float64Array.from({ length: 9 }, (_, row) => hash(row, 21, 9));
-  const bedTones = Float64Array.from({ length: 5 }, (_, n) => (hash(n, 1, 5) - 0.5) * 0.26);
+    speck = Float32Array.from({ length: 8191 }, (_, i) => hash(i * 1.31, i * 0.73, 4096));
+  const slabs = pieceTable(7, 1),
+    clods = pieceTable(27, 2, 1.2),
+    crumbs = pieceTable(76, 3, 1.1);
+  const [slabX, slabY, slabHigh] = [0, 1, 2].map(slabs.own),
+    [clodX, clodY, clodHigh, clodStone] = [0, 1, 2, 3].map(clods.own),
+    [crumbX, crumbY, crumbHigh, crumbStone] = [0, 1, 2, 3].map(crumbs.own);
+  const beds = 5,
+    bedTones = Float64Array.from({ length: beds }, (_, n) => (hash(n, 1, 5) - 0.5) * 0.2);
   for (let y = 0; y < size; y++) {
     if (y % 8 === 0) yield;
     for (let x = 0; x < size; x++) {
       const u = x / size,
-        v = y / size;
+        v = y / size,
+        o = y * size + x;
       const broad = noise4(u * 4, v * 4),
         coarse = noise8(u * 8, v * 8),
+        other = noise8(u * 8 + 3, v * 8 + 1),
         middle = noise24(u * 24 + 5, v * 24),
         fine = noise64(u * 64 + 11, v * 64),
-        wobble = (broad - 0.5) * 0.12 + (coarse - 0.5) * 0.05 + (middle - 0.5) * 0.02;
-      // Strata: five beds of their own tone that run into each other, the
-      // parting between two showing only in places.
-      const bedV = (v + wobble) * 5,
+        grain = (noise256(u * 256, v * 256) + speck[(x * 7 + y * 131) % speck.length]) * 0.5;
+      // Pieces' edges are ragged.
+      const ru = u + (middle - 0.5) * 0.024 + (fine - 0.5) * 0.009,
+        rv = v + (noise24(u * 24, v * 24 + 9) - 0.5) * 0.016 + (noise64(u * 64, v * 64 + 7) - 0.5) * 0.008;
+      // Beds, one standing out over the next: the overhang throws the shade.
+      const bedV = (v + (broad - 0.5) * 0.13 + (coarse - 0.5) * 0.05 + (middle - 0.5) * 0.014) * beds,
         bed = Math.floor(bedV),
-        inBed = fract(bedV),
-        tone0 = bedTones[((bed % 5) + 5) % 5],
-        bedTone = tone0 + (bedTones[(((bed + 1) % 5) + 5) % 5] - tone0) * smooth(0.72, 1, inBed),
-        parting = smooth(0.1, 0, Math.abs(inBed - 0.9)) * smooth(0.45, 0.75, noise8(u * 8 + 3, v * 8 + 1));
-      // Crumbled earth: clods of every size falling out of the face, thick in
-      // some places and none in others, and dark where one came away.
-      const crumbled = smooth(0.38, 0.72, broad * 0.5 + coarse * 0.5),
-        lump = lumps(u, v, middle),
-        crumb = crumbs(u, v, fine),
-        clod = (lump * 0.6 + crumb * 0.4) * (0.3 + crumbled * 0.7),
-        gap = smooth(0.3, 0.05, lump) * crumbled;
-      // Stones bedded in the earth, few of them large, each with a dark seat.
-      let stone = 0,
-        stoneTone = 0,
-        seat = 0;
-      for (const { cells, stones, near } of beds) {
-        const gx = u * cells,
-          gy = v * cells;
-        if (!near[Math.floor(gy) * cells + Math.floor(gx)]) continue;
-        for (let cy = Math.floor(gy) - 1; cy <= Math.floor(gy) + 1; cy++)
-          for (let cx = Math.floor(gx) - 1; cx <= Math.floor(gx) + 1; cx++) {
-            const s = stones[((cy + cells) % cells) * cells + ((cx + cells) % cells)];
-            if (!s) continue;
-            const ox = gx - cx - s.x,
-              oy = gy - cy - s.y,
-              ax = Math.abs(ox * s.cos + oy * s.sin),
-              ay = (oy * s.cos - ox * s.sin) * 1.7;
-            if (ax > s.r * 1.6 || Math.abs(ay) > s.r * 1.6) continue;
-            // Squared off a little: broken stone, not a pebble.
-            const d = ((ax ** 2.6 + Math.abs(ay) ** 2.6) ** (1 / 2.6) / s.r) * (0.86 + fine * 0.28);
-            seat = Math.max(seat, smooth(1.3, 1, d));
-            if (d < 1) {
-              const dome = Math.min(1, (1 - d) * 2.6) * 0.8 + 0.2 * Math.max(0, ay / s.r);
-              if (dome > stone) {
-                stone = Math.max(0.06, dome);
-                stoneTone = s.tone;
-              }
-            }
-          }
-      }
-      // Where the spade went in: slanting cuts of uneven width, a spit deep,
-      // each row of them starting elsewhere; most have crumbled away.
-      const spit = v * 9 + (coarse - 0.5) * 0.9,
-        row = Math.floor(spit),
-        cutU = u * 9 + rowStarts[((row % 9) + 9) % 9] * 9 + (middle - 0.5) * 0.45 + fract(spit) * 0.3,
-        inCut = fract(cutU),
-        kept = smooth(0.5, 0.72, noise9(u * 9 + 2, v * 9 + 5)),
-        scoop = (inCut * 0.35 + smooth(0.12, 0, inCut) * 0.35 * smooth(0.02, 0.2, fract(spit))) * kept,
-        edge = smooth(0.05, 0, inCut) * kept;
-      let root = 0;
-      for (const r of roots) {
-        if (v > r.top || v < r.top - r.length) continue;
-        const along = (r.top - v) / r.length;
-        // Nowhere near this strand, whichever way it sways or forks.
-        if (Math.abs(fract(u - r.x + 0.5) - 0.5) > 0.2) continue;
-        const line = r.x + Math.sin(v * 23 + r.x * 20) * r.sway + Math.sin(v * 9 + r.x * 7) * r.sway * 1.7;
-        for (const px of r.fork && along > 0.4 ? [line, line + (along - 0.4) * r.fork] : [line]) {
-          const du = Math.abs(fract(u - px + 0.5) - 0.5),
-            w = r.width * (1 - along * 0.75);
-          root = Math.max(root, smooth(w, w * 0.35, du));
-        }
-      }
-      const grain = (noise256(u * 256, v * 256) + speck[(x * 7 + y * 131) % speck.length]) * 0.5,
-        grit = Math.max(0, (fine - 0.7) / 0.3);
-      let tone =
-        0.7 +
-        bedTone +
-        (coarse - 0.5) * 0.2 +
-        (middle - 0.5) * 0.14 +
-        (grain - 0.5) * 0.18 -
-        parting * 0.1 +
-        grit * 0.14 -
-        gap * 0.13 +
-        clod * 0.1 -
-        edge * 0.14 +
-        scoop * 0.08;
-      tone = Math.min(0.98, tone * (1 - (stone > 0.05 ? 0 : seat * 0.2))) * (1 - root * 0.38);
-      const i = (y * size + x) * 4;
-      if (stone > 0.05) {
-        const s = 0.5 + stoneTone * 0.2 + (grain - 0.5) * 0.16 + (fine - 0.5) * 0.12 + stone * 0.1;
-        diffuse[i] = s * 240;
-        diffuse[i + 1] = s * 230;
-        diffuse[i + 2] = s * 214;
+        inBed = bedV - bed,
+        tone0 = bedTones[((bed % beds) + beds) % beds],
+        tone1 = bedTones[(((bed + 1) % beds) + beds) % beds],
+        ledge = smooth(0.35, 0.65, other),
+        lip = smooth(0, 0.8, inBed) * (1 - smooth(0.93, 0.985, inBed)) * ledge;
+      let h = lip * 6,
+        tone = 0.72 + tone0 + (tone1 - tone0) * smooth(0.8, 1, inBed) + (coarse - 0.5) * 0.12 + (middle - 0.5) * 0.08,
+        grey = 0;
+      // Where the spade went down clean and it has not crumbled since.
+      const cut = smooth(0.585, 0.68, noise4(u * 4 + 2, v * 4 + 1) * 0.6 + coarse * 0.4),
+        broken = 1 - cut;
+      // Slabs, split from each other by cracks that open and close.
+      const slab = slabs.at(ru, rv);
+      h +=
+        ((slabX[slab.id] - 0.5) * slab.dx + (slabY[slab.id] - 0.5) * slab.dy) * 4 * broken * smooth(0, 0.3, slab.edge) +
+        slabHigh[slab.id] * 3 * smooth(0, 0.35, slab.edge) * broken;
+      const crack = smooth(0.03 + middle * 0.04, 0, slab.edge) * smooth(0.6, 0.8, noise8(u * 8 + 5, v * 8 + 6)) * broken;
+      h -= crack * 2.2;
+      tone -= crack * 0.2;
+      // Clods in them.
+      const falling = smooth(0.3, 0.55, broad * 0.45 + other * 0.55) * broken,
+        clod = clods.at(ru, rv),
+        stone = clodStone[clod.id] < 0.03 ? smooth(0.12, 0.2, clod.edge) : 0;
+      if (stone > 0) {
+        h += (1.7 + (clodX[clod.id] - 0.5) * clod.dx * 5 + (clodY[clod.id] - 0.5) * clod.dy * 5) * stone;
+        tone += (0.5 + clodHigh[clod.id] * 0.18 + (fine - 0.5) * 0.16 - tone) * stone;
+        grey = stone;
       } else {
-        diffuse[i] = tone * 255;
-        diffuse[i + 1] = tone * 235;
-        diffuse[i + 2] = tone * 202;
+        const there = smooth(0.5, 0.95, clodHigh[clod.id]),
+          seat = clodStone[clod.id] < 0.03 ? smooth(0.03, 0.12, clod.edge) : 0;
+        h +=
+          (((clodX[clod.id] - 0.5) * clod.dx + (clodY[clod.id] - 0.5) * clod.dy) * 2.5 * there +
+            // Lumps, rounded by rain, and not all of them there.
+            Math.sqrt(Math.min(0.6, clod.edge)) * 10 * there) *
+            (0.2 + 0.8 * falling) *
+            (0.25 + 0.75 * broken) -
+          seat * 0.8;
+        tone += there * 0.04 * falling - seat * 0.12;
       }
-      diffuse[i + 3] = 255;
-      height[y * size + x] =
-        stone * 1.1 -
-        (stone > 0.05 ? 0 : seat * 0.3) +
-        grain * 0.12 +
-        grit * 0.3 -
-        parting * 0.3 -
-        gap * 0.2 +
-        clod * 1.5 +
-        middle * 0.7 +
-        scoop * 1.1 +
-        root * 0.35;
-      shine[y * size + x] = stone > 0.05 ? 36 + stone * 20 : 14 + (1 - coarse) * 20 + root * 20;
+      // Crumbs, thick where it is falling away, and the smallest stones.
+      const crumb = crumbs.at(ru + (fine - 0.5) * 0.004, rv),
+        pebble = crumbStone[crumb.id] < 0.022 && stone === 0 ? smooth(0.1, 0.24, crumb.edge) : 0,
+        loose = smooth(0.34, 0.6, noise8(u * 8 + 1, v * 8 + 4) * 0.6 + middle * 0.4) * broken * (1 - stone);
+      if (pebble > 0) {
+        h += (0.9 + crumbHigh[crumb.id] * 0.4) * pebble;
+        tone += (0.52 + crumbHigh[crumb.id] * 0.22 - tone) * pebble;
+        grey = Math.max(grey, pebble);
+      } else {
+        h +=
+          (((crumbX[crumb.id] - 0.5) * crumb.dx + (crumbY[crumb.id] - 0.5) * crumb.dy) * 1.2 +
+            Math.sqrt(Math.min(0.6, crumb.edge)) * (0.3 + smooth(0.45, 1, crumbHigh[crumb.id]) * 4.6)) *
+          (0.35 + 0.65 * loose);
+        tone += (crumbHigh[crumb.id] - 0.5) * 0.08 * loose;
+      }
+      // A spade's cuts lie side by side, each hollow across and scored by its edge.
+      if (cut > 0.01) {
+        const spit = v * 7 + (broad - 0.5) * 0.8,
+          row = Math.floor(spit),
+          across = u * 15 + hash(((row % 7) + 7) % 7, 21, 7) * 15 + (coarse - 0.5) * 0.8 + (middle - 0.5) * 0.12 + fract(spit) * 0.35,
+          inCut = across - Math.floor(across),
+          foot = smooth(0.1, 0, fract(spit)),
+          hollow = (inCut - 0.5) ** 2 * 4,
+          ridge = smooth(0.07, 0, Math.min(inCut, 1 - inCut)),
+          worn = 0.25 + 0.75 * smooth(0.35, 0.7, noise24(u * 24 + 2, v * 24 + 3) * 0.5 + other * 0.5),
+          score = noise256(across * 9, v * 9) - 0.5;
+        h += cut * (hollow * 2 + foot * 1.6 + inCut * 2.2 * smooth(1, 0.86, inCut) + score * 0.5) * worn;
+        tone += cut * (0.05 + score * 0.1 - (ridge * 0.05 + foot * 0.05) * worn);
+      }
+      let root = 0,
+        thread = 0;
+      for (const r of roots) {
+        let below = r.top - v;
+        if (below < 0) below += 1;
+        if (below > r.length) continue;
+        const away = fract(u - r.x + 0.5) - 0.5;
+        if (away > 0.12 || away < -0.12) continue;
+        const along = below / r.length,
+          line = Math.sin(below * 60 + r.x * 90) * r.sway * along + r.lean * below + (middle - 0.5) * 0.008,
+          w = r.width * (1 - along * 0.7),
+          d = Math.abs(away - line);
+        if (d > w * 2.2) continue;
+        root = Math.max(root, smooth(w, w * 0.4, d));
+        thread = Math.max(thread, smooth(w * 2.2, w, d));
+      }
+      h += root * 1.3 + grain * 0.55 + (fine - 0.5) * 1.3 + (noise64(u * 128, v * 128) - 0.5) * 0.9 * (1 - grey);
+      // Rain has run down it.
+      const run = smooth(0.55, 0.8, noise64(u * 64 + middle * 1.2, v * 4) * 0.6 + noise24(u * 24 + 7, v * 4) * 0.4);
+      h -= run * 0.7;
+      tone += run * 0.05 + (grain - 0.5) * 0.17 - (thread - root) * 0.14;
+      tone += (0.44 - tone) * root * 0.8;
+      height[o] = h;
+      tones[o] = tone;
+      greys[o] = grey * (1 - root);
+      shine[o] = 12 + (1 - coarse) * 16 + grey * 34 + cut * 26 + root * 12;
     }
   }
-  return { diffuse, normal: reliefNormals(height, size, 4, shine) };
+  yield;
+  // Light finds what stands out and not what lies behind it, at three reaches.
+  const scale = size / 1024,
+    near = above(height, size, Math.max(1, Math.round(3 * scale)));
+  yield;
+  const about = above(height, size, Math.max(1, Math.round(11 * scale)));
+  yield;
+  const wide = above(height, size, Math.max(1, Math.round(34 * scale)));
+  yield;
+  for (let o = 0; o < tones.length; o++) {
+    const out = near[o] * 0.075 + about[o] * 0.07 + wide[o] * 0.05,
+      tone = Math.max(
+        0.12,
+        Math.min(1, tones[o] * (1 + (out < 0 ? (1.25 * out) / (1 - out * 1.1) : (0.55 * out) / (1 + out * 1.6))) + 0.035),
+      ),
+      grey = greys[o],
+      i = o * 4;
+    diffuse[i] = tone * (255 - grey * 13);
+    diffuse[i + 1] = tone * (235 - grey * 3);
+    diffuse[i + 2] = tone * (202 + grey * 16);
+    diffuse[i + 3] = 255;
+  }
+  return { diffuse, normal: reliefNormals(height, size, 0.95 * scale, shine) };
 }

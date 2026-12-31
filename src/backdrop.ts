@@ -841,7 +841,8 @@ export function addBoxes({ positions, normals, colors, indices }: BoxMesh, boxes
         normals.push(n[0] / length, n[1] / length, n[2] / length);
         // Dark where it beds on the course below, and at the tied neck.
         const shade = 0.62 + 0.42 * Math.min(1, up * 1.5) - (Math.abs(along) > 0.45 ? 0.12 : 0);
-        colors.push(...tint.map((c) => c * shade), 1);
+        // Half strength: drawn as sacking close by (src/engine/render/prop-detail.ts).
+        colors.push(...tint.map((c) => c * shade), 0.5);
       }
       for (const i of bagShape.indices) indices.push(first + i);
       continue;

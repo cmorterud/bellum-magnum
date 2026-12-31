@@ -4,7 +4,8 @@
 // blended by the normal) and faded in only within a few metres of the eye,
 // where flat colour reads as plastic. Past the fade the colour is exactly as
 // before. Render-only and pure.
-// Channels, linear 0..1: r grain (0.5 = as painted), g grime, b streaks down.
+// Channels, linear 0..1: r grain (0.5 = as painted), g grime, b streaks down,
+// a sacking: the weave and creases of cloth (0.5 = as painted), for what is marked as cloth.
 export const propDetailSize = 512;
 /** Metres one tile covers. */
 export const propDetailTile = 1.2;
@@ -58,7 +59,17 @@ export function propDetailTexel(u: number, v: number) {
   const grime = band(fbm(u, v, 5, 5, 4, 4), 0.5, 0.8);
   // Rain streaks: thin and long on side faces (v is up there).
   const streak = band(fbm(u, v, 48, 2, 5, 2), 0.55, 0.8) * band(fbm(u, v, 3, 3, 6, 2), 0.4, 0.65);
-  return { grain: clamp01(grain), grime, streak };
+  // Sacking: threads over and under each other, and sharp creases along and across.
+  const threads = 150,
+    a = u * threads + noise(u, v, 9, 9, 7),
+    b = v * threads + noise(u, v, 9, 9, 8),
+    across = Math.abs(a - Math.floor(a) - 0.5) * 2,
+    down = Math.abs(b - Math.floor(b) - 0.5) * 2,
+    thread = (Math.floor(a) + Math.floor(b)) & 1 ? 1 - across ** 2 : 1 - down ** 2,
+    ridge = (n: number) => (1 - Math.abs(2 * n - 1)) ** 7,
+    crease = ridge(noise(u + noise(u, v, 11, 11, 11) * 0.03, v, 5, 17, 9)) * band(noise(u, v, 8, 8, 10), 0.4, 0.75);
+  const cloth = 0.42 + thread * 0.2 - crease * 0.34 + (fbm(u, v, 6, 6, 12, 3) - 0.5) * 0.5;
+  return { grain: clamp01(grain), grime, streak, cloth: clamp01(cloth) };
 }
 
 export function propDetailPixels(size = propDetailSize) {
@@ -70,7 +81,7 @@ export function propDetailPixels(size = propDetailSize) {
       data[at] = Math.round(t.grain * 255);
       data[at + 1] = Math.round(t.grime * 255);
       data[at + 2] = Math.round(t.streak * 255);
-      data[at + 3] = 255;
+      data[at + 3] = Math.round(t.cloth * 255);
     }
   return data;
 }
@@ -90,10 +101,14 @@ void getAlbedo() {
     vec3 w = abs(dVertexNormalW);
     w /= max(w.x + w.y + w.z, 0.001);
     vec3 p = vPositionW / ${propDetailTile.toFixed(2)};
-    vec3 t = texture2D(prop_detail, p.zy).rgb * w.x + texture2D(prop_detail, p.xz).rgb * w.y + texture2D(prop_detail, p.xy).rgb * w.z;
+    vec4 t = texture2D(prop_detail, p.zy) * w.x + texture2D(prop_detail, p.xz) * w.y + texture2D(prop_detail, p.xy) * w.z;
     // Streaks only run down side faces.
     float side = 1.0 - w.y;
     float shade = (0.76 + t.r * 0.48) * (1.0 - t.g * 0.22) * (1.0 - t.b * 0.25 * side);
+    #ifdef STD_DIFFUSE_VERTEX
+      // Corners at half strength are cloth.
+      shade = mix((0.3 + t.a * 1.4) * (1.0 - t.g * 0.12), shade, smoothstep(0.6, 0.9, vVertexColor.a));
+    #endif
     // Mean about 1 over the tile, so the fade never shifts the colour.
     dAlbedo *= mix(1.0, shade / 0.945, near);
   }

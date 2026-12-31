@@ -45,23 +45,34 @@ interface Lay {
   roll?: number;
   scale: readonly [number, number, number];
   tint: readonly number[];
-  /** From the cloth picture's lower, damper bag to its upper one. */
-  dry?: boolean;
+  /** Which of the four bags in the cloth's picture it wears (src/sandbag-cloth.ts), from 0 up to 1. */
+  cloth: number;
   /** How far along its face it may reach either way, from its own middle. */
   from?: number;
   to?: number;
+}
+
+/** Moves a piece onto one of the picture's four bags. A front is marked for the lower left one, a top for the row above it. */
+export function clothShift(group: string, cloth: number): readonly [number, number] {
+  if (group === "sand") return [0, 0];
+  // Few are torn, and not many mended.
+  const n = cloth < 0.45 ? 0 : cloth < 0.49 ? 1 : cloth < 0.6 ? 2 : 3,
+    row = n >> 1,
+    top = !group.startsWith("front") && !group.startsWith("head");
+  // The upper row stands half a bag along.
+  return [(n & 1) * 0.5 + row * 0.25, top ? (row ? 0 : 0.5) : row * 0.5];
 }
 
 export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: number, broken = false): PropMesh {
   const out = emptyProp(),
     seed = [...(b.id ?? "")].reduce((n, c) => (Math.imul(n, 33) + c.charCodeAt(0)) | 0, 3);
   const chance = (k: number, salt = 0) => scatterHash(seed, k, salt, 11);
-  const lay = (group: string, { x, y, z, yaw, tip, roll, dry, ...how }: Lay) =>
+  const lay = (group: string, { x, y, z, yaw, tip, roll, cloth, ...how }: Lay) =>
     layPart(out, parts.get(group), {
       ...how,
       at: [x, y, z],
       turn: turned(yaw, tip, roll),
-      shift: dry ? [0.25, 0.5] : undefined,
+      shift: clothShift(group, cloth),
       fine: true,
     });
 
@@ -84,8 +95,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
     { across: thick, out: long / 2, yaw: way + (Math.PI * 3) / 2 },
   ];
   for (let c = 0; c < courses; c++) {
-    const low = c / courses,
-      // Wet earth has climbed the lowest bags.
+    const // Wet earth has climbed the lowest bags.
       damp = 0.76 + 0.24 * Math.min(1, (c * high + 0.1) / 0.45);
     faces.forEach((face, f) => {
       const whole = Math.max(1, Math.round(face.across / bagRules.length)),
@@ -120,7 +130,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
           from: -face.across / 2 + bagRules.corner - at,
           to: face.across / 2 - bagRules.corner - at,
           tint: shaded(broken ? dusty : clean, damp * (0.84 + chance(k, 8) * 0.2)),
-          dry: low > 0.34,
+          cloth: chance(k, 11),
         });
       });
     });
@@ -149,6 +159,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
           yaw: chance(k, 10) * 6,
           scale: [each * 0.9, 0.5 + chance(k, 4) * 0.4, each * 0.9],
           tint: shaded(spilled, 0.85 + chance(k, 9) * 0.15),
+          cloth: 0,
         });
         continue;
       }
@@ -160,7 +171,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
         roll: (chance(k, 8) - 0.5) * (broken ? 0.3 : 0.1),
         scale: [(each / 0.555) * 1.1 * size, size, (wide / 0.345) * 1.06 * size],
         tint: shaded(broken ? dusty : clean, 0.88 + chance(k, 9) * 0.2),
-        dry: true,
+        cloth: chance(k, 12),
       });
     }
   // What came down lies at its foot, low enough to be no cover, with the sand it held.
@@ -171,7 +182,14 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
           along = (chance(k, 1) - 0.5) * (long - 0.4),
           across = side * (thick / 2 + 0.1 + chance(k, 2) * 0.12);
         const at = { x: alongX ? along : across, z: alongX ? across : along };
-        lay("sand", { ...at, y: -0.02, yaw: chance(k, 3) * 6, scale: [0.95, 0.7, 0.75], tint: shaded(spilled, 0.8 + chance(k, 4) * 0.2) });
+        lay("sand", {
+          ...at,
+          y: -0.02,
+          yaw: chance(k, 3) * 6,
+          scale: [0.95, 0.7, 0.75],
+          tint: shaded(spilled, 0.8 + chance(k, 4) * 0.2),
+          cloth: 0,
+        });
         lay(`burst_${i % 2}`, {
           x: at.x + (chance(k, 5) - 0.5) * 0.3,
           y: -0.02,
@@ -180,7 +198,7 @@ export function bagWallMesh(parts: ReadonlyMap<string, PropPart>, b: Wall, h: nu
           roll: side * 0.12,
           scale: [1, 0.85, 1],
           tint: shaded(dusty, 0.8 + chance(k, 8) * 0.2),
-          dry: true,
+          cloth: chance(k, 12),
         });
       }
   return out;

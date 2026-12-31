@@ -27,6 +27,7 @@ import { type Work, behind } from "./engine/sliced-work";
 import { layChurn, type ChurnGrid } from "./ground-surface";
 import type { MapLook } from "./map-look";
 import { revetmentMaps, type Finish } from "./revetment-surfaces";
+import { sandbagPixels } from "./sandbag-cloth";
 import type { HandSide, PackedMesh, ViewHandPose } from "./view-hand";
 import { type FieldSurvey, type PatchJob, patchJobs, surveyField } from "./field-survey";
 import type { GroundPatch } from "./ground-work";
@@ -58,6 +59,8 @@ export type BakeKind =
   | "cloak-canvas"
   | CapeBake
   | `revetment-${Finish}`
+  /** The sacking of sandbags, so many texels across (src/sandbag-cloth.ts). */
+  | `sandbag-${number}`
   | WeaponBake
   | OwnBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
@@ -71,6 +74,7 @@ const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (arc
 /** Pixels on a side: shared 1.6 m architectural tiles are small. */
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
 const isRevetment = (kind: BakeKind): kind is `revetment-${Finish}` => kind.startsWith("revetment-");
+const isSandbag = (kind: BakeKind): kind is `sandbag-${number}` => kind.startsWith("sandbag-");
 const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
 const isCape = (kind: BakeKind): kind is CapeBake => kind.startsWith("cape-");
 const isOwnBake = (kind: BakeKind): kind is OwnBake => kind.startsWith("own-");
@@ -80,6 +84,7 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "ground-atlas") throw Error("The ground needs its battlefield (groundSurfacePixels)");
   if (kind === "earth" || kind === "chalk") return earthPixels(512, kind === "chalk");
   if (isRevetment(kind)) return revetmentMaps(kind.slice("revetment-".length) as Finish);
+  if (isSandbag(kind)) return sandbagPixels(Number(kind.split("-")[1]));
   if (isWeaponBake(kind)) {
     const [, surface, size] = kind.split("-");
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
