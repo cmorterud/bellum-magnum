@@ -156,3 +156,18 @@ test.each(["french", "german"] as const)(
   // The first builds every model: 3 to 4 s on a normal CI machine, longer on a slow one.
   30_000,
 );
+
+test("the buttons on a cuff face out from it", () => {
+  for (const cut of ["german", "french", "british", "ottoman"] as const)
+    for (const side of ["left", "right"] as const) {
+      const { positions: P, normals: N, indices } = sleeveGeometry(cut, 0.36, side);
+      // The last to be put on is one button.
+      for (let t = indices.length - 3 * 14 * 5; t < indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => P.slice(indices[t + k] * 3, indices[t + k] * 3 + 3)),
+          [u, v] = [b.map((x, r) => x - a[r]), c.map((x, r) => x - a[r])],
+          face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+          normal = N.slice(indices[t] * 3, indices[t] * 3 + 3);
+        expect(face[0] * normal[0] + face[1] * normal[1] + face[2] * normal[2]).toBeGreaterThan(0);
+      }
+    }
+});

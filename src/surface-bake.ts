@@ -8,6 +8,8 @@ import { architecturalTextures, architecturePixels, architectureSize, type Archi
 import { ballastPixels } from "./ballast-surface";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { cloakClothPixels } from "./cloak-cloth";
+import { sleevePicture } from "./view-sleeve";
+import { skinPixels } from "./view-skin";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
 import type { BackdropBox } from "./backdrop";
@@ -33,6 +35,10 @@ export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
 /** A weapon surface at a size (src/weapon-surfaces.ts): gloss rides in the normal map's alpha. */
 export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
+/** The player's own sleeve and skin at a size (src/view-cloth.ts, src/view-skin.ts), the shine in the normal map's alpha. */
+export type OwnBake = `own-${"sleeve" | "skin"}-${number}`;
+export const ownBakes = (fine: boolean): readonly [OwnBake, OwnBake] =>
+  fine ? ["own-sleeve-1024", "own-skin-512"] : ["own-sleeve-512", "own-skin-256"];
 export type BakeKind =
   | BakedSurface
   | "model-atlas"
@@ -49,7 +55,8 @@ export type BakeKind =
   | "cloak-wool"
   | "cloak-canvas"
   | `revetment-${Finish}`
-  | WeaponBake;
+  | WeaponBake
+  | OwnBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
   diffuse: Uint8Array;
@@ -62,6 +69,8 @@ const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (arc
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
 const isRevetment = (kind: BakeKind): kind is `revetment-${Finish}` => kind.startsWith("revetment-");
 const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
+const isOwnBake = (kind: BakeKind): kind is OwnBake => kind.startsWith("own-");
+const inHand = (kind: BakeKind) => isWeaponBake(kind) || isOwnBake(kind);
 export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "model-atlas") return modelSurfaceAtlas();
   if (kind === "ground-atlas") throw Error("The ground needs its battlefield (groundSurfacePixels)");
@@ -71,6 +80,10 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const [, surface, size] = kind.split("-");
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
     return { diffuse, normal, gloss: new Uint8Array(0) };
+  }
+  if (isOwnBake(kind)) {
+    const size = Number(kind.split("-")[2]);
+    return { ...(kind.startsWith("own-sleeve") ? sleevePicture(size) : skinPixels(size)), gloss: new Uint8Array(0) };
   }
   if (kind === "cloak-wool" || kind === "cloak-canvas")
     return { ...cloakClothPixels(kind === "cloak-wool" ? "wool" : "canvas"), gloss: new Uint8Array(0) };
@@ -108,6 +121,7 @@ export const everyPicture = (fine: boolean): BakeKind[] => {
     "cut-earth",
     "model-atlas",
     ...weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])),
+    ...ownBakes(fine),
     "vehicle-plate",
     "ground-layers",
     ...battlefieldSurfaces(false),
@@ -321,7 +335,7 @@ export class SurfaceBaker {
   /** Has what stands in one colour drawn, once the battle is on, after these other jobs: unless `brisk`, one at a time, with as long a rest after each, for the battle needs the machine more. */
   async sharpen(first: readonly (() => Promise<unknown>)[] = []) {
     // What he holds in his hands first.
-    const kinds = [...this.plainly].sort((a, b) => Number(isWeaponBake(b)) - Number(isWeaponBake(a)));
+    const kinds = [...this.plainly].sort((a, b) => Number(inHand(b)) - Number(inHand(a)));
     const draw = (kind: BakeKind) => {
       this.ask({
         message: { type: "bake", kind },

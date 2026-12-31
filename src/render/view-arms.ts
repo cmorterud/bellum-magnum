@@ -14,14 +14,13 @@ import {
   type ViewHandPose,
   type ViewMesh,
 } from "../view-hand";
-import { sleeveGeometry, sleevePicture, wristGeometry, type SleeveCut } from "../view-sleeve";
+import { sleeveGain, sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import { bendHand } from "../blender-hand";
-import { skinPixels } from "../view-skin";
 import { gunHold } from "../gun-holds";
 import { blenderGun } from "./blender-guns";
 import { handsInTime, handsModel } from "./held-models";
 import type { Renderer } from "../rendering";
-import type { SurfaceBaker } from "../surface-bake";
+import { bakeSurface, ownBakes, type SurfaceBaker } from "../surface-bake";
 import type { FirstPersonRig } from "./shared";
 
 export interface ViewHand {
@@ -138,46 +137,42 @@ function gripOf(side: HandSide, pose: ViewHandPose) {
   return grip;
 }
 
-function skinMaterial(self: Renderer, skin: string) {
-  const key = `view-skin-${skin}`;
-  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
-  if (!m) {
-    m = self.modelMaterial(skin, false, true).clone() as pc.StandardMaterial;
-    let made: ReturnType<typeof skinPixels> | undefined;
-    const draw = (channel: "diffuse" | "normal") => () => (made ??= skinPixels())[channel];
-    m.diffuseMap = self.texture("view-skin-diffuse", 512, 512, draw("diffuse"));
-    m.normalMap = self.texture("view-skin-normal", 512, 512, draw("normal"));
-    m.glossMap = m.normalMap;
-    m.glossMapChannel = "a";
-    m.bumpiness = 1;
-    m.gloss = 1;
-    m.update();
-    self.materials.set(key, m);
+/** What his own hands and sleeves are made of: from the worker while a battlefield is built, else drawn here. */
+export function installOwnPictures(self: Renderer) {
+  if (self.textures.has("own-skin-normal")) return;
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
+  for (const kind of ownBakes(self.weaponBakeSizes?.walnut !== 512)) {
+    const [, what, size] = kind.split("-"),
+      data = baker ? undefined : bakeSurface(kind);
+    for (const channel of ["diffuse", "normal"] as const) {
+      const texture = self.texture(`own-${what}-${channel}`, Number(size), Number(size), () => data?.[channel]);
+      baker?.fill(texture, kind, channel);
+    }
   }
+}
+function ownMaterial(self: Renderer, what: "sleeve" | "skin", tint: string) {
+  const key = `own-${what}-${tint}`;
+  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
+  if (m) return m;
+  installOwnPictures(self);
+  m = self.modelMaterial(tint, false, true).clone() as pc.StandardMaterial;
+  m.diffuseMap = self.textures.get(`own-${what}-diffuse`)!;
+  m.normalMap = m.glossMap = self.textures.get(`own-${what}-normal`)!;
+  m.glossMapChannel = "a";
+  if (what === "sleeve") {
+    m.bumpiness = 0.9;
+    m.diffuse.mulScalar(sleeveGain);
+    // Wool has no shine of its own, only a pale bloom.
+    m.specular = new pc.Color(0.1, 0.1, 0.1);
+  } else m.bumpiness = m.gloss = 1;
+  m.update();
+  self.materials.set(key, m);
   return m;
 }
 
-/** His own cloth, close to: src/view-cloth.ts draws it. */
-function sleeveMaterial(self: Renderer, cut: Exclude<SleeveCut, "anzac">, shirt: string) {
-  const key = `view-sleeve-${cut}-${shirt}`;
-  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
-  if (!m) {
-    m = self.modelMaterial(shirt, false, true).clone() as pc.StandardMaterial;
-    let made: ReturnType<typeof sleevePicture> | undefined;
-    const size = 1024,
-      draw = (channel: "diffuse" | "normal") => () => (made ??= sleevePicture(cut, armLengths.forearm, size))[channel];
-    m.diffuseMap = self.texture(`view-sleeve-${cut}-diffuse`, size, size, draw("diffuse"));
-    m.normalMap = self.texture(`view-sleeve-${cut}-normal`, size, size, draw("normal"));
-    m.glossMap = m.normalMap;
-    m.glossMapChannel = "a";
-    m.bumpiness = 0.9;
-    // Wool has no shine of its own.
-    m.specular = new pc.Color(0.05, 0.05, 0.05);
-    m.update();
-    self.materials.set(key, m);
-  }
-  return m;
-}
+/** A tube of skin beside the hand: `round` and `along` are the tiles of src/view-skin.ts it takes. */
+const asSkin = (tube: ViewMesh, round: number, along: number) =>
+  handsModel() ? { ...tube, uvs: tube.uvs.map((w, i) => w * (i % 2 ? along : round)) } : onSurface(tube, "skin");
 
 /** Dresses the cloned arms; undefined for plain figures without modelled hands. */
 export function fitViewArms(
@@ -191,18 +186,19 @@ export function fitViewArms(
   const right = arms[1].elbow.findByName("hand") as pc.Entity | null,
     left = supportHand.findByName("left hand") as pc.Entity | null;
   if (!right?.tags.has("hand-side:right") || !left?.tags.has("hand-side:left")) return undefined;
-  const flesh = handsModel() ? skinMaterial(self, skin) : self.modelMaterial(skin, false, true);
-  for (const { shoulder, elbow } of arms) {
+  const flesh = handsModel() ? ownMaterial(self, "skin", skin) : self.modelMaterial(skin, false, true);
+  for (const [i, { shoulder, elbow }] of arms.entries()) {
+    const side = i ? "right" : "left";
     const sleeve = elbow.findByName("forearm") as pc.Entity;
     sleeve.tags.clear();
     sleeve.setLocalPosition(0, 0, 0);
     sleeve.setLocalScale(1, 1, 1);
     sleeve.render!.meshInstances = [
       new pc.MeshInstance(
-        self.modelMesh(`view-sleeve-${cut}`, () =>
-          cut === "anzac" ? onSurface(sleeveGeometry(cut, armLengths.forearm), "skin") : sleeveGeometry(cut, armLengths.forearm),
+        self.modelMesh(`view-sleeve-${cut}-${side}`, () =>
+          cut === "anzac" ? asSkin(sleeveGeometry(cut, armLengths.forearm), 4, 7) : sleeveGeometry(cut, armLengths.forearm, side),
         ),
-        cut === "anzac" ? flesh : sleeveMaterial(self, cut, shirt),
+        cut === "anzac" ? flesh : ownMaterial(self, "sleeve", shirt),
         sleeve,
       ),
     ];
@@ -213,10 +209,7 @@ export function fitViewArms(
       wrist.addComponent("render", {
         meshInstances: [
           new pc.MeshInstance(
-            self.modelMesh("view-wrist", () => {
-              const tube = wristGeometry(armLengths.forearm);
-              return handsModel() ? { ...tube, uvs: tube.uvs.map((w, i) => w * (i % 2 ? 2 : 3)) } : onSurface(tube, "skin");
-            }),
+            self.modelMesh("view-wrist", () => asSkin(wristGeometry(armLengths.forearm), 3, 1)),
             flesh,
             wrist,
           ),
@@ -279,13 +272,28 @@ export function leanToReach(rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3) 
   if (far > reach) shoulder.setLocalPosition(new pc.Vec3().lerp(from, target, 1 - reach / far));
 }
 
-const across = new pc.Vec3();
-/** The broad of the wrist follows the hand's, as a forearm twists. */
+const across = new pc.Vec3(),
+  heel = new pc.Vec3(),
+  forearm = new pc.Quat(),
+  bent = new pc.Quat(),
+  joint = new pc.Vec3(0, -armLengths.forearm, 0);
+/** Most a bare wrist leans after its hand, in degrees, before it would come through the cuff. */
+const mostLean = 27;
+/** The broad of the wrist follows the hand's, as a forearm twists; and it takes up half of the bend between them. */
 function turnWrist(elbow: pc.Entity, hand: ViewHand) {
-  const wrist = elbow.findByName("wrist") ?? elbow.findByTag("bare wrist")[0];
+  const sleeved = elbow.findByName("wrist") as pc.Entity | null,
+    wrist = sleeved ?? elbow.findByTag("bare wrist")[0];
   if (!wrist) return;
-  elbow.getWorldTransform().clone().invert().transformVector(hand.skin.right, across);
+  forearm.copy(elbow.getRotation()).invert();
+  forearm.transformVector(hand.skin.right, across);
   if (Math.hypot(across.x, across.z) > 0.2) wrist.setLocalEulerAngles(0, (-Math.atan2(across.z, across.x) * 180) / Math.PI, 0);
+  // Rolled sleeves bare the whole forearm, which stays where it is.
+  if (!sleeved) return;
+  forearm.transformVector(hand.skin.forward, heel).mulScalar(-1);
+  const bend = (Math.acos(Math.max(-1, Math.min(1, heel.y))) * 180) / Math.PI;
+  bent.setFromAxisAngle(across.cross(pc.Vec3.UP, heel).normalize(), Math.min(mostLean, bend / 2));
+  wrist.setLocalRotation(bent.mul(wrist.getLocalRotation()));
+  wrist.setLocalPosition(wrist.getLocalRotation().transformVector(joint, heel).sub(joint).mulScalar(-1));
 }
 
 const turned = new pc.Quat(),

@@ -89,6 +89,46 @@ function drawSmooth(points: Float32Array, indices: Uint16Array, slack: (i: numbe
   }
 }
 
+/** The hand's skin cut into pieces that each lie nearly flat, so that no crease of the picture is drawn out: which point each corner is, and where on the picture. */
+interface Laid {
+  from: Uint16Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+}
+const laid = new WeakMap<GlbPart, Laid>();
+function layOut(hand: GlbPart): Laid {
+  let made = laid.get(hand);
+  if (made) return made;
+  const { positions: P, indices } = hand,
+    count = P.length / 3,
+    out = new Float32Array(P.length);
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k): V => [P[indices[t + k] * 3], P[indices[t + k] * 3 + 1], P[indices[t + k] * 3 + 2]]),
+      n = cross(sub(b, a), sub(c, a));
+    for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) out[indices[t + k] * 3 + r] += n[r];
+  }
+  const corner = new Map<number, number>(),
+    from: number[] = [],
+    uvs: number[] = [];
+  const cut = Uint16Array.from(indices, (v, i) => {
+    // The side its whole triangle faces most.
+    const t = i - (i % 3),
+      faces = [0, 1, 2].map((r) => out[indices[t] * 3 + r] + out[indices[t + 1] * 3 + r] + out[indices[t + 2] * 3 + r]),
+      most = faces.reduce((best, f, r) => (Math.abs(f) > Math.abs(faces[best]) ? r : best), 0),
+      key = most * count + v;
+    let at = corner.get(key);
+    if (at === undefined) {
+      corner.set(key, (at = from.length));
+      from.push(v);
+      // Each side from a place of its own on the tile.
+      uvs.push(P[v * 3 + (most ? 0 : 1)] / skinTile + most * 0.37, P[v * 3 + (most === 2 ? 1 : 2)] / skinTile + most * 0.61);
+    }
+    return at;
+  });
+  laid.set(hand, (made = { from: Uint16Array.from(from), uvs: Float32Array.from(uvs), indices: cut }));
+  return made;
+}
+
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a));
@@ -105,7 +145,6 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose, bend
     flip = side === "left" ? -1 : 1;
   const positions = new Float32Array(count * 3),
     normals = new Float32Array(count * 3),
-    uvs = new Float32Array(count * 2),
     colors = new Float32Array(count * 4),
     indices = Uint16Array.from(hand.indices);
   for (let i = 0; i < count; i++) {
@@ -127,16 +166,12 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose, bend
       [positions[c] - positions[a], positions[c + 1] - positions[a + 1], positions[c + 2] - positions[a + 2]],
     );
     for (const v of [a, b, c]) for (let r = 0; r < 3; r++) normals[v + r] += n[r];
-    // The left hand is the right one turned over.
-    if (flip < 0) [indices[t + 1], indices[t + 2]] = [indices[t + 2], indices[t + 1]];
   }
   const order = poses.indexOf(pose),
     shade = hand.others[`_SHADE_${order >> 2}`];
   for (let i = 0; i < count; i++) {
     const p: V = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]],
       n = unit([normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]]);
-    uvs[i * 2] = (hand.positions[i * 3] + hand.positions[i * 3 + 1] * 0.8) / skinTile;
-    uvs[i * 2 + 1] = (hand.positions[i * 3 + 2] + hand.positions[i * 3 + 1] * 0.5) / skinTile;
     normals.set([n[0] * flip, n[1], n[2]], i * 3);
     positions[i * 3] *= flip;
     // How red, how pale and how dark (art/hands.py), under the soil of a trench.
@@ -145,5 +180,10 @@ export function bendHand(hand: GlbPart, side: HandSide, pose: ViewHandPose, bend
       dirt = 1 - (1 - pale * 0.6) * (0.13 * smooth(-0.1, 0.8, grain(p, 210)) + 0.07 * smooth(0, 0.8, grain(p, 640)));
     colors.set([light * dirt, light * dirt * (0.97 - 0.26 * red), light * dirt * (0.95 - 0.34 * red + 0.05 * pale), 1], i * 4);
   }
-  return { positions, normals, indices, uvs, colors };
+  const { from, uvs, indices: corners } = layOut(hand),
+    each = (values: Float32Array, n: number) =>
+      Float32Array.from({ length: from.length * n }, (_, i) => values[from[Math.floor(i / n)] * n + (i % n)]);
+  // The left hand is the right one turned over.
+  const turned = flip < 0 ? corners.map((_, i) => corners[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) : corners;
+  return { positions: each(positions, 3), normals: each(normals, 3), indices: turned, uvs, colors: each(colors, 4) };
 }

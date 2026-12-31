@@ -212,7 +212,8 @@ export function sleevePixels(field: ClothField, from: number, edge: number, top:
       const splash = smooth(0.62, 0.78, noise(u, v, 24, 15) * 0.6 + noise(u, v, 60, 16) * 0.4) * (1 - smooth(from, from + 0.16, up)),
         hem = (1 - smooth(from, from + 0.016 + noise(u, v, 14, 17) * 0.02, up)) * 0.75,
         soil = clamp(splash * 0.7 + hem + smooth(0.0002, -0.0016, cavity) * 0.22);
-      heights[o] = h + relief;
+      // The shape has the broad of the folds already.
+      heights[o] = h * 0.65 + relief;
       const c = Math.round(clamp(shade) * 255);
       diffuse[o * 4] = diffuse[o * 4 + 1] = diffuse[o * 4 + 2] = c;
       diffuse[o * 4 + 3] = Math.round((1 - soil) * 255);

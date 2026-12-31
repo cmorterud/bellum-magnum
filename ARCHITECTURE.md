@@ -199,6 +199,7 @@ a method on one renderer (tests do) still catches every call:
 | `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts`, each class's own in `src/class-dress.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
 | `effects.ts` | smoke, artillery, rounds, impacts, muzzle flash; the streaks and the smoke behind them are in `src/round-wakes.ts` |
+| `view-arms.ts` | the player's own hands and sleeves; their pictures are drawn by `src/view-cloth.ts` and `src/view-skin.ts` in a worker, at half size below High |
 | `thrown-bombs.ts` | grenades in flight and in the hand; shapes in `src/bomb-geometry.ts` |
 | `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |
 | `shared.ts` | helpers, scratch values and types the systems share |
