@@ -39,7 +39,7 @@ export function engineerBotCommand(g: Game, p: Soldier, base: () => Command): Co
   }
   if (g.tick % botEngineerRules.lookTicks !== p.id % botEngineerRules.lookTicks || g.tick < (rested.get(p) ?? 0)) return null;
   // Where a newcomer starts, nobody lays wire in his way.
-  if (g.hold || !worksOffered(g.map) || mapTraits(g.map).gentleStart || suppliesOf(p) < engineerRules.cost.wire) return null;
+  if (g.hold || !worksOffered(g.map) || mapTraits(g.map).botsBuildNothing || suppliesOf(p) < engineerRules.cost.wire) return null;
   const flag = g.sectors[p.objective];
   if (!flag || flag.owner !== p.team || flag.contested || dist(p, flag) > botEngineerRules.atFlag || swimming(g.map, p)) return null;
   // Theirs is not worth taking down a length that stands.

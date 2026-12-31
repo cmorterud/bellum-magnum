@@ -5,11 +5,15 @@ import { greenEnemy } from "./green-enemy";
 import { railheadMap } from "./railhead-map";
 import { Game } from "./simulation";
 
-it("greets a newcomer on Railhead alone, on Easy, for his first three battles", () => {
-  const spring = battlefields.find((m) => m.id === "spring-offensive")!;
-  expect([0, 1, 2, 3].map((battles) => greenEnemy(railheadMap, { battles }, "recruit"))).toEqual([true, true, true, false]);
-  expect(greenEnemy(railheadMap, { battles: 0 }, "regular")).toBe(false);
-  expect(greenEnemy(spring, { battles: 0 }, "recruit")).toBe(false);
+it("greets a newcomer on Railhead and Spring Offensive, on Easy, for his first three battles", () => {
+  const field = (id: string) => battlefields.find((m) => m.id === id)!,
+    spring = field("spring-offensive");
+  for (const map of [railheadMap, spring]) {
+    expect([0, 1, 2, 3].map((battles) => greenEnemy(map, { battles }, "recruit"))).toEqual([true, true, true, false]);
+    expect(greenEnemy(map, { battles: 0 }, "regular")).toBe(false);
+  }
+  expect(greenEnemy(field("verdun"), { battles: 0 }, "recruit")).toBe(false);
+  expect(greenEnemy({ id: spring.id, mission: {} }, { battles: 0 }, "recruit")).toBe(false);
 });
 
 it("makes only the enemy slower and wilder", () => {
