@@ -10,4 +10,6 @@ Units are meters, Y up, with the base centered on the origin. Textures are proce
 
 ## Blender trial
 
-`smle.glb` and `mark_iv_wreck.glb` are our own, made by script in Blender ([art/](../../art/README.md)) and fetched only with `?blender` in the address.
+`smle.glb`, `mark_iv_wreck.glb` and `soldier_parts.glb` are our own, made by script in Blender ([art/](../../art/README.md)) and fetched only with `?blender` in the address.
+
+`hands.glb` is shaped further from the generic hand of the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), © 2019 Amazon, under the MIT licence ([its text](hands.LICENSE.txt)).
