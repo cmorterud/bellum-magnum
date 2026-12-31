@@ -3,7 +3,7 @@ import math
 import sys
 
 import bpy
-from mathutils import Vector
+
 
 out, *paths = sys.argv[1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)

@@ -6,6 +6,11 @@ Each model is a Python script that Blender runs without its window. Players don'
 | --- | --- | --- |
 | `smle.py` | The British rifle in the player's own hands | `src/render/blender-gun.ts` |
 | `mark_iv.py`, `mark_iv_wreck.py` | The British tank, whole and burst open | `src/render/blender-tank.ts` |
+| `a7v.py`, `saint_chamond.py` and their `_wreck.py` | The German and the French tank | `src/render/blender-tank.ts` |
+| `motorcycle.py`, `motorcycle_wreck.py` | The solo motorcycle, whole and burnt on its side | `src/render/blender-motorcycle.ts` |
+| `qf18.py`, `fk96.py`, `m1897.py` and their `_wreck.py` | The three field guns, all made by `field_gun.py` and `field_gun_wreck.py` | `src/render/blender-field-gun.ts` |
+| `bristol.py`, `bristol_wreck.py` | The Bristol Fighter a gunner rides, and one down between the lines | `src/render/eye-plane.ts` |
+| `re8.py`, `be2c.py`, `avro504.py`, `halberstadt.py`, `albatros.py`, `nieuport.py`, `eindecker.py` | The aeroplanes that pass over, all made by `sky_plane.py` | `src/sky-planes-view.ts` |
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 
 `pip install bpy numpy`, then `art/make.sh smle` builds one and puts it in `public/models/`. The same script gives the same file, byte for byte. A `.blend` of it lands in `art/out/`, to open and look at; change the script, not that file.
@@ -13,6 +18,9 @@ Each model is a Python script that Blender runs without its window. Players don'
 - `kit.py`: shapes in the game's own axes (metres, -Z forward).
 - `finish.py`: smooth edges, texture positions, and the shade and wear painted on the corners. The surface itself stays the game's.
 - `vehicle.py`: what every vehicle shares: paint, plates, rivets, holes with torn lips, and `finish()`, which lays on shade, mud, wear and fire.
+- `wreck.py`: taking a vehicle to pieces: dropping, bending and crumpling parts, and laying a track on the ground.
+- `aeroplane.py`: wings of cloth over ribs, whole or torn, struts, wires, wheels and the marks painted on.
+- `look_fleet.py out.png out/re8.blend ...`: aeroplanes side by side, from below and from above.
 - `look_vehicle.py out/<name>.blend out.png`: a sheet of four views in about ten seconds.
 - `weigh.py <name>`: which pieces the triangles go to.
 - `pack.py`: the file in about a quarter of the bytes, zipped, since the site sends `.glb` as it is; `src/glb-read.ts` reads it. Places are kept to 1 part in 4,096 of the model's length: a millimetre or two on a tank. A model held close may say `BITS = 16` at the start of a line, which costs about a sixth more.
@@ -32,6 +40,8 @@ Each model is a Python script that Blender runs without its window. Players don'
 - Parts that move (wheels, guns, one track shoe) are groups of their own, standing at their own hinge. The code runs the shoe round the outline in `src/tank-tracks.json`, which the script reads too.
 - A wreck starts from the whole vehicle's `build()`, then cuts, bends and drops pieces. So it has the same size and stands in the same place.
 - Paint that takes the player's blue must be a little greener than it is red (`#575a3e`): only greens are dyed.
+- A wreck must read as one from across the field: nearly black, with rust and torn edges (`burnt` of 0.6 to 0.8). Its paint is kept from being dyed.
+- The country's marks and torn plate stay lighter, so that a burnt tank still says whose it was.
 - Drop faces nobody can see (undersides, inside of the hull) before anything else.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.

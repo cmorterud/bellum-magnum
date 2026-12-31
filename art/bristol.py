@@ -5,7 +5,7 @@ elevator about their hinges, the propeller about its hub."""
 import math
 
 from aeroplane import Wing, bar, flat, propeller, strut, tube, untextured, wheel, wire
-from kit import bevel, block, cut, loft, turned, use
+from kit import block, cut, loft, turned, use
 from vehicle import box, clip, finish as lay, name, paints, ringed, side
 
 TOP, LOW, CHORD, Z1, Z2 = 1.78, -0.92, 1.68, -1.98, -1.5

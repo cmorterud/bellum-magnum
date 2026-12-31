@@ -108,7 +108,6 @@ def sponson():
     # Its gun turns in a tall drum with a slot.
     drum = turned("drum", [(0.78, 0.3), (0.82, 0.34), (1.7, 0.34), (1.74, 0.3)], "body", at=(1.95, 0, -1.25), axis="y", sides=16)
     out.append(name(drum, "drum"))
-    ring_ = lambda y: oval(0, 0.352, 0.352, -0.352, n=2, sides=16)
     arc = []
     for a in range(-100, 81, 20):
         t = math.radians(a)

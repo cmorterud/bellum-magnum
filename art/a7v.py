@@ -6,7 +6,7 @@ import math
 import os
 import random
 
-from kit import bevel, cross, loft, plate, rod, turn, turned
+from kit import bevel, loft, plate, rod, turn, turned
 from vehicle import box, finish as lay, name, paints, rivets, side
 
 GEAR = json.load(open(os.path.join(os.path.dirname(__file__), "..", "src", "tank-tracks.json")))["a7v"]

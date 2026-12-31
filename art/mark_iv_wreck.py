@@ -107,7 +107,6 @@ def build():
     drop(named("beam chain"))
     beam = named("beam", "beam iron")
     burnt = named("beam")[0]
-    b = lambda o: o.data.materials.__setitem__(0, bpy.data.materials["char"])
     cut(burnt, block("cutter", (0.5, 2, 2), (3, 4, 4), "char"))
     drop([o for o in beam if o is not burnt and middle(o)[0] > 0.5])
     shift([o for o in beam if o in parts], turns=((-8, "z", (-1.0, 2.8, 2.5)), (7, "y", (-1.0, 2.8, 2.5))))
@@ -124,7 +123,6 @@ def build():
     tracks = run(whole.shoe, whole.GEAR["pitch"], loop + loop[:1], lambda s: whole.X)
     bpy.data.objects.remove(tracks.pop(), do_unlink=True)
     front = [(-2.95, 2.42), (-3.55, 2.17), (-3.98, 1.86), (-4.2, 1.5), (-4.24, 1.0), (-4.32, 0.5), (-4.55, 0.16), (-4.95, 0.05), (-5.6, 0.04), (-6.1, 0.05)]
-    over = [p for p in loop if p[1] > 2.3 and p[0] < 0][::-1]
     tail = [p for p in loop if p[0] > 2.4 or (p[1] < 0.2 and p[0] > -2.3)]
     k = loop.index(min(tail, key=lambda p: p[0]))
     # The outline runs nose, top, tail, bottom: from the top's middle on to the foot of the nose.
