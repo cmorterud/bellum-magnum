@@ -21,6 +21,8 @@ export interface WallBreak {
   z: number;
   r: number;
   s: number;
+  /** Brick bays break in the ways made ahead (src/wall-presets.ts, on trial). */
+  presets?: true;
 }
 
 export const wallHoleRules = {
@@ -74,7 +76,15 @@ export function wallBreakAt(
   const x = round2(at.x),
     y = round2(at.y),
     z = round2(at.z);
-  return { ids: walls, x, y, z, r: holeRadius(profile), s: (Math.abs(Math.round(x * 37 + z * 53 + y * 11)) * 2654435761) >>> 0 };
+  return {
+    ids: walls,
+    x,
+    y,
+    z,
+    r: holeRadius(profile),
+    s: (Math.abs(Math.round(x * 37 + z * 53 + y * 11)) * 2654435761) >>> 0,
+    ...(map.destruction!.presetWalls ? { presets: true } : {}),
+  };
 }
 
 /**
@@ -101,6 +111,7 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
     (state.breaches ??= []).push(f.alongX ? { x: cu, z: f.plane, nx: 0, nz: 1 } : { x: f.plane, z: cu, nx: 1, nz: 0 });
   };
   for (const id of brk.ids) {
+    if (state.presets?.[id]) continue;
     const o = objects[id],
       b = o?.original;
     if (!b || o.stage !== 2 || !holeableWall(b) || objects[id + "~0"]) continue;

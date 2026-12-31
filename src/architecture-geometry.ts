@@ -6,6 +6,7 @@ import { tornEdges } from "./broken-boards";
 import { fineFace } from "./engine/render/fine-faces";
 import { fineArea } from "./wall-faces";
 import { laySlates } from "./roof-slates";
+import { drawPreset } from "./preset-walls";
 import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
@@ -101,6 +102,28 @@ const wallpapers = [
   ["#c4b48c", "#a38f63"],
   ["#b59b8d", "#957b70"],
 ];
+
+const roomOf = (b: Box, side: number) => {
+  const a = b.architecture!,
+    // What is left of a broken panel belongs to the room the panel did.
+    off = a.preset?.u ?? 0,
+    x = b.w > b.d ? b.x + off : b.x,
+    z = b.w > b.d ? b.z : b.z + off;
+  return dressing(a.building + ":" + a.level + ":" + Math.floor(x / 5) + ":" + Math.floor(z / 5) + ":" + side);
+};
+/** What covers one side of a wall: its brick or lime outside, and what is left of the paper in a ruined room. */
+function wallPaint(b: Box, side: number): { surface: ArchitectureSurface; tint: string } {
+  const a = b.architecture!,
+    p = architecturePalette(a.style ?? a.building),
+    room = roomOf(b, side),
+    papered = a.level > 0 || room % 3 !== 0,
+    [ground, stripe] = wallpapers[room % wallpapers.length];
+  if (a.ruin && a.exterior !== side) {
+    if (!a.wallRow) return { surface: "plaster", tint: papered ? stripe : "#8e8470" };
+    if (papered) return { surface: p.wallSurface === "brick" ? "fabric" : "plaster", tint: ground };
+  }
+  return { surface: p.wallSurface ?? "limewash", tint: p.wall };
+}
 
 // These pieces merge by material into a handful of meshes per structural
 // object. They add no colliders, per-frame work or independently alive debris.
@@ -366,7 +389,7 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
   // The inside of a ruined house's wall: the paper the family hung, what
   // they left on it, and what the soldiers who sheltered there since added.
   const ruinWall = (side: number, length: number) => {
-    const room = dressing(a.building + ":" + a.level + ":" + Math.floor(b.x / 5) + ":" + Math.floor(b.z / 5) + ":" + side),
+    const room = roomOf(b, side),
       own = dressing((b.id ?? "") + ":" + side);
     const paper = wallpapers[room % wallpapers.length],
       papered = a.level > 0 || room % 3 !== 0;
@@ -542,7 +565,8 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
         if (a.opening === "window" && h > 1.01) face("dormer head", 0, 0.065, side, span + 0.06, 0.13, 0.055, p.wood);
         continue;
       }
-      if (a.wallRow === 0) {
+      // The brick over a hole (src/wall-presets.ts) has no foot of its own.
+      if (a.wallRow === 0 && !(a.preset && h < 0.5)) {
         if (outside) face("weathered stone plinth", 0, 0.16, side, length, 0.32, 0.025, p.trim, a.level ? "plaster" : "stone");
         else face("interior skirting", 0, 0.065, side, length, 0.13, 0.025, p.wood);
       }
@@ -579,6 +603,7 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           a.building === "inn" ? p.wood : p.trim,
           a.building === "inn" ? "wood" : "plaster",
         );
+      if (a.preset) continue;
       if (outside && a.wallRow === 0 && seed % 2 === 0)
         face("worn limewash edge", length * 0.22, 0.37, side, length * 0.26, 0.15, 0.006, "#a69e84", "limewash", true);
       if (a.ruin && !planks && a.exterior !== side) ruinWall(side, length);
@@ -833,7 +858,10 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
     alongX = b.w > b.d,
     middle = (b.baseY ?? 0) + b.h / 2,
     foot = !a?.wallRow && !a?.level ? -b.h / 2 : -Infinity;
+  const outer = a?.exterior ?? -1,
+    shaped = !!a?.preset && drawPreset(b, { face: wallPaint(b, outer), inside: wallPaint(b, -outer) }, sheet);
   for (const piece of architecturePieces(b, stage)) {
+    if (shaped && piece.name.endsWith(" panel")) continue;
     const mesh = sheet(piece.surface);
     // Brick and limewash run on from piece to piece and weather by the metre.
     const laid = walling && !piece.rotation && !piece.shape && (piece.surface === "brick" || piece.surface === "limewash");
@@ -929,7 +957,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
     }
   }
   if (a?.part === "roof") laySlates(b, architecturePalette(a.style ?? a.building), sheet, stage);
-  if (a?.part === "wall") dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
+  if (a?.part === "wall" && !a.preset) dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
   if (ends?.open) tornEdges(b, ends.open, sheet, a?.tint ?? "#8f7a5c");
   if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
   return [...groups.values()].filter((m) => m.indices.length);
@@ -960,6 +988,7 @@ function breakWall(b: Box, mesh: (surface: ArchitectureSurface) => ArchitectureM
   if (a.part !== "wall") return brokenCrown(b.id?.includes("chimney") ? { ...core, tint: p.trim } : core);
   if (a.gableSlope !== undefined) return;
   if (a.brokenTop) brokenCrown(core);
+  if (a.preset) return;
   if (!a.holes?.length) brokenEnds(core);
   if (a.exterior === undefined) return;
   if (a.wallRow === 0 && a.level === 0) brickSpill(core, a.exterior, "plaster");

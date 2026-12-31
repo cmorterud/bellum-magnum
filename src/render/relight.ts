@@ -38,6 +38,8 @@ export function pieceSignature(object: Destructible, light: number) {
     light,
     // A wall bitten by a blast's hole (src/wall-holes.ts) is drawn again.
     b.architecture?.holes?.length ?? 0,
+    // And one whose hole has run on (src/wall-presets.ts).
+    b.architecture?.preset?.form,
   ]);
 }
 const lightSlot = 7;
