@@ -282,6 +282,22 @@ const state = () =>
     bombs: window.__battle()?.game.localPlayer.grenades,
     walking: Math.hypot(window.__battle()?.game.localPlayer.vx, window.__battle()?.game.localPlayer.vz) > 1,
   }));
+/** Only a class with a pistol has something to swap to (src/soldier-classes.ts). Asks nothing of a man who has fallen. */
+const swaps = async () => {
+  const pistol = await ask(() => !!window.__battle().game.localPlayer.inventory?.sidearm),
+    there = !!(await middle('[data-press="swap"]'));
+  if (!(await middle('[data-press="aim"]'))) return;
+  must(there === pistol, pistol ? "a class with a pistol has Swap" : "a class without a pistol has no Swap");
+  if (!there) return;
+  const was = await state();
+  await tap('[data-press="swap"]');
+  await delay(900);
+  const now = await state();
+  if (!(await middle('[data-press="aim"]'))) return;
+  must(now.weapon !== was.weapon, `Swap draws the other gun (${was.weapon} -> ${now.weapon})`);
+  await tap('[data-press="swap"]');
+  await delay(900);
+};
 const must = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) errors.push(what);
@@ -435,7 +451,8 @@ try {
         now.side === chosen.side && now.class === chosen.class && now.size === Number(chosen.size) && now.bots === chosen.bots,
         `the battle is the one set (${facts.settings}: ${JSON.stringify(now)})`,
       );
-      // The controls are the other runs' work: against hard bots he may fall while they are tried.
+      // The other controls are the other runs' work: against hard bots he may fall while they are tried.
+      await swaps();
       break play;
     }
     let was = await state();
@@ -485,22 +502,7 @@ try {
       must(now.yaw !== was.yaw, "a thumb that lands on a button and slides turns the view");
       must(!now.throwing && now.bombs === was.bombs, "and doesn't press it");
     }
-    if (await middle('[data-press="aim"]')) {
-      was = await state();
-      await tap('[data-press="swap"]');
-      await delay(900);
-      now = await state();
-      if (await middle('[data-press="aim"]')) {
-        // Some classes have no pistol (src/soldier-classes.ts): the button then says so.
-        const none = await ask(() => document.body.innerText.includes("NO PISTOL"));
-        must(
-          none || now.weapon !== was.weapon,
-          none ? "Swap says this class has no pistol" : `Swap draws the other gun (${was.weapon} -> ${now.weapon})`,
-        );
-      }
-      await tap('[data-press="swap"]');
-      await delay(900);
-    }
+    await swaps();
     if (await middle('[data-press="aim"]')) {
       await tap('[data-press="aim"]');
       await delay(700);

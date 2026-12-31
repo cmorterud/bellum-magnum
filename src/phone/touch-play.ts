@@ -90,6 +90,7 @@ export class TouchPlay {
   private checked = 0;
   /** Where he sits, when not on his feet. */
   private seat: Seat = "";
+  private single = false;
   /** The switch, and when a thumb last walked, and last turned the view or pressed a button. */
   private auto = false;
   private walkedAt = -Infinity;
@@ -217,14 +218,17 @@ export class TouchPlay {
     const { game } = this.host,
       p = game.localPlayer,
       crew = this.tools.crewOf(game.mission, p.id),
+      // With no pistol there is nothing to swap to (src/soldier-classes.ts). In an aeroplane the button changes seats.
+      single = !crew && !p.inventory?.sidearm,
       seat: Seat = crew ? (crew.pilot === p.id ? "pilot" : "gunner") : p.aloft ? "aloft" : "";
     // Missions have no flags to walk to (src/auto-walk.ts); the switch keeps its place for the next battle.
     this.layer.classList.toggle("on-mission", !!game.mission);
-    if (seat === this.seat) return;
+    if (seat === this.seat && single === this.single) return;
     this.seat = seat;
+    this.single = single;
     this.layer.classList.toggle("in-plane", !!crew);
     document.documentElement.classList.toggle("phone-flying", !!crew);
-    for (const b of main) this.shown.get(b.id)!.hidden = !!seat && !seats[seat].includes(b.id);
+    for (const b of main) this.shown.get(b.id)!.hidden = (b.id === "swap" && single) || (!!seat && !seats[seat].includes(b.id));
     this.nameButtons();
   }
   private setAuto(on: boolean) {
