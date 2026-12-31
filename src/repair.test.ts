@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { engineerBotCommand } from "./bot-engineer";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { destructibles, replayDestruction, setCoverDamage } from "./destruction";
@@ -88,4 +89,31 @@ it.each([1, 2] as const)("stands on a friend's page as in the room, from stage %
   expect(standing(g, b)).toHaveLength(1);
   expect(there).toEqual(standing(g, b));
   expect(page.destruction!.objects[wall.id].stage).toBe(2);
+});
+
+it("a bot engineer puts back a broken wall at a quiet flag his side holds, and leaves it while the flag is fought over", () => {
+  const { g, p, b } = scene();
+  const bot = g.players.find((q) => q !== p && q.team === p.team)!;
+  g.selectLoadout(bot, "sapper");
+  g.respawn(bot);
+  Object.assign(bot, { x: p.x, y: p.y, z: p.z, target: -1, suppression: 0, protectedUntil: 1e9 });
+  Object.assign(p, { x: 0, z: -60 });
+  const flag = { id: "A", x: b.x, z: b.z, owner: bot.team, control: 1, contested: true };
+  g.sectors.splice(0, g.sectors.length, flag as never);
+  g.commandOverride = (_, q) => (q === bot ? (engineerBotCommand(g, bot, idle) ?? idle()) : idle());
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      flag.owner = bot.team;
+      g.step(idle());
+    }
+  };
+  // Asked of the bot alone: the battle settles by itself whether a flag is fought over.
+  expect(engineerBotCommand(Object.assign(Object.create(g), { tick: 45 * 100 + bot.id }), bot, idle)).toBeNull();
+  flag.contested = false;
+  run(60 + repairRules.ticks * 2);
+  expect(standing(g, b)).toHaveLength(1);
+  expect(bot.supplies).toBeLessThan(4);
+  // Done, he stands about no longer.
+  expect(bot.mending).toBeUndefined();
+  expect(engineerBotCommand(g, bot, idle)?.interact).toBeFalsy();
 });
