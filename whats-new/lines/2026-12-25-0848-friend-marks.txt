@@ -1,0 +1,2 @@
+A small blue mark shows which soldiers near your aim are friends.
+Asked by a player: playtest, 25 December (PR 860)

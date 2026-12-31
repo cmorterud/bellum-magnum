@@ -1,0 +1,1 @@
+Battles now end on the field: the winners cheer and the losers give up.

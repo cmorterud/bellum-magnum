@@ -1,0 +1,1 @@
+Training no longer freezes as it starts.

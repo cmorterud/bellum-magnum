@@ -255,8 +255,6 @@ jobs:
           VITE_COOP_URL: ${{ github.event_name != 'pull_request' && (vars.VITE_COOP_URL || 'https://bellummagnum.com') || '' }}
           # Play counts (src/analytics.ts): only the production site reports to GoatCounter.
           VITE_GOATCOUNTER_CODE: ${{ github.event_name != 'pull_request' && vars.VITE_GOATCOUNTER_CODE || '' }}
-          # The landing page's despatches read the latest releases (tools/despatches.mjs).
-          GH_TOKEN: ${{ github.token }}
         run: npm run build -- --base "$PAGES_BASE_PATH"
 
       # Safari evaluates a worker's entry script again when a chunk imports

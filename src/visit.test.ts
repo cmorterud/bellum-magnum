@@ -34,6 +34,7 @@ describe("what a visit opens", () => {
     expect(sitePage("/")).toBe("home");
     expect(sitePage("/co-op/")).toBe("co-op");
     expect(sitePage("/missions/")).toBe("missions");
+    expect(sitePage("/whats-new/")).toBe("whats-new");
     expect(sitePage("/pvp")).toBe("pvp");
     expect(sitePage("/pvp/index.html")).toBe("pvp");
     expect(sitePage("/pr-preview/pr-9/co-op/", "/pr-preview/pr-9/")).toBe("co-op");

@@ -1,5 +1,5 @@
-// The website: home, the co-op, missions and PvP pages, each at an address of
-// its own (/, /co-op/, /missions/, /pvp/) and each a real document for a first visit.
+// The website: home, the co-op, missions, PvP and what's new pages, each at an address of
+// its own (/, /co-op/, /missions/, /pvp/, /whats-new/) and each a real document for a first visit.
 // Between them, and for every choice on them, nothing reloads: pages are
 // swapped in place and the choices are shared (src/site/choices.ts). No
 // battlefield is built and no game code runs until Deploy (src/site/launch.ts).
@@ -38,6 +38,7 @@ import { homePage } from "./home";
 import { coopPage } from "./coop-page";
 import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
+import { whatsNewPage } from "./whats-new-page";
 import { thisVisit } from "../this-visit";
 
 /** What the pages share. */
@@ -61,8 +62,15 @@ const titles: Record<SitePage, string> = {
   "co-op": "WW1 co-op shooter for up to 4 players · Bellum Magnum",
   missions: "WW1 co-op missions for 1 to 4 players · Bellum Magnum",
   pvp: "WW1 multiplayer shooter for 32 players · Bellum Magnum",
+  "whats-new": "What's new in the WW1 shooter Bellum Magnum",
 };
-const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, missions: missionsPage, pvp: pvpPage };
+const pages: Record<SitePage, (site: Site) => Page> = {
+  home: homePage,
+  "co-op": coopPage,
+  missions: missionsPage,
+  pvp: pvpPage,
+  "whats-new": whatsNewPage,
+};
 
 export function startSite(params: URLSearchParams) {
   const scroller = document.documentElement;
@@ -97,7 +105,7 @@ export function startSite(params: URLSearchParams) {
     <main id="site-main" tabindex="-1"></main>
     <div class="site-footer" role="contentinfo">
       <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
-      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
+      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a><a data-page="whats-new" href="${sitePath("whats-new", base)}">What's new</a>
       <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Weapons</a>
       <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
     </div>
@@ -247,8 +255,10 @@ export function startSite(params: URLSearchParams) {
       toHash(link.getAttribute("href")!.slice(1), true);
     }
   });
+  /** Where the bar's Play starts the solo battle picked. */
+  const playsSolo = () => here === "home" || here === "whats-new";
   play.onclick = () =>
-    here === "home" ? site.deploy() : root.querySelector<HTMLButtonElement>(here === "pvp" ? "#quick-match" : "#raise-squad")?.click();
+    playsSolo() ? site.deploy() : root.querySelector<HTMLButtonElement>(here === "pvp" ? "#quick-match" : "#raise-squad")?.click();
 
   // The lobby and the old invite links open on the co-op page, whatever address they came by.
   const first = params.has("coop") || location.hash === "#coop" ? "co-op" : sitePage(location.pathname, base);
@@ -270,7 +280,7 @@ export function startSite(params: URLSearchParams) {
                 prefetchGame();
                 void drawAhead(choices);
                 // Play means another battle, or a squad, on the other pages.
-                void buildAhead(choices, () => (here === "home" ? deployQuery(choices.now, params) : undefined), params);
+                void buildAhead(choices, () => (playsSolo() ? deployQuery(choices.now, params) : undefined), params);
               }, 4000),
           ),
       2500,

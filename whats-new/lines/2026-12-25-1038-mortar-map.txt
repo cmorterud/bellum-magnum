@@ -1,0 +1,2 @@
+The trench mortar has a map to aim with, and it reaches much farther.
+Asked by a player: playtest, 25 December (PR 867)

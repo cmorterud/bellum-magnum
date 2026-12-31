@@ -4,7 +4,6 @@ import wordmarkURL from "../../docs/brand/wordmark-light.svg?url";
 import { armiesHTML, armyFor, startArmies } from "../armies";
 import { takeAboutGame } from "../about-game";
 import { recordCard } from "../career-ui";
-import { builtDespatches, despatchCards } from "../despatches";
 import { warDate, warDayFor } from "../great-war-calendar";
 import { toggleKit } from "../kit-unlocks";
 import { featureRowsHTML, startFeatureRows } from "../landing-clips";
@@ -16,12 +15,14 @@ import { runWarOffice, warOfficeHTML } from "../war-office-board";
 import { TallyClient } from "../war-tally";
 import { trainingDone } from "../onboarding";
 import { saveStore } from "../save-store";
+import { builtNews, updated } from "../whats-new";
 import { armyOf, fieldById, forces, kitNames, modeOf } from "./catalogue";
 import { html, type Page, Stops, escapeHTML } from "./dom";
 import { filmReel } from "./film";
 import { company, onlineNow, playersNow, squadsNow } from "./online";
 import { missionsTeaser } from "./missions-page";
 import type { Site } from "./site";
+import { newsSection } from "./whats-new-page";
 import { showInWarRoom, soloSection } from "./solo";
 
 const base = import.meta.env.BASE_URL;
@@ -37,6 +38,7 @@ function hero(site: Site, stops: Stops) {
       <div class="hero-go"><button type="button" class="s-button deploy" id="hero-deploy"><b></b><small></small></button>
         <a class="s-text" href="${base}?map=training">${trained ? "Training" : "New? Learn to play in 8 minutes"}</a></div>
       <p class="hero-online" role="status" hidden><span></span> <a data-page="pvp" href="${sitePath("pvp", base)}">Join them</a></p>
+      ${latestChange()}
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
       <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Pick a map and play.</span><i>Choose a map</i></span></a>
@@ -138,14 +140,11 @@ function serviceSection(site: Site, stops: Stops) {
   return box;
 }
 
-function despatchSection() {
-  const latest = builtDespatches();
-  if (!latest.length) return;
-  const box = html(
-    `<section class="s-section" id="despatches" aria-labelledby="despatches-title">${head("NEWS", "What's new", "The game changes most days. These are the latest updates.", "despatches-title")}</section>`,
-  );
-  box.append(despatchCards(latest));
-  return box;
+/** Beside Play: when the game last changed, and what. The date goes when it is old. */
+function latestChange() {
+  const [latest] = builtNews();
+  if (!latest) return "";
+  return `<p class="hero-new"><b>${updated(latest.date) ?? "New"}:</b> ${escapeHTML(latest.text)} <a data-page="whats-new" href="${sitePath("whats-new", base)}">See what's new</a></p>`;
 }
 
 /** The page's own article (index.html). A visit that began on another page fetches it from there. */
@@ -184,8 +183,8 @@ export function homePage(site: Site): Page {
     frontSection(site),
     serviceSection(site, stops),
   );
-  const despatches = despatchSection();
-  if (despatches) element.append(despatches);
+  const news = newsSection();
+  if (news) element.append(news);
   element.append(aboutSection());
   // The address keeps up with the battlefield, so the page can be shared or refreshed as it stands.
   stops.add(

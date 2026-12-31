@@ -1,0 +1,2 @@
+Bots no longer stand on top of each other in the trenches.
+Asked by a player: playtest, 25 December (PR 868)
