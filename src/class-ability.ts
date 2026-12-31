@@ -18,5 +18,6 @@ export const abilityLine = (loadout: Loadout, key: AbilityKeys): string =>
     mortar: `${key.emplace} · SET UP YOUR MORTAR　 FRIENDS NEAR YOU GET AMMO`,
     medic: `HOLD ${key.interact} BY A HURT FRIEND · HEAL HIM`,
     sapper: `HOLD ${key.interact} AT WIRE OR BROKEN WALLS · CUT OR REPAIR　 ${key.emplace} · BUILD`,
+    spy: `HOLD ${key.interact} BY A DEAD ENEMY · WEAR HIS COAT`,
     antiTank: "YOUR BULLETS AND CHARGES HURT TANKS",
   })[loadout];

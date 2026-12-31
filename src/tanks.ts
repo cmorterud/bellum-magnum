@@ -1547,7 +1547,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     const sight = Math.min(tankRules.sight, fogSight(g.map, g.tick, undefined, g.mission?.fog));
     let best = sight;
     for (const q of g.players) {
-      if (q.hp <= 0 || q.aloft || q.team === t.team || q.tank !== undefined || g.tick < q.protectedUntil) continue;
+      if (q.hp <= 0 || q.aloft || q.coat || q.team === t.team || q.tank !== undefined || g.tick < q.protectedUntil) continue;
       const d = dist(q, t);
       if (d >= best) continue;
       const at = { x: q.x, y: q.y + 1.2, z: q.z };

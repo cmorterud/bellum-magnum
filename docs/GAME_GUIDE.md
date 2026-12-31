@@ -69,10 +69,17 @@ Every kit has three slots: a main weapon, a pistol for some, and one piece of eq
 | Medic | Bolt-action rifle | Yes | Bandages |
 | Engineer | Bolt-action rifle | | Tool kit: wire cutters, and supplies to build and repair with. His two grenades are charges |
 | Anti-tank | Rifle that goes through armour | Yes | Two charges, in place of grenades |
+| Spy | Pistol | | The enemy's coat, and one bomb for a gun |
 
 In battle a line says what your class can do as you come in, and your class stands over your weapon. An engineer sees the enemy's wire and broken sandbag walls near him outlined, and a medic a cross over hurt friends (`src/app/class-view.ts`). A wounded man on the ground can only shoot if his class has a pistol.
 
-**Class mastery** gives three of the classes a choice, picked under the class cards (Rifleman, Assault and Medic have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
+**The spy** (`src/spy.ts`) walks among the enemy in their own coat. He carries a pistol, a knife, two grenades and a smoke. Beside a fallen enemy he holds **Interact** for three seconds and puts on his coat, with a rifle to match; an enemy looking on from within 14 m stops him. In the coat he has their uniform and their cloak, and to them he shows no blue and no red: no armband, no patch on the back, no name, no dot on the map. His own side still sees him blue. So a player finds a spy by looking for a man in his own army's cloth with no blue on him, and by shooting: a spy can be hit, a friend cannot.
+
+Enemy bots don't shoot at a man in their coat. One who sees him from within 10 m grows doubtful, and a mark over his head fills up for the spy to see: two or three seconds face to face, much longer from a distance. Running, stooping, aiming and working make it quicker, a man in a fight pays less heed, and it fades once he looks away. When it is full he shouts, and everybody near turns on the spy. The coat also comes off for good when the spy fires, throws a grenade, is hit, uses a gun or a tank, or is seen with the knife. He takes no flags in it.
+
+With it or without it he has two jobs. **A bomb under an enemy gun** (once a life, two and a half seconds of holding **Interact**, seven until it goes off) destroys a machine gun, and puts a field gun out of action. **Their telephone** stands on a pole behind the flag they are fighting for (`src/telephones.ts`): cutting its line takes three seconds and makes their next artillery strike 30 seconds late. A side may have two spies at once. Bots never play one, and there are none in missions or training.
+
+**Class mastery** gives three of the classes a choice, picked under the class cards (Rifleman, Assault, Medic and Spy have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
 | Class | Choice | You get | You give up | Earned by |
 | --- | --- | --- | --- | --- |

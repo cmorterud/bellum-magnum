@@ -9,7 +9,7 @@ export const cloakStride = 36;
 // 0-11   the upper body's matrix, three rows
 // 12-29  the strings: left 1, 2, 3 then right 1, 2, 3
 // 30-32  the dye's fade, how much mud, how hard it flutters
-// 33     a phase of his own; 34 the patch (1 the player's side, 0 the enemy) plus twice his class (src/class-dress.ts); 35 metres of cloth between points
+// 33     a phase of his own; 34 the patch (1 the player's side, 0 the enemy) plus twice his class (src/class-dress.ts), and 64 more for no patch at all (a spy, src/spy.ts); 35 metres of cloth between points
 
 export const cloakInstancingVS = `
 attribute vec4 cloak_a;
@@ -132,6 +132,8 @@ void getAlbedo() {
   #endif
   bool outside = gl_FrontFacing;
   float side = floor(vCloak.w + 0.1);
+  float bare = step(63.5, side);
+  side -= bare * 64.0;
   int worn = int(side * 0.5 + 0.1);
   side -= float(worn) * 2.0;
   vec4 own = cloakDye[worn];
@@ -147,7 +149,7 @@ void getAlbedo() {
   // The poster gives an army's cloth its own strong hue; a class's dye is printed as it is.
   if (own.w > 0.5) dye *= mix(1.0, ${clothLight.toFixed(2)}, wearPrint);
   else if (wearPrint > 0.0) dye = printCloth(dye);
-  float patchOn = 1.0 - smoothstep(0.1, 0.2, abs(kind.a - 0.5));
+  float patchOn = (1.0 - smoothstep(0.1, 0.2, abs(kind.a - 0.5))) * (1.0 - bare);
   dye = mix(dye, (side > 0.5 ? cloakBlue : cloakRed) * (0.72 + broad * 0.4), patchOn);
   float cloth = smoothstep(0.1, 0.3, kind.a);
   // The turned edge: worn pale at the fold, a dark seam and its stitches inside.

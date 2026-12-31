@@ -11,6 +11,7 @@ import { splashReport } from "../mortar";
 import { tankNotice } from "../tank-hud";
 import { sectionNotice } from "./section-view";
 import { playWhistle, playChargeYell, playStandToRattle } from "../charge-audio";
+import { spyNotices } from "./spy-view";
 import { burstSounds } from "../burst-sound";
 import { missionNotice } from "./mission-view";
 import { ironNotice } from "./iron-view";
@@ -94,6 +95,13 @@ export function handle(e: Event) {
   reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
   jobNotices.event(game, e, performance.now());
+  spyNotices.event(game, e, performance.now());
+  // A spy found out: whoever knew him cries out.
+  if (e.type === "spy" && e.phase === "off" && e.why !== "own" && audio && dist(game.localPlayer, e.at) < 60) {
+    const by = e.by === undefined ? undefined : game.players[e.by];
+    playChargeYell(audio, by ? { x: by.x, y: by.y + 1.6, z: by.z } : e.at, 1);
+  }
+  if (e.type === "spy" && e.actor === game.localPlayerId) sound(e.phase === "off" ? 300 : 660, 0.4, 0.05);
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     setResupplyNoticeUntil(performance.now() + 2500);
     setResupplyNoticeText(

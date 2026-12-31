@@ -306,6 +306,14 @@ const stages = {
       if (!document.querySelector("#ammo").textContent.includes("SUPPLIES")) throw Error("No supplies shown to an engineer");
       r.engineer.stand(p.x, p.z, 0, "sandbags");`,
   },
+  // A spy in the enemy's coat (src/spy.ts), at work on their telephone line, looked at by an enemy, with news of a line cut.
+  spy: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `Object.assign(p, { hp: 100, downed: undefined, loadout: "spy", coat: { own: p.faction, at: g.tick }, protectedUntil: 1e9 }); r.advance(1);
+      kill(1); assist(); callout(); r.tell({ type: "spy", phase: "line", actor: p.id, team: p.team, at: { x: p.x, y: p.y, z: p.z } });
+      p.spying = { kind: "line", ticks: 45 }; p.wary = [[foe.id, 0.6, g.tick]]; r.advance(0);
+      for (const words of ["CUTTING THE LINE", "LINE CUT"]) if (!document.querySelector("#ui").textContent.includes(words)) throw Error("A spy is not told: " + words);`,
+  },
   // The aeroplane's gun earned: its prompt in the guns' place (src/app/valour-view.ts). Last of this battle's: he stays up there.
   "plane-gun": {
     query: "map=spring-offensive&teamSize=8",

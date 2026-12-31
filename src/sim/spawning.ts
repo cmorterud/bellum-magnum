@@ -13,7 +13,7 @@ import type { DownedFate } from "../downed";
 import { resetGas } from "../gas";
 import { mortarMap } from "../mortar";
 import { dropFlame } from "../flamethrower";
-import { equipLoadout, kitFor, loadoutIds, factionFor, rosterLoadout, type Loadout } from "../loadouts";
+import { equipLoadout, kitFor, loadoutIds, factionFor, pistolOnly, rosterLoadout, type Loadout } from "../loadouts";
 import { kitIssued, scopedAtPerches } from "../issued-kits";
 import {
   grenadesCarried,
@@ -27,6 +27,7 @@ import {
 import { villageSpawn, usesVillageTactics } from "../village-tactics";
 import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
+import { spiesFull } from "../spy";
 import { groundHeight, supportHeight } from "../map";
 import { weaponProfile } from "../weapons";
 import { armAttacker } from "../hold-waves";
@@ -41,7 +42,10 @@ import type { Game } from "../simulation";
 
 export function selectLoadout(g: Game, p: Soldier, loadout: Loadout) {
   // The server's check too: a co-op page may only ask for a kit its army issues here.
-  if (!loadoutIds.includes(loadout) || !kitIssued(g.map, p.faction ?? factionFor(g.map, p.team), loadout, g.tanks.enabled)) return;
+  if (!loadoutIds.includes(loadout) || !kitIssued(g.map, p.coat?.own ?? p.faction ?? factionFor(g.map, p.team), loadout, g.tanks.enabled))
+    return;
+  // A side has only so many spies.
+  if (loadout === "spy" && spiesFull(g, p)) return;
   p.pendingLoadout = loadout;
   if (g.tick === 0) issue(g, p, loadout);
 }
@@ -110,7 +114,7 @@ export function respawn(g: Game, p: Soldier) {
   );
   clearLeftGun(g, p);
   const retainedKind = legacyWeapon ?? (retainedPrimary?.kind !== "flamethrower" ? retainedPrimary?.kind : undefined);
-  if (retainedKind && p.inventory && p.loadout !== "emplacement" && p.loadout !== "mortar") {
+  if (retainedKind && p.inventory && !pistolOnly(p)) {
     p.weapon = retainedKind;
     p.inventory.primary.kind = retainedKind;
     p.weaponId = retainedPrimary?.id ?? p.weaponId;
@@ -187,6 +191,7 @@ export function respawn(g: Game, p: Soldier) {
   p.wireCut = p.mending = p.working = undefined;
   p.nextSupply = 0;
   p.bagging = undefined;
+  p.coat = p.spying = p.bombed = p.wary = undefined;
   p.marked = null;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;
   p.suppression = 0;

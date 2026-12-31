@@ -7,7 +7,7 @@ import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
 export type Loadout =
-  "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic" | "sapper" | "assault";
+  "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic" | "sapper" | "assault" | "spy";
 export const loadoutIds: Loadout[] = [
   "rifleman",
   "marksman",
@@ -19,6 +19,7 @@ export const loadoutIds: Loadout[] = [
   "medic",
   "sapper",
   "assault",
+  "spy",
 ];
 export type WeaponSlot = "primary" | "sidearm";
 export interface WeaponState {
@@ -104,7 +105,7 @@ export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId
 // rifles, where tanks fight, the anti-tank kit, and on maps with artillery,
 // a trench mortar or two (src/bot-mortar.ts), stretcher bearers (src/medic.ts) and
 // sappers with wire cutters and charges (src/sapper.ts), and a few assault men
-// with self-loading rifles.
+// with self-loading rifles. No bot is a spy.
 export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04, assault: 0.06 };
 const rosterCache = new Map<string, Loadout[]>();
 export function rosterRoles(size: number, tanks = false, mortars = false): Loadout[] {
@@ -191,8 +192,8 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
     ...((everyPistol || carriesPistol(loadout)) && { sidearm: make("pistol", f.pistol) }),
   };
   p.inventory.primary.reserve = reserveCarried(p, p.inventory.primary.reserve);
-  // The set-up kits leave only the pistol in hand.
-  if (loadout === "emplacement" || loadout === "mortar") p.equippedSlot = "sidearm";
+  // The set-up kits leave only the pistol in hand, and a spy has no rifle but the one he takes.
+  if (pistolOnly(p)) p.equippedSlot = "sidearm";
   const primary = p.inventory[p.equippedSlot]!;
   p.ammo = primary.ammo;
   p.reserve = primary.reserve;
@@ -207,11 +208,13 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
   // A fresh life brings a whole mirror.
   p.periscope = undefined;
 }
+/** Carries no main gun he could take in hand: a set-up kit, or a spy before he has taken a rifle. */
+export const pistolOnly = (p: Pick<Soldier, "loadout" | "scavenged">) =>
+  p.loadout === "emplacement" || p.loadout === "mortar" || (p.loadout === "spy" && !p.scavenged);
 /** Whether his kit leaves him a weapon there to draw. Slots come from player input: only the two a soldier carries. */
-export function canDraw(p: Pick<Soldier, "loadout" | "inventory">, slot: WeaponSlot) {
+export function canDraw(p: Pick<Soldier, "loadout" | "scavenged" | "inventory">, slot: WeaponSlot) {
   if (slot !== "primary" && slot !== "sidearm") return false;
-  if ((p.loadout === "emplacement" || p.loadout === "mortar") && slot === "primary" && p.inventory?.primary.kind !== "flamethrower")
-    return false;
+  if (pistolOnly(p) && slot === "primary" && p.inventory?.primary.kind !== "flamethrower") return false;
   return !!p.inventory?.[slot];
 }
 export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {

@@ -1,7 +1,7 @@
 import { advanceReports, createReports, type FlagReports } from "./flag-reports";
 import { renderHooks } from "./render-hooks";
 import { fallOffSlide, rideSlide } from "./timber-slides";
-import { advanceBarricades, createBarricades, workBarricade, type BarricadeState } from "./barricades";
+import { advanceBarricades, createBarricades, type BarricadeState } from "./barricades";
 import { advanceVoyage, mindTheFire } from "./airship-voyage";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
@@ -11,7 +11,7 @@ import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type E
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
-import { advanceDowned, restrainDowned, canDress, updateDressing, updateTending, type DownedFate } from "./downed";
+import { advanceDowned, restrainDowned, canDress, updateDressing, standing, updateTending, type DownedFate } from "./downed";
 import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
@@ -66,9 +66,12 @@ import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
-import { advanceJob, workJob } from "./squad-job";
+import { handWork } from "./hand-work";
+import { advanceSpies } from "./spy";
+import { layTelephones, type Telephone } from "./telephones";
+import { advanceJob } from "./squad-job";
 import { jobWork, ledBy, type SquadJob } from "./job-state";
-import { advanceMoment, createMoment, workMoment } from "./moments";
+import { advanceMoment, createMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { earnValour, observeValour, spendValour } from "./valour";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
@@ -113,7 +116,7 @@ import {
 } from "./missions/director";
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
-import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState, workGun } from "./orders";
+import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState } from "./orders";
 import type { MissionResume, MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -142,7 +145,7 @@ import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { bothHandsCommand } from "./both-hands";
 import { ringShut, type FlagJobsState } from "./flag-job-state";
-import { advanceFlagJobs, createFlagJobs, workFlagJob } from "./flag-jobs";
+import { advanceFlagJobs, createFlagJobs } from "./flag-jobs";
 import { nearestFlags } from "./flag-order";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 import { shapedSoldier } from "./sim/soldier-shape";
@@ -295,6 +298,8 @@ export class Game {
   wounds: boolean;
   // Where hurt men are patched up near the front (src/aid-posts.ts).
   aidPosts: AidPost[];
+  telephones: Telephone[];
+  linesCut: Partial<Record<Team, number>> = {};
   // Stretcher parties out fetching casualties (src/stretcher.ts).
   stretchers: StretcherState = createStretchers();
   // In big battles each bot decides on every other tick, half of them on
@@ -408,6 +413,7 @@ export class Game {
     this.barricades = createBarricades(this.map);
     this.offensive = createOffensive(this.map, this.sectors);
     this.aidPosts = layAidPosts(this);
+    this.telephones = layTelephones(this);
     this.hold = createHold(this.map);
     this.orders = createOrders(this);
     this.mission = createMission(this.map, options.attempt, seed, options.missionFrom);
@@ -1012,8 +1018,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workGun(this, p, c) || workFlagJob(this, p, c) || workJob(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c))
-        rescuing = true;
+      else if (handWork(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1115,6 +1120,7 @@ export class Game {
     }
     for (const p of this.players) advancePeriscope(this, p);
     advanceKicks(this);
+    advanceSpies(this);
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",
@@ -1188,7 +1194,7 @@ export class Game {
         return this.offensive || this.orders?.kind === "defend" ? Math.min(1, n) : n;
       };
       const occupants = this.players.filter((p) =>
-          this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && !p.aloft && dist(p, s) <= 8,
+          this.scoring === "domination" ? flagOccupant(this, p, s) : standing(p) && !p.mantle && !p.aloft && !p.coat && dist(p, s) <= 8,
         ),
         was = s.contested,
         owner = s.owner;

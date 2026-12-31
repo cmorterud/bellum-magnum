@@ -82,7 +82,7 @@ export function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c:
   );
   const held = riderTargets.get(p);
   for (const q of g.players) {
-    if (q.team === p.team || q.hp <= 0 || q.tank !== undefined) continue;
+    if (q.team === p.team || q.hp <= 0 || q.coat || q.tank !== undefined) continue;
     const d = dist(eye, q);
     // The man already in the sights keeps a little preference.
     const score = held?.id === q.id ? d * 0.8 : d;

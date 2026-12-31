@@ -88,7 +88,7 @@ export function spotFrom(g: Sights, p: Soldier, yaw: number, pitch: number): Spo
     }
     return best?.q;
   };
-  const enemy = nearest((q) => q.team !== p.team, 1.2);
+  const enemy = nearest((q) => q.team !== p.team && !q.coat, 1.2);
   if (enemy) return { tick, at: { x: enemy.x, y: enemy.y, z: enemy.z }, enemy: enemy.id };
   const along = (d: number) => ({ x: eye.x + dir.x * d, y: eye.y + dir.y * d, z: eye.z + dir.z * d });
   const wall = g.collision.ray(eye, along(spotRules.range)) * spotRules.range;

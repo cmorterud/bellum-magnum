@@ -492,7 +492,7 @@ try {
       return {
         class: p.loadout,
         up: p.hp > 0 && !p.downed,
-        two: !!p.inventory?.sidearm && p.loadout !== "emplacement" && p.loadout !== "mortar",
+        two: !!p.inventory?.sidearm && !["emplacement", "mortar", "spy"].includes(p.loadout),
       };
     });
     const swap = !!(await middle('[data-press="swap"]'));

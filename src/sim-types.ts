@@ -100,6 +100,13 @@ export interface SoldierWeapons {
   scavenged?: boolean;
   // Carries a trench club, swung with the melee key (src/close-quarters.ts).
   club?: boolean;
+  // A spy (src/spy.ts): the enemy's coat on his back, what his hands are at and that a job is done with
+  // Interact still held, the one bomb of this life spent, and the bots who have doubts about him.
+  coat?: import("./spy").Coat;
+  spying?: { kind: import("./spy").SpyWork; ticks: number; watched?: true };
+  spied?: true;
+  bombed?: boolean;
+  wary?: import("./spy").Doubt[];
   // On a raid: the club is in his fist and the rifle on his back (src/missions/raider.ts).
   slung?: boolean;
   // Players only: valour earned this battle and not yet spent (src/valour.ts).
@@ -687,6 +694,7 @@ export type Event = { id: number; tick: number } & (
   | SidecarEvent
   | CtfEvent
   | ValourEvent
+  | import("./spy").SpyEvent
   | IronEvent
   | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
   | GunnerEvent
@@ -726,6 +734,8 @@ export interface Grenade extends V3 {
   kind?: "smoke" | "rifle" | "charge" | "tin";
   // The engineer's one big charge (src/class-mastery.ts).
   big?: true;
+  // A spy's bomb under a gun (src/spy.ts): the gun, by its owner.
+  gun?: number;
   id: number;
   actor: number;
   team: Team;

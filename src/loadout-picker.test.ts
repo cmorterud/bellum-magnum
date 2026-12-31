@@ -21,6 +21,7 @@ test("each army is offered only the kits it issues on that front", () => {
     "mortar",
     "medic",
     "sapper",
+    "spy",
     "antiTank",
   ]);
   // Gallipoli, 1915: a periscope rifle, no light machine gun, no tanks.
@@ -33,9 +34,19 @@ test("each army is offered only the kits it issues on that front", () => {
     "mortar",
     "medic",
     "sapper",
+    "spy",
   ]);
   // Fort Vaux has no artillery, so no mortar; no tanks either.
-  expect(issuedKits(map("fort-vaux"), "french")).toEqual(["rifleman", "assault", "marksman", "support", "emplacement", "medic", "sapper"]);
+  expect(issuedKits(map("fort-vaux"), "french")).toEqual([
+    "rifleman",
+    "assault",
+    "marksman",
+    "support",
+    "emplacement",
+    "medic",
+    "sapper",
+    "spy",
+  ]);
 });
 
 test("the screen shows what the soldier actually spawns with", () => {
@@ -102,9 +113,9 @@ test("every hand weapon on offer has a model to draw", () => {
     }
 });
 
-test("the menu shows six classes and puts every kit inside one", () => {
+test("the menu shows seven classes and puts every kit inside one", () => {
   const classes = byClass(issuedKits(map("trenches"), "british"));
-  expect(classes.map((c) => c.id)).toEqual(["rifleman", "assault", "sniper", "gunner", "medic", "sapper"]);
+  expect(classes.map((c) => c.id)).toEqual(["rifleman", "assault", "sniper", "gunner", "medic", "sapper", "spy"]);
   expect(classes.flatMap((c) => c.kits).sort()).toEqual([...issuedKits(map("trenches"), "british")].sort());
   expect(classes.find((c) => c.id === "gunner")!.kits).toEqual(["support", "emplacement", "mortar"]);
   // No light machine gun at Gallipoli: the gunner has the other two.

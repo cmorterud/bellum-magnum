@@ -4,7 +4,7 @@ import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./ypres-map";
 import { carriesPistol } from "./soldier-classes";
-import { canDraw, equipLoadout, loadoutIds, switchWeapon, scoped } from "./loadouts";
+import { canDraw, pistolOnly, equipLoadout, loadoutIds, switchWeapon, scoped } from "./loadouts";
 const make = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("weapon switching preserves ammo and bolt cooldown, cancels loading without free ammunition", () => {
   const g = make(),
@@ -30,7 +30,7 @@ test("only a kit with a second gun in reach can swap to it", () => {
     equipLoadout(p, loadout, "service", false);
     const other = p.equippedSlot === "sidearm" ? "primary" : "sidearm",
       could = canDraw(p, other);
-    expect(could, loadout).toBe(carriesPistol(loadout) && loadout !== "emplacement" && loadout !== "mortar");
+    expect(could, loadout).toBe(carriesPistol(loadout) && !pistolOnly(p));
     expect(switchWeapon(p, other, 100), loadout).toBe(could);
   }
 });
@@ -137,7 +137,7 @@ test("a battle gives a pistol only to the kits that carry one, and missions give
     g.respawn(p);
     return p.loadout === kit && !!p.inventory!.sidearm;
   });
-  expect(armed.sort()).toEqual(["antiTank", "emplacement", "marksman", "medic", "mortar", "support"]);
+  expect(armed.sort()).toEqual(["antiTank", "emplacement", "marksman", "medic", "mortar", "spy", "support"]);
   g.selectLoadout(p, "rifleman");
   g.respawn(p);
   expect(switchWeapon(p, "sidearm", g.tick + 100)).toBe(false);
