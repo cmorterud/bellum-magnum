@@ -229,6 +229,29 @@ export async function writeRef(path, options, { call = api, wait = delay, waits 
   }
 }
 
+// GitHub gave up on the site's whole list of files in one request, some of them uploaded a moment before
+// (422 "your request timed out", production run 52986800886). So the list goes up in parts, each added to the
+// one before, and a part it was too slow for is sent again: the same files always make the same tree.
+export async function writeTree(files, { call = api, wait = delay, waits = [2000, 5000, 10000, 20000], part = 100 } = {}) {
+  const entries = [...files].map(([path, file]) => ({ path, mode: "100644", type: "blob", sha: file.sha }));
+  let tree;
+  for (let from = 0; from < entries.length; from += part) {
+    const body = { ...(tree && { base_tree: tree.sha }), tree: entries.slice(from, from + part) };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        tree = await call("git/trees", { method: "POST", body });
+        break;
+      } catch (error) {
+        const slow = error.name === "TimeoutError" || /: (422 .*timed out|50[0234] )/.test(error.message);
+        if (attempt >= waits.length || !slow) throw error;
+        console.log(`GitHub was too slow for the list of files; trying again in ${waits[attempt] / 1000} s`);
+        await wait(waits[attempt]);
+      }
+    }
+  }
+  return tree;
+}
+
 async function eventData() {
   return JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
 }
@@ -552,10 +575,7 @@ export async function stageSite({ download = downloadBuild, previews = true } = 
   if (!previews) await stageFilesFirst(previous.files, files);
   // Reapply the aggregate budget after combining multiple independent previews.
   await staticFiles(siteDir);
-  const tree = await api("git/trees", {
-    method: "POST",
-    body: { tree: [...files].map(([path, file]) => ({ path, mode: "100644", type: "blob", sha: file.sha })) },
-  });
+  const tree = await writeTree(files);
   const commit = await api("git/commits", {
     method: "POST",
     body: {

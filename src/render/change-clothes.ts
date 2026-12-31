@@ -17,7 +17,7 @@ import { keepsSpare, reuseSoldier, soldierWork, spareKey } from "./soldier-build
 type Clothes = { root: pc.Entity; rig: SoldierRig /** Made during the battle, in a small group. */; later: boolean };
 type Making = { clothes: string; work: Work };
 
-export class Wardrobe {
+class Wardrobe {
   /** What each man has set aside, the oldest first. */
   aside = new Map<number, Map<string, Clothes>>();
   /** What each man has on, for those who have changed. */
@@ -27,15 +27,18 @@ export class Wardrobe {
   /** The frame a step was last taken in: one a frame, whoever it is for. */
   steppedAt = -1;
 }
+const wardrobes = new WeakMap<Renderer, Wardrobe>();
 // Clothes made during the battle that a man keeps besides those he has on. The ones he came with always
 // stay: taking them out makes the large batch again.
 const keepsLater = 2;
 
 /** All of it goes, as a new battle starts. */
 export function emptyWardrobe(self: Renderer) {
-  for (const { work } of self.wardrobe?.making.values() ?? []) work.return();
-  for (const own of self.wardrobe?.aside.values() ?? []) for (const { root } of own.values()) root.destroy();
-  self.wardrobe = undefined;
+  const wardrobe = wardrobes.get(self);
+  if (!wardrobe) return;
+  for (const { work } of wardrobe.making.values()) work.return();
+  for (const own of wardrobe.aside.values()) for (const { root } of own.values()) root.destroy();
+  wardrobes.delete(self);
 }
 
 // What tells one set of clothes from another: his kit, whether his armband is left off (badgeOf, shared.ts),
@@ -79,12 +82,13 @@ export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier): bool
 function changeClothes(self: Renderer, p: Soldier, visible: Soldier, worn: ReturnType<typeof wornClass>, previousKit: string) {
   // A player puts on what he has earned since, which is part of his kit from here on.
   dress(p.id);
-  const wardrobe = (self.wardrobe ??= new Wardrobe()),
+  const wardrobe = wardrobes.get(self) ?? new Wardrobe(),
     kit = actorKit(visible, worn),
     clothes = clothesOf(kit, !!p.coat),
     own = wardrobe.aside.get(p.id) ?? new Map<string, Clothes>(),
     kept = own.get(clothes),
     group = self.takenBatchFor(p.id);
+  wardrobes.set(self, wardrobe);
   if (!kept && !made(self, wardrobe, p, visible, worn, clothes, group)) return false;
   if (kept) {
     // Changed his mind before the others were ready.

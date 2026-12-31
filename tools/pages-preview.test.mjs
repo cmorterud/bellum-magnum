@@ -25,6 +25,7 @@ import {
   verifyWithRetry,
   stageSite,
   writeRef,
+  writeTree,
   reportPreview,
   reportBatch,
   readyPreviews,
@@ -332,6 +333,36 @@ test("a ref write waits for GitHub to see the new commit, and only for that", as
   assert.deepEqual(await run([unseen, unseen, unseen]), { result: unseen, waited: [1, 2], calls: 3 });
   const moved = Error('GitHub PATCH git/refs/heads/pages-content: 422 {"message":"Update is not a fast forward"}');
   assert.deepEqual(await run([moved]), { result: moved, waited: [], calls: 1 });
+});
+
+test("the site's list of files goes to GitHub in parts, and a part it was too slow for goes again", async () => {
+  const files = new Map(Array.from({ length: 5 }, (_, i) => [`assets/${i}.js`, { sha: `blob ${i}` }]));
+  const slow = Error('GitHub POST git/trees: 422 {"message":"Sorry, your request timed out."}');
+  const run = async (failures) => {
+    const bodies = [];
+    const call = async (_, { body }) => {
+      bodies.push(body);
+      const error = failures[bodies.length - 1];
+      if (error) throw error;
+      return { sha: `tree ${bodies.length}` };
+    };
+    const result = await writeTree(files, { call, wait: async () => {}, waits: [1, 2], part: 2 }).catch((error) => error);
+    return { result, bodies };
+  };
+  const { result, bodies } = await run([, slow]);
+  assert.deepEqual(result, { sha: "tree 4" });
+  assert.deepEqual(
+    bodies.map((b) => [b.base_tree, b.tree.map((f) => f.path)]),
+    [
+      [undefined, ["assets/0.js", "assets/1.js"]],
+      ["tree 1", ["assets/2.js", "assets/3.js"]],
+      ["tree 1", ["assets/2.js", "assets/3.js"]],
+      ["tree 3", ["assets/4.js"]],
+    ],
+  );
+  assert.equal((await run([slow, slow, slow])).result, slow);
+  const refused = Error('GitHub POST git/trees: 422 {"message":"tree.sha is not a valid blob"}');
+  assert.equal((await run([refused])).bodies.length, 1);
 });
 
 test("trusted publisher carries production and siblings through a PR update, prunes closed PRs, and uses non-forced writes", async () => {

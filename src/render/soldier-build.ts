@@ -24,6 +24,7 @@ import {
   soldierLookFor,
   wearsHat,
   type KitFaction,
+  type KitPart,
 } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design";
@@ -33,6 +34,8 @@ import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classDress } from "../class-dress";
 import { classKitLook } from "../class-kit-look";
+import { helmetCovered, modelledKit } from "../soldier-kit-models";
+import { isKitPiece, type KitPiece } from "../blender-soldier";
 import { earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
 import { crowdingKit, kitOccluders, kitShade } from "../figure-geometry";
@@ -112,7 +115,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
     d: number,
     c: string,
     parent: pc.Entity,
-    shape: CharacterShape = "soft",
+    shape: CharacterShape | KitPiece = "soft",
     coarse = false,
     surface: ModelSurface = modelSurfaceFor(name),
   ) => {
@@ -150,7 +153,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
       d,
       c,
       parent,
-      refined ? (shaped[name] ?? shape) : shape,
+      refined && !isKitPiece(shape) ? (shaped[name] ?? shape) : shape,
       refined ? surface : undefined,
       coarse,
     );
@@ -189,7 +192,22 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
   const hat = wearsHat(p.faction, self.map.era),
     // A sniper's hood goes over his bare head.
     hooded = refined && worn === "sniper";
-  if (hat || hooded) {
+  const own = personalKit(p);
+  const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
+  const carried: KitPart[] = !refined
+    ? []
+    : [
+        ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
+        ...uniformParts(p.faction as KitFaction, shirt, look),
+        ...back,
+        ...classKitLook(worn, p.faction as KitFaction, hat),
+        // A player's rank and earned kit (src/personal-kit.ts).
+        ...(own
+          ? [...rankParts(p.faction as KitFaction, own.rank), ...earnedKitParts(p.faction as KitFaction, worn, hat, own.worn, own.ribbons)]
+          : []),
+        ...faceParts(look, p.faction),
+      ].filter((kit) => !(self.cloaksOn && underCloak(kit)) && !(hooded && kit.parent !== "hips" && onTop(kit.at[1])));
+  if (hat || hooded || helmetCovered(carried)) {
     /* drawn with the faction kit below */
   } else if (brodie) part("helmet", 0, 0.79, -0.008, 0.47, 0.19, 0.5, helmetTint, upper, "helmet");
   else
@@ -264,21 +282,7 @@ function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: Return
         "disc",
       ).setLocalEulerAngles(90, 0, 0);
     part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
-    const own = personalKit(p);
-    const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
-    for (const kit of [
-      ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
-      ...uniformParts(p.faction as KitFaction, shirt, look),
-      ...back,
-      ...classKitLook(worn, p.faction as KitFaction, hat),
-      // A player's rank and earned kit (src/personal-kit.ts).
-      ...(own
-        ? [...rankParts(p.faction as KitFaction, own.rank), ...earnedKitParts(p.faction as KitFaction, worn, hat, own.worn, own.ribbons)]
-        : []),
-      ...faceParts(look, p.faction),
-    ]) {
-      if (self.cloaksOn && underCloak(kit)) continue;
-      if (hooded && kit.parent !== "hips" && onTop(kit.at[1])) continue;
+    for (const kit of modelledKit(carried, p.faction as KitFaction)) {
       const e = part(
         kit.name,
         ...kit.at,

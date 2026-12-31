@@ -27,6 +27,7 @@ import {
   stateBranch,
   validateBuild,
   writeRef,
+  writeTree,
 } from "./pages-preview.mjs";
 
 const published = /^(Publish|Go back to) production ([a-f0-9]{40})/;
@@ -184,10 +185,7 @@ async function stage() {
     await writeFile("playtest-artifacts/missing.json", JSON.stringify(missing));
   }
   if (rehearse) return;
-  const tree = await api("git/trees", {
-    method: "POST",
-    body: { tree: [...files].map(([path, file]) => ({ path, mode: "100644", type: "blob", sha: file.sha })) },
-  });
+  const tree = await writeTree(files);
   const commit = await api("git/commits", {
     method: "POST",
     body: {

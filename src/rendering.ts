@@ -73,6 +73,7 @@ import { installEarlySubmit } from "./engine/render/early-submit";
 import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
 import { SurfaceBaker } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
+import type { KitPiece } from "./blender-soldier";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
 import type { WeaponSurface } from "./weapon-surfaces";
@@ -218,7 +219,6 @@ import {
   showHeat,
 } from "./render/effects";
 import { drawGrenades } from "./render/thrown-bombs";
-import type { Wardrobe } from "./render/change-clothes";
 import {
   texture,
   prepareSurface,
@@ -596,7 +596,6 @@ export class Renderer {
   // so that adding one makes only the few of its own group again.
   flagpoleBatch = -1;
   takenBatches: number[] = [];
-  wardrobe?: Wardrobe; // clothes changed in the battle
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
   }
@@ -1524,7 +1523,7 @@ export class Renderer {
     d: number,
     tint: string,
     parent: pc.Entity,
-    shape: CharacterShape = "soft",
+    shape: CharacterShape | KitPiece = "soft",
     surface?: ModelSurface,
     coarse = false,
   ) {

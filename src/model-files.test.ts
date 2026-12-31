@@ -18,6 +18,8 @@ const limits = {
   pieces: { triangles: 5_000, kilobytes: 24 },
   /** All a soldier's clothes, near and far. src/blender-soldier.test.ts holds what one man may draw. */
   clothes: { triangles: 3_000, kilobytes: 40 },
+  /** Every army's and class's helmets and kit in one file. src/soldier-kit-models.test.ts holds what one man may draw. */
+  kit: { triangles: 17_000, kilobytes: 110 },
   /** The ways a wall breaks, all in one file: about a tenth of it is drawn for a broken panel. */
   walls: { triangles: 10_000, kilobytes: 100 },
 };
@@ -76,6 +78,7 @@ const models: Record<string, keyof typeof limits> = {
   m1897_wreck: "vehicle",
   hands: "held",
   soldier_parts: "clothes",
+  soldier_kit: "kit",
   sandbags: "prop",
   trench: "pieces",
   props: "pieces",
