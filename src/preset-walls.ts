@@ -7,6 +7,7 @@ import { wallWeather } from "./broken-masonry";
 import { fineFace } from "./engine/render/fine-faces";
 import type { GlbPart } from "./glb-read";
 import type { Box } from "./map";
+import { presetPlan } from "./preset-pieces";
 import { rgb, tile, type RGB } from "./wall-faces";
 
 /** The models' names (src/model-files.ts). The page fetches them: the co-op Worker reads this file too, and has none. */
@@ -32,17 +33,23 @@ const shapeOf = (b: Box) => {
   return shapes?.filter((p) => p.group === name || p.group === `far-${name}`);
 };
 
+// Where the wall doesn't end half a bay from the hole's middle, its outer ends move and its faces with them.
+const half = presetPlan.bay / 2,
+  reach = (x: number, [near, far]: [number, number]) =>
+    x < 0.001 - half ? -near : x > half - 0.001 ? far : Math.max(0.01 - near, Math.min(far - 0.01, x));
+
 /** Draws the whole of a broken panel with the first of its pieces. False if the shapes haven't come. */
 export function drawPreset(b: Box, paint: PanelPaint, sheet: (surface: ArchitectureSurface) => ArchitectureMesh) {
   const a = b.architecture!,
-    { flip, u, lead } = a.preset!,
+    { flip, u, lead, ends } = a.preset!,
     parts = shapeOf(b);
   if (!parts?.length) return false;
   if (!lead) return true;
-  const alongX = b.w > b.d,
+  const alongX = !!a.preset!.alongX,
     along = flip ? -1 : 1,
     // The street is at -z in the file.
     through = -(a.exterior ?? -1),
+    deep = (alongX ? b.d : b.w) / (b.kind === "wood" ? presetPlan.timber : presetPlan.thick),
     // The two upper panels differ by 10 cm in height and share a shape.
     tall = a.wallRow ? b.h / 1.25 : 1,
     turned = along * through * (alongX ? 1 : -1) < 0,
@@ -66,9 +73,9 @@ export function drawPreset(b: Box, paint: PanelPaint, sheet: (surface: Architect
       start = mesh.positions.length / 3,
       { positions, normals, uvs, colors, indices } = part;
     for (let i = 0, k = 0; i < positions.length; i += 3, k++) {
-      const s = positions[i] * along + u,
+      const s = (ends ? reach(positions[i], ends) : positions[i]) * along + u,
         y = positions[i + 1] * tall - b.h / 2,
-        t = positions[i + 2] * through,
+        t = positions[i + 2] * through * deep,
         ns = normals[i] * along,
         nt = normals[i + 2] * through,
         x = alongX ? s : t,
