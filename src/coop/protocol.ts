@@ -21,6 +21,8 @@ export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentObject, Se
 import { shellKinds, type ShellKind } from "../shell-kinds";
 import { arrivingPosition, heldPosition } from "../lag-compensation";
 import type { DestructionChange } from "../destruction";
+import { wireChange } from "./wire-change";
+export { readChange, type WireChange, wireChange } from "./wire-change";
 import type { Emplacement } from "../emplacements";
 import { loadoutIds, type Loadout } from "../loadouts";
 import type { MapDefinition } from "../map";
@@ -97,7 +99,8 @@ import { readParty, type Party } from "./party-id";
 // 137: the doors to Zeppelin's gun towers are open (src/zeppelin-map.ts): boxes both ends walk past.
 // 138: the longer Spring Offensive (src/maps/spring-offensive/layout.ts) and its gun cars (src/gun-cars.ts).
 // 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events. 140: the longer Ypres (src/ypres-layout.ts). 141: two class choices taken out (src/class-mastery.ts). 142: three slots a kit, no pistol for some and no steel shield (src/soldier-classes.ts). 143: engineers repair sandbag walls (src/repair.ts), Soldier.mending. 144: the spy (src/spy.ts): Soldier.coat, .spying and .wary, Grenade.gun, Snapshot.linesCut and "spy" events. 145: the trench gun as a class choice (src/class-mastery.ts). 146: the bandage bag as another (src/bandage-bag.ts), Soldier.bandageBag.
-export const coopProtocol = 146;
+// 147: a squad's room can have walls that break in ways made ahead (src/wall-presets.ts), on trial: CoopSetup.presetWalls.
+export const coopProtocol = 147;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -167,6 +170,8 @@ export const readCoopMode = (value: unknown): CoopMode =>
 // (seats 1 and 3) take the other side (seatSide). side stays the leader's.
 // public: a public battle (a pb- room, src/coop/squads.ts): strangers on both
 // sides, always split (versus), no leader; the room picks the next battlefield.
+// presetWalls: houses break in ways made ahead (src/wall-presets.ts). On trial:
+// only in a squad's own room, opened with ?blender in the address.
 export type CoopSetup = {
   map: CoopMapId;
   tanks: boolean;
@@ -176,6 +181,7 @@ export type CoopSetup = {
   mode: CoopMode;
   versus?: true;
   public?: true;
+  presetWalls?: true;
 };
 export const readDifficulty = (value: unknown): Difficulty =>
   difficulties.includes(value as Difficulty) ? (value as Difficulty) : "regular";
@@ -187,6 +193,7 @@ export function coopSetup(
   difficulty: Difficulty = "regular",
   mode: CoopMode = "map",
   versus = false,
+  presetWalls = false,
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
@@ -206,6 +213,7 @@ export function coopSetup(
     difficulty: readDifficulty(difficulty),
     mode,
     ...(versus && !only ? { versus: true as const } : {}),
+    ...(presetWalls ? { presetWalls: true as const } : {}),
   };
 }
 /** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */
@@ -837,57 +845,6 @@ export type RoomMessage =
 // changes travel as events, exactly, since clients replay them.
 export const encodeState = (state: WireSnapshot | Copies | Snapshot) => compactJson(state);
 
-// A shell's crater lists every ground cell it dug, as {"key":"-46,-201","depth":1.7496885576105425}:
-// 93% of a round's destruction bytes (4.7 MB of history after 200 s of
-// Spring Offensive). On the wire the cells go as runs along z:
-// [x, z, count, depth, step, step, ..., x, z, count, ...] in the original
-// order, the first depth in millimetres and each later one as its difference
-// from the last. Ground slopes gently, so the differences are short, repeat
-// often and pack well: every player's copy of a shell's crater is packed
-// apart, and those were the slowest ticks a room had. A key that isn't two
-// whole numbers keeps the old form.
-export type WireChange = DestructionChange & { cells?: number[] };
-const millimetres = 1e3;
-export function wireChange(change: DestructionChange): WireChange {
-  if (change.mine) return { ...change, terrain: [] };
-  if (!change.terrain.length) return change;
-  const cells: number[] = [];
-  let rowX = NaN,
-    nextZ = NaN,
-    countAt = -1,
-    last = 0;
-  for (const { key, depth } of change.terrain) {
-    const comma = key.indexOf(","),
-      x = Number(key.slice(0, comma)),
-      z = Number(key.slice(comma + 1));
-    if (comma < 0 || !Number.isSafeInteger(x) || !Number.isSafeInteger(z) || !Number.isFinite(depth)) return change;
-    if (x !== rowX || z !== nextZ) {
-      rowX = x;
-      cells.push(x, z, 0);
-      countAt = cells.length - 1;
-      last = 0;
-    }
-    const dug = Math.round(depth * millimetres) || 0;
-    cells.push(dug - last);
-    last = dug;
-    cells[countAt]++;
-    nextZ = z + 1;
-  }
-  return { ...change, terrain: [], cells };
-}
-export function readChange(change: WireChange): DestructionChange {
-  const { cells, ...rest } = change;
-  if (!cells) return change;
-  const terrain: DestructionChange["terrain"] = [];
-  for (let i = 0; i < cells.length; ) {
-    const x = cells[i++],
-      z = cells[i++],
-      count = cells[i++];
-    let dug = 0;
-    for (let n = 0; n < count; n++) terrain.push({ key: `${x},${z + n}`, depth: (dug += cells[i++]) / millimetres });
-  }
-  return { ...rest, terrain };
-}
 /** Events as the room sends them: destruction changes in their wire form. */
 // Bots' attention and positioning notes are for solo playtests and tests; no
 // screen draws them, so they stay on the server (about 3 KB a second).
@@ -943,6 +900,7 @@ function readSetup(value: unknown): CoopSetup | undefined {
     readDifficulty(setup.difficulty),
     readCoopMode(setup.mode),
     setup.versus === true,
+    setup.presetWalls === true,
   );
 }
 export function readClientMessage(

@@ -14,6 +14,8 @@ export const presetWallsModels = ["wall_breaks", "timber_breaks"];
 let shapes: GlbPart[] | undefined;
 /** Until these come, and if they never do, plain blocks stand for what is left of a wall. */
 export const usePresetWalls = (models: (GlbPart[] | undefined)[]) => void (shapes = models.flatMap((parts) => parts ?? []));
+/** Whether they are here. */
+export const presetShapesHere = () => !!shapes?.length;
 
 /** How a panel is painted: the street side, the room side, and the brick where it broke. */
 export interface PanelPaint {
