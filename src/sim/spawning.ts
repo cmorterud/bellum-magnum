@@ -189,7 +189,7 @@ export function respawn(g: Game, p: Soldier) {
   p.grenadeResupplyAt = 0;
   p.wireCut = p.mending = p.working = undefined;
   p.nextSupply = 0;
-  p.bagging = undefined;
+  p.bagging = p.bandageBag = undefined;
   p.coat = p.spying = p.bombed = p.wary = undefined;
   p.marked = null;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;

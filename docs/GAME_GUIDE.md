@@ -79,13 +79,14 @@ Enemy bots don't shoot at a man in their coat. One who sees him from within 10 m
 
 With it or without it he has two jobs. **A bomb under an enemy gun** (once a life, two and a half seconds of holding **Interact**, seven until it goes off) destroys a machine gun, and puts a field gun out of action. **Their telephone** stands on a pole behind the flag they are fighting for (`src/telephones.ts`): cutting its line takes three seconds and makes their next artillery strike 30 seconds late. A side may have two spies at once. Bots never play one, and there are none in missions or training.
 
-**Class mastery** gives four of the classes a choice, picked under the class cards (Rifleman, Medic and Spy have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
+**Class mastery** gives five of the classes a choice, picked under the class cards (Rifleman and Spy have none yet). Each swaps one thing for another, so none is simply better, and each is earned by doing that class's work, not by score. A choice comes with your next life and counts in solo, co-op and public battles, win or lose, also when you leave early. Missions and training hand out their own kit. Bots always have the standard kit.
 
 | Class | Choice | You get | You give up | Earned by |
 | --- | --- | --- | --- | --- |
 | Assault | Trench gun | The pump shotgun, which kills with one shot up close | The rifle, and the grenade bag: 2 grenades instead of 4 | 5 kills with a gun within 15 m |
 | Sniper | Light scope | Sights up twice as fast, no glint | Half the zoom, and kills with one hit to the stomach | 5 kills with the scoped rifle |
 | Gunner | Supply man (light machine gun) | Ammo box reaches 16 m instead of 8 | A third of your own spare ammo | Giving friends ammo 10 times |
+| Medic | Bandage bag | A bag you put down with **B**, once a life. Hurt friends within 4 m of it slowly heal once nobody has hit them for 3 seconds, until it has given 200 health | Healing yourself whenever you like: once a life, as other classes do, and the bag does nothing for you | Healing 5 hurt friends |
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |
 
 **Engineers build** (`src/engineer-works.ts`). An engineer comes back with 4 supplies. **B** opens building, **1** and **2** choose, click places it and right click stops; he stands still for two or three seconds while it goes up, and moving or firing breaks it off. A friend's ammo box gives one more supply every 15 seconds.

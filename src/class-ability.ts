@@ -13,7 +13,9 @@ const masteryLines = {
   trenchGun: "GET CLOSE · ONE SHOT KILLS",
 };
 export const abilityLine = (loadout: Loadout, key: AbilityKeys, mastery?: MasteryId): string =>
-  masteryLines[mastery as keyof typeof masteryLines] ??
+  (mastery === "bandageBag"
+    ? `${key.emplace} · PUT DOWN YOUR BANDAGE BAG　 FRIENDS BY IT HEAL`
+    : masteryLines[mastery as keyof typeof masteryLines]) ??
   {
     rifleman: `AIM, THEN ${key.grenade} · FIRE A RIFLE GRENADE`,
     assault: "CLICK FAST TO SHOOT FAST · 4 GRENADES",
