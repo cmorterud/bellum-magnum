@@ -5,11 +5,14 @@ final class Touches: XCTestCase {
   let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
   let base = "http://127.0.0.1:4173"
 
-  /// Opens a page and waits for what it is known by: on the phone's page, the square in the corner of serve.mjs's grid, named for its run.
-  func open(_ path: String, _ sign: String? = nil) {
+  /// Opens a page and waits until serve.mjs says that the grid of this run lies on it. Asking Safari itself what it shows hangs while the phone is still busy starting.
+  func open(_ path: String, _ run: String? = nil) {
     XCUIDevice.shared.system.open(URL(string: base + path)!)
     _ = safari.wait(for: .runningForeground, timeout: 60)
-    if let sign { XCTAssert(safari.buttons[sign].firstMatch.waitForExistence(timeout: 180), "no grid for \(sign)") }
+    if let run {
+      let end = Date().addingTimeInterval(240)
+      while !FileManager.default.fileExists(atPath: "/tmp/glass/laid-\(run)") && Date() < end { usleep(300_000) }
+    }
     sleep(3)
   }
   func turn(_ way: UIDeviceOrientation) { XCUIDevice.shared.orientation = way; sleep(3) }

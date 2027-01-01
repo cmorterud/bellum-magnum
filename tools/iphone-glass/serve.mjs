@@ -8,7 +8,7 @@
 // &way=late in the address asks for the whole screen late, as the page did until
 // 31 December 2026, and lets nothing put it right: the fault, to compare with.
 // &way=mended asks late too, but leaves the page to put itself right.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 
@@ -53,7 +53,7 @@ function glass() {
       for (let x = 0; x < innerHeight + innerWidth; x += 50) {
         const square = document.createElement("button");
         square.dataset.at = `${x},${y}`;
-        square.textContent = x || y ? square.dataset.at : query.get("run");
+        square.textContent = square.dataset.at;
         square.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:50px;height:50px;box-sizing:border-box;margin:0;padding:0;border:1px solid #fff;background:none;color:#fff;font:9px Arial`;
         grid.append(square);
       }
@@ -62,6 +62,7 @@ function glass() {
       '<b style="position:absolute;left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;background:#00f;pointer-events:none"></b>',
     );
     document.body.append(grid);
+    requestAnimationFrame(() => fetch(`/laid?run=${query.get("run")}`));
     grid.addEventListener("pointerdown", (e) => {
       const x = Math.round(e.clientX),
         y = Math.round(e.clientY),
@@ -87,6 +88,11 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://phone");
   if (url.pathname === "/told") {
     console.log("TOLD", JSON.stringify(Object.fromEntries(url.searchParams)));
+    return res.writeHead(204).end();
+  }
+  if (url.pathname === "/laid") {
+    // Touches.swift waits for this file: the simulated phone sees the Mac's own folders.
+    await writeFile(`/tmp/glass/laid-${url.searchParams.get("run")?.replace(/\W/g, "")}`, "");
     return res.writeHead(204).end();
   }
   const path = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
