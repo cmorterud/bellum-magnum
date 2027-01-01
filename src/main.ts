@@ -260,7 +260,7 @@ try {
   if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);
   await building.buildGradually({
     // Behind the cover nothing on the page needs quick answers, so it is laid faster.
-    ...(behindCover ? coveredBuild(map.id) : {}),
+    ...(behindCover ? coveredBuild(map.id, building.app.graphicsDevice) : {}),
     onSlice: (stage) => showPreparing(stage),
     ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
   });
