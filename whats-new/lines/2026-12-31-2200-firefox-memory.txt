@@ -1,0 +1,1 @@
+Big battles need about 300 MB less memory in Firefox, so they break off less often.

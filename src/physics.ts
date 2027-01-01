@@ -1,4 +1,4 @@
-import { AmmoPhysicsWorld, type Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
+import { AmmoPhysicsWorld, type Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL, platform } from "playcanvas";
 import { groundSheetSide } from "./ground-sheet";
 import { terrainPatchSize, terrainResolution } from "./map";
 import type { TerrainGeometry } from "./terrain-geometry";
@@ -27,7 +27,9 @@ export const loadPhysics = (file?: string) =>
 // in about one battle of three took 33 to 41 ms instead of 2 (2026-12-28). So it
 // gets a long battle's memory at once, while loading. Untouched, it is only
 // addresses. Spring Offensive has 48 MB in use at the start.
-export const physicsMemory = 128 * 1024 * 1024;
+// Firefox on Windows pays for all of it at once, and its page ran out of memory
+// there (December 2026). It takes a step in place, so it starts with less.
+export const physicsMemory = (platform.browserName === "firefox" ? 64 : 128) * 1024 * 1024;
 const page = 65536;
 
 type Loader = (imports: WebAssembly.Imports, done: (instance: WebAssembly.Instance) => void) => object;

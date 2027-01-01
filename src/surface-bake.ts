@@ -182,6 +182,7 @@ export type BakeAnswer =
   | BuiltPiece[];
 /** A texture waiting for its pixels. */
 type Filled = Pick<pc.Texture, "upload">;
+export type FilledWith = { texture: Filled; kind: BakeKind; channel: keyof SurfaceSet };
 type BakePort = Pick<Worker, "onmessage" | "onerror" | "terminate"> & { postMessage(message: BakeRequest): void };
 interface Job {
   message: BakeRequest;
@@ -241,6 +242,8 @@ export class SurfaceBaker {
   private building = new Set<string>();
   private waiters: (() => void)[] = [];
   private held: Filled[] = [];
+  /** Every texture filled so far, and with what (src/render/picture-copies.ts). */
+  readonly filled: FilledWith[] = [];
   /** What stands in one colour until `sharpen` has it drawn. */
   private plainly = new Set<BakeKind>();
   /** The machine has room to draw beside a battle: `sharpen` goes at it with two hands and no rests. */
@@ -453,6 +456,7 @@ export class SurfaceBaker {
   }
   /** Fills the texture with a channel of what is being baked, now or when it comes. */
   fill(texture: Filled, kind: BakeKind, channel: keyof SurfaceSet) {
+    this.filled.push({ texture, kind, channel });
     this.want([kind]);
     const set = this.baked.get(kind);
     if (set) return this.lay(texture, set[channel]);

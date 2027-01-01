@@ -31,6 +31,11 @@ export function installLateUpload(graphicsDevice: pc.GraphicsDevice) {
   };
 }
 
+/** Sends a buffer that is to lose the page's copy, if no draw has done so yet. */
+export function sendNow(buffer: Buffer) {
+  if (late.has(buffer.device) && !onCard(buffer)) send!(buffer);
+}
+
 // The engine's own `unlock` sends a buffer whole the first time, whichever part it is told of.
 function holdBack() {
   const { unlock: sendVertices } = pc.VertexBuffer.prototype,

@@ -35,9 +35,15 @@ export function takeOffCount(buffer: pc.VertexBuffer | pc.IndexBuffer) {
   counted.adjustVramSizeTracking?.(counted.device._vram, -copy.byteLength);
 }
 
+const cardOnly = new WeakSet<object>();
+/** Whether the page has no copy of this buffer (card-only.ts): `lock()` then makes a new one each time, and writing to that changes nothing. */
+export const onCardOnly = (buffer: object) => cardOnly.has(buffer);
+export const markCardOnly = (buffer: object) => void cardOnly.add(buffer);
+
 /** Destroys a vertex or index buffer, with the page's copy of it. */
 export function destroyBuffer(buffer: pc.VertexBuffer | pc.IndexBuffer | null | undefined) {
   if (!buffer) return;
+  if (onCardOnly(buffer)) return buffer.destroy();
   const copy = buffer.lock() as ArrayBuffer | ArrayBufferView | null;
   takeOffCount(buffer);
   // The engine reads its size once more.

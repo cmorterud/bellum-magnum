@@ -1,5 +1,5 @@
 import type * as pc from "playcanvas";
-import { giveBack } from "./give-back";
+import { giveBack, onCardOnly } from "./give-back";
 
 // A page that is left stays in memory until the browser next clears up, and
 // the next page of the same site shares that memory: a battle opened after
@@ -28,7 +28,7 @@ export function giveBackOnLeaving(device: pc.GraphicsDevice, page: EventTarget =
 }
 
 function empty({ buffers, textures, gl }: Held) {
-  for (const buffer of buffers) give(buffer.lock?.());
+  for (const buffer of buffers) if (!onCardOnly(buffer)) give(buffer.lock?.());
   for (const texture of textures) for (const level of texture._levels?.flat() ?? []) give(level);
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
 }
