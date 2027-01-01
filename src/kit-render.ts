@@ -1,8 +1,9 @@
-// Side-on pictures of the weapons for the briefing's loadout screen, drawn from
-// the same part lists and meshes the game renders (src/weapon-design.ts,
-// src/rifle-geometry.ts), so the picture can't drift from the gun in hand.
-// Drawn once per weapon into a 2D canvas with the painter's algorithm: no
-// WebGL context, and a few milliseconds per picture.
+// Side-on pictures of the weapons for the class menu. Every gun made in Blender
+// has one drawn ahead (src/gun-pictures.ts). The rest, the training ground's,
+// are drawn here from the part lists in src/weapon-design.ts, once per weapon
+// into a 2D canvas: no WebGL context, and a few milliseconds per picture.
+import { gunPicture } from "./gun-pictures";
+import { publicAsset } from "./public-assets";
 import { rifleGeometry, type RiflePart } from "./rifle-geometry";
 import { weaponDesign } from "./weapon-design";
 import type { WeaponKind } from "./weapons";
@@ -119,14 +120,17 @@ const pictures = new Map<string, string>();
 /** Off while a page is made that nobody will see: the kits there keep their plain icons. */
 export const weaponPictures = { wanted: true };
 /**
- * A transparent PNG data URL of the weapon, fitted to `width`×`height` with
- * the same scale for every weapon at that size (so a pistol looks small next
- * to a rifle), or undefined when the game has no model for it.
+ * The address of a transparent picture of the weapon, fitted to
+ * `width`×`height` with the same scale for every weapon at that size (so a
+ * pistol looks small next to a rifle), or undefined when the game has no
+ * model for it.
  */
 export function weaponPicture(kind: WeaponKind, id: string, width = 520, height = 170, metresAcross = 1.9): string | undefined {
   const key = `${kind}:${id}:${width}x${height}:${metresAcross}`;
   if (pictures.has(key)) return pictures.get(key);
   if (!weaponPictures.wanted) return undefined;
+  const ahead = gunPicture(id, metresAcross < 0.5);
+  if (ahead) return publicAsset(ahead);
   const triangles = weaponTriangles(kind, id);
   if (!triangles.length || typeof document === "undefined") return undefined;
   let minX = Infinity,
