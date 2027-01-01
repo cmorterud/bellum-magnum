@@ -9,7 +9,7 @@ function load(file) {
   const classes = new Map();
   while (q.length) { const next = []; for (const i of q) { const t = at[i];
       for (let e = first[i]; e < first[i + 1]; e++) { const type = et[edges[e * M + ef.type]]; if (type === "weak") continue; const to = edges[e * M + ef.to_node] / N; if (at[to] >= 0) continue;
-        const raw = edges[e * M + ef.name_or_index]; let label = type === "element" || type === "hidden" ? "[]" : strings[raw]; if (/^\d+$/.test(label)) label = "[]"; label = label.replace(/0x[0-9a-f]+/g, "").replace(/\d+ \/ part of key/,"k").slice(0, 60);
+        const raw = edges[e * M + ef.name_or_index]; let label = type === "element" || type === "hidden" ? "[]" : strings[raw]; if (/^\d+$/.test(label)) label = "[]"; label = label.replace(/0x[0-9a-f]+/g, "").replace(/\d+ \/ part of key/,"k").replace(/^\d+ \/ /, "").replace(/^(k|.*part of key.*)\(?.*@\d+.*$/, (x) => x.replace(/@\d+/g, "@")).slice(0, 60);
         const cls = nt[nodes[to * N + nf.type]] === "object" ? ":" + strings[nodes[to * N + nf.name]].slice(0, 30) : "";
         const d = depth[i]; if (d >= 24) { at[to] = t; depth[to] = d; next.push(to); continue; }
         const key = label + (cls === ":Object" || cls === ":Array" ? "" : cls); let k = trie[t].kids.get(key); if (k === undefined) { k = trie.length; trie.push({ p: t, label: key, size: 0, count: 0, kids: new Map() }); trie[t].kids.set(key, k); }

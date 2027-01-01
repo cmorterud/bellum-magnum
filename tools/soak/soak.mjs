@@ -64,8 +64,8 @@ while (secs < Number(minutes) * 60) {
   if (now.tick > lastTick) secs += (now.tick - lastTick) / 30; lastTick = now.tick;
   if (now.phase === "ended") {
     say(`-- battle ${round} ended at ${Math.round(now.tick / 30)} s`);
-    await page.waitForSelector("#primary:not([disabled])", { timeout: 60000 });
-    await (await page.$(`#next-battle [data-field="${map}"]`))?.click(); await page.click("#primary");
+    await page.waitForFunction(() => !!document.querySelector("#primary:not([disabled])"), undefined, { timeout: 60000 });
+    await page.evaluate((map) => { document.querySelector(`#next-battle [data-field="${map}"]`)?.click(); document.querySelector("#primary").click(); }, map);
     await delay(1500); await until(300000); lastTick = (await state()).tick; round++; continue;
   }
   if (now.paused) { say("PAUSED"); }
@@ -75,6 +75,7 @@ while (secs < Number(minutes) * 60) {
   for (const [sid, s] of sessions) { try { await send("HeapProfiler.collectGarbage", {}, sid); const u = await send("Runtime.getHeapUsage", {}, sid); row[s.type === "page" ? "page" : s.url.split(/[.-]/)[0]] = [+(u.usedSize / 1048576).toFixed(1), +((u.backingStorageSize ?? 0) / 1048576).toFixed(1)]; } catch (e) { row["x" + s.url] = e.message.slice(0, 60); } }
   const pg = [...sessions].find(([, s]) => s.type === "page")?.[0];
   if (pg) { const d = await send("Memory.getDOMCounters", {}, pg).catch(() => null); if (d) row.dom = [d.nodes, d.jsEventListeners]; }
+  row.physics = await page.evaluate(() => { const h = new Uint32Array(window.Ammo.HEAP8.buffer); let i = h.length; while (i > 0 && !h[i - 1]) i--; return [Math.round(i / 26214.4) / 10, h.length >> 18]; }).catch(() => null);
   Object.assign(row, { priv: await priv() }, await page.evaluate(() => window.__glCount()));
   say(JSON.stringify(row));
   while (snaps.length && secs >= snaps[0] * 60) { const s = snaps.shift(); birth ??= await page.evaluate(() => performance.now()); await infra(`m${s}`); if (E.HEAP !== "0") await snapshot(`m${s}`); }
