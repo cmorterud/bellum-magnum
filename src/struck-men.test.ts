@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { flinchTicks, hitFlinch, type HitRecord } from "./hit-reaction";
+import { flinchTicks, hitFlinch, type HitRecord, stumbleTicks } from "./hit-reaction";
 import { StruckMen, struckRules } from "./struck-men";
 
 const hit = { zone: "chest", side: 1, front: true, strength: 1 } as const;
@@ -45,4 +45,15 @@ it("leaves other men to the battle and forgets the struck in time", () => {
   men.begin(100);
   men.begin(100 + struckRules.covered + 1);
   expect(men.flinch(4, record(100), 101)).toEqual(hitFlinch(record(100), 101));
+});
+
+it("a man hit at a run stumbles on, lower and for longer than one standing, then finds his feet", () => {
+  const men = new StruckMen(),
+    peak = men.flinch(3, record(100), 105, 1);
+  expect(peak.drop).toBeGreaterThan(0.1);
+  expect(peak.pitch).toBeLessThan(-10);
+  expect(men.flinch(3, record(100), 115, 1).drop).toBeGreaterThan(0.02);
+  expect(men.flinch(3, record(100), 100 + stumbleTicks, 1).drop).toBeCloseTo(0);
+  // Standing he only flinches, as before.
+  expect(men.flinch(3, record(100), 105, 0)).toEqual(hitFlinch(record(100), 105));
 });

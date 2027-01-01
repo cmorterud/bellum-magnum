@@ -97,6 +97,41 @@ export function reloadFrame(rig: FirstPersonRig, p: Soldier, tick: number, dt: n
   };
 }
 
+/** Where a hand on one part of a weapon being reloaded is, in the weapon's frame. */
+export function partHeld(
+  key: HoldKey,
+  home: pc.Vec3,
+  w: {
+    design?: WeaponDesign;
+    plan: ViewReloadPlan;
+    t: number;
+    bolt: pc.Entity;
+    magazineAt: pc.Vec3;
+    own?: readonly [number, number, number];
+  },
+  active = true,
+) {
+  const offset = new pc.Vec3(...(key.at ?? (key.on === "bolt" ? (w.design?.boltGrip ?? ([0.06, 0, 0] as const)) : ([0, 0, 0] as const))));
+  if (w.own) offset.add(tip.set(...w.own));
+  if (key.on === "home") return home.clone();
+  if (key.on === "point") return offset;
+  if (key.on === "bolt") return w.bolt.getLocalTransform().transformPoint(offset);
+  if (key.on === "cover") {
+    const { hinge, size, open } = w.design!.cover!;
+    turned.setFromEulerAngles(-open * (active ? coverAt(w.plan.cover, w.t) : 0), 0, 0);
+    return turned.transformVector(offset.add(new pc.Vec3(0.01, 0.018, size[2] - 0.01))).add(new pc.Vec3(...hinge));
+  }
+  if (key.on === "magazine") {
+    const pose = poseAt(w.plan.magazine!, w.t);
+    turned.setFromEulerAngles(...pose.turn).transformVector(offset, offset);
+    return offset.add(w.magazineAt).add(new pc.Vec3(...pose.at));
+  }
+  // The loader's track runs on where it is not drawn, and the hand with it.
+  const pose = poseAt(w.plan.loader!.keys, w.t),
+    spot = offset.add(new pc.Vec3(...pose.at));
+  return w.plan.loader!.on === "barrel" ? w.bolt.getLocalTransform().transformPoint(spot) : spot;
+}
+
 /** Places the moving parts, and says where both hands are (in the weapon's frame). */
 export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: ReloadFrame | undefined, p: Soldier, tick: number) {
   const view = rig.reload,
@@ -137,28 +172,13 @@ export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: Reloa
   if (!frame) return undefined;
   const trigger = new pc.Vec3(...(rig.own?.trigger ?? design?.trigger ?? ([0, -0.03, 0.14] as const))),
     grip = rig.supportHand.getLocalPosition().clone();
-  const at = (key: HoldKey, home: pc.Vec3) => {
-    const offset = new pc.Vec3(...(key.at ?? (key.on === "bolt" ? (design?.boltGrip ?? ([0.06, 0, 0] as const)) : ([0, 0, 0] as const))));
-    const own = rig.own?.holds?.[key.on];
-    if (own) offset.add(tip.set(...own));
-    if (key.on === "home") return home.clone();
-    if (key.on === "point") return offset;
-    if (key.on === "bolt") return rig.bolt.getLocalTransform().transformPoint(offset);
-    if (key.on === "cover") {
-      const { hinge, size, open } = design!.cover!;
-      turned.setFromEulerAngles(-open * coverAt(plan?.cover, t), 0, 0);
-      return turned.transformVector(offset.add(new pc.Vec3(0.01, 0.018, size[2] - 0.01))).add(new pc.Vec3(...hinge));
-    }
-    if (key.on === "magazine") {
-      const pose = poseAt(frame.plan.magazine!, t);
-      turned.setFromEulerAngles(...pose.turn).transformVector(offset, offset);
-      return offset.add(view.magazineAt).add(new pc.Vec3(...pose.at));
-    }
-    // The loader's track runs on where it is not drawn, and the hand with it.
-    const pose = poseAt(frame.plan.loader!.keys, t),
-      spot = offset.add(new pc.Vec3(...pose.at));
-    return frame.plan.loader!.on === "barrel" ? rig.bolt.getLocalTransform().transformPoint(spot) : spot;
-  };
+  const at = (key: HoldKey, home: pc.Vec3) =>
+    partHeld(
+      key,
+      home,
+      { design, plan: frame.plan, t, bolt: rig.bolt, magazineAt: view.magazineAt, own: rig.own?.holds?.[key.on] },
+      !!plan,
+    );
   const reach = (keys: readonly HoldKey[], home: pc.Vec3): { at: pc.Vec3; pose?: ViewHandPose; away: boolean } => {
     const hold = holdAt(keys, t),
       from = at(hold.from, home);

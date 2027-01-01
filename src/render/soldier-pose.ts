@@ -8,6 +8,8 @@ import { clubSwing } from "../club-swing";
 import { poseKickingLeg } from "./boot";
 import { inTheAir, poseJumper } from "./jumper-pose";
 import { poseClub, workPump } from "./club";
+import { gunnersPlan, poseGunReload, seatMagazine } from "./reload-body";
+import { poseThrow } from "./throw-pose";
 import { swingCover } from "./view-reload";
 import { coverAt, viewReloadPlan } from "../view-reload";
 import { bladeChest, standingFeet, standingSink, takeStance } from "./stance-pose";
@@ -36,7 +38,7 @@ import { meleePose } from "../melee";
 import { meleeBody, parryFlinch } from "../melee-pose";
 import { boltGrip } from "../rifle-geometry";
 import { armLengths, weaponMount, boltMotion } from "../weapons";
-import { reloadMotion, chargePresentation, throwBody } from "../soldier-presentation";
+import { reloadMotion, chargePresentation } from "../soldier-presentation";
 import { standInRules } from "../soldier-standins";
 import { crouchRules } from "../crouch";
 import { weaponAim, recoilPulse, feelFor } from "../recoil";
@@ -781,7 +783,9 @@ export function animateSoldier(
       .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
     self.poseArm(rig, 1, trigger, armLengths.upper, armLengths.forearm);
   }
-  const loading = reloadMotion(p, tick);
+  const loading = reloadMotion(p, tick),
+    gunner = loading && !p.mantle && p.throwUntil <= tick ? gunnersPlan(design) : undefined;
+  if (!gunner) seatMagazine(rig);
   if (loading && !p.mantle && p.throwUntil <= tick) {
     const { progress: t, lower } = loading;
     rig.rifle.setLocalPosition(
@@ -851,9 +855,10 @@ export function animateSoldier(
       const stroke = (((t - 0.2) / 0.58) * 5) % 1;
       hand.lerp(belt, well, smooth(Math.min(1, stroke * 2)) * (1 - smooth(Math.max(0, (stroke - 0.8) * 5))));
     }
-    self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
-    magazineVisible = !loading.removed;
-    carryingMagazine = loading.carrying;
+    if (gunner) poseGunReload(self, rig, design!, gunner, t, p);
+    else self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
+    magazineVisible = !loading.removed || !!gunner;
+    carryingMagazine = loading.carrying && !gunner;
   }
   const cycling = boltMotion(p, tick);
   const ease = (v: number) => smooth(clamp01(v));
@@ -910,16 +915,7 @@ export function animateSoldier(
       );
     self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm, cycling.reach);
   }
-  const throwing = !p.mantle ? throwBody(p, tick) : null;
-  if (throwing) {
-    // Rifle down in the left hand; the body winds up and comes through.
-    rig.body.rotateLocal(throwing.lean * throwing.weight, 0, 0);
-    rig.upper.rotateLocal(0, throwing.twist * throwing.weight, 0);
-    rig.rifle.setLocalEulerAngles(-30, 0, 15);
-    rig.arms[1].shoulder.setLocalEulerAngles(throwing.shoulder, 0, -15);
-    rig.arms[1].elbow.setLocalEulerAngles(throwing.elbow, 0, 0);
-  }
-  rig.heldGrenade?.setLocalScale(throwing?.held ? pc.Vec3.ONE : pc.Vec3.ZERO);
+  poseThrow(rig, p, tick);
   if (p.melee && p.hp > 0 && !p.mantle) {
     const pose = meleePose(p.melee, tick);
     const charge = chargePresentation(p, tick, rig.phase, rig.motion);
@@ -995,7 +991,7 @@ export function animateSoldier(
   // stay planted (plantFeet below bends the knees to suit).
   const wounded = p.hp > 0 && !p.mantle && !p.hop && !p.fall ? woundedPosture(p) : null;
   if (wounded) {
-    jolt(rig, struckMen.flinch(p.id, p.lastHit, tick));
+    jolt(rig, struckMen.flinch(p.id, p.lastHit, tick, clamp01(rig.motion * 2 - 1) * (1 - rig.crouch)));
   }
   // Badly hurt: hunched over the wound, and a limp on a wounded leg, the
   // body dropping onto it each time it takes the weight.

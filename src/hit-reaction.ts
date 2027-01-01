@@ -99,6 +99,17 @@ export function hitFlinch(hit: HitRecord | null | undefined, tick: number): Flin
   }
 }
 
+/** How long a man hit at a run takes to find his stride again. */
+export const stumbleTicks = 22;
+/** Hit at a run he trips: pitched on over the leg that gave, lower for a step or two, and up again. He loses no speed. */
+export function hitStumble(hit: HitRecord, tick: number): Flinch {
+  const age = tick - hit.tick;
+  if (age < 0 || age >= stumbleTicks) return none;
+  const t = age < 5 ? Math.sin((age / 5) * (Math.PI / 2)) : Math.pow(1 - (age - 5) / (stumbleTicks - 5), 1.4),
+    k = t * (0.55 + 0.45 * hit.strength) * (hit.zone === "arms" ? 0.55 : hit.zone === "head" ? 0.75 : 1);
+  return { twist: -hit.side * 20 * k, pitch: -15 * k, roll: hit.side * 11 * k, drop: 0.15 * k, upper: -13 * k };
+}
+
 // How badly the soldier is hurt (0 above woundRules.hp, rising to 1 near
 // death), which side the wound is on, where the hand goes and which leg limps.
 export type WoundedPosture = { weight: number; side: number; zone: HitZone | null; limp: number };
