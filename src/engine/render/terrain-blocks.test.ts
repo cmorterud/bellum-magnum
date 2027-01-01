@@ -21,13 +21,15 @@ describe("terrain blocks", () => {
 // A patch as `quads` separate quads, every number of it its own.
 let serial = 0;
 const patch = (quads: number, tangents = true): TerrainPatchArrays => {
-  const numbers = (n: number) => Float32Array.from({ length: n }, () => ++serial);
+  const numbers = (n: number) => Float32Array.from({ length: n }, () => ++serial),
+    // Directions and colours, as the card keeps them in a byte or two.
+    shares = (n: number) => Float32Array.from({ length: n }, () => (++serial % 128) / 127);
   return {
     positions: numbers(quads * 12),
-    normals: numbers(quads * 12),
+    normals: shares(quads * 12),
     uvs: numbers(quads * 8),
-    tangents: tangents ? numbers(quads * 16) : undefined,
-    colors: numbers(quads * 16),
+    tangents: tangents ? shares(quads * 16) : undefined,
+    colors: shares(quads * 16),
     indices: Array.from({ length: quads * 6 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]),
   };
 };
@@ -54,9 +56,9 @@ function drawn(blocks: TerrainBlocks) {
     index = mesh.indexBuffer[0]!,
     memory = onCard(index),
     indices = index.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(memory) : new Uint16Array(memory),
-    all = [...buffer.format.elements].map(({ offset, numComponents }) => ({
+    all = [...buffer.format.elements].map(({ offset, numComponents, dataType }) => ({
       size: numComponents,
-      data: new Float32Array(onCard(buffer), offset, buffer.numVertices * numComponents),
+      data: new pc.typedArrayTypes[dataType](onCard(buffer), offset, buffer.numVertices * numComponents),
     }));
   return [...indices.subarray(0, mesh.primitive[0].count)].map((v) =>
     all.flatMap(({ size, data }) => [...data.subarray(v * size, (v + 1) * size)]),

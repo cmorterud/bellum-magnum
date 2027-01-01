@@ -774,7 +774,8 @@ export class ReceivedCopies {
 }
 
 export type RoomMessage =
-  | { type: "waiting"; seat: Seat; token: string; ack: number }
+  // server: where a battle on a server of its own runs ("ord06 US"), which the page only tells the owner's health page.
+  | { type: "waiting"; seat: Seat; token: string; ack: number; server?: string }
   // Something the squad should know that changes nothing else, such as a start that failed and can be tried again.
   | { type: "notice"; message: string }
   | {

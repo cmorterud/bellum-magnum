@@ -17,6 +17,7 @@ import { battleMode, coopEndpoint, coopMode } from "./params";
 import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer, simWorker } from "./battle-state";
+import { coopState } from "./coop-state";
 import { frameCost } from "../engine/render/frame-cost";
 import { machineSays, machineText } from "../visit-machine";
 
@@ -115,6 +116,7 @@ thisVisit.place = () => ({
   mode: drill ? "training-squad" : training ? `training-${training.id}` : gameMode,
   gpu: deviceGpu(),
   quality: String(activeQuality()).slice(0, 32),
+  server: coopState.client?.server,
 });
 thisVisit.gameReports = fieldReports.enabled;
 fieldReports.heard = (message) => thisVisit.step("error", message);

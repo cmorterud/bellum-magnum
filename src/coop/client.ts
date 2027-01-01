@@ -434,6 +434,7 @@ export class CoopClient {
         if (!resume || restarted) clearTimeout(this.socketTimer);
         this.token = packet.token;
         this.seat = packet.seat;
+        this.server = packet.server;
         this.sequence = packet.ack;
         if (restarted) {
           const wasPlaying = this.round > 0;
@@ -838,6 +839,9 @@ export class CoopClient {
   get span() {
     return Math.max(this.stepTicks, this.shownTick - this.shownFrom);
   }
+
+  /** Where the battle's server runs, if it has one of its own and says so. */
+  server?: string;
 
   connection(now: number): ConnectionStats {
     return {
