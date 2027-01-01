@@ -1,17 +1,8 @@
-import { createHash } from "node:crypto";
 import { generateKeyPair, SignJWT } from "jose";
 import { expect, it } from "vitest";
-import { hasKey, signedIn } from "./owner-only";
+import { ownerAllowed } from "./owner-only";
 
 const page = "https://bellummagnum.com/health";
-
-it("knows the owner by the key in the link", async () => {
-  const hash = createHash("sha256").update("the-owners-key").digest("hex");
-  const allowed = (query: string) => hasKey(new Request(page + query), hash);
-  expect(await allowed("?key=the-owners-key")).toBe(true);
-  for (const query of ["", "?key=", "?key=another-key", `?key=${hash}`, `?key=${"x".repeat(5000)}`])
-    expect(await allowed(query)).toBe(false);
-});
 
 it("lets in only a token Cloudflare Access signed for these pages", async () => {
   const pair = await generateKeyPair("RS256"),
@@ -25,7 +16,7 @@ it("lets in only a token Cloudflare Access signed for these pages", async () => 
       .setExpirationTime(over.exp ?? "1h")
       .sign(over.key ?? pair.privateKey);
   const request = (jwt?: string) => new Request(page, jwt ? { headers: { "Cf-Access-Jwt-Assertion": jwt } } : {});
-  const allowed = (jwt?: string) => signedIn(request(jwt), by, () => async () => pair.publicKey);
+  const allowed = (jwt?: string) => ownerAllowed(request(jwt), by, () => async () => pair.publicKey);
   expect(await allowed(await token())).toBe(true);
   expect(await allowed()).toBe(false);
   expect(await allowed("nonsense")).toBe(false);
