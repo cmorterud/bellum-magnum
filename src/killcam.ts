@@ -20,17 +20,17 @@ export const killcamRules = {
   after: 50,
   // How long it lasts, and the least worth showing.
   length: 100,
-  least: 42,
+  least: 54,
   // It slows from just before the blow lands until just after (shown ticks).
   slow: { rate: 0.35, before: 5, after: 3 },
-  // It runs on this long after the blow.
-  tail: 22,
+  // It runs on this long after the blow lands, while he falls.
+  tail: 31,
   // In from the dark, and back to it.
   fadeIn: 7,
   fadeOut: 5,
   // Ticks kept, and how long after the blow the record still runs.
-  kept: 92,
-  recordOn: 19,
+  kept: 98,
+  recordOn: 25,
   // Whoever threw a grenade from further off than this stays unknown.
   throwReach: 60,
 };

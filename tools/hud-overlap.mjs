@@ -172,6 +172,8 @@ const stages = {
       // And the killcam's line under a long name (src/app/killcam-view.ts).
       const cam = document.querySelector(".killcam-label"), line = cam.cloneNode(true);
       line.hidden = false; line.children[0].textContent = "KILLCAM · İBRAHIM OĞLU HÜSEYIN"; line.children[1].textContent = "CLICK TO SKIP"; cam.after(line);
+      // Gone again once it is read, before the next stage in the same battle.
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => line.remove())));
       if (!document.querySelector(".next-time")?.textContent) throw Error("No advice for a newcomer who died");`,
   },
   // Killed by a tank: the class that answers one, taken with one key.

@@ -32,6 +32,8 @@ export const killcamView = {
   furthest: 8,
   // Half the height of the picture at the killer, at the least: his head and shoulders are in it.
   shoulders: 0.7,
+  // Once he has fired he may stand up or throw himself down in front of the camera: it steps aside and up, and sees the other man fall.
+  after: { ticks: 10, side: 0.75, up: 0.4 },
   // On a phone held sideways the death card takes the left half, so the picture's middle moves over by this much of its half width.
   aside: 0.26,
   // Ticks before the blow in which it turns from where he looks to whom he hits, and closes in.
@@ -157,7 +159,8 @@ export function killcamShot(self: Renderer, dt: number) {
   // He throws himself down and the camera sinks after him. Once he has fired it stays and looks: he may go where he likes.
   stage.eye ??= now;
   if (left > 0) stage.eye = { ...now, y: stage.eye.y + (now.y - stage.eye.y) * (1 - Math.exp(-7 * dt)) };
-  const { eye } = stage,
+  const clearing = smooth(-left / v.after.ticks),
+    eye = { ...stage.eye, y: stage.eye.y + v.after.up * clearing },
     to = chest(victim),
     dx = to.x - eye.x,
     dz = to.z - eye.z,
@@ -167,7 +170,7 @@ export function killcamShot(self: Renderer, dt: number) {
     // Chest to chest, or one over the other, there is no bearing to speak of.
     bearing = far > 0.5 ? Math.atan2(dx, -dz) : aim.yaw,
     near = nearness(far),
-    side = v.side + v.close.side * near,
+    side = v.side + v.close.side * near + v.after.side * clearing,
     yaw = aim.yaw + angleDelta(aim.yaw, bearing) * k,
     pitch =
       aim.pitch + (Math.max(-1 + (1 - v.close.pitch) * near, Math.min(0.8, Math.atan2(to.y - eye.y, Math.max(far, 0.5)))) - aim.pitch) * k;
