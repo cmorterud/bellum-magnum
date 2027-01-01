@@ -43,6 +43,28 @@ describe("sliced work", () => {
     expect(stages.at(-1)).toBe("even");
     expect(slow).toContain("odd");
   });
+  it("counts the work alone: no pauses, and nothing it waits for", async () => {
+    let clock = 0,
+      worked = 0;
+    function* job(): Work {
+      for (let i = 0; i < 4; i++) {
+        clock += 10;
+        yield "step";
+      }
+      yield new Promise<void>((done) => {
+        clock += 500;
+        done();
+      });
+      clock += 7;
+    }
+    await runSliced(job(), {
+      budgetMs: 15,
+      now: () => clock,
+      pause: async () => void (clock += 1000),
+      onWorked: (ms) => (worked += ms),
+    });
+    expect(worked).toBe(547);
+  });
   it("stops between steps once cancelled and closes the job", async () => {
     const log: string[] = [];
     let stop = false,

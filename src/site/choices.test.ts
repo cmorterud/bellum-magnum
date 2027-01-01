@@ -24,6 +24,18 @@ describe("what the visitor picks", () => {
     expect(open("map=fort-vaux&mode=ctf").now.mode).toBe("default");
   });
 
+  it("says when nobody picked the map, and only then lets a slow computer change it", () => {
+    const fresh = open();
+    expect(fresh.query().get("given")).toBe("1");
+    fresh.lighterField();
+    expect(fresh.now.field.id).toBe("railhead");
+    expect(fresh.query().has("given")).toBe(false);
+    const own = open();
+    own.set({ field: "spring-offensive" });
+    expect(own.query().has("given")).toBe(false);
+    own.lighterField();
+    expect(own.now.field.id).toBe("spring-offensive");
+  });
   it("keeps the battle type and size to what each battlefield offers, and finds them again on the way back", () => {
     const choices = open("map=verdun");
     choices.set({ mode: "ctf", size: 12 });

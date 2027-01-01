@@ -6,6 +6,9 @@
 const mark = "load:";
 const seconds = (ms: number) => (ms / 1000).toFixed(1);
 
+/** What the building of the battlefield showed (src/app/slow-start.ts), said at the head of the line. */
+export const buildNote = { text: "" };
+
 /** Watches one loading, from now on; `end` stops it and gives the line. */
 export function watchLoading(from = performance.now()) {
   let longest = { startTime: 0, duration: 0 },
@@ -28,6 +31,7 @@ export function watchLoading(from = performance.now()) {
         .getEntriesByType("mark")
         .filter((e) => e.name.startsWith(mark) && e.startTime >= from)
         .map((e) => `${e.name.slice(mark.length)} ${seconds(e.startTime - from)}`);
+      if (buildNote.text) parts.unshift(buildNote.text);
       if (longest.duration >= 1000) parts.unshift(`stood still ${seconds(longest.duration)} from ${seconds(longest.startTime - from)}`);
       return parts.join(", ").slice(0, 160);
     },

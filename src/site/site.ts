@@ -23,7 +23,7 @@ import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRec
 import { saveKeys, saveStore } from "../save-store";
 import type { CoverCard } from "../loading-cover";
 import { sitePage, sitePath, type SitePage } from "../visit";
-import { ChoiceStore, deployQuery } from "./choices";
+import { ChoiceStore } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
 import { firstVisit } from "../first-visit";
 import { coverCard } from "./card";
@@ -171,7 +171,7 @@ export function startSite(params: URLSearchParams) {
       const c = choices.now;
       void warnIfHeavy(site, c.field, () => {
         firstVisit.play(record);
-        site.play(deployQuery(c, params), {
+        site.play(choices.query(params), {
           ...coverCard("Now loading", c.field, c.mode, c.side, c.size),
           first: firstCover(saveStore, c.field, c.mode, c.side),
         });
@@ -280,7 +280,7 @@ export function startSite(params: URLSearchParams) {
                 prefetchGame();
                 void drawAhead(choices);
                 // Play means another battle, or a squad, on the other pages.
-                void buildAhead(choices, () => (playsSolo() ? deployQuery(choices.now, params) : undefined), params);
+                void buildAhead(choices, () => (playsSolo() ? choices.query(params) : undefined), params);
               }, 4000),
           ),
       2500,

@@ -39,6 +39,10 @@ export function giveUpAhead() {
   window.frameElement?.remove();
 }
 
+/** What the frame hears when building the battle in it showed a computer too slow for its map (src/slow-build.ts). */
+export const tooSlowEvent = "battle-too-slow";
+export const tooSlowAhead = () => void window.frameElement?.dispatchEvent(new Event(tooSlowEvent));
+
 /**
  * Whether what went wrong is the game's. Our host adds a script that counts visits, which ad blockers stop, and
  * extensions run their own code in every page: the battle does without either.

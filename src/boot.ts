@@ -41,6 +41,7 @@ import { firstCover } from "./site/first-cover";
 import { launch } from "./site/launch";
 import { byClass, classOfLoadout, classRules } from "./soldier-classes";
 import { startSite } from "./site/site";
+import { givenKey } from "./slow-build";
 import { thisVisit } from "./this-visit";
 import { deploysItself, isGameVisit } from "./visit";
 
@@ -127,7 +128,14 @@ if (ahead.misplaced) {
     raiseCover(
       room
         ? coverCard(isBattleRoom(room) ? "Joining the battle at" : "Joining your friends at", field)
-        : { ...coverCard("Now loading", field, mode), first: firstCover(saveStore, field, mode, new ChoiceStore(params).now.side) },
+        : {
+            ...coverCard(
+              params.get(givenKey) === "slow" ? "Now loading a map that runs better on your computer" : "Now loading",
+              field,
+              mode,
+            ),
+            first: firstCover(saveStore, field, mode, new ChoiceStore(params).now.side),
+          },
     );
   }
   // Training has a briefing of its own; the cover hides only the loading.
