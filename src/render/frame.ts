@@ -727,6 +727,8 @@ export function draw(
   self.drawCampSmoke(g, alpha);
   if (!flight) self.drawSkyLife(g, alpha, dt, overview);
   self.drawAtmosphere(g, alpha);
+  if (self.snowView && !overview)
+    self.snowView.draw(self.camera.getPosition(), self.camera.right, self.camera.up, (self.drawTick(g, alpha) + 1) / 30);
   if (self.raining && self.rainView && !overview) {
     const rainStart = battlePerformance.begin(),
       seconds = (self.drawTick(g, alpha) + 1) / 30;

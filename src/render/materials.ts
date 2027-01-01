@@ -32,6 +32,7 @@ import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { weaponSurfaceMaps, weaponSurfaceSize, weaponSurfaces, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
 import { groundSurfacePixels, groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
+import { snowOnBoughs, snowy } from "../snow";
 import { foliageCut, foliageGeometry, foliageShapes, foliageSize, type FoliageShape } from "../foliage";
 import { groundLayerPixelsWork, groundLayerSize } from "../ground-layers";
 import { dustPixels, type SurfaceKind } from "../battlefield-look";
@@ -385,13 +386,14 @@ export function forestPart(
   const entity = self.cube(name, x, y, z, w, h, d, tint, false, parent);
   const leaves = foliageShapes.has(shape);
   // Leaves carry their colour in the mesh, so every crown shares one material.
-  const key = `forest-${shape}-${variant % 4}` + (leaves ? tint : "");
+  const key = `forest-${shape}-${variant % 4}` + (leaves ? tint : "") + (shape === "pine" && snowy(self.map) ? "-snow" : "");
   // Standing plants sway in the map's wind (src/wind.ts); ground litter does not.
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
     const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
       data: ForestGeometry = leafy ?? modelledTree(shape as ForestShape, variant) ?? forestGeometry(shape as ForestShape, variant),
       mesh = new pc.Mesh(self.app.graphicsDevice);
+    if (shape === "pine" && data.colors && snowy(self.map)) snowOnBoughs(data.colors);
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
     mesh.setUvs(0, data.uvs);

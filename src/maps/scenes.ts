@@ -6,6 +6,8 @@ import { fortVauxScene } from "./fort-vaux/scene";
 import { gallipoliScene } from "./gallipoli/scene";
 import { nightRaidScene } from "./night-raid/scene";
 import { railheadScene } from "./railhead/scene";
+import { season } from "../season";
+import { sawmillChristmasScene } from "./sawmill/christmas";
 import { sawmillScene } from "./sawmill/scene";
 import { stEloiScene } from "./st-eloi/scene";
 import { springOffensiveScene } from "./spring-offensive/scene";
@@ -27,7 +29,7 @@ export const mapScenes: Record<MapId, MapScene> = {
   verdun: verdunScene,
   "spring-offensive": springOffensiveScene,
   gallipoli: gallipoliScene,
-  sawmill: sawmillScene,
+  sawmill: season === "christmas" ? sawmillChristmasScene : sawmillScene,
   railhead: railheadScene,
   beersheba: beershebaScene,
   "flanders-sky": flandersSkyScene,

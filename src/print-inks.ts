@@ -2,6 +2,7 @@ import type { MapDefinition } from "./map";
 import { hexColor } from "./map-look";
 import type { PrintInks } from "./engine/render/print-look";
 import { comicLook } from "./art-look";
+import { snowy } from "./snow";
 import { printStrength } from "./print-strength";
 
 // The art style: every battlefield is a plate from one portfolio of war
@@ -63,12 +64,15 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   "test-yard": { land: "#6a6f4b", light: "#d0bd88", sky: "#cfd0ae", warm: "#a8583c", disc: "#fbf0cf", lift: 0.95 },
 };
 
+// Sawmill Valley at Christmas: snow, with fir green in its shade.
+export const christmasPlate: Plate = { land: "#4a6358", light: "#d3d9d8", sky: "#a3b7c8", warm: "#a8603c", disc: "#fbe0a8", lift: 0.98 };
+
 const mixed = new Map<string, PrintInks>();
 
 export function printInksFor(map: Pick<MapDefinition, "id">): PrintInks {
   let inks = mixed.get(map.id);
   if (!inks) {
-    const p = plates[map.id] ?? plates.training;
+    const p = snowy(map) ? christmasPlate : (plates[map.id] ?? plates.training);
     const [k, land, light, sky, warm, white, disc] = [key, p.land, p.light, p.sky, p.warm, paper, p.disc].map(hexColor);
     inks = { key: k, land, light, sky, warm, paper: white, disc, lift: p.lift, own: p.own };
     mixed.set(map.id, inks);

@@ -89,6 +89,7 @@ import type { DebrisView } from "./debris-view";
 import { boxMaterial, groundMaterial, impactDebris } from "./impact-surface";
 import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
+import type { SnowView } from "./snow-view";
 import type { campChimneys } from "./camp-life";
 import type { FortDustView } from "./fort-dust-view";
 import type { HeatSeaView } from "./heat-sea-view";
@@ -661,10 +662,10 @@ export class Renderer {
   objectVisuals = new Map<string, pc.Entity>();
   objectStates = new Map<string, string>();
   waterMeshes: pc.Mesh[] = [];
-  // The Ypres flood level this frame when it rains, for the waders' gait.
-  gaitFlood?: number;
+  gaitFlood?: number; // The Ypres flood level this frame when it rains, for the waders' gait.
   // Rain over the maps that have weather, when the match turns it on (src/weather.ts).
   rainView?: RainView;
+  snowView?: SnowView;
   fortLamps: {
     pivot: pc.Entity;
     light: pc.LightComponent;

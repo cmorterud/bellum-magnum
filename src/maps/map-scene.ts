@@ -13,6 +13,8 @@ export interface MapScene {
   wind: { strength: number; gust: number; toward: number };
   /** Up to six kinds of small things lying about, following the map's date and place. */
   scatter?: ScatterKind[];
+  /** Snow lies on it and falls (src/snow.ts). */
+  snow?: true;
   /** The great thing on its horizon. */
   skyline?: Skyline;
   /** What stands just past its wire, seen in full and never reached. */
