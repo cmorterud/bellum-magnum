@@ -8,13 +8,13 @@ import { clubSwing } from "../club-swing";
 import { poseKickingLeg } from "./boot";
 import { inTheAir, poseJumper } from "./jumper-pose";
 import { poseClub, workPump } from "./club";
-import { gunnersPlan, poseGunReload, seatMagazine } from "./reload-body";
+import { poseLeftReload, poseReload, seatMagazine, swapPlan } from "./reload-body";
 import { poseThrow } from "./throw-pose";
 import { swingCover } from "./view-reload";
 import { coverAt, viewReloadPlan } from "../view-reload";
 import { bladeChest, standingFeet, standingSink, takeStance } from "./stance-pose";
 import type { RenderScene } from "./scene";
-import { handlingPath, handlingWrist } from "../handling-pose";
+import { handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
 import type { CloseGesture } from "../battle-close";
 import { raiseHands, raiseRifle } from "./close-pose";
@@ -732,7 +732,7 @@ export function animateSoldier(
   const longGun = p.weapon === "serviceRifle" || p.weapon === "rifle" || p.weapon === "shotgun" || p.weapon === "smg";
   const carry = advanceCarry(
     (rig.carry ??= { low: 0, port: 0 }),
-    ready || tick - p.lastShotAt < 45 || !!p.melee || p.mountedGun !== undefined || !rig.alive,
+    (ready && !p.reloadAt) || tick - p.lastShotAt < 45 || !!p.melee || p.mountedGun !== undefined || !rig.alive,
     rig.motion,
     rig.sprint,
     longGun,
@@ -784,79 +784,10 @@ export function animateSoldier(
     self.poseArm(rig, 1, trigger, armLengths.upper, armLengths.forearm);
   }
   const loading = reloadMotion(p, tick),
-    gunner = loading && !p.mantle && p.throwUntil <= tick ? gunnersPlan(design) : undefined;
+    gunner = loading && !p.mantle && p.throwUntil <= tick ? swapPlan(design) : undefined;
   if (!gunner) seatMagazine(rig);
   if (loading && !p.mantle && p.throwUntil <= tick) {
-    const { progress: t, lower } = loading;
-    rig.rifle.setLocalPosition(
-      weaponMount.x - 0.05 * lower,
-      0.36 - 0.14 * lower + rifleHeight(self.map) - 1.45,
-      weaponMount.z + 0.15 * lower,
-    );
-    rig.rifle.setLocalEulerAngles(-24 * lower - lean, 10 * lower, -28 * lower);
-    const trigger = rig.rifle
-      .getLocalTransform()
-      .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
-    const service = p.weapon === "serviceRifle";
-    const feed = design?.feed ? new pc.Vec3(...design.feed) : null;
-    if (feed && design?.reload === "revolver") {
-      const pivot = new pc.Vec3(...design.actionOrigin);
-      feed.sub(pivot);
-      new pc.Quat().setFromEulerAngles(webleyBreak * loading.lower, 0, 0).transformVector(feed, feed);
-      feed.add(pivot);
-    }
-    const well = rig.rifle
-      .getLocalTransform()
-      .transformPoint(feed ?? (service ? new pc.Vec3(0.025, 0.16, 0.06) : new pc.Vec3(0.025, -0.23, 0.14)));
-    const belt = new pc.Vec3(0.23, 0.02, -0.27);
-    const bolt = rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(0.1, 0.08, 0.22));
-    const anchor = { trigger, bolt, belt, feed: well };
-    const keys = loading.plan
-      ? loading.plan.keys.map((k) => ({
-          t: k.t,
-          contact: k.contact,
-          p:
-            k.offset && (k.at === "feed" || k.at === "bolt")
-              ? rig.rifle
-                  .getLocalTransform()
-                  .transformPoint((k.at === "feed" ? feed! : new pc.Vec3(0.1, 0.08, 0.22)).clone().add(new pc.Vec3(...k.offset)))
-              : k.offset
-                ? anchor[k.at].clone().add(new pc.Vec3(...k.offset))
-                : anchor[k.at],
-        }))
-      : design?.reload === "shells"
-        ? [
-            { t: 0, p: belt },
-            { t: 0.52, p: well, contact: true },
-            { t: 0.7, p: well.clone().add(new pc.Vec3(0, 0.03, -0.05)), contact: true },
-            { t: 1, p: belt },
-          ]
-        : service
-          ? [
-              { t: 0, p: trigger },
-              { t: 0.14, p: bolt, contact: true },
-              { t: 0.32, p: belt },
-              { t: 0.48, p: well, contact: true },
-              { t: 0.65, p: well.clone().add(new pc.Vec3(0, -0.09, 0)), contact: true },
-              { t: 0.84, p: bolt, contact: true },
-              { t: 1, p: trigger },
-            ]
-          : [
-              { t: 0, p: trigger },
-              { t: 0.18, p: well },
-              { t: 0.4, p: belt },
-              { t: 0.64, p: well, contact: true },
-              { t: 0.79, p: bolt },
-              { t: 1, p: trigger },
-            ];
-    const sampled = handlingPath(keys, t),
-      hand = new pc.Vec3(sampled.x, sampled.y, sampled.z);
-    if (design?.reload === "tube" && t > 0.2 && t < 0.78) {
-      const stroke = (((t - 0.2) / 0.58) * 5) % 1;
-      hand.lerp(belt, well, smooth(Math.min(1, stroke * 2)) * (1 - smooth(Math.max(0, (stroke - 0.8) * 5))));
-    }
-    if (gunner) poseGunReload(self, rig, design!, gunner, t, p);
-    else self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
+    poseReload(self, rig, p, loading, gunner, lean);
     magazineVisible = !loading.removed || !!gunner;
     carryingMagazine = loading.carrying && !gunner;
   }
@@ -1107,6 +1038,7 @@ export function animateSoldier(
   self.plantFeet(p, rig, dt, tick, distance >= 2);
   bladeChest(self, rig, stand.chest);
   self.attachSupportArm(rig);
+  if (gunner) poseLeftReload(self, rig);
   if (raisedBy > 0.01)
     self.poseArm(
       rig,

@@ -278,6 +278,8 @@ export type SoldierRig = {
   magazineScale: pc.Vec3;
   /** Where the pan or drum sits on its gun, once a reload has moved it (src/render/reload-body.ts). */
   magazineSeat?: { at: pc.Vec3; turn: pc.Quat; off: boolean };
+  /** Where his left hand is while it changes the magazine, from his chest. */
+  leftReload?: pc.Vec3;
   reloadMagazineScale: pc.Vec3;
   // Which weapon is in the hands (undefined: one that is never set aside),
   // its moving parts as built, and weapons set aside for a swap back
