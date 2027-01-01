@@ -157,10 +157,13 @@ function atWork(g: Game, j: FlagJob, p: Soldier, block?: number) {
     .sort((a, b) => dist(a, p) - dist(b, p))[0];
 }
 /** The mark in the field for this player: the nearest job's place, or the man of his at work there. */
-export function flagJobMark(g: Game, key: string): Mark | undefined {
+export function flagJobMark(g: Game, key: string): (Mark & { flag: number }) | undefined {
   const p = g.localPlayer;
   if (!g.flagJobs || !p || p.hp <= 0 || p.downed || g.phase !== "playing" || flagWork(g, p)) return undefined;
-  const marks = openJobs(g).flatMap((j) => markOf(g, j, p, key) ?? []);
+  const marks = openJobs(g).flatMap((j) => {
+    const mark = markOf(g, j, p, key);
+    return mark ? { ...mark, flag: j.flag } : [];
+  });
   return marks.filter((m) => dist(m.at, p) < flagJobViewRules.near).sort((a, b) => dist(a.at, p) - dist(b.at, p))[0];
 }
 function markOf(g: Game, j: FlagJob, p: Soldier, key: string): Mark | undefined {

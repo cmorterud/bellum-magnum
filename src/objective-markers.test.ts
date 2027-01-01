@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aboveJob,
   aboveSights,
   markerRoom,
   sightsRoom,
@@ -134,5 +135,16 @@ describe("markers on a phone's screen", () => {
     expect(aboveSights({ x: w / 2 + room.x, y: h / 2 - 4, z: 1 }, w, h).y).toBe(h / 2 - 4);
     // One well over the sights already stays.
     expect(aboveSights({ x: w / 2, y: 20, z: 1 }, w, h).y).toBe(20);
+  });
+  it("lift a flag clear of the mark of its job, and only then", () => {
+    const job = { x: 200, y: 300 };
+    expect(aboveJob({ x: 210, y: 280 }, job, 80)).toEqual({ x: 210, y: 238 });
+    // Already over it, far to one side of it, or well below it.
+    for (const at of [
+      { x: 210, y: 200 },
+      { x: 320, y: 280 },
+      { x: 210, y: 340 },
+    ])
+      expect(aboveJob(at, job, 80)).toEqual(at);
   });
 });
