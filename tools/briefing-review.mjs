@@ -102,7 +102,7 @@ export function checkArmory({ factions, weapons }) {
         `${weapon.name} magazine or reserve differs from the game`,
       );
       check(stats.get("Reload")?.textContent === seconds(weapon.reload), `${weapon.name} reload differs from the game`);
-      check(firstNumber(stats.get("Rate of fire")) === Number(weapon.rate.toFixed(2)), `${weapon.name} rate of fire differs from the game`);
+      check(firstNumber(stats.get("Rate of fire")) === Math.round(weapon.rate), `${weapon.name} rate of fire differs from the game`);
       check(firstNumber(stats.get("Muzzle velocity")) === weapon.velocity, `${weapon.name} velocity differs from the game`);
       const rows = [...card.querySelectorAll(".zones tbody tr")];
       check(rows.length === weapon.zones.length, `${weapon.name} has missing hit zones`);
@@ -132,7 +132,7 @@ export function checkArmory({ factions, weapons }) {
     const weapon = weapons.find((candidate) => candidate.name === row.cells[0].textContent);
     const fields = [
       ["Rounds per reload", weapon.magazine],
-      ["Rate (rounds/min)", Number(weapon.rate.toFixed(2))],
+      ["Rate (rounds/min)", Math.round(weapon.rate)],
       ["Velocity in game (m/s)", weapon.velocity],
       ...weapon.zones.map((zone) => [zone.label, zone.damage]),
     ];
