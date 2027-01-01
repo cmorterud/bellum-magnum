@@ -1,0 +1,1 @@
+On phones, loading now finishes before the battle starts, so the first seconds freeze less often.

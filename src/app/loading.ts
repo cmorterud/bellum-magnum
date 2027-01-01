@@ -6,6 +6,7 @@ import { paintHudSample } from "../hud-sample";
 import { comicLook } from "../art-look";
 import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
+import { phoneVisit } from "../phone-visit";
 import { pads } from "../pads";
 import { beginOwnPrograms, madeForOneOnly, makeProgramsAhead } from "../programs-ahead";
 import { coopState } from "./coop-state";
@@ -90,9 +91,12 @@ export const coveredSliceMs = 34,
 /**
  * The same in Firefox, which makes one shader after another, and shows no new picture meanwhile: what is left over
  * would stop the battle as it begins (5 to 14 s of it, 2026-12-31). A battlefield's take 11 to 20 s there.
+ *
+ * And on a phone: most iPhones need 4 to 15 s, and the three phones that had not done after twelve began their battle
+ * with a picture that stood still for 3, 5 and 19 s (week to 2027-01-01). None that had done froze as it began.
  */
 const slowlyMs = 40_000;
-const warmUpMs = () => (renderer.quiet?.tells === false ? slowlyMs : coveredWarmUpMs);
+const warmUpMs = () => (renderer.quiet?.tells === false || phoneVisit.on ? slowlyMs : coveredWarmUpMs);
 /** Longest the training briefing's button waits for the same. */
 const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
