@@ -2,7 +2,7 @@ import { battlesByMap, battleSummary, type BattleRow } from "./battle-stories";
 import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { answers, type Kept } from "./health-kept";
-import { healthQueries, type HealthQuestion } from "./health-queries";
+import { healthQueries, type HealthQuestion, mostEventHours, pastEvents } from "./health-queries";
 import {
   healthChecks,
   loadList,
@@ -25,8 +25,8 @@ import type { PlayingEnv } from "./playing-now";
 import type { SurveyEnv } from "./survey";
 import type { ErrorWatchEnv } from "./trouble";
 
-// The owner's page at /health and its numbers at /health/data, for the
-// owner alone (worker/owner-only.ts, docs/HEALTH.md).
+// The owner's page at /health, its numbers at /health/data and older events at
+// /health/events, for the owner alone (worker/owner-only.ts, docs/HEALTH.md).
 export interface HealthEnv
   extends Pick<PlayingEnv, "PLAYING_NOW">,
     Pick<BattlePlaceEnv, "BATTLES">,
@@ -42,8 +42,9 @@ const memory = new Map<string, Kept>();
 export async function healthRequest(request: Request, env: HealthEnv, allowed = ownerAllowed): Promise<Response | null> {
   const url = new URL(request.url);
   const data = url.pathname === "/health/data",
+    past = url.pathname === "/health/events",
     forget = url.pathname === "/health/forget-answer";
-  if (!data && !forget && url.pathname !== "/health" && url.pathname !== "/health/") return null;
+  if (!data && !past && !forget && url.pathname !== "/health" && url.pathname !== "/health/") return null;
   if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
   if (request.method !== (forget ? "POST" : "GET")) return new Response("Method not allowed", { status: 405 });
   const headers = { "Cache-Control": "no-store" };
@@ -55,11 +56,27 @@ export async function healthRequest(request: Request, env: HealthEnv, allowed = 
       return new Response("Not deleted", { status: 503, headers });
     }
   }
+  if (past) return pastEventsReply(url.searchParams, env, headers);
   if (!data) return healthPage();
   const now = Date.now(),
     asked = Math.round(Number(url.searchParams.get("since")) / 1000),
     midnight = asked > now / 1000 - 26 * 3600 && asked <= now / 1000 ? asked : Math.round(now / 1000) - 86_400;
   return Response.json(await healthReport(env, now, midnight, memory), { headers });
+}
+
+/** The events of one stretch of time, `from` and `to` in seconds, asked once: the database may leave rows out, so the reader asks again and puts the answers together. */
+async function pastEventsReply(asked: URLSearchParams, env: HealthEnv, headers: HeadersInit): Promise<Response> {
+  const from = Math.round(Number(asked.get("from"))),
+    to = Math.round(Number(asked.get("to")));
+  if (!(from > 0 && to > from && to - from <= mostEventHours * 3600))
+    return new Response(`Give from and to in seconds, at most ${mostEventHours} hours apart`, { status: 400, headers });
+  try {
+    const { query, params } = pastEvents(from, to);
+    return Response.json((await env.ANALYTICS_SQL!.query({ query, params })).data, { headers });
+  } catch (error) {
+    console.warn(`health: past events: ${String(error).slice(0, 200)}`);
+    return new Response("Can't be read just now", { status: 503, headers });
+  }
 }
 
 type Slot = { slot: number; people: number };

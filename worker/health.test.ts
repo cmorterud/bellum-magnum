@@ -294,7 +294,8 @@ describe("the page", () => {
   const ask = (path: string, env: Partial<HealthEnv>, allowed = true) =>
     healthRequest(new Request(`https://bellummagnum.com${path}`), env as HealthEnv, async () => allowed);
   it("is private", async () => {
-    for (const path of ["/health", "/health/", "/health/data"]) expect((await ask(path, {}, false))!.status).toBe(403);
+    for (const path of ["/health", "/health/", "/health/data", "/health/events?from=1&to=2"])
+      expect((await ask(path, {}, false))!.status).toBe(403);
     expect((await healthRequest(new Request("https://bellummagnum.com/health?key=guess"), {} as HealthEnv))!.status).toBe(403);
     expect(await ask("/healthy", {})).toBeNull();
     const page = (await ask("/health", {}))!;
@@ -302,6 +303,22 @@ describe("the page", () => {
     // The script runs: a mistake in its string shows only in a browser otherwise.
     const script = (await page.text()).match(/<script nonce="[^"]+">([\s\S]*)<\/script>/)![1];
     expect(() => new Function(script)).not.toThrow();
+  });
+  it("gives older events a day at a time", async () => {
+    const query = vi.fn(async (_: { query: string; params?: Record<string, unknown> }) => ({
+      data: [{ visit: "a" }],
+      rows: 1,
+      statistics: {},
+    }));
+    const env = { ANALYTICS_SQL: { query } } as unknown as HealthEnv;
+    for (const bad of ["", "?from=5&to=5", `?from=${now}&to=${now + 90_000}`, "?from=x&to=9"])
+      expect((await ask(`/health/events${bad}`, env))!.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+    const reply = (await ask(`/health/events?from=${now}&to=${now + 86_400}`, env))!;
+    expect(await reply.json()).toEqual([{ visit: "a" }]);
+    expect(reply.headers.get("Cache-Control")).toBe("no-store");
+    expect(query.mock.calls[0][0].params).toEqual({ from: "2027-01-15T08:00:00.000Z", to: "2027-01-16T08:00:00.000Z" });
+    expect((await ask("/health/events?from=1&to=2", {}))!.status).toBe(503);
   });
   it("never calls it fine when the records can't be read", async () => {
     const reply = await healthReport({} as HealthEnv, now * 1000, now - 3600);
