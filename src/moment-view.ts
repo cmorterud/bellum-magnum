@@ -2,7 +2,7 @@
 // line on the screen, the prompt at the charge, and the mark over it.
 import type { V3 } from "./engine/vec";
 import type { MomentEvent, MomentPlan } from "./moment-plan";
-import { chargeFor, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
+import { chargeFor, dangerOf, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
@@ -35,7 +35,7 @@ export function momentLine(g: Scene): string | undefined {
     return g.tick < momentLands(plan, m) + 90 ? done : undefined;
   const goes = plan.danger.when === "bang" ? m.at : momentLands(plan, m),
     seconds = Math.max(1, Math.ceil((goes - g.tick) / 30));
-  if (fromDanger(plan, p) < plan.danger.r + 1.5) return `YOU ARE ${under} · GET CLEAR · ${seconds}`;
+  if (fromDanger(dangerOf(g), p) < plan.danger.r + 1.5) return `YOU ARE ${under} · GET CLEAR · ${seconds}`;
   if (m.sure || m.stage === "falling") return `${name} IS COMING DOWN`;
   const lit = m.at - plan.fuse * 30;
   if (g.tick - lit < momentViewRules.news)
@@ -70,11 +70,11 @@ export function momentOnMap(g: Omit<Scene, "localPlayer">, team: Soldier["team"]
   const plan = g.map.moment,
     m = g.moment;
   if (!m || !plan) return;
-  if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(plan);
+  if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(dangerOf(g));
   const work = momentWork(g, team);
   return work === "cut" || (work === "light" && !momentSpent(g, team)) ? chargeFor(g, team) : undefined;
 }
-function dangerCircle({ danger: { a, b, r } }: MomentPlan) {
+function dangerCircle({ danger: { a, b, r } }: Pick<MomentPlan, "danger">) {
   return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: dist(a, b) / 2 + r };
 }
 

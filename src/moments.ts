@@ -25,6 +25,7 @@ import { setMine } from "./mine";
 import { flagStatus } from "./offensive";
 import type { MomentEvent, MomentPlan, MomentState } from "./moment-plan";
 import { concuss } from "./shell-shock";
+import { rollingAt } from "./rolling-stock";
 import type { Soldier, Team } from "./sim-types";
 import type { Game } from "./simulation";
 import { explosionOnTanks } from "./tanks";
@@ -91,10 +92,24 @@ export function momentAtHand(g: Pick<Game, "map" | "moment" | "offensive" | "tic
   return momentWork(g, p.team);
 }
 /** The charge a man of this side has to do with now: his own side's, or the one the enemy has lit. */
-export function chargeFor(g: Pick<Game, "map" | "moment">, team: Team): Vec {
+export function chargeFor(g: Pick<Game, "map" | "moment" | "tick">, team: Team): Vec {
   const plan = g.map.moment!,
-    whose = g.moment!.stage === "lit" ? g.moment!.team : team;
-  return (whose === "red" && plan.redCharge) || plan.charge;
+    whose = g.moment!.stage === "lit" ? g.moment!.team : team,
+    red = whose === "red" ? plan.redCharge : undefined;
+  return ridden(g.map, plan.rides?.[red ? "red" : "blue"], red ?? plan.charge, g.tick);
+}
+/** Where a wagon has carried a place to. */
+function ridden(map: MapDefinition, track: string | undefined, at: Vec, tick: number): Vec {
+  const on = track && map.rollingStock?.find((t) => t.id === track);
+  return on ? { x: at.x, z: at.z + rollingAt(on, tick).offset } : at;
+}
+/** The danger ground as it will lie when it goes; before anybody has lit it, as it lies now. */
+export function dangerOf(g: Pick<Game, "map" | "moment" | "tick">): Pick<MomentPlan, "danger"> {
+  const plan = g.map.moment!;
+  if (!plan.rides) return plan;
+  const { a, b } = plan.danger,
+    when = g.moment && g.moment.stage !== "ready" ? g.moment.at : g.tick;
+  return { danger: { ...plan.danger, a: ridden(g.map, plan.rides.blue, a, when), b: ridden(g.map, plan.rides.red, b, when) } };
 }
 /**
  * A mine under a flag the attackers have taken for good: fired now it would only kill their own men,
@@ -162,11 +177,11 @@ export function strainMoment(g: Game, actor: number, change: DestructionChange) 
 }
 
 /** Metres from the line it falls along. */
-export function fromDanger(plan: MomentPlan, p: Vec) {
+export function fromDanger(plan: Pick<MomentPlan, "danger">, p: Vec) {
   const c = nearestTo(plan, p);
   return Math.hypot(p.x - c.x, p.z - c.z);
 }
-function nearestTo({ danger: { a, b } }: MomentPlan, p: Vec): Vec {
+function nearestTo({ danger: { a, b } }: Pick<MomentPlan, "danger">, p: Vec): Vec {
   const dx = b.x - a.x,
     dz = b.z - a.z,
     t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
@@ -210,10 +225,11 @@ function tilesOf(map: MapDefinition) {
 }
 
 function strike(g: Game, m: MomentState, plan: MomentPlan) {
-  const weapon = plan.words.weapon;
+  const weapon = plan.words.weapon,
+    ground = dangerOf(g);
   for (const p of g.players) {
     if (p.hp <= 0 || p.aloft) continue;
-    const from = { ...nearestTo(plan, p), y: plan.middle.y },
+    const from = { ...nearestTo(ground, p), y: plan.middle.y },
       d = Math.hypot(p.x - from.x, p.z - from.z);
     if (d >= plan.danger.r + momentRules.shake) continue;
     if (d >= plan.danger.r) {
@@ -247,7 +263,15 @@ function land(g: Game, plan: MomentPlan) {
     buried = slid
       ? Object.values(g.map.destruction!.objects).filter((o) => momentGround(slid, o.original.x, o.original.z, 0) !== undefined)
       : [],
-    ids = [...momentPieces(g.map, plan), ...buried].filter((o) => o.stage < 2).map((o) => o.id),
+    // What stood close beside a burst wagon goes with it.
+    { a, b } = dangerOf(g).danger,
+    beside =
+      plan.fall.kind === "burst"
+        ? Object.values(g.map.destruction!.objects).filter(
+            (o) => o.maxHp < scriptedHp && !o.lining && Math.min(dist(o.original, a), dist(o.original, b)) < plan.danger.r,
+          )
+        : [],
+    ids = [...momentPieces(g.map, plan), ...buried, ...beside].filter((o) => o.stage < 2).map((o) => o.id),
     // Not on top of a tank.
     leaves = plan.leaves.filter((b) => !g.tanks.list.some((t) => dist(t, b) < 4.5 + Math.max(b.w, b.d) / 2));
   const change = layPieces(g.map, plan.id, ids, plan.middle, leaves);
@@ -282,7 +306,13 @@ export function evadeMoment(g: Game, p: Soldier): Command | null {
     plan = g.map.moment;
   if (!m || !plan || plan.fall.kind === "mine" || (m.stage !== "lit" && m.stage !== "falling")) return null;
   const goes = plan.danger.when === "bang" && m.stage === "lit" ? m.at : momentLands(plan, m);
-  return evadeGround(g, p, { at: goes, clearing: momentRules.clearing, nearest: (q) => nearestTo(plan, q), radius: plan.danger.r + 1.5 });
+  const ground = dangerOf(g);
+  return evadeGround(g, p, {
+    at: goes,
+    clearing: momentRules.clearing,
+    nearest: (q) => nearestTo(ground, q),
+    radius: plan.danger.r + 1.5,
+  });
 }
 
 /** Where a bot goes to light it or put it out, when it is his to do. */
@@ -298,14 +328,15 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
   if (work === "light") {
     const { patience, leisure, pressed } = momentRules,
       whose = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team) ? "player" : "alone";
-    const { prompt } = plan;
+    const { prompt } = plan,
+      ground = dangerOf(g);
     // Where it opens the way, they are at the charge before the attack runs off, and give a player the first go at it.
     if (g.tick < m.opens + (plan.prompt ? plan.prompt.alone * 30 : patience[whose])) return undefined;
     let about = 0,
       ours = 0;
     for (const q of g.players) {
       if (q.hp <= 0) continue;
-      const away = fromDanger(plan, q);
+      const away = fromDanger(ground, q);
       if (q.team !== p.team && !q.coat) about += Number(away < pressed.within);
       else if (away < plan.danger.r) ours++;
     }

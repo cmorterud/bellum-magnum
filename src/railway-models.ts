@@ -3,8 +3,10 @@
 // where the shapes made in code stand (src/railhead-trains.ts, src/railhead-yard.ts)
 // and inside the box the rules know. Those shapes show when no model came.
 import type { MapDefinition } from "./map";
-import { emptyPainted, type Painted, type PaintedParts as Parts, type PartPlace, stand as standAt } from "./painted-parts";
-import { railheadRules, railheadWagonPlacements } from "./railhead-map";
+import { emptyPainted, joined, type Painted, type PaintedParts as Parts, type PartPlace, stand as standAt } from "./painted-parts";
+import { Builder, type CampMesh } from "./painted-builder";
+import { powderVanBox, railheadRules, railheadWagonPlacements } from "./railhead-map";
+import { powderSigns, powderWreck } from "./railhead-trains";
 
 export { railwayModel } from "./place-models";
 
@@ -22,17 +24,22 @@ const wagonAxle = 1.15,
   engineChimney = { ahead: 2.74, up: 3.36 };
 
 /** The yard's two rakes and the trolley, each standing where the map has it. */
-export function modelledTrains(parts: Parts): { id: string; mesh: Painted; chimney?: { x: number; y: number; z: number } }[] {
+export function modelledTrains(
+  parts: Parts,
+): { id: string; mesh: Painted; chimney?: { x: number; y: number; z: number }; wagon?: { box: string; mesh: Painted; wreck: CampMesh } }[] {
   const placed = railheadWagonPlacements(),
     rakes = [false, true].map((turned) => {
-      const mesh = emptyPainted(),
+      const rest = emptyPainted(),
+        van = emptyPainted(),
         way = turned ? -1 : 1,
         yaw = turned ? Math.PI : 0;
-      let chimney = { x: 0, y: 0, z: 0 };
+      let chimney = { x: 0, y: 0, z: 0 },
+        wreck = emptyPainted().solid;
       for (const { x, z, type, length, turned: other } of placed) {
         if (other !== turned) continue;
         // The brown and the grey take turns, and the other rake has them the other way about.
-        const dye = (type === "van") !== turned ? undefined : grey,
+        const mesh = type === "van" ? van : rest,
+          dye = (type === "van") !== turned ? undefined : grey,
           engine = type === "engine";
         stand(mesh, parts, type, { x, z, yaw, dye });
         for (const end of [0, Math.PI]) {
@@ -40,9 +47,15 @@ export function modelledTrains(parts: Parts): { id: string; mesh: Painted; chimn
           stand(mesh, parts, "end", { x, z: z + at * (length / 2 - 0.03), yaw: end, dye: engine ? red : dye });
           if (!engine) stand(mesh, parts, "axle", { x, z: z + at * (length / 2 - wagonAxle), yaw: end });
         }
+        if (type === "van") {
+          const signs = new Builder();
+          powderSigns(signs, { x, z, length });
+          van.fine = joined(van.fine, signs.mesh);
+          wreck = powderWreck({ x, z, length });
+        }
         if (engine) chimney = { x, y: floor + engineChimney.up, z: z - way * engineChimney.ahead };
       }
-      return { id: turned ? "east" : "west", mesh, chimney };
+      return { id: turned ? "east" : "west", mesh: rest, chimney, wagon: { box: powderVanBox(turned), mesh: van, wreck } };
     }),
     trolley = emptyPainted();
   stand(trolley, parts, "trolley", {});

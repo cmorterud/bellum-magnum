@@ -212,6 +212,10 @@ export function navigationChangeBounds(map: MapDefinition, change: DestructionCh
     minZ = Math.min(minZ, z0);
     maxZ = Math.max(maxZ, z1);
   };
+  const rolled = (track: string) => {
+    const lane = rollingLane(map, track);
+    if (lane) include(lane.x0 - 1, lane.x1 + 1, lane.z0 - 1, lane.z1 + 1);
+  };
   if (cells)
     for (const { key } of change.terrain) {
       const comma = key.indexOf(","),
@@ -227,13 +231,14 @@ export function navigationChangeBounds(map: MapDefinition, change: DestructionCh
   for (const object of change.objects) {
     const b = map.destruction?.objects[object.id]?.original;
     if (b) include(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2);
+    // A wagon gone from its rake opens the line wherever it stands.
+    if (b) for (const t of map.rollingStock ?? []) if (t.boxes.includes(object.id)) rolled(t.id);
   }
   for (const id of change.swings ?? []) {
     const c = map.canal?.crossings.find((q) => q.id === id);
     if (c) include(c.x - c.w / 2 - 2, c.x + c.w / 2 + 2, c.z - c.d / 2 - 2, c.z + c.d / 2 + 2);
   }
-  const lane = change.rolled && rollingLane(map, change.rolled);
-  if (lane) include(lane.x0 - 1, lane.x1 + 1, lane.z0 - 1, lane.z1 + 1);
+  if (change.rolled) rolled(change.rolled);
   return Number.isFinite(minX) ? { minX, maxX, minZ, maxZ } : undefined;
 }
 

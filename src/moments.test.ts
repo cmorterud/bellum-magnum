@@ -6,12 +6,13 @@ import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { artilleryExplosionProfile, replayDestruction, scriptedHp } from "./destruction";
 import { bodyBlocked, dist, groundHeight, offLand, supportHeight, walkSegment, type MapDefinition } from "./map";
-import { chargeFor, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
+import { chargeFor, dangerOf, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
 import { pathfind } from "./navigation";
 import { Game } from "./simulation";
 
 const mons = (await loadCoopBattle("village", "map")).map,
-  spring = (await loadCoopBattle("spring-offensive", "map")).map;
+  spring = (await loadCoopBattle("spring-offensive", "map")).map,
+  railhead = (await loadCoopBattle("railhead", "map")).map;
 const make = (map: MapDefinition, options = {}) =>
   new Game(new WorldCollision(map), true, 3600, 1918, undefined, { map, teamSize: 8, tanks: false, zeroHour: false, ...options });
 const run = (g: Game, ticks: number, command: Partial<Command> = {}, seen?: (g: Game) => void) => {
@@ -38,6 +39,7 @@ const open = (g: Game) => (g.moment!.opens = g.tick);
 describe.each([
   ["Mons", mons, "blue"],
   ["Spring Offensive", spring, "red"],
+  ["Railhead", railhead, "blue"],
 ] as const)("the great moment of %s", (_, map, side) => {
   const plan = map.moment!;
 
@@ -135,6 +137,10 @@ describe.each([
     men.forEach((p, i) => {
       const t = (i + 0.5) / 6;
       Object.assign(p, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, hp: 100, downed: null });
+      // Beside the wagon or the crates, not in them.
+      const from = { x: p.x, z: p.z };
+      for (let k = 1; bodyBlocked(p.x, p.z, groundHeight(p.x, p.z, g.map), 0.4, g.map) && k < 16; k++)
+        Object.assign(p, { x: from.x + Math.sign(-from.x) * 0.3 * (k >> 1), z: from.z + (k % 2 ? 1 : -1) * 0.3 * (k >> 1) });
       p.y = supportHeight(p.x, p.z, g.map, 4, 0.4);
     });
     // Nobody shoots at them.
@@ -142,6 +148,53 @@ describe.each([
     while (g.tick < g.moment!.at - 1) run(g, 1);
     const caught = men.filter((p) => p.hp > 0 && fromDanger(plan, p) < plan.danger.r).length;
     expect(caught).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("Railhead's powder vans", () => {
+  const plan = railhead.moment!,
+    vans = ["railhead-wagon-2-west", "railhead-wagon-2-east"];
+  // Both rakes have been shoved down the line by then.
+  const shoved = () => {
+    const g = new Game(new WorldCollision(railhead), true, 9000, 1918, undefined, { map: railhead, humanPlayerIds: [] });
+    alone(g, railhead.spawn.blue);
+    run(g, 95 * 30);
+    return g;
+  };
+  it("carry their fuses and their danger along with them", () => {
+    const g = shoved();
+    for (const [team, id] of [
+      ["blue", vans[0]],
+      ["red", vans[1]],
+    ] as const) {
+      const box = g.map.boxes.find((b) => b.id === id)!,
+        at = chargeFor(g, team);
+      expect(Math.abs(box.z - railhead.boxes.find((b) => b.id === id)!.z)).toBeCloseTo(6);
+      expect(at.z).toBeCloseTo(box.z);
+      expect(fromDanger(dangerOf(g), box)).toBeCloseTo(0);
+      expect(bodyBlocked(at.x, at.z, groundHeight(at.x, at.z, g.map), 0.45, g.map)).toBe(false);
+    }
+  });
+  it("leave both sidings open where they stood, and the rest of each rake goes on rolling", () => {
+    const g = shoved(),
+      stood = vans.map((id) => ({ ...g.map.boxes.find((b) => b.id === id)! })),
+      across = (b: { x: number; z: number }) =>
+        walkSegment({ x: b.x - 2, z: b.z, y: groundHeight(b.x, b.z, g.map) }, { x: b.x + 2, z: b.z }, g.map);
+    for (const b of stood) expect(across(b)).toBeFalsy();
+    lightMoment(g, g.localPlayer.id, "blue", 0.1);
+    run(g, 30);
+    expect(momentDown(g)).toBe(true);
+    for (const b of stood) expect(across(b)).toBeTruthy();
+    const engine = () => g.map.boxes.find((b) => b.id === "railhead-wagon-0-west")!.z,
+      before = engine();
+    run(g, 60 * 30);
+    expect(Math.abs(engine() - before)).toBeCloseTo(6);
+    expect(g.map.boxes.some((b) => vans.includes(b.id!))).toBe(false);
+  });
+  it("don't give way to grenades", () => {
+    const g = make(railhead, { teamSize: 6 });
+    g.explode({ x: -5.2, y: groundHeight(-5.2, 3, g.map) + 0.3, z: 3 }, -1, null, artilleryExplosionProfile);
+    expect(vans.every((id) => g.map.destruction!.objects[id].stage === 0)).toBe(true);
   });
 });
 

@@ -313,6 +313,8 @@ const runtimeSources = new WeakMap<MapDefinition, MapDefinition>();
 export function runtimeSource(map: MapDefinition) {
   return runtimeSources.get(map);
 }
+/** A wagon that no shell breaks, and the battlefield's great moment does (src/moments.ts). */
+export const fallsAlone = (map: MapDefinition, b: Box) => map.moment?.fall.kind === "burst" && !!b.id?.startsWith(map.moment.pieces!);
 export function runtimeMap(source: MapDefinition, presetWalls?: boolean): MapDefinition {
   const map: MapDefinition = {
     ...source,
@@ -369,7 +371,11 @@ export function runtimeMap(source: MapDefinition, presetWalls?: boolean): MapDef
     });
   };
   for (const box of map.boxes)
-    if (["sandbag", "wood", "tree", "brush", "log", "stump", "masonry", "concrete", "gun", "rubble"].includes(box.kind)) add(box);
+    if (
+      ["sandbag", "wood", "tree", "brush", "log", "stump", "masonry", "concrete", "gun", "rubble"].includes(box.kind) ||
+      fallsAlone(source, box)
+    )
+      add(box);
   for (const b of map.vegetation ?? []) {
     add(b);
     if (b.kind === "tree" && !map.boxes.some((q) => q.id === b.id)) map.boxes.push(shapedBox(b));

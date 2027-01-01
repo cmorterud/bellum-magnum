@@ -11,6 +11,7 @@ import type { V3 } from "../engine/vec";
 import { groundHeight, type Box } from "../map";
 import type { MomentPlan } from "../moment-plan";
 import type { Renderer } from "../rendering";
+import { drawVanBurst } from "./van-burst";
 import { virginStance } from "../set-piece-shapes";
 import { statueFall } from "../statue-fall";
 import type { RenderScene } from "./scene";
@@ -312,6 +313,8 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
   const pieces = self.setPieces,
     m = g.moment,
     plan = self.map.moment;
+  // Railhead has no set pieces of its own, and its vans go up all the same.
+  if (m && plan?.fall.kind === "burst") return drawVanBurst(self, g, tick);
   // A mine is drawn as any mine is (src/render/effects.ts).
   if (!pieces || !m || !plan || plan.fall.kind === "mine") return;
   if (m.stage === "ready" && !pieces.fall) return;
@@ -337,7 +340,7 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
     passes = (at: number) => from < at && seconds >= at;
   if (plan.fall.kind === "bridge") bridgeEffects(self, fall, passes);
   else if (plan.fall.kind === "slide") slideEffects(self, fall, passes);
-  else towerEffects(self, fall, plan.fall, passes);
+  else if (plan.fall.kind === "topple") towerEffects(self, fall, plan.fall, passes);
   fall.drawn = seconds;
   pose(self, fall, plan.fall.kind === "bridge" ? seconds : Math.min(seconds, plan.drop));
   if (seconds < plan.drop) return;
