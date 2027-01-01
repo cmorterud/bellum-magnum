@@ -51,6 +51,21 @@ describe("quiet moment", () => {
     expect(shader.ready).toBe(true);
   });
 
+  it("finishes programs on every frame once the graphics card is back, though the queue is never empty, until none wait", () => {
+    const { quiet, frame } = setUp(),
+      after = [program(), program()],
+      later = program();
+    quiet.hurry();
+    frame();
+    for (const shader of after) quiet.watch(shader);
+    frame();
+    expect(after.every((shader) => shader.ready)).toBe(true);
+    frame();
+    quiet.watch(later);
+    frame();
+    expect(later.ready).toBe(false);
+  });
+
   it("resizes only once the queue has emptied, with the newest request", () => {
     const { queue, quiet, frame } = setUp();
     const first = vi.fn(),
