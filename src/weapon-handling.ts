@@ -1,6 +1,6 @@
 import type { Soldier } from "./sim-types";
 import { lightScopeRules } from "./class-mastery";
-import { weaponProfile } from "./weapons";
+import { heldFitting, weaponProfile } from "./weapons";
 import { weaponDesign } from "./weapon-design";
 import { lmgRules } from "./lmg-rules";
 export const switchRules = { lowerTicks: 4, readyTicks: 9 };
@@ -46,7 +46,10 @@ export function reloadCue(p: Soldier, tick: number) {
 }
 
 /** How long a telescope takes to come up to the eye. */
-export const scopeAimTicks = (p: Pick<Soldier, "mastery">) => (p.mastery === "lightScope" ? lightScopeRules.aimTicks : 15);
+export const scopeAimTicks = (p: Pick<Soldier, "mastery"> & Partial<Soldier>) =>
+  (p.mastery === "lightScope" ? lightScopeRules.aimTicks : 15) + raiseMore(p);
+/** What is fitted to a gun can make it slower to bring up (src/gun-fittings.ts). */
+const raiseMore = ({ weapon, ...p }: Partial<Soldier>) => (p.fitting && weapon && heldFitting({ weapon, ...p })?.raise) || 0;
 
 // The simulation and renderer share the same timed shoulder pose, so a round
 // leaves the visible barrel during the raise instead of snapping to an ADS origin.
@@ -69,8 +72,8 @@ export function updateAimMotion(p: Soldier, tick: number) {
         target && p.loadout === "marksman" && p.weapon === "serviceRifle"
           ? scopeAimTicks(p)
           : target && p.weapon === "machineGun"
-            ? lmgRules.raiseTicks
-            : 6,
+            ? lmgRules.raiseTicks + raiseMore(p)
+            : 6 + (target ? raiseMore(p) : 0),
     };
     p.aimSince = target ? tick : -1;
   }

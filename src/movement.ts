@@ -8,6 +8,7 @@ import { lmgStride } from "./lmg-rules";
 import { groundHeight, inWire, mantleRoute, supportHeight } from "./map";
 import type { CollisionWorld, Mantle, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
+import { heldFitting } from "./weapons";
 import { stretcherRules } from "./stretcher";
 import { armoured, ironRules } from "./iron-rules";
 import { shoveVelocity } from "./shove";
@@ -212,7 +213,12 @@ export function advanceSoldierStride(
                     : strideRules.walk));
   // A light machine gun is three or four rifles' weight.
   const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
-  const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : g.map.flood ? laden * floodPace(p, g.map) : laden;
+  const strapped = c.sprint && !c.aim && p.fitting && !meleeSpeed ? laden * (heldFitting(p)?.run ?? 1) : laden;
+  const muddy = g.rain
+    ? strapped * rainPace(p, g.map, floodAt(g.tick - g.rainSince))
+    : g.map.flood
+      ? strapped * floodPace(p, g.map)
+      : strapped;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const afoot = armoured(p) ? Math.min(wired, ironRules.walk) : wired;
   const loaded = p.burdened ? afoot * burdenedPace : afoot;

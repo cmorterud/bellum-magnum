@@ -49,6 +49,8 @@ const identityAndBody = {
   loadout: sendAsIs,
   // His choice for his class: the charge he throws, the scope at his eye (src/class-mastery.ts).
   mastery: orNothing("mastery"),
+  // What is fitted to his gun: its rounds, and how fast he runs (src/gun-fittings.ts).
+  fitting: orNothing("fitting"),
   bandageBag: orNothing("bandageBag"),
   // An enemy's coat on a spy (src/spy.ts): what he shows of his side.
   coat: orNothing("coat"),

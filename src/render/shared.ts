@@ -173,7 +173,7 @@ export const actorBatchGroups = 1,
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
 // A player's earned kit (src/personal-kit.ts) is part of his model too.
 export const actorKit = (p: Soldier, worn = classOf(p)) =>
-  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${!p.coat && personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${p.fitting ? `+${p.fitting}` : ""}${!p.coat && personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
 /** The class whose kit he wears. Taking up a fallen man's weapon changes his
  * class (src/weapon-drops.ts) but not what he has on: dressing him again made
  * every soldier's batch again, 0.15 to 0.25 s in one frame. */

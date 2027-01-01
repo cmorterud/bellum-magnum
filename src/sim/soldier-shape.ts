@@ -14,6 +14,7 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   pendingLoadout: undefined,
   masteries: undefined,
   mastery: undefined,
+  fitting: undefined,
   unarmed: undefined,
   strawDummy: undefined,
   figureTarget: undefined,

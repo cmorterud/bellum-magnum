@@ -36,11 +36,15 @@ import {
   rifleGrenadesCarried,
   supplyReach,
   type MasteryId,
+  type PlayerPick,
   suppliesCarried,
 } from "./class-mastery";
 import { engineerRules, worksOffered } from "./engineer-works";
 import { deedsDone, isEarned, pickMastery, readMastery } from "./mastery-record";
 import { masteryWords } from "./mastery-words";
+import { allPicks } from "./fitting-record";
+import { fittingsBox } from "./fitting-picker";
+import type { FittingId } from "./gun-fittings";
 import { byClass, classOfLoadout, classRules, equipmentNames, standardSupply, type SoldierClass } from "./soldier-classes";
 export { issuedKits };
 import { gasMap } from "./gas";
@@ -58,6 +62,8 @@ export interface CarriedWeapon {
   reloadSeconds: number;
   magazine: number;
   reserve: number;
+  /** What he has fitted to it (src/gun-fittings.ts). */
+  fitting?: FittingId;
 }
 export interface Stat {
   label: string;
@@ -110,8 +116,8 @@ export interface KitDetail {
   locked?: string;
 }
 
-const carried = (kind: WeaponKind, id: string): CarriedWeapon => {
-  const profile = weaponProfile({ weapon: kind, weaponId: id }),
+const carried = (kind: WeaponKind, id: string, fitting?: FittingId): CarriedWeapon => {
+  const profile = weaponProfile({ weapon: kind, weaponId: id, fitting }),
     stats = equippedStats({ weapon: kind, weaponId: id });
   return {
     kind,
@@ -124,6 +130,7 @@ const carried = (kind: WeaponKind, id: string): CarriedWeapon => {
     reloadSeconds: profile.reloadTicks / weaponTicksPerSecond,
     magazine: profile.magazine,
     reserve: profile.reserve,
+    ...(fitting && { fitting }),
   };
 };
 // The bars compare against everything an infantryman can carry.
@@ -139,7 +146,8 @@ const trim = (n: number, digits = 1) => Number(n.toFixed(digits)).toString();
 
 function reach(w: CarriedWeapon): Stat {
   const role = w.stats?.role,
-    falloff = w.stats?.falloff;
+    falloff = w.stats?.falloff,
+    sights = w.fitting === "closeSight" ? "Magnifying sight" : "Iron sights";
   if (role === "scoped") return { label: "Range", value: "Very long", note: "4× telescopic sight", score: 1 };
   if (role === "periscope") return { label: "Range", value: "Long", note: "Aimed through a mirror, loosely", score: 0.72 };
   if (role === "antiTank") return { label: "Range", value: "Long", note: "Iron sights · against plate", score: 0.8 };
@@ -151,7 +159,7 @@ function reach(w: CarriedWeapon): Stat {
       score: role === "pistol" ? 0.3 : 0.45,
     };
   if (role === "machineGun") return { label: "Range", value: "Medium", note: "Iron sights · fire in bursts", score: 0.6 };
-  if (role === "rifle") return { label: "Range", value: "Long", note: "Iron sights", score: 0.78 };
+  if (role === "rifle") return { label: "Range", value: "Long", note: sights, score: 0.78 };
   return { label: "Range", value: "Medium", note: "Iron sights", score: 0.55 };
 }
 // Anti-tank rounds: how many it takes to stop a tank, against the most any kit needs.
@@ -354,12 +362,12 @@ export function kitDetail(
   tanksOn = true,
   faction = factionFor(map, "blue"),
   kit: Kit = kitFor(map),
-  masteries: MasteryId[] = [],
+  masteries: PlayerPick[] = [],
 ): KitDetail {
   const soldier = { faction, masteries } as Soldier;
   equipLoadout(soldier, loadout, kit, !masteryOffered(map));
   const inventory = soldier.inventory!;
-  const primary = carried(inventory.primary.kind, inventory.primary.id),
+  const primary = carried(inventory.primary.kind, inventory.primary.id, soldier.fitting),
     sidearm = inventory.sidearm && carried(inventory.sidearm.kind, inventory.sidearm.id);
   primary.reserve = inventory.primary.reserve;
   if (soldier.mastery === "lightScope" && primary.stats)
@@ -676,6 +684,7 @@ export class LoadoutPicker {
         .join("")}</div>
       <div class="kit-list" role="radiogroup" aria-label="Gun">${this.kits.map((kit) => this.tile(kit)).join("")}</div>
       <div class="mastery" role="radiogroup" aria-label="Class mastery" hidden></div>
+      <div class="mastery fittings" role="radiogroup" aria-label="Fitted to your gun" hidden></div>
       <article class="kit-detail" aria-live="polite"></article></div>`;
     for (const input of Array.from(el.querySelectorAll<HTMLInputElement>('input[name="loadout"]')))
       input.addEventListener("change", () => {
@@ -790,18 +799,31 @@ export class LoadoutPicker {
       input.addEventListener("change", () => {
         if (!input.checked) return;
         pickMastery(cls, (input.value || undefined) as MasteryId | undefined);
-        this.details.clear();
-        this.pick(this.current, false);
-        this.element.dispatchEvent(new CustomEvent("masterychange", { bubbles: true }));
+        this.picksChanged();
       });
     if (had) box.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+  }
+  /** What he can fit to the gun he has (src/gun-fittings.ts). */
+  private showFittings() {
+    const { primary, carried: packed } = this.detail(this.current);
+    fittingsBox(
+      this.element.querySelector<HTMLElement>(".fittings")!,
+      this.masteries && !packed && this.current !== "spy" ? primary.stats : undefined,
+      this.disabled,
+      () => this.picksChanged(),
+    );
+  }
+  private picksChanged() {
+    this.details.clear();
+    this.pick(this.current, false);
+    this.element.dispatchEvent(new CustomEvent("masterychange", { bubbles: true }));
   }
   /** The training camp lends its own kit, and so do the missions. */
   private get masteries() {
     return !this.setup.kits && masteryOffered(this.setup.map);
   }
   private get picked() {
-    return this.masteries ? readMastery().picked : [];
+    return this.masteries ? allPicks() : [];
   }
   private input(id: string) {
     return this.element.querySelector<HTMLInputElement>(`input[name="loadout"][value="${id}"]`);
@@ -825,6 +847,7 @@ export class LoadoutPicker {
       tile.hidden = !guns.includes(tile.dataset.kit as Loadout);
     this.element.querySelector<HTMLElement>(".kit-list")!.hidden = guns.length < 2;
     this.showMastery();
+    this.showFittings();
     this.element.querySelector(".kit-detail")!.innerHTML = detailMarkup(this.detail(id), this.faction);
     this.element.dispatchEvent(new CustomEvent("kitchange", { bubbles: true, detail: this.detail(id) }));
     if (fromUser) this.onchange?.(new Event("change"));
@@ -844,6 +867,7 @@ export class LoadoutPicker {
       input.disabled = off || (input.value === "antiTank" && !this.tanksOn);
     for (const input of this.classInputs()) input.disabled = off;
     this.showMastery();
+    this.showFittings();
   }
   get selected(): KitDetail {
     return this.detail(this.current);

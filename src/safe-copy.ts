@@ -3,11 +3,13 @@
 // of browsing without a visit; as WebKit describes it, a cookie from the
 // server stays. The server keeps nothing: it hands the copy back to the browser.
 //
-// It holds the service record and the class choices, no settings. After the
+// It holds the service record, the class choices and the gun fittings, no settings. After the
 // storage was emptied the copy is asked for first and nothing is sent until the
 // answer is in, so a fresh record never takes the place of an old one.
 import { loadRecord, mergeRecords, saveRecord, type ServiceRecord } from "./career";
 import { masteryIds, readMasteries } from "./class-mastery";
+import { readFittings, writeFittings, type FittingRecord } from "./fitting-record";
+import { gunTypes, readGunPicks } from "./gun-fittings";
 import { readMastery, type MasteryRecord } from "./mastery-record";
 import { saveKeys, saveStore, type SaveStore } from "./save-store";
 import { maxCopyBytes, safeCopyPath } from "./safe-copy-rules";
@@ -22,16 +24,20 @@ const alone = (key: string, value: unknown) => ({
 });
 
 /** What is sent: with fewer of the last battles listed where it would not fit. */
-export function copyOf(record: ServiceRecord, mastery: MasteryRecord): string {
+export function copyOf(record: ServiceRecord, mastery: MasteryRecord, fittings: FittingRecord): string {
   for (let log = record.log; ; log = log.slice(0, -1)) {
-    const text = JSON.stringify({ career: { ...record, log }, mastery });
+    const text = JSON.stringify({ career: { ...record, log }, mastery, fittings });
     if (text.length <= maxCopyBytes || !log.length) return text;
   }
 }
 
 /** Folds a copy into what this browser holds. False when it is no other soldier's than the one here, or no copy at all. */
 export function takeCopy(copy: unknown, store: Store): boolean {
-  const { career, mastery } = (copy && typeof copy === "object" ? copy : {}) as { career?: { id?: unknown }; mastery?: unknown };
+  const { career, mastery, fittings } = (copy && typeof copy === "object" ? copy : {}) as {
+    career?: { id?: unknown };
+    mastery?: unknown;
+    fittings?: unknown;
+  };
   const here = loadRecord(store);
   if (!career || typeof career.id !== "string" || career.id === here.id) return false;
   const old = loadRecord(alone(saveKeys.career, career));
@@ -45,6 +51,14 @@ export function takeCopy(copy: unknown, store: Store): boolean {
   }
   // One for each class: what was picked here since wins.
   store.setItem(saveKeys.mastery, JSON.stringify({ done, picked: readMasteries([...new Set([...theirs.picked, ...mine.picked])]) }));
+  const guns = readFittings(store),
+    theirGuns = readFittings(alone(saveKeys.fittings, fittings)),
+    kills: FittingRecord["kills"] = {};
+  for (const type of gunTypes) {
+    const n = Math.max(guns.kills[type] ?? 0, theirGuns.kills[type] ?? 0);
+    if (n) kills[type] = n;
+  }
+  writeFittings({ kills, picked: readGunPicks([...theirGuns.picked, ...guns.picked]) }, store);
   return true;
 }
 
@@ -68,9 +82,10 @@ export async function bringBack(store: Store = saveStore, url = endpoint(), ask:
 export async function keepCopy(store: Store = saveStore, url = endpoint(), send: typeof fetch = (...a) => fetch(...a)) {
   if (!url || !store.getItem(saveKeys.safeCopy)) return;
   const record = loadRecord(store),
-    mastery = readMastery(store);
-  if (!record.battles && !record.merit && !Object.keys(mastery.done).length) return;
-  await send(url, { method: "POST", body: copyOf(record, mastery), keepalive: true });
+    mastery = readMastery(store),
+    fittings = readFittings(store);
+  if (!record.battles && !record.merit && !Object.keys(mastery.done).length && !Object.keys(fittings.kills).length) return;
+  await send(url, { method: "POST", body: copyOf(record, mastery, fittings), keepalive: true });
 }
 
 /** Once a visit. Whatever fails here, the game goes on with what the browser has. */

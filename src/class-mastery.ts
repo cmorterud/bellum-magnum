@@ -7,6 +7,7 @@
 // A soldier has two fields: `masteries`, what his player has picked, and
 // `mastery`, the one this life carries. Only what the rules need is here; the
 // words are in src/mastery-words.ts and the saved progress in src/mastery-record.ts.
+import { readGunPicks, type GunPick } from "./gun-fittings";
 import type { Loadout } from "./loadouts";
 import type { MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
@@ -45,8 +46,10 @@ export const closeKill = 15;
 export const supplyReach = 16;
 
 export const isMastery = (id: unknown): id is MasteryId => masteryIds.includes(id as MasteryId);
+/** All a player has picked: a choice for each class, and a fitting for each type of gun (src/gun-fittings.ts). */
+export type PlayerPick = MasteryId | GunPick;
 /** More than anybody sends, choices since taken out counted. */
-const mostPicks = 12;
+const mostPicks = 20;
 /** What was sent as somebody's picks: known ones only, one for each class. Undefined when it is no list. */
 export function readMasteries(value: unknown): MasteryId[] | undefined {
   if (!Array.isArray(value) || value.length > mostPicks) return undefined;
@@ -54,12 +57,18 @@ export function readMasteries(value: unknown): MasteryId[] | undefined {
   for (const id of value) if (isMastery(id)) picked.set(masteryRules[id].soldierClass, id);
   return [...picked.values()];
 }
-export const samePicks = (a: readonly MasteryId[] = [], b: readonly MasteryId[] = []) =>
+/** The same for all that a player can pick, as it goes over the wire. */
+export function readPicks(value: unknown): PlayerPick[] | undefined {
+  const masteries = readMasteries(value);
+  return masteries && [...masteries, ...readGunPicks(value as unknown[])];
+}
+export const samePicks = (a: readonly PlayerPick[] = [], b: readonly PlayerPick[] = []) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
 export const fitsKit = (id: MasteryId, loadout: Loadout) =>
   masteryRules[id].soldierClass === classOfLoadout[loadout] && (masteryRules[id].kits?.includes(loadout) ?? true);
-export const masteryFor = (picked: readonly MasteryId[] | undefined, loadout: Loadout) => picked?.find((id) => fitsKit(id, loadout));
+export const masteryFor = (picked: readonly PlayerPick[] | undefined, loadout: Loadout) =>
+  picked?.find((id): id is MasteryId => isMastery(id) && fitsKit(id, loadout));
 
 /** Co-op missions and the Training Grounds hand out their own kit. */
 export const masteryOffered = (map: MapDefinition) => !map.mission && !mapTraits(map).practice && !mapTraits(map).testRange;

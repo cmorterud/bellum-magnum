@@ -47,7 +47,7 @@ import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from 
 import { createWeaponDrops, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, evadeFlame, type FlameState } from "./flamethrower";
 import { advancePeriscope } from "./periscope";
-import type { MasteryId } from "./class-mastery";
+import type { PlayerPick } from "./class-mastery";
 import { lightMachineGuns, switchWeapon, factionFor, type Loadout } from "./loadouts";
 import { BotScheduler, botWorkRules } from "./ai/scheduler";
 import { observeStands } from "./ai/stand";
@@ -649,7 +649,7 @@ export class Game {
   selectLoadout(p: Soldier, loadout: Loadout) {
     return selectLoadout(this, p, loadout);
   }
-  selectMasteries(p: Soldier, picked: readonly MasteryId[]) {
+  selectMasteries(p: Soldier, picked: readonly PlayerPick[]) {
     return selectMasteries(this, p, picked);
   }
   respawn(p: Soldier) {

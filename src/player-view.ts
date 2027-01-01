@@ -5,12 +5,16 @@ import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 import type { Soldier } from "./sim-types";
 import type { V3 } from "./engine/vec";
-import type { WeaponKind } from "./weapons";
+import { heldFitting, type WeaponKind } from "./weapons";
 
 const zoomed = (times: number) => (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / times) * 180) / Math.PI;
 /** Four times through the telescope, twice through the light one (src/class-mastery.ts). */
 export const scopeZoom = (p: Pick<Soldier, "mastery">) => (p.mastery === "lightScope" ? 2 : 4);
 export const scopeFov = (p: Pick<Soldier, "mastery">) => zoomed(scopeZoom(p));
+/** Down open sights: nearer through a magnifying sight (src/gun-fittings.ts). */
+export const sightZoom = (p: Soldier) => (p.fitting && heldFitting(p)?.zoom) || 1;
+const openSights = 50;
+export const sightFov = (p: Soldier) => (360 / Math.PI) * Math.atan(Math.tan((openSights * Math.PI) / 360) / sightZoom(p));
 export { sightHeight };
 export const firstPersonView = (p: Soldier, playerControlled = p.id === 0) =>
   playerControlled && p.hp > 0 && !!(p.command.firstPerson || p.command.aim);

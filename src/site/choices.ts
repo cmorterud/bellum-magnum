@@ -17,7 +17,7 @@ export interface Choices {
   side: Side;
   size: number;
   kit: Loadout;
-  /** Class choices picked here (src/mastery-record.ts keeps them): a change to them is another battle. */
+  /** What is picked here for classes and guns (src/mastery-record.ts and src/fitting-record.ts keep it): a change to them is another battle. */
   masteries: string;
   difficulty: Difficulty;
   tanks: boolean;
@@ -33,6 +33,8 @@ const stored = <T extends string>(value: string | null | undefined, known: reado
   known.includes(value as T) ? (value as T) : fallback;
 
 type Store = Pick<typeof saveStore, "get" | "set" | "flag">;
+export const savedPicks = (store: Pick<Store, "get"> = saveStore) =>
+  `${store.get(saveKeys.mastery) ?? ""}${store.get(saveKeys.fittings) ?? ""}`;
 const sides = (store: Store): Record<string, string> => {
   try {
     const all = JSON.parse(store.get(saveKeys.side) ?? "{}") as unknown;
@@ -62,7 +64,7 @@ export class ChoiceStore {
         (side === "red" || side === "blue" ? side : this.sideAt(field)),
       size: sizeIn(field, modeOf(field, params.get("mode") ?? undefined).id),
       kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
-      masteries: store.get(saveKeys.mastery) ?? "",
+      masteries: savedPicks(store),
       difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
       tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
       rain: params.has("rain") ? params.get("rain") !== "0" : store.flag(saveKeys.rain, true),

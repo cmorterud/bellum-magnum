@@ -23,7 +23,7 @@ import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRec
 import { saveKeys, saveStore } from "../save-store";
 import type { CoverCard } from "../loading-cover";
 import { sitePage, sitePath, type SitePage } from "../visit";
-import { ChoiceStore } from "./choices";
+import { ChoiceStore, savedPicks } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
 import { firstVisit } from "../first-visit";
 import { coverCard } from "./card";
@@ -139,7 +139,7 @@ export function startSite(params: URLSearchParams) {
   let page: Page | undefined, here: SitePage | undefined;
   const cameBack = () => {
     record = loadRecord(saveStore);
-    choices.set({ masteries: saveStore.get(saveKeys.mastery) ?? "" });
+    choices.set({ masteries: savedPicks() });
     if (here) draw(here);
   };
   addEventListener("progress-back", cameBack);

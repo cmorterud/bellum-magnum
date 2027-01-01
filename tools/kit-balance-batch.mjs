@@ -11,6 +11,8 @@ const maps = arg("maps", "spring-offensive,trenches,verdun,gallipoli").split(","
 const modes = arg("modes", "default,domination").split(",");
 const [s0, s1 = s0] = arg("seeds", "1-2").split("-").map(Number);
 const minutes = arg("minutes", "6");
+const size = arg("size", ""),
+  pick = arg("pick", "");
 const jobs = Number(arg("jobs", String(Math.max(1, cpus().length))));
 const bundle = "/tmp/kit-balance.mjs";
 execFileSync(
@@ -20,7 +22,7 @@ execFileSync(
 );
 
 const queue = [];
-for (const map of maps) for (const mode of modes) for (let s = s0; s <= s1; s++) queue.push([map, mode, String(s), minutes]);
+for (const map of maps) for (const mode of modes) for (let s = s0; s <= s1; s++) queue.push([map, mode, String(s), minutes, size, pick]);
 const results = [];
 const run = () =>
   new Promise((done) => {

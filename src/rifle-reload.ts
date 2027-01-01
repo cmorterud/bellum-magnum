@@ -158,9 +158,9 @@ const plans: Record<"charger2" | ClipLoading, ClipPlan> = {
   },
 };
 
-// The SMLE takes a second charger only when more than five rounds are spent.
+// A second charger only when more than five rounds are spent: the SMLE's, or a Mauser's with a big magazine (src/gun-fittings.ts).
 export function clipPlan(loading: ClipLoading, need = 10): ClipPlan {
-  return loading === "charger" && need > 5 ? plans.charger2 : plans[loading];
+  return (loading === "charger" || loading === "stripper") && need > 5 ? plans.charger2 : plans[loading];
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));

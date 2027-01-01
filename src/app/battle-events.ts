@@ -76,6 +76,7 @@ import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
 import { clipKeeper } from "./clip-keeper";
 import { countDeeds } from "./mastery-view";
+import { countGunKill } from "./fitting-view";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
 
@@ -92,6 +93,7 @@ export function handle(e: Event) {
   if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
   countDeeds(e);
+  countGunKill(e);
   reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
   jobNotices.event(game, e, performance.now());

@@ -9,6 +9,7 @@ import { groundHeight } from "../map";
 import type { FirstPersonRig } from "../render/shared";
 import { weaponProfile } from "../weapons";
 import { equipLoadout, type FactionId, type Loadout } from "../loadouts";
+import type { FittingId } from "../gun-fittings";
 import type { Game } from "../simulation";
 import { buttons } from "./buttons";
 
@@ -20,6 +21,8 @@ export interface RangeTarget {
   side?: number;
   /** For stills: only the last few steps are drawn, which is most of the time a picture takes without a graphics card. */
   still?: boolean;
+  /** What the player has fitted to his gun. */
+  fitting?: FittingId;
 }
 export type Arms = (faction: FactionId, loadout: Loadout | "flame", slot: "primary" | "sidearm", aimed: boolean) => unknown;
 
@@ -81,6 +84,7 @@ export function gunRange(page: RangePage, arms: () => Arms) {
       const found = loadout === "shotgun" || loadout === "smg" ? foundWeapon(loadout) : undefined;
       arms()(faction, found ? "rifleman" : (loadout as Loadout | "flame"), slot, aimed);
       if (found) armWith(g, p, found);
+      p.fitting = target.fitting;
       equipLoadout(man, "rifleman");
       const x = p.x + Math.sin(p.yaw) * target.distance,
         z = p.z - Math.cos(p.yaw) * target.distance;

@@ -3,7 +3,8 @@
 // quick check that one kit is not far deadlier than the rest (the light
 // machine gun against the bolt-action rifle, for one).
 //   npx esbuild tools/kit-balance.ts --bundle --platform=node --format=esm --outfile=/tmp/kit-balance.mjs
-//   node /tmp/kit-balance.mjs <map> <mode> <seed> [minutes] [teamSize]
+//   node /tmp/kit-balance.mjs <map> <mode> <seed> [minutes] [teamSize] [pick]
+// Picks ("boltAction:sling+lightGun:sling", "lightScope") go to every other bot it fits, and those with it are counted apart.
 // Prints one JSON line; tools/kit-balance-batch.mjs adds many up.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
@@ -13,8 +14,12 @@ import { idle } from "../src/command";
 import { battlefields } from "../src/battlefields";
 import { battleModes } from "../src/battle-modes";
 import { supportsTanks } from "../src/tanks";
+import { readPicks } from "../src/class-mastery";
+import { gunTypeOf } from "../src/gun-fittings";
+import type { Soldier } from "../src/sim-types";
+import { equippedStats } from "../src/weapons";
 
-const [mapId = "spring-offensive", modeId = "default", seedText = "1", minutesText = "6", sizeText] = process.argv.slice(2);
+const [mapId = "spring-offensive", modeId = "default", seedText = "1", minutesText = "6", sizeText, pick] = process.argv.slice(2);
 const field = battlefields.find((m) => m.id === mapId);
 if (!field) throw Error(`Unknown map ${mapId}`);
 const mode = battleModes(field).find((m) => m.id === modeId);
@@ -35,6 +40,15 @@ const g = new Game(
 );
 prepareNavigation(g.map);
 
+const picks = pick ? readPicks(pick.split("+")) : [];
+if (pick && !picks?.length) throw Error(`Unknown pick ${pick}`);
+if (picks?.length)
+  for (const p of g.players) if ((p.teamIndex + Number(seedText) + (p.team === "blue" ? 0 : 1)) % 2) g.selectMasteries(p, picks);
+
+// No bot carries a semi-automatic rifle: some riflemen do for a trial of what fits it.
+if (pick?.includes("selfLoader"))
+  for (const p of g.players) if (p.loadout === "rifleman" && p.teamIndex % 5 < 2) g.selectLoadout(p, "assault");
+
 interface Tally {
   soldiers: number;
   deaths: number;
@@ -49,7 +63,16 @@ const kit = (name: string) => {
   if (!t) kits.set(name, (t = { soldiers: 0, deaths: 0, kills: 0, damage: 0, hits: 0, ranges: [] }));
   return t;
 };
-const kitOf = (id: number) => g.players[id]?.loadout ?? "?";
+/** His kit, and with a pick on trial the type of his gun and whether he has it. */
+const named = (p: Soldier | undefined) => {
+  if (!p) return "?";
+  if (!pick || p.scavenged) return p.loadout ?? "?";
+  const on = p.mastery ?? p.fitting,
+    main = p.inventory?.primary,
+    type = main && gunTypeOf(equippedStats({ weapon: main.kind, weaponId: main.id }));
+  return `${pick.includes(":") ? type : p.loadout}${on ? " WITH" : ""}`;
+};
+const kitOf = (id: number) => named(g.players[id]);
 const end = g.tick + Number(minutesText) * 60 * 30;
 while (g.phase === "playing" && g.tick < end) {
   g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
@@ -62,15 +85,16 @@ while (g.phase === "playing" && g.tick < end) {
       kit(kitOf(e.actor)).deaths++;
       const killer = e.killer === undefined ? undefined : g.players[e.killer];
       const victim = g.players[e.actor];
-      if (killer && killer.team !== victim.team) {
-        const t = kit(killer.loadout ?? "?");
+      // Artillery has nothing to do with the gun a man carries, and would swamp it.
+      if (killer && killer.team !== victim.team && !(pick && e.report?.kind === "artillery")) {
+        const t = kit(named(killer));
         t.kills++;
         t.ranges.push(Math.hypot(killer.x - victim.x, killer.z - victim.z));
       }
     }
   }
 }
-for (const p of g.players) kit(p.loadout ?? "?").soldiers++;
+for (const p of g.players) kit(named(p)).soldiers++;
 const median = (xs: number[]) => (xs.length ? +[...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)].toFixed(1) : null);
 const out = Object.fromEntries(
   [...kits].map(([k, t]) => [

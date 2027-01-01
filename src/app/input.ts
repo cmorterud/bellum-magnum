@@ -24,7 +24,7 @@ import { kitName } from "../loadout-picker";
 import { masteryOffered, samePicks } from "../class-mastery";
 import { canDraw, scoped } from "../loadouts";
 import { weaponProfile } from "../weapons";
-import { scopeZoom } from "../player-view";
+import { scopeZoom, sightZoom } from "../player-view";
 import { type PadHost, PadPlay } from "./pad-play";
 import { autoMoveAsked, phoneVisit } from "../phone-visit";
 import { el, mortarMap } from "./page-shell";
@@ -416,8 +416,13 @@ window.addEventListener("mousemove", (e) => {
     return;
   }
   const sensitivity =
-    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.002 / scopeZoom(game.localPlayer) : 0.0013) : 0.002) *
-    settings.lookSpeed;
+    (glasses
+      ? glassesRules.sensitivity
+      : buttons.aim
+        ? scoped(game.localPlayer)
+          ? 0.002 / scopeZoom(game.localPlayer)
+          : 0.0013 / sightZoom(game.localPlayer)
+        : 0.002) * settings.lookSpeed;
   setChuteLook(performance.now());
   setYaw(yaw + e.movementX * sensitivity);
   if (shownCourse() && e.movementX) setLookedAt(performance.now());
@@ -589,8 +594,10 @@ const hands: PadHost = {
     }
     setChuteLook(performance.now());
     if (shownCourse() && across) setLookedAt(performance.now());
-    setYaw(yaw + across);
-    setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
+    // Slower through a magnifying sight, as the mouse is.
+    const near = buttons.aim && !glasses ? sightZoom(game.localPlayer) : 1;
+    setYaw(yaw + across / near);
+    setPitch(Math.max(-1.1, Math.min(1.1, pitch + up / near)));
   },
   pause,
   holdMouse() {

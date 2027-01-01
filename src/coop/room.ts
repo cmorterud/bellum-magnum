@@ -281,7 +281,7 @@ export class CoopRoom {
     this.rallies[seat] = this.spots[seat] = null;
     this.looks[seat] = look ?? null;
     // Whoever had the seat before took his picks along.
-    p.masteries = p.mastery = undefined;
+    p.masteries = p.mastery = p.fitting = undefined;
     this.handKit(p, kit);
     p.command = idle();
   }
