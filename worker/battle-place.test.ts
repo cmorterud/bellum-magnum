@@ -54,6 +54,20 @@ describe("where an online battle runs", () => {
     if (answers.env) expect(asked).not.toContain(true);
   });
 
+  it("falls back to the live Worker when the answer never comes, whether for the look or the start", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const silent of [false, true]) {
+      const { env, here, battles } = world(),
+        place = battles.place;
+      battles.place = (r, build, start) => (start === silent ? new Promise<Place>(() => undefined) : place(r, build, start));
+      const found = findRoom(env, room, true);
+      await vi.advanceTimersByTimeAsync(13_000);
+      expect(await Promise.race([found, "still waiting"])).toBe(here);
+    }
+    vi.useRealTimers();
+  });
+
   it("plays out a battle already on a server once they are switched off", async () => {
     const { env, here } = world({ look: "server", env: { COOP_SERVERS: "off" } });
     expect(await findRoom(env, room, true)).not.toBe(here);

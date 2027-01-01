@@ -14,7 +14,7 @@ A new server takes some seconds to start, so a page that joins by itself (Play o
 
 A new server plays a battle against itself for a few seconds while the first players join (`warm-up.ts`), and stops as theirs begins. Until the runtime has compiled the code used most, battles run late: held to 0.6 of a processor on a development machine, a battle's first 15 seconds were late 19% of the time without it and 3% with it (Spring Offensive and Ypres, two battles each).
 
-**The live Worker keeps the room itself, as before,** when servers are off, when the limits below are reached, when the servers are of another build than the page, or when one isn't up within 10 seconds. Players notice nothing but an occasional late battle. A room that starts in one place stays there while anyone is in it.
+**The live Worker keeps the room itself, as before,** when servers are off, when the limits below are reached, when the servers are of another build than the page, when one isn't up within 10 seconds, or when the answer takes more than 13 whatever the cause. Players notice nothing but an occasional late battle. A room that starts in one place stays there while anyone is in it.
 
 It is a Worker of its own because containers need a wider key than the live site's deploy key.
 
