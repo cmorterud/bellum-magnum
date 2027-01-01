@@ -232,6 +232,10 @@ export class Visits {
     this.closing = true;
     this.lastWord();
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
+    // Kept for the Back button, the page would go on counting: a battle that opened at once stood as 55 minutes of loading (2026-12-31).
+    clearTimeout(this.loading?.timer);
+    this.loading?.steps?.end();
+    this.loading = undefined;
   }
 
   /** The battle in the website's frame (src/ahead.ts) speaks for this visit from here on. */

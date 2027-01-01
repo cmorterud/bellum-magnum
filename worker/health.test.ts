@@ -167,6 +167,11 @@ describe("loads", () => {
     });
     expect(loadSummary(loadList([...press, load("link", 90, 0, next(90)), load("battle", 99, 8, next(90))], now)).presses).toBe(2);
     expect(loadSummary(loadList([...press, load("battle", 9, 8, { ...next(1), visit: "b" })], now)).presses).toBe(2);
+    // The first page's goodbye never arrived.
+    expect(loadSummary(loadList([press[0], load("link", 1, 0, next(1)), load("battle", 9, 8, next(1))], now))).toMatchObject({
+      presses: 1,
+      bad: [],
+    });
   });
   it("doesn't blame the game for a change of mind", () => {
     expect(loadIsBad(end(load("press", 0), load("left", 3, 3)))).toBe(false);

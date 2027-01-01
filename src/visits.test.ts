@@ -122,6 +122,19 @@ describe("visits", () => {
     expect(steps(sent)).toEqual(["press", "loading", "loading", "left"]);
   });
 
+  it("a page kept for the Back button loads no longer", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.cover({ what: "up" });
+    wait(1000);
+    visits.leave();
+    wait(3_340_000);
+    visits.leave();
+    expect(steps(sent)).toEqual(["press", "left", "left"]);
+    expect(sent[1].n).toEqual([1000]);
+    expect(sent[2]).toMatchObject({ text: "", n: [] });
+  });
+
   it("says that it failed", () => {
     const { visits, sent, wait } = visit();
     visits.touch();

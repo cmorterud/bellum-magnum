@@ -195,7 +195,8 @@ export function loadList(rows: LoadRow[], now: number, played: { visit: string; 
     })
     .sort((a, b) => b.at - a.at);
   const handedOver = (l: Load) =>
-    l.end === "closed" &&
+    // Silent, the first page's goodbye got lost, as about one event in twenty does.
+    (l.end === "closed" || l.end === "silent") &&
     l.waited < handOverSeconds &&
     list.some((next) => next !== l && next.visit === l.visit && next.at >= l.at && next.at <= l.at + l.waited + handOverSeconds);
   return list.filter((l) => !handedOver(l));
