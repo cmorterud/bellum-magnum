@@ -206,7 +206,7 @@ it("carries the explosives to the kiln, lights the fuse and brings it down", () 
   put(a, to);
   work([a], ordersRules.layTicks);
   put(a, { x: 160, z: 0 });
-  work([], ordersRules.fuseTicks + 1);
+  work([], flagJobRules.bombFuse + 1);
   expect(owner("D")).toBe("red");
   expect(falls.length).toBeGreaterThan(10);
   expect(falls.every((id) => g.map.destruction!.objects[id].stage === 2)).toBe(true);

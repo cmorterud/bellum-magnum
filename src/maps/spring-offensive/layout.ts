@@ -237,7 +237,7 @@ export const springLayout: SpringLayout = {
   ],
   jobPlaces: springPlaces,
   ctfPosts: [-66, 64],
-  gunRaid: { blue: { x: -156, z: 28, half: 24 }, red: { x: -56, z: 48, half: 34 } },
-  dumpDefence: { red: { x: 167, z: -34, half: 24 }, blue: { x: 90, z: -44, half: 40 } },
-  dumpAttack: { blue: { x: 110, z: -48, half: 34 }, red: { x: 165, z: -20, half: 24 } },
+  gunRaid: { blue: { x: -164, z: -20, half: 24 }, red: { x: -96, z: 66, half: 18 } },
+  dumpDefence: { red: { x: 166, z: 8, half: 24 }, blue: { x: 90, z: -44, half: 40 } },
+  dumpAttack: { blue: { x: 110, z: -48, half: 34 }, red: { x: 166, z: 50, half: 24 } },
 };

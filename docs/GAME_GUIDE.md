@@ -669,11 +669,11 @@ Ten-flag domination plays on the same ground, lettered from west to east: A Batt
 
 **Changing Orders** (`src/orders.ts`) is one match whose objective changes as it goes, with no trip back to a menu. Choose it under the modes, or add `?mode=orders`. There are five orders and the first side to win three wins the match: hold the ruined village, raid a gun, defend a post, hold the windmill crossroads, and a raid again. Each is fought at one flag, with 15 seconds between them to run there.
 
-- **Hold**: neither side has the flag. The first to hold it for 55 seconds in all wins, or whoever held it longer after 2½ minutes.
-- **Raid**: the attackers have 2 minutes 10 seconds to blow up a great gun, Britain's railway gun or Germany's 42 cm howitzer. Hold **Interact** by the gun for 4 seconds to set a bomb. It goes off 25 seconds later unless a defender holds **Interact** for 4 seconds to stop it, and it kills whoever stands beside it. A gun blown up stays a wreck, silent, for the rest of the match. The side that won the order before raids first; the last raid is the other side's.
-- **Defend**: whoever won the raid keeps the ground beside that gun for 1 minute 50 seconds. One attacker or many take the flag at the same pace.
+- **Hold**: neither side has the flag. The first to hold it for 65 seconds in all wins, or whoever held it longer after 2 minutes 40 seconds.
+- **Raid**: the attackers have 2 minutes 10 seconds to blow up a great gun, Britain's railway gun or Germany's 42 cm howitzer. Hold **Interact** by the gun for 4 seconds to set a bomb. It goes off 20 seconds later unless a defender holds **Interact** for 4 seconds to stop it, and it kills whoever stands beside it. A gun blown up stays a wreck, silent, for the rest of the match. The side that won the order before raids first; the last raid is the other side's.
+- **Defend**: whoever won the raid keeps the ground beside that gun for 1 minute 50 seconds. One attacker or many take the flag at the same pace, in 13 seconds.
 
-It plays at 24 a side, alone or in co-op. Dead men come back after 5 seconds, near the order being fought (`MapDefinition.ordersLayout`). `tools/orders-audit.ts` plays bot matches of it, whole or one order at a time.
+It plays at 24 a side, alone or in co-op. In a raid or against a defended post the attacking bots gather and go in together (`src/ai/wave.ts`). Dead men come back after 5 seconds, near the order being fought (`MapDefinition.ordersLayout`). `tools/orders-audit.ts` plays bot matches of it, whole or one order at a time.
 
 **Morning fog.** The match opens in thick white fog that lifts over the first three minutes, from about 55 m of visibility to 300 m. It hides people as well as ground, and bots see through it no better than you do: past the distance at which it has all but swallowed a man, nobody picks him out, unless he has just fired and his flash gives him away a little further off (`src/morning-fog.ts`). Crossing early is the attacker's best chance. Gas comes only from the gas artillery shell.
 

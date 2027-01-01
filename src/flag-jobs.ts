@@ -220,7 +220,7 @@ function workBomb(g: Game, p: Soldier, j: FlagJob, work: FlagWork): boolean {
   if (work === "set") beginFlag(g, j, p.id);
   if (j.work!.ticks < (work === "set" ? ordersRules.layTicks : ordersRules.pullTicks)) return true;
   j.work = undefined;
-  if (work === "set") j.charge = { by: p.id, at: g.tick + ordersRules.fuseTicks };
+  if (work === "set") j.charge = { by: p.id, at: g.tick + flagJobRules.bombFuse };
   else {
     j.charge = undefined;
     p.captures++;
