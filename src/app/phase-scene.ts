@@ -50,7 +50,9 @@ function open(s: PhaseScene) {
     `<div class="phase-scene-card" role="status"><strong>${introText(plan.title)}</strong>` +
     (names.length ? `<span>Taken by ${list(names)}</span>` : "") +
     `</div>` +
-    (next ? `<div class="phase-scene-next">${ours ? "Next" : "Now hold"}: ${introText(flagNames(game.map, [next.id]))}</div>` : "") +
+    (next
+      ? `<div class="phase-scene-next">${ours ? "Next" : "Now hold"}: ${introText(`${next.id} · ${flagNames(game.map, [next.id])}`)}</div>`
+      : "") +
     (coopMode ? "" : `<div class="phase-scene-skip">ANY KEY · SKIP</div>`);
   document.body.classList.add("scene-on");
 }

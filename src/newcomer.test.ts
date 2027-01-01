@@ -71,6 +71,10 @@ describe("a first battle", () => {
     expect(first.keys.filter(([key]) => !key.includes("click")).map(([key]) => key.toUpperCase())).toEqual(
       [moveLabel({ bindings }), ...[bindings.sprint, bindings.reload, bindings.crouch].map(keyLabel)].map((k) => k.toUpperCase()),
     );
+    // A mission is told in its own line, with the keys of what he starts on.
+    const mission = (id: string) => firstCover(browser(), fields.find((f) => f.id === id)!, "mission", "blue")!;
+    expect(mission("night-raid")).toEqual({ goal: "Sneak in at night. Steal the plans. Get out.", keys: firstKeys });
+    expect(mission("beersheba").keys).toContainEqual(["Space", "Jump"]);
     const veteran = browser({ [saveKeys.career]: JSON.stringify({ battles: 9, captures: 4 }) });
     expect(firstCover(veteran, field, "default", "red")).toBeUndefined();
   });

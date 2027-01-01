@@ -751,6 +751,7 @@ export function hud(host: HudHost, now: number) {
   const scoreboard = host.el("scoreboard");
   const showScoreboard = host.held("scoreboard");
   scoreboard.classList.toggle("hidden", !showScoreboard);
+  document.body.classList.toggle("scores-on", showScoreboard);
   if (showScoreboard) {
     const standings = host.table();
     if (standings !== host.displayedScoreboard) {
@@ -871,7 +872,10 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     if (verb) {
       const marked = jobMark && jobMark.flag === i,
         job = marked ? undefined : flagJobTask(g, i);
-      const edge = offScreen(v, width, height, room.seen)
+      // On the flag itself its prompt says to stay: an arrow would send him off it.
+      const out = offScreen(v, width, height, room.seen);
+      if (out && flagContains(g, p, g.sectors[i])) return "";
+      const edge = out
         ? clearOfOthers(edgePoint(bearingTo(eye, forward, mark), width, height, room.edge), pinned, width, room.edge)
         : undefined;
       const lifted = !edge && (phoneVisit.on || goal?.flag.id === s.id) ? aboveSights(v, width, height) : v,

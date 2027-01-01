@@ -350,7 +350,8 @@ export function handle(e: Event) {
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {
     const speaker = game.players.find((q) => q.id === e.actor);
     if (speaker?.team === listener.team && dist(listener, e.at) < 30) {
-      setCallout(calloutText[e.line].toUpperCase());
+      // With his name: "RELOADING!" alone read as the player's own rifle.
+      setCallout(`${shownName(game, speaker)}: ${calloutText[e.line]}`.toUpperCase());
       setCalloutUntil(performance.now() + 2200);
     }
   }

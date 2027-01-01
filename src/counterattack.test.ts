@@ -50,7 +50,7 @@ describe("a phase's counterattack", () => {
     expect(told).toHaveLength(1);
     const notices = new OffensiveNotices();
     notices.event(g, told[0], 0);
-    expect(notices.text(1)).toMatch(/^COUNTERATTACK AT FREZENBERG/);
+    expect(notices.text(1)).toMatch(/^COUNTERATTACK AT FLAG G/);
     expect(heard.some((e) => e.type === "whistle" && e.team === "red")).toBe(true);
     g.tick = o.counterattack!.until;
     const seen = heard.length;
