@@ -1,0 +1,1 @@
+If an online battle is slow to open, you no longer end up waiting outside it after it begins.

@@ -76,6 +76,7 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
   return {
     inner,
     store,
+    sockets,
     held: () => (store.get("held") ?? []) as HeldSeat[],
     /** Another page opens the room and joins it; extra goes into its join message. */
     async join(setup: CoopSetup, extra: Record<string, unknown> = {}, kit: Loadout = "rifleman", codes: { address?: string } = {}) {
