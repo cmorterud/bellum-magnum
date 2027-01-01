@@ -21,7 +21,7 @@ const project = resolve(process.argv[2] ?? "."),
   windows = process.platform === "win32",
   mb = (bytes) => Math.round(bytes / 2 ** 20),
   out = mkdtempSync(join(tmpdir(), "memory-")),
-  port = 4190,
+  port = 4187,
   driverPort = 4444;
 const preview = spawn(
   process.execPath,
