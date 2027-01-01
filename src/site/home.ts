@@ -42,7 +42,7 @@ function hero(site: Site, stops: Stops) {
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
       <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Pick a map and play.</span><i>Choose a map</i></span></a>
-      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Up to 4 friends</small><b>Co-op</b><span>Send a link. Fight on the same side.</span><i data-now="squads">Play with friends</i></span></a>
+      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Up to 4 players</small><b>Co-op</b><span>Send a link. Fight on the same side.</span><i data-now="squads">Play with friends</i></span></a>
       <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Real players on both sides. Bots fill the empty places.</span><i data-now="players">Find a battle</i></span></a>
     </div>
   </section>`);

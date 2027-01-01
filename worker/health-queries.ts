@@ -61,7 +61,7 @@ export function healthQueries(now: number, midnight: number, build = "") {
       params: { from: iso((Math.floor(now / 3600) - 23) * 3600) },
     },
     events: {
-      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
+      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, blob12 AS area, blob13 AS server, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
       params: { from: iso(now - recentHours * 3600) },
     },
     loads: {

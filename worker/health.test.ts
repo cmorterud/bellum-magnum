@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { minuteNumbers, type VisitEvent } from "../src/visit-events";
 import { healthReport, healthRequest, type HealthEnv } from "./health";
 import { likeliest, type Kept, type Shelf } from "./health-kept";
+import { playerArea, serverName } from "./health-places";
 import { healthQueries } from "./health-queries";
 import {
   healthChecks,
@@ -51,6 +52,7 @@ describe("/visit", () => {
     expect((await visitRequest(post(JSON.stringify(event())), env))!.status).toBe(204);
     expect(kept).toHaveLength(1);
     expect((await visitRequest(post(JSON.stringify(event({ map: "<b>" }))), env))!.status).toBe(422);
+    expect((await visitRequest(post(JSON.stringify(event({ server: "<b>" }))), env))!.status).toBe(422);
     expect((await visitRequest(post("{"), env))!.status).toBe(400);
     expect((await visitRequest(post("x".repeat(3000)), env))!.status).toBe(413);
     expect((await visitRequest(post("{}", { Origin: "https://elsewhere.example" }), env))!.status).toBe(403);
@@ -212,9 +214,37 @@ it("tells each visit's story in order and whether it is still going", () => {
     ["c", "gone"],
   ]);
   expect(visits[0].events.map((e) => e.step)).toEqual(["press", "battle", "minute"]);
-  expect(visits[0]).toMatchObject({ fps: 60, freezes: 1, worstMs: 1200, ping: 40, uneven: 10 });
+  expect(visits[0]).toMatchObject({ fps: 60, freezes: 1, worstMs: 1200, online: null });
   expect(visits[2].events.at(-1)!.step).toBe("left");
-  expect(visits[2].uneven).toBeNull();
+});
+
+it("says where a player and his server are, and when a ping is from an earlier battle", () => {
+  const online = { kind: "public", map: "trenches", area: "US east", server: "ord06 US" },
+    minutes = [row("minute", -300, { ...online, n5: 130, n6: 2 }), row("minute", -240, { ...online, n5: 140, n6: 4 })];
+  const battle = { map: "trenches", server: "Chicago (ORD)", ping: 135, uneven: 3 };
+  expect(visitList(minutes, now)[0]).toMatchObject({ area: "United States, east", online: { ...battle, earlier: false } });
+  // Alone afterwards there is no server, and that ping isn't this battle's.
+  expect(visitList([...minutes, row("minute", -20)], now)[0].online).toEqual({ ...battle, earlier: true });
+  // Another battle online, which hasn't measured anything yet.
+  const next = row("battle", -20, { ...online, server: "fra03 DE" });
+  expect(visitList([...minutes, next], now)[0].online).toMatchObject({ server: "Frankfurt (FRA)", ping: null, earlier: false });
+  // Rows from before say neither.
+  expect(visitList([row("minute", -20, { kind: "coop", n5: 40, n6: 0 })], now)[0]).toMatchObject({
+    area: "",
+    online: { server: "", ping: 40 },
+  });
+});
+
+it("keeps a country, a third of the widest two, and nothing closer", () => {
+  const cf = { country: "US", city: "Springfield", region: "Illinois", latitude: "39.8", longitude: "-89.6", postalCode: "62701" };
+  expect(playerArea(cf)).toBe("US middle");
+  expect(["-122.4", "-71.1", undefined].map((longitude) => playerArea({ ...cf, longitude }))).toEqual(["US west", "US east", "US"]);
+  expect(playerArea({ ...cf, country: "FR", longitude: "2.3" })).toBe("FR");
+  for (const none of [undefined, {}, { country: "XX" }, { country: "T1" }]) expect(playerArea(none)).toBe("");
+  const point = visitPoint(event({ server: "ord06 US" }), "chrome", "mac", now * 1000, playerArea(cf));
+  expect(point.blobs!.slice(11)).toEqual(["US middle", "ord06 US"]);
+  expect(healthQueries(now, now - 3600).events.query).toContain("blob12 AS area, blob13 AS server");
+  expect(serverName("xyz01 NL")).toBe("XYZ, Netherlands");
 });
 
 it("weighs a visit's and a map's pace by the time played", () => {

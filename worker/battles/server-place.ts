@@ -1,12 +1,19 @@
 // Where a battle's server ran and where its players came in, to see whether
 // Cloudflare puts servers near them: it promises neither that a container runs
 // near its Durable Object nor near anybody. Data centres only, never an address.
+import { serverPattern } from "../../src/visit-events";
+
 export type ServerPlaceEnv = { CLOUDFLARE_LOCATION?: string; CLOUDFLARE_REGION?: string; CLOUDFLARE_COUNTRY_A2?: string };
 export const serverPlace = (env: ServerPlaceEnv) => ({
   location: env.CLOUDFLARE_LOCATION ?? null,
   region: env.CLOUDFLARE_REGION ?? null,
   country: env.CLOUDFLARE_COUNTRY_A2 ?? null,
 });
+/** The same for the players' pages, which tell it to the owner's health page: "ord06 US". */
+export function serverLine({ CLOUDFLARE_LOCATION: at = "", CLOUDFLARE_COUNTRY_A2: country }: ServerPlaceEnv): string | undefined {
+  const line = [at.toLowerCase(), country].filter(Boolean).join(" ");
+  return serverPattern.test(line) ? line : undefined;
+}
 export type RoomStatus = { map: string | null; pings: (number | null)[] };
 /** What a look at the server answers (battle-server.ts, alarm). */
 export type ServerLook = RoomStatus & { used: boolean; server: ReturnType<typeof serverPlace> };

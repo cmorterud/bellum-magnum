@@ -39,6 +39,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 28px 16px 48px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
 .card header { margin-bottom: 12px; }
 .card h2 { margin: 4px 0 2px; font-size: 24px; }
+.carried-by { font-size: 14px; font-weight: 600; color: var(--muted); }
+.gun { display: block; width: 100%; max-width: 440px; height: auto; margin: -6px auto 4px; filter: drop-shadow(0 4px 5px #0007); }
 .round { color: var(--faint); font-size: 13px; }
 .body { display: grid; grid-template-columns: 116px 1fr; gap: 18px; align-items: center; }
 .figure { width: 116px; height: auto; display: block; }
