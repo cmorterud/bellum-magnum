@@ -1,6 +1,7 @@
 import { attached, listingClaim, type Claim, type Pending } from "./claim";
 import { closeRules } from "../src/battle-close";
 import { DurableObject } from "cloudflare:workers";
+import { elsewhere } from "./elsewhere";
 import type { AccessEnv } from "./access";
 import { InputRate } from "../src/net/input-rate";
 import { CoopRoom } from "../src/coop/room";
@@ -17,7 +18,6 @@ import {
   coopTeamSize,
   roomSeats,
   trimSeats,
-  coopMapNames,
   coopMapRevision,
   encodeState,
   withSoldiers,
@@ -428,12 +428,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.send(socket, {
         type: "error",
         setup: roomSetup,
-        message:
-          roomSetup.map !== map.id
-            ? `Your teammate is fighting at ${coopMapNames[roomSetup.map]}. Opening that battlefield…`
-            : roomSetup.side !== message.setup.side
-              ? "Your teammate picked the other side. Joining them…"
-              : "Your squad plays another mode here. Joining them…",
+        message: elsewhere(roomSetup, message.setup, map.id),
       });
       socket.close(1008, "Room policy");
       return;
@@ -448,11 +443,11 @@ export class FortVauxRoom extends DurableObject<Env> {
       await this.scheduleLobbyAlarm(now);
       return;
     }
-    if (this.room) {
+    const fight = () => {
       this.dropIn(socket, message, current.lobbyUntil, now);
-      await this.scheduleLobbyAlarm(now);
-      return;
-    }
+      return this.scheduleLobbyAlarm(now);
+    };
+    if (this.room) return fight();
     const lobby = this.lobbySockets(now);
     let players = lobby.flatMap(({ socket, state }) => ("seat" in state ? [{ socket, claim: state }] : []));
     // A page that reloaded can arrive before the room hears its old socket
@@ -492,6 +487,10 @@ export class FortVauxRoom extends DurableObject<Env> {
         heldSeats.filter((h) => h.seat !== seat),
       );
     if (socket.readyState !== WebSocket.OPEN) return;
+    // The battle can have begun while the held seats were read. He had no seat
+    // yet when it let latecomers in, and one in the lobby is of no use by now:
+    // until 2027-01-01 he heard nothing more.
+    if (this.room) return fight();
     // The first player in decides the listing; one coming back keeps the squad's.
     const lead = [...players].sort((a, b) => a.claim.seat - b.claim.seat)[0]?.claim;
     const listing = lead
