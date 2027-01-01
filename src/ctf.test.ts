@@ -79,7 +79,7 @@ describe("capture the flag layout", () => {
     const g = new Game(new WorldCollision(trenchMap), true, 3000, 12345, undefined, { map: trenchMap, teamSize: 5 });
     expect(g.scoring).toBe("domination");
     // Seven flags play to the larger limit (src/domination.ts).
-    expect(g.scoreLimit).toBe(600);
+    expect(g.scoreLimit).toBe(900);
     expect(g.ctf).toBeUndefined();
     expect(g.assaults.enabled).toBe(true);
     expect(g.snapshot().ctf).toBeUndefined();
@@ -377,12 +377,12 @@ describe("capture the flag rules", () => {
     expect(g.winner).toBe("draw");
   });
 
-  it("limits reinforcements in the final phase, opened by the clock or a side's fourth capture", () => {
+  it("limits reinforcements in the final phase, opened by the clock or a side's eighth capture", () => {
     const g = scene();
     expect(g.reinforcements.enabled).toBe(true);
     expect(g.reinforcements.pool).toEqual({ blue: 2, red: 2 });
-    expect(reinforcementTally(g)).toContain("OR 4 CAPTURES");
-    g.scores.blue = ctfRules.captureLimit - 2;
+    expect(reinforcementTally(g)).toContain("OR 8 CAPTURES");
+    g.scores.blue = ctfRules.captureLimit - 3;
     run(g, 1);
     expect(g.reinforcements.finalAt).toBeNull();
     const e = flag(g, "E");
@@ -391,7 +391,7 @@ describe("capture the flag rules", () => {
     const drop = g.ctf!.drops.blue;
     place(g, 0, drop.x, drop.z);
     const events = run(g, 1);
-    expect(g.scores.blue).toBe(ctfRules.captureLimit - 1);
+    expect(g.scores.blue).toBe(ctfRules.captureLimit - 2);
     expect(g.reinforcements.trigger).toBe("score");
     expect(events).toContainEqual(expect.objectContaining({ type: "reinforcements", phase: "final", trigger: "score" }));
     const late = scene(undefined, 600);

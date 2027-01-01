@@ -69,15 +69,15 @@ describe("final-phase reinforcements", () => {
 
   it("opens early on the score tick a side reaches 80% of the limit", () => {
     const g = scene();
-    expect(Math.ceil(g.scoreLimit! * reinforcementRules.scoreShare)).toBe(480);
+    expect(Math.ceil(g.scoreLimit! * reinforcementRules.scoreShare)).toBe(720);
     // One flag held (Ypres starts each side on its own three).
     for (const s of g.sectors) Object.assign(s, { owner: null, control: 0 });
     Object.assign(g.sectors[0], { owner: "red", control: -1 });
-    g.scores.red = 479;
+    g.scores.red = 719;
     run(g, 89);
     expect(finalPhase(g)).toBe(false);
     const events = run(g, 1);
-    expect(g.scores.red).toBe(480);
+    expect(g.scores.red).toBe(720);
     expect(g.reinforcements).toMatchObject({ finalAt: 90, trigger: "score" });
     expect(events.find((e) => e.type === "reinforcements")).toMatchObject({ phase: "final", trigger: "score" });
   });
@@ -225,7 +225,7 @@ describe("final-phase reinforcements", () => {
 
   it("describes the pools on the HUD and in the banners from the player's side", () => {
     const g = scene();
-    expect(reinforcementTally(g)).toContain("LAST STAND AT 02:00 OR 480 POINTS");
+    expect(reinforcementTally(g)).toContain("LAST STAND AT 02:00 OR 720 POINTS");
     const notices = new ReinforcementNotices();
     for (const e of openFinal(g)) notices.event(g, e, 0);
     expect(notices.text(0)).toBe("LAST STAND · 3 LIVES EACH SIDE");

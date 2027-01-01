@@ -1,3 +1,4 @@
+import { battleSeconds } from "../battle-length";
 import { wireTurn } from "../gunner-turn";
 import { recordShapes, type DestructionChange } from "../destruction";
 import { issue } from "../sim/spawning";
@@ -216,7 +217,7 @@ export class CoopRoom {
     this.game = new Game(
       new WorldCollision(map),
       true,
-      (seconds ?? 480) * coopTickRate,
+      (seconds ?? battleSeconds(map)) * coopTickRate,
       seed,
       { difficulty: setup.difficulty ?? "regular" },
       {

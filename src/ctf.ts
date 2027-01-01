@@ -34,7 +34,10 @@ export const ctfRules = {
   // A captured flag's pickup point is bare for 30 s: long enough that raiders
   // rotate to another point, short enough that all three stay in play.
   restockTicks: 30 * 30,
-  captureLimit: 5,
+  // Five were home in four to seven minutes on Ypres and Verdun at 50 a side,
+  // and on Railhead (bot battles, 2027-01-01). A field where a capture is rare
+  // sets its own.
+  captureLimit: 10,
   // Tied at full time: sudden death until the next capture, for at most two minutes.
   overtimeTicks: 2 * 60 * 30,
   // Bots: orders are reassigned twice a second.

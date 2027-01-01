@@ -78,9 +78,10 @@ const attack: Omit<OffensivePlan, "even"> = {
   stand: true,
   // Fewer men and less time than the 640 and 31 minutes it had: a stuck attack went
   // on for half an hour (Cody, 2026-12-30: "got really bogged down near the end, I
-  // would consider maybe lowering the amount of reinforcements").
+  // would consider maybe lowering the amount of reinforcements"). Every attack
+  // now ends inside about ten minutes (src/battle-length.ts).
   pool: { perSoldier: 4, perPhase: 0.6 },
-  clock: { start: 450, perPhase: 80 },
+  clock: { start: 450, perPhase: 15 },
   // Germany had no tanks in Flanders in 1917, and here its one tank parked
   // beside Potsdam and killed more than half the men sent at that flag
   // (all-bot matches, 2026-12-22). Britain's still lead the attack.

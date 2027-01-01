@@ -8,13 +8,15 @@ export const dominationRules = {
   radius: 6,
   heightTolerance: 1.1,
   scoreInterval: 3 * 30,
-  scoreLimit: 300,
+  scoreLimit: 450,
   // A field of this many flags or more plays to `largeScoreLimit`
   // (2026-12-09): at 300, Ypres and Spring Offensive ended in about four and
   // a half minutes, before a fight could reach the flags in either side's
-  // rear (bot match analytics, tools/match-analytics.ts).
+  // rear (bot match analytics, tools/match-analytics.ts). Both went up by half
+  // with the nine-minute clock (src/battle-length.ts): bots score 45 to 50 a
+  // minute on the small maps and 65 to 95 on the large ones.
   largeFlags: 7,
-  largeScoreLimit: 600,
+  largeScoreLimit: 900,
 };
 export const dominationScoreLimit = (flags: number) =>
   flags >= dominationRules.largeFlags ? dominationRules.largeScoreLimit : dominationRules.scoreLimit;

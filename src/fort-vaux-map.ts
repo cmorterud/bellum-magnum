@@ -444,16 +444,19 @@ export const fortVauxMap: MapDefinition = {
   },
   spawn: { blue: { x: -49.5, z: -0.6, y: gallery }, red: { x: 49.5, z: -0.6, y: gallery } },
   // The Germans hold the ground outside and come over the roof. Every flag of
-  // a level must fall before they can go down to the next.
+  // a level must fall before they can go down to the next. The French garrison
+  // of the lower gallery comes up again at its west end: with both stairs at its
+  // back it nearly always held C and D together until the clock ran out (bot battles).
+  // So, and with the Germans 8 m nearer at first, they won 6 of 12 (2027-01-01).
   offensive: {
     attacker: "red",
     phases: [
-      { flags: ["A", "B"], spawn: { red: { x: 50, z: -1, y: top }, blue: { x: 0, z: 18.2, y: gallery } } },
-      { flags: ["C", "D"], spawn: { red: { x: 0, z: -10, y: top }, blue: { x: 0, z: 22, y: low } } },
+      { flags: ["A", "B"], spawn: { red: { x: 42, z: -1, y: top }, blue: { x: 0, z: 18.2, y: gallery } } },
+      { flags: ["C", "D"], spawn: { red: { x: 0, z: -10, y: top }, blue: { x: -49.5, z: -0.6, y: gallery } } },
       { flags: ["E"], spawn: { red: { x: 49.5, z: -0.6, y: gallery } } },
     ],
     pool: { perSoldier: 9, perPhase: 6 },
-    clock: { start: 330, perPhase: 210 },
+    clock: { start: 480, perPhase: 60 },
   },
   sectors: flags,
   navigationPoints: [

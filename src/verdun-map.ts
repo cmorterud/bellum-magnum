@@ -695,17 +695,22 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       jobPlaces: verdunPlaces,
       guns: { red: { x: 94, z: 7.2, gun: 0 } },
       phases: [
-        { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -120, z: 0 } } },
-        { flags: ["C", "D"], spawn: { red: { x: 14, z: 0 }, blue: { x: -140, z: 0 } } },
-        { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -145, z: 0 } } },
-        { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -145, z: 0 } } },
+        { flags: ["A", "B"], spawn: { red: { x: 50, z: 0 }, blue: { x: -120, z: 0 } } },
+        { flags: ["C", "D"], spawn: { red: { x: -14, z: 0 }, blue: { x: -140, z: 0 } } },
+        { flags: ["E", "F"], spawn: { red: { x: -70, z: 0 }, blue: { x: -145, z: 44, half: 16 } } },
+        { flags: ["G"], spawn: { red: { x: -102, z: 0 }, blue: { x: -145, z: 0 } } },
       ],
       // With everyone back in 5 s these won 0 of 4 bot matches at 40 a side, and
       // 2 of 4 once the attack went over in waves (2026-12-24).
       pool: { perSoldier: 5.5, perPhase: 3 },
-      clock: { start: 480, perPhase: 270 },
+      clock: { start: 480, perPhase: 25 },
+      captureTicks: 9 * 30,
       waves: true,
-      stand: true,
+      // Four men in a line, Germany coming up close behind, a flag falling in 9 s and the
+      // French coming back well south of the last wood, since the whole attack has some ten
+      // minutes (src/battle-length.ts): it won 4 of 8 bot battles so, 5 of 16 with the
+      // French straight behind, and none as it was (2027-01-01).
+      stand: 4,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
       even: () => verdunMap,
