@@ -82,7 +82,7 @@ function processes() {
     .trim();
 }
 
-let session;
+let session, hog;
 try {
   await until("the preview", 60_000, async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
   await until("geckodriver", 30_000, async () => (await call("GET", "/status")).ready);
@@ -114,6 +114,19 @@ try {
   const query = new URLSearchParams({ map, quality, ...(ahead ? { ahead: "1" } : {}) });
   console.log(`Firefox ${made.capabilities.browserVersion}, ${map}, ${quality}`);
   await call("POST", `${session}/url`, { url: `http://127.0.0.1:${port}/?${query}` });
+  // A computer short of memory: another program takes all but so much of what Windows can promise.
+  if (env.MEMORY_LEFT) {
+    const free = Number(
+      execFileSync("powershell", ["-NoProfile", "-Command", "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB)"]).toString(),
+    );
+    hog = spawn(
+      process.execPath,
+      ["-e", `const kept = []; for (let left = ${free - Number(env.MEMORY_LEFT)}; left > 0; left -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); setInterval(() => kept.length, 1e6);`],
+      { stdio: "inherit" },
+    );
+    await delay(3000);
+    console.log(`${env.MEMORY_LEFT} MB left for the battle`, processes());
+  }
   const click = async (css, inFrame) => {
     if (inFrame) await call("POST", `${session}/frame`, { id: await call("POST", `${session}/element`, { using: "css selector", value: "iframe.battle-ahead" }) });
     try {
@@ -143,7 +156,7 @@ try {
   // Without a graphics chip a frame takes half a second, and the battle with it. Everything but the drawing goes on at a player's speed.
   await run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window;
     for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) w.WebGL2RenderingContext.prototype[name] = () => {};`);
-  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000)) console.log(at(), processes(), ((n) => `tick ${n.tick} frames ${n.frames} vram ${mb(n.vram ?? 0)} paused ${n.paused}`)(await state()));
+  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000)) console.log(at(), processes(), ((n) => `tick ${n.tick} frames ${n.frames} vram ${mb(n.vram ?? 0)} errors ${[...new Set(n.errors)].join(" | ").slice(0, 300)} ${n.failed ?? ""}`)(await state()));
   now = await state();
   console.log(at(), JSON.stringify(now));
   await report(`after ${seconds} s more, ${at()}`);
@@ -152,6 +165,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (session) await call("DELETE", session).catch(() => {});
+  hog?.kill();
   driver.kill();
   preview.kill();
 }
