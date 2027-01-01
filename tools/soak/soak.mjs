@@ -50,6 +50,12 @@ await page.evaluate(() => window.__stub());
 const began = Date.now(); let secs = 0, lastTick = now.tick, round = 1, nextAt = E.FIRST ? Number(E.FIRST) : 60, birth;
 const log = createWriteStream(`${out}/${map}.log`); const say = (s) => { console.log(s); log.write(s + "\n"); };
 say(`${map} duration ${Math.round(now.duration / 30)} worker ${now.worker}`);
+// Chrome's own account of each process (memory-infra), MB by allocator.
+const infra = async (name) => { const evs = []; const bws = ws; const on = ({ data }) => { const m = JSON.parse(data); if (m.method === "Tracing.dataCollected") evs.push(...m.params.value); if (m.method === "Tracing.tracingComplete") done(); }; let done; const end = new Promise((r) => (done = r)); bws.addEventListener("message", on);
+  await send("Tracing.start", { traceConfig: { includedCategories: ["disabled-by-default-memory-infra"], excludedCategories: ["*"], memoryDumpConfig: { triggers: [] } }, transferMode: "ReportEvents" }); await send("Tracing.requestMemoryDump", { deterministic: false, levelOfDetail: "detailed" }).catch((e) => say("infra " + e.message)); await send("Tracing.end"); await end; bws.removeEventListener("message", on);
+  const names = new Map(evs.filter((e) => e.name === "process_name").map((e) => [e.pid, e.args.name])), res = {};
+  for (const e of evs) { const al = e.args?.dumps?.allocators; if (!al) continue; const who = names.get(e.pid) ?? e.pid, o = (res[who + ":" + e.pid] ??= {}); for (const [k, v] of Object.entries(al)) { const size = v.attrs?.effective_size ?? v.attrs?.size; if (!size) continue; o[k.replace(/0x[0-9a-f]+/gi, "*").replace(/\d{3,}/g, "#")] = (o[k.replace(/0x[0-9a-f]+/gi, "*").replace(/\d{3,}/g, "#")] ?? 0) + parseInt(size.value, 16); } const r = e.args.dumps.process_totals; if (r) o.__totals = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(parseInt(v, 16) / 1048576)])); }
+  writeFileSync(`${out}/${map}-infra-${name}.json`, JSON.stringify(res)); };
 const snapshot = async (name) => { for (const [sid, s] of [...sessions]) { if (s.type !== "page" && !/sim|ground/.test(s.url)) continue; const f = createWriteStream(`${out}/${map}-${name}-${s.type === "page" ? "page" : s.url.split(/[.-]/)[0]}.heapsnapshot`); chunks.set(sid, f); await send("HeapProfiler.takeHeapSnapshot", { reportProgress: false }, sid).catch((e) => say("snap " + e.message)); await new Promise((r) => f.end(r)); chunks.delete(sid); } };
 while (secs < Number(minutes) * 60) {
   await delay(1000);
@@ -70,7 +76,7 @@ while (secs < Number(minutes) * 60) {
   if (pg) { const d = await send("Memory.getDOMCounters", {}, pg).catch(() => null); if (d) row.dom = [d.nodes, d.jsEventListeners]; }
   Object.assign(row, { priv: await priv() }, await page.evaluate(() => window.__glCount()));
   say(JSON.stringify(row));
-  while (snaps.length && secs >= snaps[0] * 60) { const s = snaps.shift(); birth ??= await page.evaluate(() => performance.now()); await snapshot(`m${s}`); }
+  while (snaps.length && secs >= snaps[0] * 60) { const s = snaps.shift(); birth ??= await page.evaluate(() => performance.now()); await infra(`m${s}`); if (E.HEAP !== "0") await snapshot(`m${s}`); }
 }
 writeFileSync(`${out}/${map}-gl.json`, JSON.stringify(await page.evaluate((t) => window.__glNew(t), birth ?? 0), null, 1));
 say("errs " + JSON.stringify([...new Set(errs)]).slice(0, 2000)); await b.close(); process.exit(0);

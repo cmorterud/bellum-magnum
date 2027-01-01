@@ -45,6 +45,7 @@ jobs:
           cd out; export NODE_OPTIONS=--max-old-space-size=13000
           list=(${SNAPS//,/ }); a=m${list[0]}; z=m${list[-1]}
           for who in page sim ground; do f="$(ls *-$a-$who.heapsnapshot 2>/dev/null)"; g="$(ls *-$z-$who.heapsnapshot 2>/dev/null)"; [ -n "$f" ] && [ -n "$g" ] && { echo "##### $who"; node ../tools/soak/diff.mjs "$f" "$g" 250; } | tee "grew-$who.txt"; done
+          node ../tools/soak/infra-diff.mjs *-infra-$a.json *-infra-$z.json 3 | tee infra.txt || true
           rm -f *.heapsnapshot; head -c 30000 *-gl.json
         env:
           SNAPS: ${{ inputs.snaps }}
@@ -54,7 +55,9 @@ jobs:
   firefox:
     name: Firefox ${{ matrix.map }}
     if: inputs.firefox != '[]'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    env: { PAGES_BASE_PATH: /, MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH }
     timeout-minutes: 75
     strategy:
       fail-fast: false
