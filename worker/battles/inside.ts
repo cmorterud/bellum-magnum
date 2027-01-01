@@ -1,12 +1,12 @@
 import { FortVauxRoom as Room, type Env } from "../coop";
 import { linkedEnv } from "./links";
-import { serverPlace, type RoomStatus, type ServerLook, type ServerPlaceEnv } from "./server-place";
+import { serverLine, serverPlace, type RoomStatus, type ServerLook, type ServerPlaceEnv } from "./server-place";
 import { endWarmUp, warmUp } from "./warm-up";
 
 /** The game's own room, with its bindings a request away. */
 export class FortVauxRoom extends Room {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, linkedEnv(env, endWarmUp));
+  constructor(ctx: DurableObjectState, env: Env & ServerPlaceEnv) {
+    super(ctx, { ...linkedEnv(env, endWarmUp), SERVER_PLACE: serverLine(env) });
   }
 }
 

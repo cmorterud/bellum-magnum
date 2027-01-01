@@ -1,6 +1,7 @@
 import { type Release, releaseCheck } from "./release-watch";
 import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
+import { areaName, serverName } from "./health-places";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
 import { battleStory, type BattleSummary, type MapBattles } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
@@ -25,6 +26,9 @@ export interface EventRow {
   text: string;
   gpu: string;
   quality: string;
+  /** Where he was and where his battle's server ran (worker/health-places.ts); rows from before 2027-01-01 don't say. */
+  area?: string;
+  server?: string;
   at: number;
   n0: number;
   n1: number;
@@ -244,8 +248,10 @@ export interface Visit {
   fps: number | null;
   freezes: number;
   worstMs: number;
-  ping: number | null;
-  uneven: number | null;
+  /** Roughly where he is, "" when unknown. */
+  area: string;
+  /** His latest online battle: its map, where its server ran ("" when unknown) and how the connection was. `earlier`: he is no longer in it. */
+  online: { map: string; server: string; ping: number | null; uneven: number | null; earlier: boolean } | null;
   errors: number;
   events: { at: number; step: string; text: string; map: string; kind: string; n: number[]; story?: string[] }[];
 }
@@ -263,6 +269,22 @@ function pace(minutes: EventRow[]) {
 /** Each map's pictures a second over all the time played there. */
 export const mapPaces = (maps: MapRow[] | null) => maps && maps.map((m) => (m.seconds ? { ...m, fps: m.pictures! / m.seconds } : m));
 
+/** One battle's events say the same of these. */
+const sameBattle = (a: EventRow, b: EventRow) => a.kind === b.kind && a.map === b.map && (a.server ?? "") === (b.server ?? "");
+/** His latest online battle. Its ping says nothing of one he plays alone afterwards. */
+function onlineBattle(events: EventRow[], last: EventRow): Visit["online"] {
+  const battle = [...events].reverse().find((e) => (e.kind === "coop" || e.kind === "public") && (e.server || e.step === "minute"));
+  if (!battle) return null;
+  const minutes = events.filter((e) => e.step === "minute" && sameBattle(e, battle));
+  return {
+    map: battle.map,
+    server: serverName(battle.server),
+    ping: mean(minutes.filter((e) => e.n5 > 0).map((e) => e.n5)),
+    uneven: mean(minutes.filter((e) => e.n6 >= 0).map((e) => e.n6)),
+    earlier: !sameBattle(last, battle),
+  };
+}
+
 /** One entry a visit, the latest heard from first, each with what happened in it. */
 export function visitList(rows: EventRow[], now: number): Visit[] {
   const visits = new Map<string, EventRow[]>();
@@ -278,9 +300,7 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
       // Where he is now, notes aside: they go with something else.
       const last = events.filter((e) => e.step !== "notes").at(-1) ?? events.at(-1)!,
         minutes = events.filter((e) => e.step === "minute"),
-        online = minutes.filter((e) => e.n6 >= 0),
-        pings = minutes.filter((e) => e.n5 > 0),
-        known = (key: "gpu" | "quality" | "map") => [...events].reverse().find((e) => e[key])?.[key] ?? "";
+        known = (key: "gpu" | "quality" | "map" | "area") => [...events].reverse().find((e) => e[key])?.[key] ?? "";
       const quiet = now - last.at > quietSeconds;
       const state =
         last.step === "left" || (quiet && last.step !== "here" && last.step !== "phone" && last.step !== "screen" && last.step !== "end")
@@ -309,8 +329,8 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
         fps: pace(minutes),
         freezes: minutes.reduce((sum, e) => sum + e.n4, 0),
         worstMs: Math.max(0, ...minutes.map((e) => e.n2)),
-        ping: mean(pings.map((e) => e.n5)),
-        uneven: mean(online.map((e) => e.n6)),
+        area: areaName(known("area")),
+        online: onlineBattle(events, last),
         errors: events.filter((e) => e.step === "error" || e.step === "failed").length,
         events: events.slice(-mostStory).map((e) => ({
           at: e.at,

@@ -236,11 +236,15 @@ function visit(v) {
   const how = [];
   if (v.fps != null) how.push(Math.round(v.fps) + " frames a second");
   if (v.minutes) how.push(v.freezes ? plural(v.freezes, "freeze") : "no freezes");
-  if (v.uneven != null) how.push("uneven " + Math.round(v.uneven) + "%");
-  if (v.ping != null) how.push("ping " + Math.round(v.ping) + " ms");
+  const o = v.online, line = [];
+  if (o?.uneven != null) line.push("uneven " + Math.round(o.uneven) + "%");
+  if (o?.ping != null) line.push("ping " + Math.round(o.ping) + " ms");
+  if (o?.server) line.push("server in " + o.server);
+  if (!o?.earlier) how.push(...line);
   if (v.errors) how.push(plural(v.errors, "error"));
-  s.append(make("small", device(v) + ", " + clock(v.from) + " to " + clock(v.seen)));
+  s.append(make("small", (v.area ? v.area + ", " : "") + device(v) + ", " + clock(v.from) + " to " + clock(v.seen)));
   if (how.length) s.append(make("small", how.join(", ")));
+  if (o?.earlier && line.length) s.append(make("small", "Earlier online battle, " + place(o.map) + ": " + line.join(", ")));
   d.append(s, put("ul", "story", ...v.events.map((e) => put("li", "", make("time", clock(e.at)), make("span", (did[e.step] ?? (() => e.step))(e))))));
   const machine = [v.gpu, v.quality && "quality " + v.quality, v.build && "version " + v.build].filter(Boolean).join(", ");
   if (machine) d.append(make("small", machine));
@@ -411,7 +415,7 @@ export function healthPage(): Response {
 </section>
 <section class="visits">
 <h2>Visits</h2>
-<p>The latest 25 of the last 6 hours. Open one to see what happened in it.</p>
+<p>The latest 25 of the last 6 hours. Open one to see what happened in it. Where the player is comes from the internet connection, so it can be wrong.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Visits"><ul class="list" id="visits"></ul></div>
 </section>
 <section class="runs">
