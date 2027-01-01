@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
 import { callerAddress, overLimit } from "./limits";
-import { clearOldCodes, oldCodeSweeps, type OldCodesEnv } from "./old-codes";
+import { clearOldCodes, oldCodeSweeps, type OldCodesEnv, type OldCodesTold } from "./old-codes";
 import { ownSecret } from "./player-codes";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
 import { loadRoomBattle } from "../src/coop/room-battle";
@@ -162,14 +162,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     }
     // Rooms running a round now (since 2026-12-20), for the cap on how many run at once.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS running (room TEXT PRIMARY KEY, runner TEXT NOT NULL, updated INTEGER NOT NULL)`);
-    // When to look for codes from before there was a key (worker/old-codes.ts), and how often still.
-    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS sweeps (due INTEGER NOT NULL, times INTEGER NOT NULL)`);
-    const { value, fresh } = ownSecret(ctx.storage.sql);
-    this.secret = value;
-    if (fresh) {
-      const due = Date.now() + oldCodeSweeps.afterMs;
-      ctx.storage.sql.exec(`INSERT INTO sweeps (due, times) VALUES (?, ?)`, due, oldCodeSweeps.times);
-      void ctx.storage.setAlarm(due);
+    this.secret = ownSecret(ctx.storage.sql).value;
+    // Codes from before there was a key (worker/old-codes.ts): when to look next, how often still, and how each go went.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS clearing (due INTEGER, times INTEGER NOT NULL, told TEXT NOT NULL)`);
+    if (!ctx.storage.sql.exec(`SELECT times FROM clearing`).toArray().length) {
+      ctx.storage.sql.exec(`INSERT INTO clearing (due, times, told) VALUES (?, ?, '[]')`, Date.now(), oldCodeSweeps.times);
+      void this.wake();
     }
   }
 
@@ -184,21 +182,28 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
   /** Forgets rooms that stopped without a word, and with them the code of whoever led them. */
   async tidy(now: number): Promise<void> {
     const { sql } = this.ctx.storage;
-    const [sweep] = sql.exec<{ due: number; times: number }>(`SELECT due, times FROM sweeps`).toArray();
-    if (sweep && sweep.due <= now) {
-      // Counted first, so that one that fails is tried again an hour later and not for ever.
-      if (sweep.times > 1) sql.exec(`UPDATE sweeps SET due = ?, times = ?`, now + oldCodeSweeps.everyMs, sweep.times - 1);
-      else sql.exec(`DELETE FROM sweeps`);
-      await clearOldCodes(this.env).catch((error) => console.warn("Old codes not cleared", error));
+    const [sweep] = sql.exec<{ due: number | null; times: number }>(`SELECT due, times FROM clearing`).toArray();
+    if (sweep && sweep.due !== null && sweep.due <= now) {
+      // Counted first, so that one that fails is tried again later and not for ever.
+      const times = sweep.times - 1;
+      sql.exec(`UPDATE clearing SET due = ?, times = ?`, times > 0 ? now + oldCodeSweeps.everyMs : null, times);
+      const went = await clearOldCodes(this.env, now),
+        before = this.oldCodes()?.told ?? [];
+      sql.exec(`UPDATE clearing SET told = ?`, JSON.stringify([...before, went]));
     }
     sql.exec(`DELETE FROM running WHERE updated <= ?`, now - runExpiryMs);
     await this.wake();
+  }
+  /** How clearing the codes from before the key has gone so far. */
+  oldCodes(): { left: number; told: OldCodesTold[] } | null {
+    const [row] = this.ctx.storage.sql.exec<{ times: number; told: string }>(`SELECT times, told FROM clearing`).toArray();
+    return row ? { left: row.times, told: JSON.parse(row.told) as OldCodesTold[] } : null;
   }
   private async wake() {
     const { sql } = this.ctx.storage;
     const { at } = sql
       .exec<{ at: number | null }>(
-        `SELECT MIN(at) AS at FROM (SELECT updated + ? AS at FROM running UNION ALL SELECT due FROM sweeps)`,
+        `SELECT MIN(at) AS at FROM (SELECT updated + ? AS at FROM running UNION ALL SELECT due FROM clearing)`,
         runExpiryMs,
       )
       .toArray()[0];

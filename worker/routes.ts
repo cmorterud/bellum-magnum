@@ -1,8 +1,10 @@
+import { trainingCourseRevision } from "../src/training-leaderboard";
 import type { Env } from "./coop";
 import { cspReportRequest } from "./csp-reports";
 import { fieldReportRequest } from "./field-reports";
 import { healthRequest } from "./health";
 import { leaderboardRequest } from "./leaderboard";
+import { oldCodesRequest } from "./old-codes";
 import { playingRequest } from "./playing-now";
 import { roomRequest } from "./room-request";
 import { safeCopyRequest } from "./safe-copy";
@@ -26,6 +28,7 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
       (await safeCopyRequest(request, env)) ??
       (await healthRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??
+      (await oldCodesRequest(request, env, trainingCourseRevision)) ??
       (await lobbyRequest(request, env)) ??
       (await roomRequest(request, env, later))
     );
