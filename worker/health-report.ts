@@ -100,13 +100,15 @@ export interface ServerWhere {
   object: string;
   entries: string[];
   pings: number[];
+  /** The servers started for it, each with the first player's way to its object and from there to it: "ord06 12+1 ms". */
+  tried: string[];
 }
 /** The battles on servers of their own, the latest first. */
 export function serverPlaces(rows: PlaceRow[]): ServerWhere[] {
   return rows.flatMap(({ at, map, line }) => {
     try {
-      const { server, object, entries = [], pings = [] } = JSON.parse(line) as Whereabouts;
-      return [{ at, map, server: server?.location ?? "", object: object ?? "", entries, pings }];
+      const { server, object, entries = [], pings = [], tried = [] } = JSON.parse(line) as Whereabouts;
+      return [{ at, map, server: server?.location ?? "", object: object ?? "", entries, pings, tried }];
     } catch {
       return [];
     }

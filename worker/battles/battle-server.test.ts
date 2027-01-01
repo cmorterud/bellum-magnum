@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BattleServer } from "./battle-server";
+import { BattleServer, waysTo } from "./battle-server";
 import type { BattlesEnv } from "./env";
 import { RoomLinks } from "./room-links";
 import { ServerBook, serverExpiryMs } from "./server-book";
@@ -170,8 +170,8 @@ describe("a battle tried in three places", () => {
       objects: Record<string, BattleServer> = {},
       env = { COOP_SERVER_TRIES: String(far.length), SERVERS: { getByName: (name: string) => (objects[name] ??= all[name].asleep()) } };
     for (const [i, ms] of far.entries()) all[i ? `r~${i + 1}` : "r"] = server({ far: ms ?? 0, answers: ms !== null, env });
-    const start = async () => {
-      const place = env.SERVERS.getByName("r").place("r", "abc1234", true);
+    const start = async (ways?: number[]) => {
+      const place = env.SERVERS.getByName("r").place("r", "abc1234", true, ways);
       await vi.advanceTimersByTimeAsync(12_000);
       return place;
     };
@@ -204,6 +204,31 @@ describe("a battle tried in three places", () => {
       expect(running()).toEqual(["r"]);
       expect(await at("r").at("r")).toBe("r");
     }
+  });
+
+  it("counts the player's way to each object, and takes one it couldn't time only for want of another", async () => {
+    const near = places(2, 12, 30);
+    await near.start([45, 20, 20]);
+    expect(near.running()).toEqual(["r~2"]);
+    const untimed = places(2, 60);
+    await untimed.start([Infinity, 20]);
+    expect(untimed.running()).toEqual(["r~2"]);
+    const only = places(2, null);
+    await only.start([Infinity, 20]);
+    expect(only.running()).toEqual(["r"]);
+  });
+
+  it("times the way to every object a server may start in", async () => {
+    const far: Record<string, number> = { r: 30, "r~2": 10 },
+      getByName = (name: string) => ({
+        here: async () => {
+          if (!far[name]) throw Error("out of reach");
+          await new Promise((done) => setTimeout(done, far[name]));
+        },
+      });
+    const ways = waysTo("r", { COOP_SERVER_TRIES: "3", SERVERS: { getByName } } as never);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await ways).toEqual([30, 10, Infinity]);
   });
 
   it("goes to the live Worker when none starts", async () => {

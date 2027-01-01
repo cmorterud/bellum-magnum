@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { roomPattern } from "../../src/coop/protocol";
 import { placeRoom, playerEntry, type BattleServers } from "../battle-place";
+import { waysTo } from "./battle-server";
 import type { BattlesEnv } from "./env";
 export { BattleServer } from "./battle-server";
 export { RoomLinks } from "./room-links";
@@ -8,8 +9,10 @@ export { ServerBook } from "./server-book";
 
 /** What the live Worker calls (worker/battle-place.ts). It has already checked who is asking. */
 export class Battles extends WorkerEntrypoint<BattlesEnv> {
-  place(room: string, build: string, start: boolean) {
-    return this.env.SERVERS.getByName(room).place(room, build, start);
+  async place(room: string, build: string, start: boolean) {
+    // This runs where the player who asks comes in, so the ways are his.
+    const ways = start ? await waysTo(room, this.env) : [];
+    return this.env.SERVERS.getByName(room).place(room, build, start, ways);
   }
 
   hours() {

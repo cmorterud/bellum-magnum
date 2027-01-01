@@ -30,8 +30,39 @@ const port = 8080,
   // used and memory by the size asked for, so it is memory that is kept small.
   size = { vcpu: 2, memoryMib: 1024, diskMb: 2000 };
 
-/** A server that is up: where, and the round trip from its object, which every player's line makes on top of his way here. */
+/** A server that is up: where, and the round trip from its object, which every player's line makes on top of his way to that object. */
 type Up = { location: string; ms: number };
+
+/** Servers started for one battle. */
+const triesOf = (env: BattlesEnv) => Math.max(1, Math.min(mostTries, Math.floor(Number(env.COOP_SERVER_TRIES)) || mostTries));
+/** The names of the objects that start them: the room's own first. */
+const placesFor = (room: string, env: BattlesEnv) => Array.from({ length: triesOf(env) }, (_, i) => (i ? `${room}~${i + 1}` : room));
+
+/**
+ * The round trip to each object that may start a server, from where the first
+ * player comes in (door.ts). Asked from there, each object is also made near
+ * him by itself. Made by the room's own object they all stood beside that one,
+ * and when Cloudflare had no server free near it, all four were as far away.
+ */
+export async function waysTo(room: string, env: BattlesEnv): Promise<number[]> {
+  return Promise.all(
+    placesFor(room, env).map(async (name) => {
+      const object = env.SERVERS.getByName(name);
+      let ms = Infinity;
+      try {
+        // The first also makes the object.
+        for (let i = 0; i < 4; i++) {
+          const asked = Date.now();
+          await object.here();
+          if (i) ms = Math.min(ms, Date.now() - asked);
+        }
+      } catch (error) {
+        console.warn("A battle server's object didn't answer", error);
+      }
+      return ms;
+    }),
+  );
+}
 
 /**
  * One room's server: starts it, hands the players' sockets on to it, and stops it when they have gone.
@@ -40,7 +71,8 @@ type Up = { location: string; ms: number };
  * it will: from Los Angeles, one battle's ran in San Jose and the next one's in
  * Dallas, 40 ms further (2026-12-30). So the room's own object has a few
  * others start one too (COOP_SERVER_TRIES), named after the room, and keeps the
- * nearest. `at` in its storage is the name of the one that has the battle.
+ * one with the shortest way from the first player through its object to it.
+ * `at` in its storage is the name of the one that has the battle.
  */
 export class BattleServer extends DurableObject<BattlesEnv> {
   // Everything else is in storage: this object is put away between two looks.
@@ -53,8 +85,11 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     if (ctx.container?.running) void ctx.blockConcurrencyWhile(() => ctx.container!.setInactivityTimeout(idleStopMs));
   }
 
-  /** Where the room is, starting a server for it if asked and allowed. */
-  async place(room: string, build: string, start: boolean): Promise<Place> {
+  /** Answers at once, to be timed. */
+  here() {}
+
+  /** Where the room is, starting a server for it if asked and allowed. ways: the first player's round trip to each object that may start one. */
+  async place(room: string, build: string, start: boolean, ways: number[] = []): Promise<Place> {
     if (this.placing) return this.placing;
     const at = await this.at(room);
     if (this.placing) return this.placing;
@@ -64,7 +99,7 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     if (this.placing) return this.placing;
     if (Date.now() < awayUntil) return "away";
     if (!start) return "nowhere";
-    this.placing = this.start(room, build).finally(() => (this.placing = undefined));
+    this.placing = this.start(room, build, ways).finally(() => (this.placing = undefined));
     return this.placing;
   }
 
@@ -118,15 +153,19 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   }
 
   /** Starts servers in as many places as the deploy says and keeps the nearest. */
-  private async start(room: string, build: string): Promise<Place> {
+  private async start(room: string, build: string, ways: number[]): Promise<Place> {
     // Between two deploys the page and this image can be of different builds.
     if (!this.ctx.container || build !== (this.env.BUILD ?? "")) return this.away();
     await this.ctx.storage.delete(["at", "tried"]);
-    const tries = Math.max(1, Math.min(mostTries, Math.floor(Number(this.env.COOP_SERVER_TRIES)) || mostTries)),
-      names = Array.from({ length: tries }, (_, i) => (i ? `${room}~${i + 1}` : room)),
-      up = await nearest(names.map((name) => (name === room ? this.open(room, name) : this.other(name).open(room, name))));
-    const tried = up.map((one) => (one ? `${one.location} ${one.ms} ms` : "none")),
-      best = up.reduce((b, one, i) => (one && (b < 0 || one.ms < up[b]!.ms) ? i : b), -1);
+    const names = placesFor(room, this.env),
+      // One that couldn't be timed is taken only when no other is up.
+      way = names.map((_, i) => Math.min(ways[i] ?? 0, 10_000)),
+      up = await nearest(
+        names.map((name) => (name === room ? this.open(room, name) : this.other(name).open(room, name))),
+        way,
+      );
+    const tried = up.map((one, i) => (one ? `${one.location} ${way[i]}+${one.ms} ms` : `none ${way[i]}`)),
+      best = up.reduce((b, one, i) => (one && (b < 0 || way[i] + one.ms < way[b] + up[b]!.ms) ? i : b), -1);
     if (best >= 0) await this.ctx.storage.put({ at: names[best], tried });
     // Nobody waits for the others to stop.
     for (const [i, name] of names.entries())
@@ -250,8 +289,9 @@ export class BattleServer extends DurableObject<BattlesEnv> {
 }
 
 /** What each came to: all of them, or those that are up soon after the first, or by the time one is near. */
-async function nearest(opening: Promise<Up | undefined>[]): Promise<(Up | undefined)[]> {
-  const up: (Up | undefined)[] = opening.map(() => undefined);
+async function nearest(opening: Promise<Up | undefined>[], way: number[]): Promise<(Up | undefined)[]> {
+  const up: (Up | undefined)[] = opening.map(() => undefined),
+    shortest = Math.min(...way);
   await new Promise<void>((done) => {
     let left = opening.length;
     for (const [i, one] of opening.entries())
@@ -259,7 +299,7 @@ async function nearest(opening: Promise<Up | undefined>[]): Promise<(Up | undefi
         .catch(() => undefined)
         .then((answer) => {
           up[i] = answer;
-          if (!--left || (answer && answer.ms <= nearMs)) done();
+          if (!--left || (answer && way[i] + answer.ms <= shortest + nearMs)) done();
           else if (answer) setTimeout(done, othersWithinMs);
         });
   });

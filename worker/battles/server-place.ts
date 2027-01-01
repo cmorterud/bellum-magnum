@@ -11,7 +11,7 @@ export type RoomStatus = { map: string | null; pings: (number | null)[] };
 /** What a look at the server answers (battle-server.ts, alarm). */
 export type ServerLook = RoomStatus & { used: boolean; server: ReturnType<typeof serverPlace> };
 
-/** What is remembered of a battle until its server stops. tried: the places it could have run in, and how far each was from its object. entries: the first is the player it was started for. object: where the Durable Object is that every player's line passes through. */
+/** What is remembered of a battle until its server stops. tried: the places it could have run in, and how far each was: from the first player to its object, and from there to it. entries: the first is the player it was started for. object: where the Durable Object is that every player's line passes through. */
 export type Whereabouts = {
   object?: string;
   tried?: string[];
