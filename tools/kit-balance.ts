@@ -16,7 +16,9 @@ import { battleModes } from "../src/battle-modes";
 import { supportsTanks } from "../src/tanks";
 import { readPicks } from "../src/class-mastery";
 import { gunTypeOf } from "../src/gun-fittings";
-import type { Soldier } from "../src/sim-types";
+import { gunKill } from "../src/gun-kill";
+import type { Event, Soldier } from "../src/sim-types";
+import { pistolOnly } from "../src/loadouts";
 import { equippedStats } from "../src/weapons";
 
 const [mapId = "spring-offensive", modeId = "default", seedText = "1", minutesText = "6", sizeText, pick] = process.argv.slice(2);
@@ -66,12 +68,14 @@ const kit = (name: string) => {
 /** His kit, and with a pick on trial the type of his gun and whether he has it. */
 const named = (p: Soldier | undefined) => {
   if (!p) return "?";
-  if (!pick || p.scavenged) return p.loadout ?? "?";
+  if (!pick || p.scavenged || pistolOnly(p)) return p.loadout ?? "?";
   const on = p.mastery ?? p.fitting,
     main = p.inventory?.primary,
     type = main && gunTypeOf(equippedStats({ weapon: main.kind, weaponId: main.id }));
   return `${pick.includes(":") ? type : p.loadout}${on ? " WITH" : ""}`;
 };
+const counted = (e: Event, killer: number) =>
+  pick?.includes(":") ? gunKill(g.players, e, killer) !== undefined : e.type === "death" && e.report?.kind !== "artillery";
 const kitOf = (id: number) => named(g.players[id]);
 const end = g.tick + Number(minutesText) * 60 * 30;
 while (g.phase === "playing" && g.tick < end) {
@@ -85,8 +89,8 @@ while (g.phase === "playing" && g.tick < end) {
       kit(kitOf(e.actor)).deaths++;
       const killer = e.killer === undefined ? undefined : g.players[e.killer];
       const victim = g.players[e.actor];
-      // Artillery has nothing to do with the gun a man carries, and would swamp it.
-      if (killer && killer.team !== victim.team && !(pick && e.report?.kind === "artillery")) {
+      // With something for a gun on trial only that gun's own kills count: a shell's or a mounted gun's would swamp them.
+      if (killer && killer.team !== victim.team && !(pick && !counted(e, killer.id))) {
         const t = kit(named(killer));
         t.kills++;
         t.ranges.push(Math.hypot(killer.x - victim.x, killer.z - victim.z));
