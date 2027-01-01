@@ -8,7 +8,7 @@ import { WorldCollision } from "./collision-world";
 import { testYard, groundHeight } from "./map";
 import { TerrainPhysics } from "./physics";
 import { artilleryExplosionProfile } from "./destruction";
-import { terrainGeometry } from "./terrain-geometry";
+import { GroundShaper, groundCuts, groundMap } from "./ground-work";
 
 test("terrain colliders change immediately while coalesced uploads reuse the block's entity, mesh and buffers", () => {
   const g = new Game(new WorldCollision(testYard), false, 10000, 12345, undefined, { map: testYard, ambientArtillery: false });
@@ -33,7 +33,8 @@ test("terrain colliders change immediately while coalesced uploads reuse the blo
       return entity;
     },
   });
-  const key = "0,0";
+  const key = "0,0",
+    shaped = () => [...new GroundShaper(groundMap(g.map, "soil"), groundCuts(g.map)).shape(key).positions];
   r.rebuildTerrainPatch(key);
   r.terrainBlocks.flush();
   const block = r.terrainBlocks.blockOf(key),
@@ -52,15 +53,15 @@ test("terrain colliders change immediately while coalesced uploads reuse the blo
   expect(r.visualWork.size).toBe(1);
   const old: number[] = [];
   block.mesh.getPositions(old);
-  expect(old).not.toEqual(terrainGeometry(g.map, key).positions.map(Math.fround));
+  expect(old).not.toEqual(shaped());
   r.visualWork.flush();
   expect(r.terrainBlocks.flush()).toBe(1);
   expect(block.entity.render.meshInstances[0]).toBe(instance);
   const current: number[] = [],
-    corners = terrainGeometry(g.map, key).positions;
+    corners = shaped();
   block.mesh.getPositions(current);
   // The crater is cut finer, so the block has room to spare now.
-  expect(current.slice(0, corners.length)).toEqual(corners.map(Math.fround));
+  expect(current.slice(0, corners.length)).toEqual(corners);
   const buffer = block.mesh.vertexBuffer,
     index = block.mesh.indexBuffer[0];
   r.rebuildTerrainPatch(key, true);
