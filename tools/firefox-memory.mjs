@@ -76,6 +76,13 @@ let session,
 /** Each Firefox process's private memory, and what Windows has promised in all. */
 function processes() {
   if (!windows) return "";
+  try {
+    return measured();
+  } catch {
+    return "no memory left to ask with";
+  }
+}
+function measured() {
   const said = execFileSync("powershell", [
     "-NoProfile",
     "-Command",
@@ -129,7 +136,8 @@ try {
     );
     hog = spawn(
       process.execPath,
-      ["-e", `const kept = []; process.stdin.on("data", (said) => { for (const mb of String(said).split(" ").filter(Boolean)) for (let left = +mb; left > 0; left -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); });`],
+      // It asks again when refused: Windows says no while it makes the page file larger.
+      ["-e", `const kept = []; let owed = 0; const take = () => { try { for (; owed > 0; owed -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); } catch {} }; setInterval(take, 200); process.stdin.on("data", (said) => { for (const mb of String(said).split(" ")) owed += Number(mb); take(); });`],
       { stdio: ["pipe", "inherit", "inherit"] },
     );
     hog.stdin.write(`${free - Number(env.MEMORY_LEFT)} `);
