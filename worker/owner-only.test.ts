@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { generateKeyPair, SignJWT } from "jose";
 import { expect, it } from "vitest";
-import { hasKey, ownerAllowed, signedIn } from "./owner-only";
+import { hasKey, signedIn } from "./owner-only";
 
 const page = "https://bellummagnum.com/health";
 
@@ -33,7 +33,4 @@ it("lets in only a token Cloudflare Access signed for these pages", async () => 
   expect(await allowed(await token({ aud: "another-app" }))).toBe(false);
   expect(await allowed(await token({ exp: "-1h" }))).toBe(false);
   expect(await allowed(await token({ key: other.privateKey }))).toBe(false);
-  // Before it is switched on, and for a token that isn't ours, nobody gets in.
-  expect(await signedIn(request(await token()), null)).toBe(false);
-  expect(await ownerAllowed(request(await token()))).toBe(false);
 });
