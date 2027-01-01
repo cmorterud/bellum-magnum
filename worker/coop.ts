@@ -442,7 +442,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     // So does one whose room restarted and forgot every seat (a Cloudflare
     // reset): they take a seat in the lobby below and, if they were fighting,
     // a fresh round starts for them while their squadmates drop back in.
-    const held = this.sessions?.some((p) => p?.claim.token === message.resume);
+    const held = !!this.room && this.sessions?.some((p) => p?.claim.token === message.resume);
     if (message.resume !== undefined && held) {
       this.rejoin(socket, message, now);
       await this.scheduleLobbyAlarm(now);
@@ -791,15 +791,15 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
   }
 
-  // Whoever took a seat in the lobby while the battle was being built.
+  // Whoever took a seat in the lobby while the battle was being built, one whose player was gone by then included.
   private letLatecomersIn() {
     const now = Date.now(),
       { room, sessions } = this;
     if (!room || !sessions) return;
     for (const socket of this.sockets.all()) {
       const claim = attached(socket);
-      if (socket.readyState !== WebSocket.OPEN || !claim || !("seat" in claim) || !claim.token || claim.left || sessions[claim.seat])
-        continue;
+      if (socket.readyState !== WebSocket.OPEN || !claim || !("seat" in claim) || !claim.token || claim.left) continue;
+      if (sessions[claim.seat]?.socket?.readyState === WebSocket.OPEN) continue;
       sessions[claim.seat] = { claim, rate: new InputRate(now), socket, history: true };
       room.join(claim.seat, claim.kit, claim.look);
       room.markActive(claim.seat, now);

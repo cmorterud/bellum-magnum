@@ -107,3 +107,42 @@ it("gives friends who arrive in the same moment a seat each, and the battle to a
     room.stop();
   }
 }, 60_000);
+
+// Found by timing battles on 2027-01-01: a server slow to start loses a page's first
+// connection, which was seated all the same. Its seat went to the page's second one, and the
+// battle then began for the connection that was gone.
+for (const [what, name, setup] of [
+  ["a squad", "sq-efghjkmnpqrs", coopSetup("railhead", true, false)],
+  ["a public battle", "pb-efghjkmnpqrs", battleSetup("railhead")],
+] as const)
+  for (const back of ["as a newcomer", "with his token", "before the room hears the first is gone"])
+    it(`lets in a player of ${what} whose first connection is lost while the battle is being built, back ${back}`, async () => {
+      let allow = (_verdict: string) => {};
+      const claimed = new Promise<string>((done) => (allow = done));
+      const lobby = {
+        claimRun: () => claimed,
+        renewRun: async () => {},
+        endRun: async () => {},
+        report: async () => {},
+        reportBattle: async () => {},
+      };
+      const room = await testRoom(name, { SQUAD_LOBBY: { getByName: () => lobby } });
+      try {
+        const joining = room.join(setup);
+        const starting = setup.public ? joining : joining.then(({ socket }) => room.send(socket, { type: "start" }));
+        await vi.waitFor(() => expect((room.inner as unknown as { starting: boolean }).starting).toBe(true), 20_000);
+        const lost = room.sockets[0],
+          token = lost.last("waiting")!.token,
+          late = back.startsWith("before");
+        if (!late) await room.drop(lost);
+        const second = await room.join(setup, back === "as a newcomer" ? {} : { resume: token });
+        if (late) await room.drop(lost);
+        expect(second.error).toBeUndefined();
+        allow("ok");
+        await starting;
+        await vi.waitFor(() => expect(second.socket.last("state")).toBeDefined(), 5_000);
+        expect(room.inner.room!.game.humanPlayerIds).toEqual([second.seat]);
+      } finally {
+        room.stop();
+      }
+    }, 60_000);
