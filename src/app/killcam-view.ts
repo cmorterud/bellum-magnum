@@ -29,7 +29,8 @@ you.className = "killer-pin killcam-you";
 you.setAttribute("aria-hidden", "true");
 you.hidden = true;
 you.append(document.createElement("i"), Object.assign(document.createElement("span"), { textContent: "YOU" }));
-columns.foot.append(label);
+// A phone has no room for that line: there it is under the flags.
+(phoneVisit.on ? el("hud") : columns.foot).append(label);
 el("hud").append(you);
 
 // The stills of a render review are of the death view itself, unless they ask for this.
