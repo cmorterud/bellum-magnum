@@ -628,13 +628,14 @@ await writeFile(join(outDir, "first-battle.json"), JSON.stringify({ steps, probl
 console.log(summary);
 if (problems.length) {
   // Chrome's graphics process stops by itself on GitHub's virtual Macs in about one run in five, and
-  // twice in two minutes is where Chrome gives no card back. He starts over, once.
+  // twice in two minutes is where Chrome gives no card back (Apple's driver for virtual machines aborts). He starts over,
+  // once, in another battle: it stops at the same moments of the same battle (2027-01-01: ticks 3137 and 3995, twice).
   if (cardLost && !process.env.FIRST_BATTLE_AGAIN) {
-    console.log("The graphics card was lost in this battle: once more from the start.");
+    console.log("The graphics card was lost in this battle: once more from the start, in another battle.");
     await delay(2000);
     const again = spawn(process.execPath, [process.argv[1], join(outDir, "again")], {
       stdio: "inherit",
-      env: { ...process.env, FIRST_BATTLE_AGAIN: "1" },
+      env: { ...process.env, FIRST_BATTLE_AGAIN: "1", FIRST_BATTLE_CHANCE: String(Number(process.env.FIRST_BATTLE_CHANCE ?? 0) + 1) },
     });
     const [code] = await once(again, "exit");
     await appendFile(join(outDir, "summary.md"), `\n${await readFile(join(outDir, "again", "summary.md"), "utf8").catch(() => "")}`);
