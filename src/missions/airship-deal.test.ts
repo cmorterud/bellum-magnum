@@ -8,8 +8,10 @@ import { Game } from "../simulation";
 import { zeppelinLevels } from "../zeppelin-map";
 import "./all";
 import { deal, dealPosts, doors, luck, posts, taskIds, taskPlaces, type TaskId } from "./airship-deal";
-import { carOf, jobRules, looseCars } from "./airship-jobs";
+import { carOf, jobRules, jobs, looseCars, wayToJob } from "./airship-jobs";
 import { taskRules } from "./airship-tasks";
+import { dist, type V3 } from "../engine/vec";
+import { wayTo } from "../stairways";
 import { apart, enemies } from "./crew";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import type { Post } from "./types";
@@ -121,6 +123,33 @@ describe("what differs between runs of Burn the Airship", () => {
     stand(g, goal(g, "key"));
     step(g, taskRules.keyTicks + 3, { interact: true });
     expect(goal(g, "key").done).toBe(true);
+  });
+
+  it("marks the way from the top of her to every job, a stair at a time", () => {
+    const places = new Map<string, V3>();
+    for (let seed = 1; seed < 40; seed++) for (const q of jobs(deal(9, 2, luck(seed / 4294967296)))) places.set(`${q.id} ${q.x} ${q.z}`, q);
+    expect(places.size).toBeGreaterThan(6);
+    for (const [name, q] of places) {
+      // Where the ride sets him down.
+      let at: V3 = { x: -44.6, y: zeppelinLevels.top, z: 1.2 };
+      expect(wayToJob(q as never, at), name).toBeDefined();
+      for (let stairs = 0; ; stairs++) {
+        const next = wayToJob(q as never, at);
+        if (!next) break;
+        expect(stairs, name).toBeLessThan(5);
+        // He is never sent through a floor: the mark is on his own.
+        expect(Math.abs(next.y - at.y), name).toBeLessThan(0.5);
+        const ends = map.stairways!.flatMap((s) => [
+          { from: s.foot, to: s.head },
+          { from: s.head, to: s.foot },
+        ]);
+        at = ends.reduce((a, b) =>
+          dist(b.from, next) + 9 * Math.abs(b.from.y - next.y) < dist(a.from, next) + 9 * Math.abs(a.from.y - next.y) ? b : a,
+        ).to;
+      }
+      // No stair left between him and it.
+      expect(wayTo(map, at, q).stair, name).toBeUndefined();
+    }
   });
 
   it("burns the petrol in the keel for a while, and whoever stands in it", () => {

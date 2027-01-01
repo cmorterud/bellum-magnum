@@ -493,7 +493,7 @@ export interface MissionScript {
   /** The battlefield changed for it, where the mission needs something there that a battle doesn't have. */
   field?(map: MapDefinition): MapDefinition;
   /** Where a goal's mark stands for this man, where that is not at the goal: the next step of his way there. */
-  mark?(m: MissionState, goal: MissionGoal, p: Soldier): V3 | undefined;
+  mark?(m: MissionState, goal: MissionGoal, p: Soldier): (V3 & { up?: boolean }) | undefined;
   /** What may happen in a run beside the jobs (src/missions/pacing.ts). */
   beats?: MissionBeats;
   begin(g: Game, m: MissionState): void;
