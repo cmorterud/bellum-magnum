@@ -60,7 +60,7 @@
           browser storage: src/save-store.ts (saveKeys, savedPictures), src/left-marks.ts, src/kept-pictures.ts, src/coop/client.ts (reconnect token), src/came-from.ts, src/war-tally.ts (backoff)
           play counts: src/analytics.ts, docs/ANALYTICS.md
           field reports: src/field-reports.ts, src/open-pages.ts, worker/field-reports.ts, worker/server-faults.ts
-          visits: src/visits.ts, src/visit-events.ts, src/battle-notes.ts, worker/visits.ts, worker/health-places.ts
+          visits: src/visits.ts, src/visit-events.ts, src/click-waits.ts, src/battle-notes.ts, worker/visits.ts, worker/health-places.ts
           blocked content: worker/csp-reports.ts, worker/_headers
           kept errors: worker/error-watch.ts
           public copies on GitHub: .github/workflows/error-alerts.yml, tools/error-alerts.mjs
@@ -122,7 +122,7 @@
         <ul>
           <li><b>What you did:</b> opening the site, pressing Play, the map and mode, when you left, and, on a phone, what you chose when told the game is made for a computer.</li>
           <li><b>How your battle went:</b> your class, shots, kills, deaths, flags, distance moved, the equipment you used, the result, and the last few things that happened.</li>
-          <li><b>How well the game ran:</b> loading time, whether you switched to another tab or app while it loaded or in a battle, smoothness, freezes, memory use, connection quality and error messages.</li>
+          <li><b>How well the game ran:</b> loading time, how many times you clicked or pressed a key on the website and in the menus, how long the game took to respond and which button was slowest, whether you switched to another tab or app while it loaded or in a battle, smoothness, freezes, memory use, connection quality and error messages.</li>
           <li><b>Your device:</b> graphics settings, graphics card model, number of processor cores, rough memory size, and the type of browser and system, such as Firefox on Windows.</li>
           <li><b>Roughly where you are:</b> your country. In the United States and Canada, also whether you are in the west, the middle or the east. In an online battle, also the city the game's server is in. This shows why a connection is slow. Your town and address are never saved.</li>
           <li><b>How you got here:</b> the name in the link you followed, if it had one. For example, <code>?from=ig-40-soldiers</code> says which video the link was posted with.</li>
