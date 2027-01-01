@@ -50,7 +50,7 @@ const thumbs = [
 
 const aboard = thumbs.slice(0, 3);
 const inThePlane = [
-  ["Right thumb", "Steer. The plane goes where you look"],
+  ["Right thumb", "Look where you want to fly"],
   ["Left thumb", "Up is faster, down is slower"],
   ["Fire, Bomb", "Buttons on the right"],
   ["Swap", "Fly, or use the rear gun"],
