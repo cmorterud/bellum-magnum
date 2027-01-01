@@ -229,15 +229,17 @@ test.each([false, true])("a part's new colours are written over its old ones in 
     }
     return [...found].sort(([a], [b]) => a - b).map(([part, shade]) => [part, ...shade]);
   };
-  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, i / 8]));
+  // In a shared buffer a colour is a byte a number.
+  const shown = (shade: number) => (share ? Math.round(shade * 255) : shade);
+  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, shown(i / 8)]));
   const part = w.pieces.get(3)!.render.meshInstances[0],
     sent = vi.spyOn(mesh.vertexBuffer, "unlock");
   const own = meshes[3].vertexBuffer,
     { offset } = [...own.format.elements].find((e) => e.name === pc.SEMANTIC_COLOR)!;
   new Float32Array(own.lock() as ArrayBuffer, offset, corners * 4).fill(0.9375);
   expect(w.stats!.repaint(part)).toBe(true);
-  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, i === 3 ? 0.9375 : i / 8]));
-  expect(sent.mock.calls.map(([, bytes]) => bytes)).toEqual([corners * 16]);
+  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, shown(i === 3 ? 0.9375 : i / 8)]));
+  expect(sent.mock.calls.map(([, bytes]) => bytes)).toEqual([corners * (share ? 4 : 16)]);
   // It is still the same part to the next rebuild.
   w.batcher.generate([w.group]);
   expect(w.stats!.made).toBe(made);

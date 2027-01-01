@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { destroyBuffer } from "./give-back";
+import { described, type Element, numbersOf, pack, packedElements, packMesh } from "./packed-corners";
 import { give, type Span, take } from "./spans";
 
 // A static batch is one material's pieces in one 32 m cell, with buffers of its
@@ -34,7 +35,8 @@ type Page = {
   used: number;
 };
 type Slot = { page: Page; vertices: Span; indices: Span };
-type Element = { name: string; dataType: number; numComponents: number; normalize: boolean; offset: number; stride: number; size: number };
+/** How a mesh's corners are kept in a page: each element, and whether it is packed (packed-corners.ts). */
+type Layout = { elements: Element[]; packed: boolean[]; key: string };
 /** A batch may have something of its own to do when its buffers move (cascade-merge.ts). */
 export type MovedBatch = pc.Batch & { moved?(): void };
 type Batcher = {
@@ -61,7 +63,17 @@ const movable = ({ vertexBuffer, indexBuffer, primitive: [primitive] }: pc.Mesh,
   !(vertexBuffer.format as unknown as { interleaved: boolean }).interleaved &&
   vertexBuffer.numVertices <= most;
 const elementsOf = (buffer: pc.VertexBuffer) => buffer.format.elements as unknown as Element[];
-const keyOf = (elements: Element[]) => elements.map((e) => [e.name, e.dataType, e.numComponents, e.normalize].join()).join(" ");
+const layouts = new WeakMap<pc.VertexBuffer, Layout>();
+function layoutOf(buffer: pc.VertexBuffer): Layout {
+  let layout = layouts.get(buffer);
+  if (!layout) {
+    const elements = elementsOf(buffer),
+      packed = packedElements(buffer),
+      key = elements.map((e, i) => Object.values(described(e, packed[i])).join()).join(" ");
+    layouts.set(buffer, (layout = { elements, packed, key }));
+  }
+  return layout;
+}
 
 // Makes the buffer on the graphics card without sending the page's empty copy.
 function reserve(buffer: pc.VertexBuffer | pc.IndexBuffer) {
@@ -92,16 +104,18 @@ export class BufferPages {
       primitive = mesh.primitive[0];
     if (!own || !ownIndices || !primitive?.indexed || primitive.base || own.format.interleaved || own.numVertices > this.rules.most)
       return false;
-    const elements = elementsOf(own),
-      slot = (into && this.fit(into, own.numVertices, primitive.count)) ?? this.room(elements, own.numVertices, primitive.count),
+    const layout = layoutOf(own),
+      { elements, packed } = layout,
+      slot = (into && this.fit(into, own.numVertices, primitive.count)) ?? this.room(layout, own.numVertices, primitive.count),
       { page } = slot,
       first = slot.vertices.from,
       from = new Uint8Array(own.lock() as ArrayBuffer),
       to = new Uint8Array(page.vertices.lock() as ArrayBuffer);
     elementsOf(page.vertices).forEach(({ offset, size }, i) => {
-      const at = elements[i].offset,
+      const e = elements[i],
         bytes = own.numVertices * size;
-      to.set(from.subarray(at, at + bytes), offset + first * size);
+      if (packed[i]) pack(e.name, numbersOf(own, e), e.numComponents, to.buffer as ArrayBuffer, offset + first * size);
+      else to.set(from.subarray(e.offset, e.offset + bytes), offset + first * size);
       page.vertices.unlock(offset + first * size, bytes);
     });
     const storage = ownIndices.lock() as ArrayBuffer,
@@ -144,12 +158,12 @@ export class BufferPages {
     for (const batch of batches) {
       const mesh = batch.meshInstance?.mesh;
       if (!mesh || !movable(mesh, this.rules.most)) continue;
-      const key = keyOf(elementsOf(mesh.vertexBuffer)),
+      const { key } = layoutOf(mesh.vertexBuffer),
         alike = formats.get(key);
       if (alike) alike.push(batch);
       else formats.set(key, [batch]);
     }
-    for (const [key, alike] of formats) {
+    for (const alike of formats.values()) {
       alike.sort((a, b) => a.meshInstance!.material!.id - b.meshInstance!.material!.id);
       for (let i = 0, end = 0; i < alike.length; i = end) {
         let vertices = 0,
@@ -161,8 +175,7 @@ export class BufferPages {
           indices += mesh.primitive[0].count;
         }
         const spare = 1 + this.rules.spare,
-          elements = elementsOf(alike[i].meshInstance!.mesh!.vertexBuffer),
-          page = this.page(key, elements, Math.ceil(vertices * spare), Math.ceil(indices * spare));
+          page = this.page(layoutOf(alike[i].meshInstance!.mesh!.vertexBuffer), Math.ceil(vertices * spare), Math.ceil(indices * spare));
         for (const batch of alike.slice(i, end)) {
           this.adopt(batch.meshInstance!.mesh!, page);
           batch.moved?.();
@@ -172,14 +185,14 @@ export class BufferPages {
     }
   }
 
-  private room(elements: Element[], vertices: number, indices: number): Slot {
-    const key = keyOf(elements);
+  private room(layout: Layout, vertices: number, indices: number): Slot {
+    const { key } = layout;
     for (const page of this.pages) {
       const slot = page.key === key && this.fit(page, vertices, indices);
       if (slot) return slot;
     }
     const size = Math.max(vertices, this.rules.later);
-    return this.fit(this.page(key, elements, size, Math.max(indices, size * this.rules.joins)), vertices, indices)!;
+    return this.fit(this.page(layout, size, Math.max(indices, size * this.rules.joins)), vertices, indices)!;
   }
 
   private fit(page: Page, vertices: number, indices: number): Slot | undefined {
@@ -194,10 +207,10 @@ export class BufferPages {
     return { page, vertices: v, indices: i };
   }
 
-  private page(key: string, elements: Element[], vertices: number, count: number): Page {
+  private page({ key, elements, packed }: Layout, vertices: number, count: number): Page {
     const format = new pc.VertexFormat(
         this.device,
-        elements.map((e) => ({ semantic: e.name, components: e.numComponents, type: e.dataType, normalize: e.normalize })),
+        elements.map((e, i) => described(e, packed[i])),
         vertices,
       ),
       buffer = new pc.VertexBuffer(this.device, format, vertices),
@@ -229,7 +242,11 @@ export function installBufferPages(device: pc.GraphicsDevice, batcher: pc.BatchM
     { create } = internals;
   let gathered = false;
   internals.create = function (instances, dynamic, groupId) {
-    if (dynamic) return create.call(this, instances, dynamic, groupId);
+    if (dynamic) {
+      const moving = create.call(this, instances, dynamic, groupId);
+      if (moving?.meshInstance?.mesh) packMesh(moving.meshInstance.mesh);
+      return moving;
+    }
     const batch = gathered ? quietly(() => create.call(this, instances, dynamic, groupId)) : create.call(this, instances, dynamic, groupId),
       mesh = batch?.meshInstance?.mesh;
     if (!batch || !mesh) return batch;

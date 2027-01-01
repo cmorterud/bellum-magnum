@@ -124,6 +124,45 @@ function measured() {
   return said;
 }
 
+/** What the page's and the graphics process's private memory is made of, by the size of its pieces: much of it is in no report of Firefox's. */
+function pieces() {
+  if (!windows) return;
+  const said = execFileSync("powershell", [
+    "-NoProfile",
+    "-Command",
+    `Add-Type @"
+using System; using System.Collections.Generic; using System.Linq; using System.Runtime.InteropServices;
+public static class Pieces {
+  [StructLayout(LayoutKind.Sequential)] struct Region { public ulong at, from; public uint first, a; public ulong size; public uint state, protect, type, b; }
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+  [DllImport("kernel32.dll")] static extern IntPtr VirtualQueryEx(IntPtr process, IntPtr at, out Region region, IntPtr size);
+  public static string Of(int id) {
+    var process = OpenProcess(0x400, false, id);
+    var held = new Dictionary<ulong, long[]>();
+    Region r; ulong at = 0;
+    while (VirtualQueryEx(process, (IntPtr)at, out r, (IntPtr)48) != IntPtr.Zero) {
+      if (r.state == 0x1000 && r.type == 0x20000) {
+        long[] h; if (!held.TryGetValue(r.from, out h)) held[r.from] = h = new long[2];
+        h[0] += (long)r.size; if ((r.protect & 0xf0) != 0) h[1] += (long)r.size;
+      }
+      at = r.at + r.size;
+    }
+    var all = held.Values.ToList();
+    long[] steps = { 0, 1, 2, 4, 8, 16, 32, 64, 128, 4096 };
+    var text = "in all " + (all.Sum(h => h[0]) >> 20) + " MB, code " + (all.Sum(h => h[1]) >> 20) + " MB\\n";
+    for (int i = 1; i < steps.Length; i++) {
+      var some = all.Where(h => h[0] > steps[i - 1] << 20 && h[0] <= steps[i] << 20).ToList();
+      if (some.Count > 0) text += "     " + (some.Sum(h => h[0]) >> 20) + " MB in " + some.Count + " of up to " + steps[i] + " MB\\n";
+    }
+    return text + "     largest " + string.Join(" ", all.OrderByDescending(h => h[0]).Take(40).Select(h => (h[0] / 1048576.0).ToString("0.0")));
+  }
+}
+"@
+Get-CimInstance Win32_Process -Filter "name='firefox.exe'" | Sort-Object PrivatePageCount -Descending | Select-Object -First 2 | ForEach-Object { "  == $(($_.CommandLine -split ' ')[-1]): $([Pieces]::Of($_.ProcessId)), threads $($_.ThreadCount)" }`,
+  ]);
+  console.log(said.toString());
+}
+
 try {
   await until("the preview", 60_000, async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
   await until("geckodriver", 30_000, async () => (await call("GET", "/status")).ready);
@@ -149,6 +188,7 @@ try {
     await call("POST", `${session}/moz/context`, { context: "content" });
     console.log(`\n### ${when}`);
     tell(file);
+    pieces();
   };
   const began = Date.now(),
     at = () => `${Math.round((Date.now() - began) / 1000)} s`;
