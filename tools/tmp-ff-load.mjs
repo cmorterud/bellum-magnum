@@ -1,25 +1,52 @@
-// TEMPORARY: steps of a loading in Firefox on Windows, on the build in dist/.
+// TEMPORARY: steps of a loading in Firefox on Windows, several builds in turn on one machine.
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchBrowser } from "./browser-launch.mjs";
 import { programWatcher } from "./program-watcher.mjs";
-const base = "http://127.0.0.1:4187/";
-const preview = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4187", "--strictPort", "--base", "/"], { stdio: "ignore" });
-for (let i = 0; i < 60; i++) { if (await fetch(base).then((r) => r.ok, () => false)) break; await delay(500); }
-const [name = "firefox", maps = "zeppelin,verdun", quality = "medium", extra = ""] = process.argv.slice(2);
-// Draws left out: the runner has no graphics card, and they would take longer than the programs.
+const [name, maps, quality, runs, ...variants] = process.argv.slice(2);
+let port = 4187;
+const servers = new Map();
+for (const dir of new Set(variants.map((v) => v.split("?")[0]))) {
+  const p = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--outDir", dir, "--host", "127.0.0.1", "--port", String(++port), "--strictPort", "--base", "/"], { stdio: "ignore" });
+  servers.set(dir, { p, base: `http://127.0.0.1:${port}/` });
+  for (let i = 0; i < 60; i++) { if (await fetch(servers.get(dir).base).then((r) => r.ok, () => false)) break; await delay(500); }
+}
 const noDraws = `for (const n of ["drawElements","drawArrays","drawElementsInstanced","drawArraysInstanced","drawRangeElements"]) WebGL2RenderingContext.prototype[n] = () => {};`;
-for (const map of maps.split(","))
-  for (let run = 0; run < 2; run++) {
-    const browser = await launchBrowser(name, { headless: false, firefoxUserPrefs: { "webgl.force-enabled": true, "media.autoplay.default": 0 } });
-    const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
-    page.on("pageerror", (e) => console.log("   page error", e.message));
-    page.on("console", (m) => m.type() === "error" && console.log("   console", m.text().slice(0, 300)));
-    await page.addInitScript(programWatcher + ";" + noDraws);
-    await page.goto(`${base}?map=${map}&play=1&quality=${quality}${extra}`);
-    const went = await page.waitForFunction(() => performance.getEntriesByName("load:ready").length, null, { timeout: 180000 }).then(() => "ready", (e) => e.message);
-    const said = await page.evaluate(() => ({ marks: performance.getEntriesByType("mark").filter((m) => m.name.startsWith("load:")).map((m) => `${m.name.slice(5)} ${(m.startTime / 1000).toFixed(1)}`).join(", "), programs: window.__programs.length, distinct: new Set(window.__programs.map((p) => JSON.stringify(p))).size }));
-    console.log(`${map} ${quality} run ${run}: ${went}; ${said.marks}; programs ${said.programs} (${said.distinct} distinct)`);
-    await browser.close();
+// Who waits for the driver, and when it is through with the programs it was given.
+const probe = `(() => {
+  const gl = WebGL2RenderingContext.prototype, blocked = (window.__blocked = []), links = (window.__links = []), done = (window.__done = []), cover = (window.__cover = []);
+  for (const n of ["getProgramParameter","getShaderParameter","getParameter","checkFramebufferStatus","readPixels","getActiveUniform","getUniformLocation","getActiveAttrib","getError","getSyncParameter","clientWaitSync","getExtension","getBufferSubData","texImage2D","texSubImage2D","bufferData","flush","finish","getFramebufferAttachmentParameter","getInternalformatParameter","isProgram","deleteProgram","linkProgram","compileShader","fenceSync"]) {
+    const own = gl[n];
+    gl[n] = function (...a) { const t = performance.now(); try { return own.apply(this, a); } finally { const d = performance.now() - t; if (d > 30) blocked.push([t | 0, d | 0, n]); } };
   }
-preview.kill();
+  const link = gl.linkProgram, fence = gl.fenceSync, ask = gl.getSyncParameter, flying = [];
+  gl.linkProgram = function (p) { link.call(this, p); links.push(performance.now() | 0); const s = fence.call(this, this.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) flying.push([this, s]); };
+  setInterval(() => { while (flying.length && ask.call(flying[0][0], flying[0][1], flying[0][0].SYNC_STATUS) === flying[0][0].SIGNALED) { flying.shift(); done.push(performance.now() | 0); } }, 20);
+  let last = "";
+  setInterval(() => { const t = (document.querySelector(".cover-stage, #loading-cover, .loading-cover, .cover")?.textContent ?? "").replace(/\\s+/g, " ").slice(0, 120); if (t !== last) cover.push([performance.now() | 0, (last = t)]); }, 100);
+})()`;
+for (const map of maps.split(","))
+  for (let run = 0; run < Number(runs); run++)
+    for (const variant of variants) {
+      const [dir, extra = ""] = variant.split("?");
+      const browser = await launchBrowser(name, { headless: false, firefoxUserPrefs: { "webgl.force-enabled": true, "media.autoplay.default": 0 } });
+      const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+      page.on("pageerror", (e) => console.log("   page error", e.message));
+      await page.addInitScript(probe + ";" + programWatcher + ";" + noDraws);
+      await page.goto(`${servers.get(dir).base}?map=${map}&play=1&quality=${quality}&${extra}`);
+      const went = await page.waitForFunction(() => performance.getEntriesByName("load:ready").length, null, { timeout: 120000 }).then(() => "ready", (e) => e.message);
+      const said = await page.evaluate(() => ({ marks: performance.getEntriesByType("mark").filter((m) => m.name.startsWith("load:")).map((m) => `${m.name.slice(5)} ${(m.startTime / 1000).toFixed(1)}`).join(", "), programs: window.__programs.length, distinct: new Set(window.__programs.map((p) => JSON.stringify(p))).size, blocked: window.__blocked, links: window.__links, done: window.__done, cover: window.__cover }));
+      console.log(`RUN ${map} ${quality} ${variant} ${run}: ${went}; ${said.marks}; programs ${said.programs} (${said.distinct} distinct)`);
+      if (run === 0) {
+        const s = (ms) => (ms / 1000).toFixed(1);
+        const steps = (list) => list.filter((_, i) => i % 6 === 0 || i === list.length - 1).map(s).join(" ");
+        console.log(`   ASKED ${steps(said.links)}`);
+        console.log(`   MADE  ${steps(said.done)}`);
+        const by = {};
+        for (const [, d, n] of said.blocked) by[n] = (by[n] ?? 0) + d;
+        console.log(`   BLOCKED ${JSON.stringify(by)} ${said.blocked.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, n]) => `${s(t)}:${n}:${d}`).join(" ")}`);
+        console.log(`   COVER ${said.cover.map(([t, x]) => `${s(t)} ${x}`).filter((_, i) => i % 3 === 0).join(" | ").slice(0, 2500)}`);
+      }
+      await browser.close();
+    }
+for (const { p } of servers.values()) p.kill();
