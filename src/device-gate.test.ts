@@ -17,6 +17,12 @@ it("stops phones, and touch tablets that have no mouse", () => {
   expect(needsDesktopNotice({ finePointer: false, coarsePointer: false, touchPoints: 5, pointerLock: true }, none)).toBe(true);
 });
 
+it("stops Android phones that say they have a fine pointer, as those with a pen do", () => {
+  const pen: InputSupport = { finePointer: true, coarsePointer: true, touchPoints: 5, pointerLock: true, android: true };
+  expect(needsDesktopNotice(pen, none)).toBe(true);
+  expect(needsDesktopNotice({ ...pen, coarsePointer: false }, none)).toBe(false);
+});
+
 it("stops any browser that cannot capture the mouse", () => {
   expect(needsDesktopNotice({ ...desktop, pointerLock: false }, none)).toBe(true);
 });

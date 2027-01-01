@@ -13,6 +13,8 @@ export interface InputSupport {
   touchPoints: number;
   /** The browser implements the Pointer Lock API. */
   pointerLock: boolean;
+  /** An Android phone or tablet. */
+  android?: boolean;
 }
 
 /** Diagnostic and automated runs bypass the notice; so does `?desktop`. */
@@ -22,6 +24,10 @@ export function needsDesktopNotice(input: InputSupport, params: URLSearchParams)
   if (gateBypassParams.some((p) => params.has(p))) return false;
   // Without pointer lock the mouse cannot be captured, so nothing is playable.
   if (!input.pointerLock) return true;
+  // An Android phone with a pen, and some without, says it has a fine pointer
+  // too, and then got the computer's battle with no way to move (ten phones in
+  // the last days of 2026). A real mouse takes the notice away as it moves (src/site/site.ts).
+  if (input.android && input.coarsePointer) return true;
   // A touchscreen laptop or an iPad with a trackpad reports a fine pointer
   // as well; only devices with no mouse at all get the notice.
   return !input.finePointer && (input.coarsePointer || input.touchPoints > 0);
@@ -39,6 +45,7 @@ export function readInputSupport(): InputSupport {
     coarsePointer: query("(pointer: coarse)"),
     touchPoints: navigator.maxTouchPoints ?? 0,
     pointerLock: typeof Element !== "undefined" && "requestPointerLock" in Element.prototype,
+    android: /Android/.test(navigator.userAgent),
   };
 }
 
