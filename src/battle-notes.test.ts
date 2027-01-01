@@ -196,6 +196,28 @@ describe("a week of battles", () => {
     expect(told[0].notes.by).toEqual({ wagon: 1 });
     expect(battleStory(row(told[0])).join(" ")).toContain("Killed by a moving wagon.");
   });
+  it("never says that the page is open beside its goodbye, and goes on to the next battle with a clean page", () => {
+    const { book, told, run, game } = battle();
+    run(10);
+    book.tell(false, "away");
+    run(1);
+    book.tell();
+    book.tell(false, "open");
+    run(1);
+    book.tell(false, "closed");
+    run(1);
+    book.tell();
+    book.begin(game);
+    run(1);
+    book.tell();
+    expect(told.map((t) => t.notes.page)).toEqual(["away", "away", "open", "closed", "closed", "open"]);
+  });
+  it("says of a battle left for another on the same page that he went on", () => {
+    const { book, told, run, game } = battle();
+    run(10);
+    book.begin(game);
+    expect(told.map((t) => t.notes.page)).toEqual(["closed"]);
+  });
   it("tells a page that stopped without a word from one that was closed or put away", () => {
     const { event, book, told } = battle();
     event({ type: "flag", action: "take", team: "red", flag: "B", actor: 3 } as never);

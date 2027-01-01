@@ -159,8 +159,9 @@ export function beginMinutes(now: number) {
   visitMinutes.begin(now);
 }
 thisVisit.lastWord = () => {
-  visitMinutes.end(performance.now());
+  // The goodbye first: the last minute tells the notes too.
   battleNotes?.tell(false, "closed");
+  visitMinutes.end(performance.now());
 };
 thisVisit.outOfSight = (hidden) => battleNotes?.tell(false, hidden ? "away" : "open");
 /** The battle is over: how it went, for his visit. */
