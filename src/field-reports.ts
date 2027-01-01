@@ -10,6 +10,7 @@
 // machine it was. Error text is cut to file names (never full URLs) and a
 // few hundred characters. Nothing here throws into the game or waits on it.
 
+import { browserScriptError } from "./browser-script-error";
 import { isTestBuild } from "./test-run";
 
 /** Frames longer than these (ms) count as a hitch in that band. */
@@ -271,6 +272,7 @@ export class FieldReporter {
       const event = e as ErrorEvent;
       // Resource load failures (an image, a script tag) come without a message.
       if (!event.message && !event.error) return;
+      if (browserScriptError(event)) return;
       this.error(
         event.error ?? event.message,
         "window",

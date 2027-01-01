@@ -489,3 +489,16 @@ it("places the nearest enemy shots through HRTF, a few at once, and clears their
   expect(shotEcho(20)).toBeCloseTo(sampledRules.clearShare);
   expect(shotEcho(300)).toBe(1);
 }, 60000);
+
+it("takes a refusal to start the sound quietly, and asks again at the next touch", async () => {
+  const { a, c } = setup();
+  c.state = "suspended";
+  const refused = vi.spyOn(c, "resume").mockRejectedValueOnce(new DOMException("Failed to start the audio device", "InvalidStateError"));
+  a.wake();
+  // An unhandled rejection would fail this run.
+  await new Promise((done) => setTimeout(done));
+  expect(a.heldBack).toBe(true);
+  a.wake();
+  expect(refused).toHaveBeenCalledTimes(2);
+  expect(a.heldBack).toBe(false);
+});

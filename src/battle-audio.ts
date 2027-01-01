@@ -332,7 +332,11 @@ export class BattleAudio {
   resume() {
     this.running = true;
     void this.men.load();
-    void this.context.resume();
+    this.start();
+  }
+  /** An iPhone refuses while a call or another app has the sound; the next touch asks again (`wake`). */
+  private start() {
+    this.context.resume().catch(() => {});
   }
   /** The browser is keeping the battle silent until a click or a key. */
   get heldBack() {
@@ -340,7 +344,7 @@ export class BattleAudio {
   }
   /** Sound the browser held back until the player did something (a controller's first press, in some browsers). */
   wake() {
-    if (this.heldBack) void this.context.resume();
+    if (this.heldBack) this.start();
   }
   pause() {
     this.running = false;

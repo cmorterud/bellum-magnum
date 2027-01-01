@@ -67,6 +67,8 @@ three months).
   by the frame loop. Each distinct error is sent once per page, at most five
   per page. URLs are cut to file names; the message is cut to 300 characters
   and the stack to eight lines.
+  Left out: the full stack of a script that Chrome and the Google app on an
+  iPhone add to every page (`src/browser-script-error.ts`).
 - **Battle summaries**: one per battle of at least 20 s of play, at the final
   whistle or when the page closes. Frames of play only (not paused, tab
   visible): hitches over 100, 250, 500 and 1000 ms, worst frame, median/p95/p99
