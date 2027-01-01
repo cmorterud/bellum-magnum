@@ -103,11 +103,12 @@ export async function beginPauseTest() {
     await until(() => started && !paused);
     const list: Round[] = [];
     for (const next of rounds) {
+      // Before the mouse is taken: the bar comes with it.
+      keepView.on = next === "kept";
       const title = `Pause test, ${list.length + 1} of ${rounds.length}. `;
       if (!document.pointerLockElement) say(`${title}Click the battlefield.`);
       setMouseCaptureNeeded(!document.pointerLockElement);
       await until(() => !paused && !!document.pointerLockElement);
-      keepView.on = next === "kept";
       wrapSound();
       say(`${title}Wait…`);
       // The mouse being taken has its own wait; it must be over before the next is measured.
