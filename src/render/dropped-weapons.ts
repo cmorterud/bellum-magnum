@@ -3,6 +3,7 @@
 // alone (M3 profile, 2026-12-28).
 //
 // Functions here take the Renderer (src/rendering.ts) as `self`, like the rest of src/render/.
+import { seatMagazine } from "./reload-body";
 import * as pc from "playcanvas";
 import { nearCascades } from "../detail-budget";
 import { InstancedCasters } from "../engine/render/instanced-casters";
@@ -30,6 +31,7 @@ export function weaponTemplate(self: Renderer, drop: WeaponCarried) {
     const shown = rifleShown(rig),
       magazine = rig.magazine.getLocalScale().clone();
     showRifle(rig, true);
+    seatMagazine(rig);
     rig.magazine.setLocalScale(rig.magazineScale);
     template = self.bakeWeapon(rig.rifle, skip);
     showRifle(rig, shown);
