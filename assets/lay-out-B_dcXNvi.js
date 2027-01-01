@@ -1,1 +1,0 @@
-import{t as e}from"./battlefields-K_ICykTv.js";import{t}from"./sliced-work-41QLhf3v.js";import{s as n}from"./terrain-relief-BBgj_iIr.js";async function r(r,i,a){let o=e.find(e=>e.id===r);try{o&&await n(o,{cancelled:i,pause:a})}catch(e){e instanceof t||console.warn(`The battle lays its own map out`,e)}}export{r as layOut};

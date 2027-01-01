@@ -1,0 +1,1 @@
+var e=`<p class="flash-warning"><b>Flashing lights:</b> This game may trigger seizures in people with photosensitive epilepsy.</p>`;export{e as t};

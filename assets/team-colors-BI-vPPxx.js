@@ -1,0 +1,1 @@
+var e=e=>e===`blue`?`red`:`blue`,t=e=>e.localPlayer?.team??`blue`,n=(t,n)=>n===`blue`?t:e(t),r=(e,r)=>n(r,t(e)),i=(e,r)=>((e,t)=>e===`blue`||e===`red`?n(e,t):e)(r,t(e)),a=n=>{let r=t(n);return[r,e(r)]},o=(e,t)=>t===`blue`?e<0:e>0;export{a,i,e as n,n as o,r,t as s,o as t};
