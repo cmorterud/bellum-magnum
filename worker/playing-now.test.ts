@@ -164,7 +164,7 @@ function env(report = vi.fn(() => ({ secret: true })), beats = vi.fn()) {
   };
 }
 
-it("keeps the page and its numbers from everyone without the link", async () => {
+it("keeps the page and its numbers from everyone but the owner", async () => {
   const { env: settings, report } = env();
   for (const path of ["/health/playing", "/health/playing/", "/health/playing/data?since=1", "/health/playing?key=guess"]) {
     const reply = await playingRequest(new Request(site + path), settings);
@@ -183,15 +183,9 @@ it("keeps the page and its numbers from everyone without the link", async () => 
   );
 });
 
-it("sends the old address on to the new one, with the key", async () => {
-  const { env: settings } = env();
-  for (const [from, to] of [
-    ["/playing?key=k", "/health/playing?key=k"],
-    ["/playing/data?key=k&since=1", "/health/playing/data?key=k&since=1"],
-  ]) {
-    const reply = await playingRequest(new Request(site + from), settings);
-    expect([reply!.status, reply!.headers.get("Location")]).toEqual([302, to]);
-  }
+it("sends the old address on to the new one", async () => {
+  const reply = await playingRequest(new Request(`${site}/playing?key=old`), env().env);
+  expect([reply!.status, reply!.headers.get("Location")]).toEqual([302, "/health/playing"]);
 });
 
 it("takes beats from the site's own pages only", async () => {

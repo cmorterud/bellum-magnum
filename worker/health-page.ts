@@ -256,8 +256,7 @@ const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"),
   make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
   make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, ].filter(Boolean).join(", ")),
   make("small", [fromNow(e), e.kind === "lost" ? "A crash is reported on the player's next visit, so it happened before that" : ""].filter(Boolean).join(". ")));
-// The private link's key, when there is one, goes along with every question.
-const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams([...new URLSearchParams(location.search), ...Object.entries(more)]), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
+const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams(more), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
   // Sent to the sign-in page: the sign-in ran out, so go there.
   if (reply.type === "opaqueredirect") location.reload();
   if (!reply.ok) throw Error(reply.status);
@@ -357,7 +356,6 @@ async function github() {
   } catch { fill("github", [], "GitHub can't be read just now."); }
 }
 for (const b of document.querySelectorAll("[data-span]")) b.onclick = () => { span = b.dataset.span; chosen = undefined; if (latest) chart(); };
-el("playing").href = "/health/playing" + location.search;
 const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
 try {
   mine.checked = localStorage.getItem(key) === "1";
@@ -455,7 +453,7 @@ export function healthPage(): Response {
 <p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one: each browser only says roughly how long ago it last played, which is how new players and those who came back are told apart.</p>
 <p id="tests"></p>
 <p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
-<p><a id="playing" href="/health/playing">Who is playing now</a></p>
+<p><a href="/health/playing">Who is playing now</a></p>
 </div>
 </main>
 <script nonce="${nonce}">${script}</script>

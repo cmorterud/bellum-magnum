@@ -65,8 +65,7 @@ function show({ at, now, today, last }) {
     return row;
   }));
 }
-// The private link's key, when there is one, goes along with every question.
-const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams([...new URLSearchParams(location.search), ...Object.entries(more)]), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
+const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams(more), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
   // Sent to the sign-in page: the sign-in ran out, so go there.
   if (reply.type === "opaqueredirect") location.reload();
   if (!reply.ok) throw Error(reply.status);
@@ -88,7 +87,6 @@ async function look() {
     asking = false;
   }
 }
-el("health").href = "/health" + location.search;
 const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
 try {
   mine.checked = localStorage.getItem(key) === "1";
@@ -125,7 +123,7 @@ export function playingPage(): Response {
 <h2>How this counts</h2>
 <p><label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted or emailed to me</label></p>
 <p>Someone who pauses or closes the game drops off within ${Math.ceil(stillPlayingMs / 60_000)} minutes. A second tab or a later visit counts as another person. Training counts as people, not battles.</p>
-<p><a id="health" href="/health">How the game is doing</a></p>
+<p><a href="/health">How the game is doing</a></p>
 </main>
 <script nonce="${nonce}">${script}</script>
 </body>

@@ -40,8 +40,8 @@ export const maxRowsWritten = 30_000;
 export async function playingRequest(request: Request, env: PlayingEnv, allowed = ownerAllowed): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname === playingPath) return beatRequest(request, env);
-  if (/^\/playing(\/|\/data)?$/.test(url.pathname))
-    return new Response(null, { status: 302, headers: { Location: `/health${url.pathname}${url.search}`, "Cache-Control": "no-store" } });
+  if (url.pathname === "/playing" || url.pathname === "/playing/")
+    return new Response(null, { status: 302, headers: { Location: "/health/playing", "Cache-Control": "no-store" } });
   const data = url.pathname === "/health/playing/data";
   if (!data && url.pathname !== "/health/playing" && url.pathname !== "/health/playing/") return null;
   if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
