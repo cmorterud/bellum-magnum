@@ -1,10 +1,16 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { expect, test, vi } from "vitest";
 import * as pc from "playcanvas";
 import { WorldCollision } from "../collision-world";
 import { grenadeExplosionProfile } from "../destruction";
 import { groundHeight } from "../map";
+import { loadPhysics } from "../physics";
 import { Game } from "../simulation";
+import { villageMap } from "../village-map";
 import { trenchMap } from "../ypres-map";
+import type { Renderer } from "../rendering";
+import { buildWireBelts, setMap } from "./battlefield";
 import { WireBelts } from "./wire-belts";
 
 function scene() {
@@ -13,6 +19,7 @@ function scene() {
     options = new pc.AppOptions();
   options.graphicsDevice = device;
   options.componentSystems = [pc.RenderComponentSystem];
+  options.batchManager = pc.BatchManager;
   options.devtools = false;
   app.init(options);
   const material = new pc.StandardMaterial();
@@ -21,7 +28,7 @@ function scene() {
     app.root.addChild(root);
     return new WireBelts(map, device, root, { posts: material, strands: material });
   };
-  return { build, destroy: () => app.destroy() };
+  return { app, material, build, destroy: () => app.destroy() };
 }
 const meshes = (belts: WireBelts) => belts.root.render!.meshInstances.map((m) => m.mesh!);
 const vertices = (belts: WireBelts) => meshes(belts).map((m) => [...new Float32Array(m.vertexBuffer!.lock() as ArrayBuffer)]);
@@ -89,6 +96,62 @@ test("cut wire is laid again in its own place, exactly as if all the wire had be
       g.map.destruction!.wire![next.id] = true;
       expect(belts.relay(g.map, next)).toBe(true);
     }
+  } finally {
+    destroy();
+  }
+});
+
+test("the second battle on a map without wire of its own draws what its first engineer lays", async () => {
+  const file = readFileSync(createRequire(import.meta.url).resolve("ammojs-typed/ammo.wasm.wasm"));
+  await loadPhysics(`data:application/wasm;base64,${file.toString("base64")}`);
+  const { app, material, destroy } = scene();
+  // As much of the renderer as the wire and a change of battlefield ask for; the rest takes any call and does nothing.
+  const nothing: unknown = new Proxy(() => undefined, { get: () => nothing, apply: () => undefined }),
+    root = () => {
+      const entity = new pc.Entity("map", app);
+      app.root.addChild(entity);
+      return entity;
+    },
+    parts: Record<string, unknown> = {
+      app,
+      mapRoot: root(),
+      wireBelts: undefined,
+      casualties: [],
+      waterMeshes: [],
+      casualtyTemplates: new Map(),
+      terrainPatches: new Map(),
+      groundWorker: undefined,
+      gunnerPlane: undefined,
+      joint(name: string, parent: pc.Entity) {
+        const entity = new pc.Entity(name, app);
+        parent.addChild(entity);
+        return entity;
+      },
+      paintedMaterial: () => material,
+      wireMaterial: () => material,
+      buildMap: () => (parts.mapRoot = root()),
+    },
+    renderer = new Proxy(parts, { get: (own, key: string) => (key in own ? own[key] : nothing) }) as unknown as Renderer,
+    battle = (id: string) => {
+      const { map } = new Game(new WorldCollision(villageMap), false, 30, 42, undefined, { map: villageMap, ambientArtillery: false }),
+        wire = { id, team: "blue" as const, x: 0, z: 0, w: 3, d: 4 };
+      setMap(renderer, map);
+      expect(map.wireBelts ?? []).toEqual([]);
+      map.wireBelts = [wire];
+      map.destruction!.revision++;
+      buildWireBelts(renderer, wire);
+      return renderer.wireBelts!;
+    };
+  try {
+    const first = battle("one"),
+      second = battle("two");
+    expect(second).not.toBe(first);
+    expect(second.root.parent).toBe(renderer.mapRoot);
+    expect(
+      vertices(second)
+        .flat()
+        .some((v) => v !== 0),
+    ).toBe(true);
   } finally {
     destroy();
   }

@@ -554,6 +554,9 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.groundScatter?.destroy();
   self.groundScatter = undefined;
   self.mapRoot.destroy();
+  // It went with the root. Where the map has no wire of its own none is made until an engineer
+  // lays some, and his first length was written to the last battle's.
+  self.wireBelts = undefined;
   self.dirtyWorldBatches?.clear();
   self.sceneryBatches?.clear();
   self.sceneryBatches = map.terrain || map.fort ? new SceneryBatches(self.app.batcher!) : undefined;
