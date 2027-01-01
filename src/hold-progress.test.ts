@@ -7,6 +7,7 @@ import { idle } from "./command";
 import { holdSide } from "./hold-line";
 import { holdSides } from "./hold-sides";
 import { prepareNavigation } from "./navigation";
+import { mapCard } from "./maps/cards";
 import { Game } from "./simulation";
 
 // Played here though players can't pick it now (src/hold-offered.ts).
@@ -18,7 +19,10 @@ vi.mock("./hold-offered", async (real) => ({ ...(await real<typeof import("./hol
 const rules = { waves: 3, seconds: 900, slowest: 300 };
 
 describe("Hold the Line's waves come on and end", () => {
-  const cases = battlefields.flatMap((field) => battleModes(field).filter((m) => m.id === "hold"));
+  // Not on a map made for phones, whose card does not have it.
+  const cases = battlefields
+    .filter((field) => !mapCard(field.id)?.phone)
+    .flatMap((field) => battleModes(field).filter((m) => m.id === "hold"));
   it("is offered where it is written out", () => {
     expect(Object.fromEntries(cases.map(({ map }) => [map.id, holdSide(map)]))).toEqual(holdSides);
   });

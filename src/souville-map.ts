@@ -28,6 +28,7 @@ export const souvilleMap: MapDefinition = lazyMap({ id: "souville", name }, func
     name,
     navSpacing: verdunMap.navSpacing,
     scoring: "domination",
+    defaultTeamSize: 8,
     ...cutOut(verdunMap, souvilleCut),
     boundary: { ...verdunMap.boundary!, gaps: [{ ...gateGround, ...at(gateGround.x - 7, gateGround.z) }] },
     backdrop: true,

@@ -7,7 +7,7 @@ export const souvilleScene: MapScene = {
   ...verdunScene,
   monuments: [{ kind: "fort-gate", ...gateOn({ cutAt: souvilleCut.x }) }],
   briefing: () => ({
-    story: "Verdun, June 1916. Fleury, a wood, and then Fort Souville, the last fort before the town. Watch for gas.",
+    story: "Fleury, June 1916. Behind it a wood, and then Fort Souville, the last fort before Verdun. Watch for gas.",
     attacker: "Germany",
   }),
 };
