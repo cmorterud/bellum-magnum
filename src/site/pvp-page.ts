@@ -5,6 +5,7 @@ import { unanswered } from "../coop/squads";
 import { touchVisit } from "../device-gate";
 import { lightBattle } from "../light-battle";
 import type { Loadout } from "../loadouts";
+import { flashWarningHTML } from "../flash-warning";
 import { publicAsset } from "../public-assets";
 import { saveKeys, saveStore } from "../save-store";
 import {
@@ -96,6 +97,7 @@ function hero(site: Site, stops: Stops) {
       <h1><span class="us">Your side.</span> <span class="them">Theirs.</span></h1>
       <p class="hero-pitch">Fight real players. One click and you're in.</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="quick-match"><b>Quick match</b><small data-now>One click into a battle</small></button><a class="s-text" href="#battles">Or pick a battle</a></div>
+      ${flashWarningHTML}
       <p class="hero-quiet" hidden>Nobody is online right now, so you would fight bots until someone joins. <a data-page="home" data-hash="solo" href="${sitePath("home", import.meta.env.BASE_URL)}#solo">Solo runs more smoothly</a></p>
       <p class="hero-say" role="status"></p>
     </div>

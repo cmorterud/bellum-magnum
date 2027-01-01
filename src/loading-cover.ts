@@ -4,6 +4,7 @@
 // a battle that is ready to run. The page itself never waits on a battlefield.
 //
 // Light: boot.ts and the website use it before the game's code has loaded.
+import { flashWarningHTML } from "./flash-warning";
 import "./loading-cover.css";
 
 export interface CoverCard {
@@ -99,6 +100,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
           <p class="cover-note" data-cover="note" aria-live="off"></p>
           <div class="cover-first" data-cover="first" hidden></div>
           <a class="cover-back" data-cover="back">Back to home page</a>
+          ${flashWarningHTML}
           <p class="cover-mouse">Esc frees your mouse</p>
         </div>
       </div>`;
