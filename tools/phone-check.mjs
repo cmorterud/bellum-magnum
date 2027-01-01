@@ -16,6 +16,7 @@
 // --auto-on comes in with it on already, as from the results of a battle where it was.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
+// --guns (with --map st-eloi) raises the field glasses, puts them away, and opens and closes the map.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
 // --class medic (or another kit) picks that class first: Swap is there for one with a pistol, and gone for the others.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
@@ -460,6 +461,37 @@ try {
       );
       must(true, "he walks by himself, and the sign says so");
       await phone.shot("5-auto-on");
+      break play;
+    }
+    if (process.argv.includes("--guns")) {
+      const more = async (id) => {
+        await tap("[data-more]");
+        await delay(300);
+        await tap(`.touch-more [data-press="${id}"]`);
+      };
+      await more("glasses");
+      await until("the field glasses", () => document.querySelector('[data-press="aim"]').textContent === "PUT AWAY", 15_000);
+      await phone.shot("5-glasses");
+      must(!(await seen("grenade")) && !(await seen("melee")), "through the glasses only their own buttons are there");
+      await tap('[data-press="aim"]');
+      await until("the glasses put away", () => document.querySelector('[data-press="aim"]').textContent === "AIM", 15_000);
+      must(await seen("grenade"), "Put away lowers them, and the other buttons are back");
+      await more("tactical");
+      await until("the map", () => !document.querySelector("#tactical-map").classList.contains("hidden"), 15_000);
+      await delay(500);
+      await phone.shot("6-map");
+      const out = await phone.run(() => {
+        const r = document.querySelector("#tactical-map > button").getBoundingClientRect(),
+          s = document.querySelector("#tactical-map .tactical-grid").getBoundingClientRect();
+        return {
+          in: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth,
+          field: s.left >= 0 && s.top >= 0 && s.bottom <= innerHeight,
+        };
+      });
+      must(out.in && out.field, "the whole map and its way out are on the screen");
+      await tap("#tactical-map > button");
+      await until("the map to close", () => document.querySelector("#tactical-map").classList.contains("hidden"), 15_000);
+      must(true, "and it closes");
       break play;
     }
     if (process.argv.includes("--auto")) {

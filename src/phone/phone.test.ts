@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { phoneAsked, phoneFov, phoneMaps, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
 import { difficultyNames } from "../coop/squads";
 import { issuedKits } from "../issued-kits";
+import { lightMachineGuns } from "../loadouts";
 import { mapTraits } from "../map-traits";
 import { armyName, armyOf, asKitMap, fieldById, lightSize, onlySide, roleOf } from "../site/catalogue";
 import { ChoiceStore } from "../site/choices";
@@ -42,10 +43,11 @@ it("starts the small battle, and lets the address ask for another", () => {
   expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
 });
 
-it("offers a few small battles, the lightest first, and never a big one", () => {
+it("offers the battles a phone has the memory for, the lightest first, and never a bigger one", () => {
   expect(phoneMaps[0]).toBe(lightBattle.map);
-  expect(phoneMaps).toHaveLength(4);
-  for (const id of phoneMaps) expect(lightSize(fieldById(id)!)).toBeLessThanOrEqual(8);
+  expect(phoneMaps).toHaveLength(5);
+  // Measured (2027-01-01): more than the heaviest of these, at the start or after some minutes.
+  for (const id of ["gallipoli", "verdun", "trenches", "village", "spring-offensive"]) expect(phoneMaps).not.toContain(id);
 });
 
 it("offers the phone's other battles after each of them", () => {
@@ -58,7 +60,19 @@ it("offers the phone's other battles after each of them", () => {
     }
 });
 
-const settingTools = { difficultyNames, mapTraits, armyName, onlySide, roleOf, byClass, classOfLoadout, classRules, phoneSizes };
+const settingTools = {
+  difficultyNames,
+  mapTraits,
+  armyName,
+  armyOf,
+  lightMachineGuns,
+  onlySide,
+  roleOf,
+  byClass,
+  classOfLoadout,
+  classRules,
+  phoneSizes,
+};
 /** A phone's choices as its page makes them, with a store of its own. */
 const phoneChoices = (map: string) => {
   const kept = new Map<string, string>(),
@@ -92,6 +106,21 @@ it("starts small and easy, and lets the player change the battle", () => {
   expect(short()).toContain("Medic · Hard bots · 6 v 6");
 });
 
+it("gives a gunner the heavy gun where his army has no light one", () => {
+  const choices = phoneChoices("railhead"),
+    gunner = () =>
+      settingsFor(choices.now, settingTools)
+        .find((s) => s.id === "class")!
+        .options.find((o) => o.value === "gunner")!;
+  choices.set(gunner().pick);
+  expect(choices.now.kit).toBe("support");
+  choices.set({ field: "gallipoli" });
+  expect(gunner().on).toBe(false);
+  choices.set(gunner().pick);
+  expect(choices.now.kit).toBe("emplacement");
+  expect(gunner().on).toBe(true);
+});
+
 it("offers two missions, and asks of them only how hard", () => {
   for (const id of phoneMissions) {
     const field = fieldById(id)!,
@@ -109,12 +138,13 @@ it("offers a phone only classes that both armies issue, and no battle larger tha
     const field = fieldById(id)!,
       settings = settingsFor(phoneChoices(id).now, settingTools);
     for (const side of ["blue", "red"] as const)
-      for (const { pick } of settings.find((s) => s.id === "class")!.options)
+      for (const { pick } of settingsFor({ ...phoneChoices(id).now, side }, settingTools).find((s) => s.id === "class")!.options)
         if (pick?.kit) expect(issuedKits(asKitMap(field), armyOf(field, side)), `${id} ${side}`).toContain(pick.kit);
     expect(phoneSizes(field)).toContain(lightSize(field));
     for (const { options } of settings) expect(options.filter((o) => o.on)).toHaveLength(1);
   }
   expect(phoneSizes(fieldById("sawmill")!)).toEqual([8]);
+  expect(phoneSizes(fieldById("st-eloi")!)).toEqual([8, 12, 16]);
   expect(phoneSizes(fieldById("railhead")!)).toEqual([6, 10]);
 });
 

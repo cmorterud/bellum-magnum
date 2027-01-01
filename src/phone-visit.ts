@@ -3,8 +3,8 @@
 // (src/device-gate.ts). A computer's visit never loads any of it.
 export const phoneVisit = { on: false };
 
-/** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. The big ones take more memory than phones give a page. */
-export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "sawmill"];
+/** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. Gallipoli at its smallest starts level with Sawmill Valley but grows for as long as the battle lasts (300 MB in seven minutes, 2027-01-01); Verdun, Ypres and Mons start far over. */
+export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "st-eloi", "sawmill"];
 /** The battlefields whose mission a phone is offered. The other missions take more memory than any battle a phone gets. */
 export const phoneMissions: readonly string[] = ["zeppelin", "flanders-sky"];
 /** The most a side a phone is offered, where the battlefield's own largest battle takes more memory than any other a phone gets. */

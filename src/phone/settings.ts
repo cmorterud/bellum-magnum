@@ -2,9 +2,10 @@
 // says how the battle is set, and opened by a tap. They are the website's own
 // choices (src/site/choices.ts), kept where a computer keeps them.
 import type { difficultyNames } from "../coop/squads";
+import type { lightMachineGuns } from "../loadouts";
 import type { mapTraits } from "../map-traits";
 import type { ChoiceStore, Choices } from "../site/choices";
-import type { armyName, onlySide, roleOf } from "../site/catalogue";
+import type { armyName, armyOf, onlySide, roleOf } from "../site/catalogue";
 import type { byClass, classOfLoadout, classRules } from "../soldier-classes";
 import type { phoneSizes } from "../phone-visit";
 
@@ -13,6 +14,8 @@ export interface SettingTools {
   difficultyNames: typeof difficultyNames;
   mapTraits: typeof mapTraits;
   armyName: typeof armyName;
+  armyOf: typeof armyOf;
+  lightMachineGuns: typeof lightMachineGuns;
   onlySide: typeof onlySide;
   roleOf: typeof roleOf;
   byClass: typeof byClass;
@@ -35,8 +38,15 @@ export function settingsFor(now: Choices, tools: SettingTools): Setting[] {
   const { field, mode, side } = now,
     mission = field.modes.find((m) => m.id === mode)?.mission,
     { byClass, classOfLoadout, classRules, difficultyNames } = tools,
-    classes = byClass(firstKits.filter((kit) => kit !== "marksman" || !tools.mapTraits(field).scopedPerches)),
-    mine = classes.some((c) => c.id === classOfLoadout[now.kit]) ? classOfLoadout[now.kit] : "rifleman";
+    lightGuns = tools.lightMachineGuns(field as { era?: 1914 }, tools.armyOf(field, side)),
+    // An army without a light machine gun gives its gunners the heavy one (Gallipoli).
+    kits = firstKits
+      .filter((kit) => kit !== "marksman" || !tools.mapTraits(field).scopedPerches)
+      .map((kit) => (kit === "support" && !lightGuns ? "emplacement" : kit)),
+    classes = byClass(kits),
+    // With a gun this army hasn't got he goes in as a rifleman, so that is what is lit.
+    mine =
+      classes.some((c) => c.id === classOfLoadout[now.kit]) && (now.kit !== "support" || lightGuns) ? classOfLoadout[now.kit] : "rifleman";
   const all: Setting[] = [
     {
       id: "mode",
