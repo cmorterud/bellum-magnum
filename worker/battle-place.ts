@@ -42,6 +42,15 @@ export function playerEntry(request: Request): Request {
   return passed;
 }
 
+// A start takes 11.5 seconds at the most (worker/battles/battle-server.ts), and a
+// page gives a join twenty. Whatever keeps the answer longer, the live Worker takes the room.
+const placedWithinMs = 13_000;
+async function inTime<T>(answer: Promise<T>): Promise<T> {
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => (limit = setTimeout(() => no(Error("No answer in time")), placedWithinMs)));
+  return Promise.race([answer, late]).finally(() => clearTimeout(limit));
+}
+
 type Room = { fetch(request: Request): Promise<Response>; currentSetup(): Promise<unknown> };
 
 /** The room to pass a request to. Only a join opens one; a look never starts a server. */
@@ -52,9 +61,9 @@ export async function findRoom(env: Env, room: string, join: boolean): Promise<R
   try {
     // Switched off, a battle that is already on a server still ends there.
     const opens = join && env.COOP_SERVERS?.trim().toLowerCase() !== "off";
-    const place = opens
-      ? await placeRoom(battles, room, env.BUILD ?? "", () => here.inUse())
-      : await battles.place(room, env.BUILD ?? "", false);
+    const place = await inTime(
+      opens ? placeRoom(battles, room, env.BUILD ?? "", () => here.inUse()) : battles.place(room, env.BUILD ?? "", false),
+    );
     if (place !== "server") return here;
   } catch (error) {
     console.error("Battle servers out of reach", error);

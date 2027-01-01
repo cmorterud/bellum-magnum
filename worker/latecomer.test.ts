@@ -49,3 +49,40 @@ for (const [what, name, setup] of [
       room.stop();
     }
   }, 60_000);
+
+// Until 2027-01-01 the battle could begin while the room read the seats it
+// held, after it had looked whether there was a battle: he sat in a lobby
+// that was no more. Two of 20 timed battles on 30 December had one such player.
+it("lets in a player whose held seats are still being read as the battle begins", async () => {
+  const setup = coopSetup("railhead", true, false);
+  const lobby = { claimRun: async () => "ok", renewRun: async () => {}, endRun: async () => {}, report: async () => {} };
+  const room = await testRoom("sq-efghjkmnpqrs", { SQUAD_LOBBY: { getByName: () => lobby } });
+  try {
+    const first = await room.join(setup);
+    const { storage } = (room.inner as unknown as { ctx: { storage: { get(key: string): Promise<unknown> } } }).ctx,
+      read = storage.get;
+    let asked = () => {},
+      answer = () => {};
+    const reading = new Promise<void>((done) => (asked = done)),
+      held = new Promise<void>((done) => (answer = done));
+    storage.get = async (key) => {
+      if (key === "held") {
+        asked();
+        await held;
+      }
+      return read(key);
+    };
+    const joining = room.join(setup);
+    await reading;
+    await room.send(first.socket, { type: "start" });
+    expect(room.inner.room).toBeDefined();
+    answer();
+    const late = await joining;
+    expect(late.error).toBeUndefined();
+    await vi.waitFor(() => expect(late.socket.last("state")).toBeDefined(), 5_000);
+    expect(room.inner.room!.game.humanPlayerIds).toContain(late.seat);
+    expect(late.seat).not.toBe(first.seat);
+  } finally {
+    room.stop();
+  }
+}, 60_000);
