@@ -59,8 +59,9 @@
 .kit-hero { position: relative; display: grid; place-items: center; min-height: 190px; margin: 6px -8px 4px; }
 .kit-hero::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 12px; height: 14px; background: radial-gradient(ellipse, #0007, transparent 70%); z-index: 0; }
 .kit-hero img { position: relative; z-index: 1; width: 100%; max-width: 560px; height: auto; animation: kit-in .25s ease-out; }
+.kit-hero > svg { width: auto; height: 190px; max-width: 100%; filter: drop-shadow(0 4px 6px #0008); }
 .kit-hero.carried { grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; }
-.kit-hero.carried > svg { width: 100%; max-height: 150px; filter: drop-shadow(0 4px 6px #0008); }
+.kit-hero.carried > svg { width: 100%; height: auto; max-height: 150px; }
 .kit-hero-sidearm img { max-width: 100%; }
 @keyframes kit-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .kit-hero img { animation: none; } }
@@ -118,7 +119,8 @@
   .kit-detail { padding: 14px 14px 16px; min-height: 0; gap: 0; }
   .kit-detail h3 { font-size: 26px; }
   .kit-hero { min-height: 0; margin: 4px 0; }
-  .kit-hero.carried > svg { max-height: 110px; }
+  .kit-hero > svg { height: 130px; }
+  .kit-hero.carried > svg { height: auto; max-height: 110px; }
   .kit-stats > div { grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }
   .kit-equipment ul { grid-template-columns: 1fr; }
   .kit-slots { gap: 5px; margin-bottom: 12px; }

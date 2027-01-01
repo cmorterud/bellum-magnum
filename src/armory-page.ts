@@ -17,10 +17,13 @@ import {
   timeToKill,
   weaponStats,
   type HitZone,
+  type WeaponRole,
   type WeaponStats,
 } from "./weapon-stats";
+import { gunPicture } from "./gun-pictures";
 import { lmgRules } from "./lmg-rules";
 import { mortarExplosionProfile, mortarRules, mortarStats, type MortarStats } from "./mortar-stats";
+import { publicAsset } from "./public-assets";
 
 type Tab = FactionId | "compare";
 // The heading, introduction and weapon list are in armory/index.html, readable without scripts.
@@ -53,7 +56,25 @@ function silhouette(w: WeaponStats) {
   </svg>`;
 }
 
+/** Who has it, in the class menu's words (src/soldier-classes.ts). */
+const carriedBy: Record<WeaponRole, string> = {
+  rifle: "Rifleman, Medic and Engineer",
+  semiAuto: "Assault",
+  carbine: "Rifleman, inside Fort Vaux",
+  scoped: "Sniper",
+  periscope: "Sniper",
+  pistol: "Sniper, Gunner, Medic, Spy and the anti-tank Engineer",
+  machineGun: "Gunner",
+  emplaced: "Gunner, set up before it fires",
+  antiTank: "Engineer, where there are tanks",
+  shotgun: "Found near the flags. Assault can earn it",
+  submachineGun: "Found near the flags",
+};
+/** The gun everybody starts with comes first, and what he can only find comes last. */
+const place = (w: WeaponStats) => (w.role === "rifle" ? 0 : w.role === "shotgun" || w.role === "submachineGun" ? 2 : 1);
+
 function card(w: WeaponStats) {
+  const picture = gunPicture(w.name);
   const rows = hitZones
     .map((z) => {
       const shots = shotsToKill(w, z.id);
@@ -63,7 +84,8 @@ function card(w: WeaponStats) {
   const [low, high] = w.historical.rate ?? [];
   const reference = w.historical.rate ? "historical" : "reference";
   return `<article class="card">
-    <header><div class="eyebrow">${roleLabels[w.role].toUpperCase()}</div><h2>${escape(w.name)}</h2><div class="round">${escape(w.round)}</div></header>
+    <header><div class="eyebrow">${roleLabels[w.role].toUpperCase()}</div><h2>${escape(w.name)}</h2><div class="carried-by">${carriedBy[w.role]}</div><div class="round">${escape(w.round)}</div></header>
+    ${picture ? `<img class="gun" src="${publicAsset(picture)}" width="896" height="304" alt="" loading="lazy">` : ""}
     <div class="body">
       ${silhouette(w)}
       <table class="zones"><thead><tr><th></th><th>Damage</th><th>Hits to kill</th><th>Time to kill</th></tr></thead><tbody>${rows}</tbody></table>
@@ -71,7 +93,7 @@ function card(w: WeaponStats) {
     <dl class="stats">
       <div><dt>Rounds per reload</dt><dd>${w.magazine}<small> + ${w.reserve} spare</small></dd></div>
       <div><dt>Reload</dt><dd>${seconds(reloadDuration(w) / weaponTicksPerSecond)}</dd></div>
-      <div><dt>Rate of fire</dt><dd>${Number(gameRateOfFire(w).toFixed(2))}<small> rounds/min in game${low === undefined ? "" : ` · ${low === high ? low : `${low}–${high}`} historical`}</small></dd></div>
+      <div><dt>Rate of fire</dt><dd>${Math.round(gameRateOfFire(w))}<small> rounds/min in game${low === undefined ? "" : ` · ${low === high ? low : `${low}–${high}`} historical`}</small></dd></div>
       <div><dt>Muzzle velocity</dt><dd>${gameMuzzleVelocity(w)} m/s<small> in game · ${w.historical.muzzleVelocity} m/s ${reference}</small></dd></div>
       ${w.role === "machineGun" ? `<div><dt>Aimed spread</dt><dd>±${(lmgRules.unbracedAimed * 30).toFixed(1)} m<small> at 30 m held standing · ±${(lmgRules.bracedAimed * 30).toFixed(1)} m prone or rested on cover · ±${(lmgRules.moving * 30).toFixed(1)} m moving</small></dd></div>` : ""}
     </dl>
@@ -82,11 +104,11 @@ function card(w: WeaponStats) {
   </article>`;
 }
 
-// Support's trench mortar: one card per army, from the same rules the game runs.
+// The Gunner's trench mortar: one card per army, from the same rules the game runs.
 function mortarCard(m: MortarStats) {
   const [short, long] = mortarRules.flightTicks.map((t) => t / weaponTicksPerSecond);
   return `<article class="card mortar">
-    <header><div class="eyebrow">TRENCH MORTAR</div><h2>${escape(m.name)}</h2><div class="round">${escape(m.bomb)}</div></header>
+    <header><div class="eyebrow">TRENCH MORTAR</div><h2>${escape(m.name)}</h2><div class="carried-by">Gunner, on maps with artillery</div><div class="round">${escape(m.bomb)}</div></header>
     <dl class="stats">
       <div><dt>Range</dt><dd>${mortarRules.minRange}–${mortarRules.maxRange} m<small> set with forward/back, or on the map while you hold aim · ${escape(m.historical.range)} historical</small></dd></div>
       <div><dt>Blast</dt><dd>${mortarExplosionProfile.radius} m<small> · ${mortarExplosionProfile.damage} damage at the burst, falling to nothing at the edge · hurts both sides</small></dd></div>
@@ -124,10 +146,7 @@ const columns: Column[] = [
   {
     label: "Rate (rounds/min)",
     value: gameRateOfFire,
-    show: (w) =>
-      gameRateOfFire(w)
-        .toFixed(2)
-        .replace(/\.?0+$/, ""),
+    show: (w) => String(Math.round(gameRateOfFire(w))),
   },
   { label: "Rounds per reload", value: (w) => w.magazine },
   {
@@ -177,6 +196,7 @@ function render(tab: Tab) {
       ? compare()
       : `<div class="cards">${weaponStats
           .filter((w) => issuedTo(w, tab))
+          .sort((a, b) => place(a) - place(b))
           .map((w) => ({ ...w, faction: tab }))
           .map(card)
           .join("")}${mortarStats

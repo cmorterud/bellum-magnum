@@ -12,6 +12,7 @@
     "profile:load": "node tools/load-profile.mjs",
     "programs": "node tools/record-programs.mjs",
     "holds": "npx esbuild tools/gun-holds.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/gun-holds.mjs --log-level=warning && node playtest-artifacts/gun-holds.mjs",
+    "gun-pictures": "npx esbuild tools/gun-pictures.ts --bundle --platform=node --format=esm --external:playwright-core --outfile=playtest-artifacts/gun-pictures.mjs --log-level=warning && node playtest-artifacts/gun-pictures.mjs",
     "profile": "node tools/profile.mjs",
     "gpu:frame-cost": "node tools/gpu-frame-cost.mjs",
     "profile:bisect": "node tools/profile-bisect.mjs",
