@@ -30,6 +30,8 @@ import { finiteTangents } from "../engine/render/mesh-math";
 // Each nation's mounted gun: the Vickers with its fluted water jacket and
 // steam condenser, the MG 08 on its sled with a smooth jacket and muzzle
 // booster, and the air-cooled Hotchkiss with brass fins and a feed strip.
+/** Where the spare bombs lie beside the plate. */
+const spareBomb = (i: number): [number, number, number] => [0.42, 0.06, -0.12 + i * 0.13];
 // A trench mortar: baseplate, tube on its elevation joint, and a bipod.
 export function buildMortar(self: Renderer, name: string): EmplacementMesh {
   const root = self.joint(name, self.app.root);
@@ -93,7 +95,7 @@ export function buildMortar(self: Renderer, name: string): EmplacementMesh {
       self.cube("tin", 0, 0, 0, 0.09, 0.1, 0.09, tin, false, spare);
       self.cube("shaft", 0, 0, 0.12, 0.022, 0.022, 0.2, "#7b6446", false, spare);
     }
-    return { root, yaw, barrel, slide, name };
+    return { root, yaw, barrel, slide, name, bomb: { mouth: length } };
   }
   // The bipod stands ahead of the baseplate and holds the tube at its collar.
   const collar = new pc.Vec3(0, 0.07 + length * 0.55 * Math.sin(1.13), -length * 0.55 * Math.cos(1.13));
@@ -106,8 +108,14 @@ export function buildMortar(self: Renderer, name: string): EmplacementMesh {
   }
   self.cube("traversing screw", 0, collar.y, collar.z, 0.24, 0.035, 0.035, plate, false, yaw);
   // Spare bombs stacked beside the plate.
-  for (let i = 0; i < 3; i++) self.cube("spare bomb", 0.42, 0.06, -0.12 + i * 0.13, 0.09, 0.09, 0.26, "#5b5f48", false, root);
-  return { root, yaw, barrel, slide, name };
+  const bombAt = (at: [number, number, number], parent: pc.Entity) =>
+    self.cube("spare bomb", ...at, 0.09, 0.09, 0.26, "#5b5f48", false, parent);
+  for (const i of german ? [0, 1, 2] : [0, 2]) bombAt(spareBomb(i), root);
+  if (german) return { root, yaw, barrel, slide, name, bomb: { mouth: length } };
+  // The one he picks up moves by itself.
+  const spare = self.joint("bomb in hand", root, ...spareBomb(1));
+  bombAt([0, 0, 0], spare);
+  return { root, yaw, barrel, slide, name, bomb: { mouth: length, spare } };
 }
 
 // A field gun (src/field-guns.ts): carriage, wheels and shield on the
@@ -505,7 +513,8 @@ function loadFieldGun(gun: Emplacement, parts: NonNullable<EmplacementMesh["load
   if (!gun.reloadAt && !parts.working) return;
   parts.working = !!gun.reloadAt;
   const ticks = fieldGunReloadTicks(gun.field!.model, !!gun.field!.assisted);
-  const { open, round: pose, shown, spent } = fieldGunLoading(parts.working ? Math.max(0, 1 - (gun.reloadAt - tick) / ticks) : 1);
+  parts.progress = parts.working ? Math.max(0, 1 - (gun.reloadAt - tick) / ticks) : undefined;
+  const { open, round: pose, shown, spent } = fieldGunLoading(parts.progress ?? 1);
   door.setLocalEulerAngles(0, -125 * open, 0);
   round.setLocalScale(parts.working && shown ? pc.Vec3.ONE : pc.Vec3.ZERO);
   round.setLocalPosition(pose.at[0], pose.at[1], pose.at[2] + mouth);
@@ -546,6 +555,9 @@ export function drawEmplacements(self: Renderer, g: RenderScene, alpha = 1) {
       // Tilted forward from upright to the range table's elevation; each bomb jolts the tube down.
       mesh.barrel.setLocalEulerAngles(-(90 - tubeElevation(gun.mortar.range) * pc.math.RAD_TO_DEG), 0, 0);
       mesh.slide.setLocalPosition(0, -kick * 0.05, 0);
+      // The bomb he had in hand lies with the others again, until his hand has it (crew-pose.ts).
+      mesh.bomb?.spare?.setLocalPosition(...spareBomb(1));
+      mesh.bomb?.spare?.setLocalEulerAngles(0, 0, 0);
       continue;
     }
     mesh.barrel.setLocalEulerAngles(gun.pitch * pc.math.RAD_TO_DEG, 0, 0);
@@ -802,7 +814,7 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
 // folded into vertex colours (src/engine/render/tint-folding.ts).
 export function mergeGunParts(self: Renderer, gun: EmplacementMesh) {
   if (!self.app.graphicsDevice) return gun;
-  const moving = [gun.mounted?.feed, gun.mounted?.cover?.hinge, gun.mounted?.crank?.joint].filter((e) => !!e),
+  const moving = [gun.bomb?.spare, gun.mounted?.feed, gun.mounted?.cover?.hinge, gun.mounted?.crank?.joint].filter((e) => !!e),
     joints = [gun.root, gun.yaw, gun.barrel, gun.slide, ...moving],
     apart = new Set<pc.GraphNode>(gun.glow ? [...joints, gun.glow] : joints);
   for (const [i, joint] of joints.entries()) {

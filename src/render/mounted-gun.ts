@@ -51,25 +51,11 @@ export function poseMounted(gun: MountedParts, progress: number | undefined) {
   }
 }
 
-const shoulders: readonly [V, V] = [
-  [-0.23, -0.34, -0.02],
-  [0.24, -0.34, -0.02],
-];
-/** The gunner's hands in his own view. Leaves the carried weapon out of sight. */
-export function drawGunnerHands(self: Renderer, rig: FirstPersonRig, gun: MountedParts, dt: number) {
+/** Where a hand (0 left, 1 right) is on the gun, in the gun's own frame, `t` through its reload; on its grip when there is none under way. */
+export function handOnGun(gun: MountedParts, index: 0 | 1) {
   const plan = mountedReloads[gun.style],
-    t = gun.progress ?? 0,
-    loading = gun.progress !== undefined;
-  rig.root.enabled = true;
-  rig.grenade.enabled = false;
-  rig.pullback = 0;
-  rig.rifle.setLocalPosition(0, -4, 0);
-  rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
-  const toRoot = rig.root.getWorldTransform().clone().invert().mul(gun.frame.getWorldTransform()),
-    along = gun.frame.getRotation();
-  // Fists closed round a grip that stands up, or the gun's own line.
-  const grip = gun.upright ? along.clone().mul(new pc.Quat().setFromEulerAngles(90, 0, 0)) : along;
-  const place = (key: HoldKey, index: 0 | 1) => {
+    hold = holdAt(index ? plan.right : plan.left, gun.progress ?? 0);
+  const place = (key: HoldKey) => {
     const offset = new pc.Vec3(...(key.at ?? ([0, 0, 0] as const)));
     if (key.on === "home") return offset.set(...gun.grips[index]);
     if (key.on === "magazine") {
@@ -82,10 +68,28 @@ export function drawGunnerHands(self: Renderer, rig: FirstPersonRig, gun: Mounte
       return gun.crank.joint.getLocalTransform().transformPoint(offset.add(new pc.Vec3(...gun.crank.knob)));
     return offset;
   };
+  const from = place(hold.from);
+  return { hold, at: from.lerp(from, place(hold.to), hold.u) };
+}
+
+const shoulders: readonly [V, V] = [
+  [-0.23, -0.34, -0.02],
+  [0.24, -0.34, -0.02],
+];
+/** The gunner's hands in his own view. Leaves the carried weapon out of sight. */
+export function drawGunnerHands(self: Renderer, rig: FirstPersonRig, gun: MountedParts, dt: number) {
+  rig.root.enabled = true;
+  rig.grenade.enabled = false;
+  rig.pullback = 0;
+  rig.rifle.setLocalPosition(0, -4, 0);
+  rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
+  const toRoot = rig.root.getWorldTransform().clone().invert().mul(gun.frame.getWorldTransform()),
+    along = gun.frame.getRotation();
+  // Fists closed round a grip that stands up, or the gun's own line.
+  const grip = gun.upright ? along.clone().mul(new pc.Quat().setFromEulerAngles(90, 0, 0)) : along;
   for (const i of [0, 1] as const) {
-    const hold = holdAt(i ? plan.right : plan.left, loading ? t : 0),
-      from = place(hold.from, i),
-      at = toRoot.transformPoint(from.lerp(from, place(hold.to, i), hold.u));
+    const { hold, at: onGun } = handOnGun(gun, i),
+      at = toRoot.transformPoint(onGun);
     const own = (key: HoldKey) => (key.on === "home" ? grip : along);
     const facing = new pc.Quat().slerp(own(hold.from), own(hold.to), hold.u);
     const pose: ViewHandPose = hold.pose ?? (gun.upright ? "fist" : i ? "trigger" : "cradle");
