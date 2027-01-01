@@ -11,6 +11,7 @@
 //
 // Kept tiny: the website asks it too.
 import { lightBattle } from "./light-battle";
+import { saveKeys, saveStore } from "./save-store";
 
 /** In the address of a solo battle whose map nobody picked; `slow` once he was sent on. */
 export const givenKey = "given";
@@ -25,10 +26,12 @@ export const givenKey = "given";
  */
 export const slowBuildMs: Readonly<Record<string, number>> = { "spring-offensive": 2700 };
 
+/** Firefox takes long over it on fast computers too, so there its time says nothing. */
+const inFirefox = (userAgent: string) => /firefox/i.test(userAgent);
+
 /** Where to go instead once building took this long, or undefined to go on. */
 export function lighterAddress(params: URLSearchParams, workMs: number, userAgent: string): URLSearchParams | undefined {
-  // Firefox takes long over it on fast computers too, so there its time says nothing.
-  if (params.get(givenKey) !== "1" || /firefox/i.test(userAgent)) return;
+  if (params.get(givenKey) !== "1" || inFirefox(userAgent)) return;
   if (workMs < (slowBuildMs[params.get("map") ?? ""] ?? Infinity)) return;
   const next = new URLSearchParams(params);
   next.set("map", lightBattle.map);
@@ -36,4 +39,18 @@ export function lighterAddress(params: URLSearchParams, workMs: number, userAgen
   next.delete("mode");
   next.delete("teamSize");
   return next;
+}
+
+type Store = Pick<typeof saveStore, "get" | "set">;
+
+/**
+ * He was sent on from a big map here. The battles offered next are light ones then, and a big one he picks says first
+ * that it may run slowly, as on a basic computer (src/basic-computer.ts). Graphics and sizes stay his own.
+ */
+export const slowProcessor = (store: Store = saveStore) => store.get(saveKeys.processor) === "slow";
+export const foundSlowProcessor = (store: Store = saveStore) => store.set(saveKeys.processor, "slow");
+
+/** A big map he picked all the same was built fast enough: the first time was bad luck, such as another program at work. */
+export function builtFast(map: string, workMs: number, userAgent: string, store: Store = saveStore) {
+  if (slowProcessor(store) && !inFirefox(userAgent) && workMs < (slowBuildMs[map] ?? 0)) store.set(saveKeys.processor, "able");
 }

@@ -9,6 +9,7 @@ import { askForGuns } from "../render/held-models";
 import { tankStorageKey } from "../tank-hud";
 import { rainStorageKey } from "../weather";
 import { basicComputer } from "../basic-computer";
+import { slowProcessor } from "../slow-build";
 import { everyField } from "../battlefields";
 import { mapCard } from "../maps/cards";
 import { battlefieldCard } from "../battlefield-info";
@@ -62,7 +63,7 @@ export function battlefieldChoices() {
       query.set("coop", coopRoom!);
       for (const key of ["coopReview", "quality"]) if (params.has(key)) query.set(key, params.get(key)!);
     }
-    return battlefieldCard(battlefield, `?${query}`, basicComputer.on && mapCard(battlefield.id)?.weight === "heavy");
+    return battlefieldCard(battlefield, `?${query}`, (basicComputer.on || slowProcessor()) && mapCard(battlefield.id)?.weight === "heavy");
   });
   return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
 }
