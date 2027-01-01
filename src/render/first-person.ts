@@ -92,7 +92,8 @@ export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: 
     return false;
   }
   // Killed lying wounded, he goes limp where he is.
-  const style: EyeStyle = rig.lowPose === "back" ? "limp" : (rig.deathStyle ?? "fall"),
+  const fell = rig.deathStyle === "pitched" ? "fall" : rig.deathStyle,
+    style: EyeStyle = rig.lowPose === "back" ? "limp" : (fell ?? "fall"),
     land = deathLandings[style];
   const age = self.drawTick(g, alpha) - rig.deathAt,
     low = !!rig.lowPose || living.y - living.ground < 0.8;

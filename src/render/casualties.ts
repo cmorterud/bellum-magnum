@@ -13,6 +13,7 @@ import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../engine/battle-performance";
 import { VisualWorkQueue } from "../engine/render/visual-work";
+import { carryOn, fallWay } from "./run-fall";
 import { droppedKitBoxes, droppedKitFor, settledPieces, settledRules, type DroppedKit } from "../settled-casualties";
 import { buckle, deathImpulse, deathStyleTicks } from "../death-style";
 import { bearerPose, downedFallRules, downedPose, limpPose, limpWeights, rescuerPose, stretcherHeight, type RigPose } from "../downed-pose";
@@ -313,9 +314,8 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
   if (rig.settled) return;
   const from = (rig.deathFrom ??= jointPose(rig));
   if (rig.lowPose) return poseGoLimp(self, p, rig, age, lieDown);
-  const hit = self.deathHits.get(p.id);
-  const local = hit ? self.people[p.id].getRotation().clone().invert().transformVector(hit) : pc.Vec3.ZERO;
-  const style = rig.deathStyle ?? "fall";
+  const local = fallWay(self, p, rig),
+    style = rig.deathStyle ?? "fall";
   const at = (tick: number) => deathFall(lieDown ? tick : Math.min(tick, deathStyleTicks[style].fall), local, style),
     fall = at(age),
     weak = p.id % 2;
@@ -340,19 +340,19 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
   easeFrom(rig, from, { body: eased, legs: eased, arms: eased });
   const hips = rig.body.getLocalPosition();
   if (style !== "thrown" && hips.y > from.at.y) rig.body.setLocalPosition(hips.x, from.at.y, hips.z);
+  if (style === "pitched") carryOn(self, p, rig, age, local);
   if (fall.fallen) rig.fallReady = true;
   if (lieDown ? fall.lying : fall.fallen) rig.settled = true;
 }
 
 // How the body is moving, in the world, at the moment the ragdoll takes it
 // over: without this it would stop dead in the air and start its fall again.
-function fallMotion(self: Renderer, p: Soldier, rig: SoldierRig) {
+export function fallMotion(self: Renderer, p: Soldier, rig: SoldierRig) {
   const velocity = new pc.Vec3(p.vx, 0, p.vz),
     spin = new pc.Vec3();
   if (rig.lowPose) return { velocity, spin };
   const facing = self.people[p.id].getRotation(),
-    hit = self.deathHits.get(p.id),
-    local = hit ? facing.clone().invert().transformVector(hit) : pc.Vec3.ZERO,
+    local = fallWay(self, p, rig),
     style = rig.deathStyle ?? "fall",
     end = deathStyleTicks[style].fall,
     [a, b] = [end - 1, end].map((age) => deathFall(age, local, style)),

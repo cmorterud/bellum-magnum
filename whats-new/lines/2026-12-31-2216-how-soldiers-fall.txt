@@ -1,0 +1,1 @@
+Soldiers shot while running now pitch forward and fall flat, and their cloaks settle over them.

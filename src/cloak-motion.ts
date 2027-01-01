@@ -43,6 +43,8 @@ export const cloakRules = {
   aside: [0.04, 0.12, 0.3],
   /** Lying down the cloth settles along his back: how fast, per second, with him flat. */
   settle: 14,
+  /** Seconds after a fallen man has stopped moving when his cloak begins to come to rest, and when it has. */
+  rest: { from: 0.3, to: 1.3 },
 };
 
 export interface CloakState {
@@ -58,6 +60,8 @@ export interface CloakState {
   /** How hard the cloth flutters, 0..1, eased. */
   flutter: number;
   clock: number;
+  /** Seconds a fallen man has lain still (settleCloak). */
+  still: number;
 }
 
 export const newCloak = (seed = 0): CloakState => ({
@@ -70,6 +74,7 @@ export const newCloak = (seed = 0): CloakState => ({
   hung: false,
   flutter: 0,
   clock: (seed * 1.37) % 7,
+  still: 0,
 });
 
 export interface CloakSurroundings {
@@ -139,6 +144,28 @@ function overBone(at: Float32Array, o: number, legs: Float32Array, a: number, ra
   if (at[o + 1] < top) at[o + 1] = top;
 }
 
+const lain = new Float32Array(18);
+/** Moves the cloak of a fallen man: once he lies still it comes to rest within moments, and stays as it lies. */
+export function settleCloak(c: CloakState, m: ArrayLike<number>, link: number, s: CloakSurroundings, dt: number) {
+  const moved = Math.abs(m[12] - c.x) + Math.abs(m[13] - c.y) + Math.abs(m[14] - c.z);
+  c.still = moved > 0.15 * dt ? 0 : c.still + dt;
+  const { from, to } = cloakRules.rest,
+    free = Math.min(1, Math.max(0, (to - c.still) / (to - from)));
+  if (c.hung && free === 0) {
+    c.flutter = 0;
+    return;
+  }
+  lain.set(c.at);
+  const held = c.hung;
+  moveCloak(c, m, link, s, dt);
+  if (!held || free === 1) return;
+  for (let i = 0; i < 18; i++) {
+    c.at[i] = lain[i] + (c.at[i] - lain[i]) * free;
+    c.speed[i] *= free;
+  }
+  c.flutter *= free;
+}
+
 /**
  * Moves a cloak on by `dt` seconds. `m` is the wearer's upper body in the
  * world (column-major, unscaled) and `link` the length of cloth between points.
@@ -159,6 +186,10 @@ export function moveCloak(c: CloakState, m: ArrayLike<number>, link: number, s: 
     // 0 upright or bent forward, 1 lying down: his weight and the ground hold the cloth to him.
     lies = Math.min(1, Math.max(0, (0.6 - m[5]) / 0.4)),
     hold = lies > 0 ? 1 - Math.exp(-cloakRules.settle * lies * h) : 0,
+    // Head down over his knees, keeping it from his neck would hold it up in the air like a tent: it falls instead.
+    level = Math.min(1, Math.max(0, 1 + m[5] * 2)),
+    // On his side, the upper half of it slides down behind him.
+    spread = 1 - m[1] * m[1] * lies,
     keep = Math.exp(-(cloakRules.damping + 6 * lies) * h);
   c.clock += dt;
   let rush = 0;
@@ -190,8 +221,8 @@ export function moveCloak(c: CloakState, m: ArrayLike<number>, link: number, s: 
           const dx = anchors[i * 3] - at[o],
             dy = anchors[i * 3 + 1] - at[o + 1],
             dz = anchors[i * 3 + 2] - at[o + 2],
-            down = Math.min(0, dx * m[4] + dy * m[5] + dz * m[6] - link * (k + 1) * 0.92) * hold,
-            across = (dx * m[0] + dy * m[1] + dz * m[2]) * hold;
+            down = Math.min(0, dx * m[4] + dy * m[5] + dz * m[6] - link * (k + 1) * 0.92) * hold * level,
+            across = (dx * m[0] + dy * m[1] + dz * m[2]) * hold * spread;
           for (let a = 0; a < 3; a++) at[o + a] += m[4 + a] * down + m[a] * across;
         }
       }
@@ -223,7 +254,7 @@ export function moveCloak(c: CloakState, m: ArrayLike<number>, link: number, s: 
             back = lx * m[8] + ly * m[9] + lz * m[10],
             across = lx * m[0] + ly * m[1] + lz * m[2] - (i ? cloakChain.half : -cloakChain.half),
             room = cloakRules.aside[k],
-            aside = across > room ? room - across : across < -room ? -room - across : 0,
+            aside = (across > room ? room - across : across < -room ? -room - across : 0) * spread,
             clear = cloakRules.clear[k] * (1 - 0.3 * lies),
             short = up > (lies > 0 ? -0.2 : -0.35) && back < clear ? clear - back : 0;
           at[o] += m[8] * short + m[0] * aside;
@@ -272,6 +303,8 @@ export function moveCloak(c: CloakState, m: ArrayLike<number>, link: number, s: 
           const v = ((at[o + a] - before[o + a]) / h) * grip;
           speed[o + a] = v > 14 ? 14 : v < -14 ? -14 : v;
         }
+        // Pushed off the legs of a man lying down it only comes to rest on them: with any speed from that it kept on hopping.
+        if (speed[o + 1] > 0) speed[o + 1] *= 1 - lies;
       }
   }
   const target = Math.min(1, rush / 7);

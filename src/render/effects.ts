@@ -10,7 +10,7 @@ import { nightField } from "../night";
 import type { RenderScene } from "./scene";
 import { profileOf } from "../graphics-quality";
 import { burstRadius } from "../night";
-import { deathStyle, deathStyleRules } from "../death-style";
+import { deathStyle, deathStyleRules, onFoot } from "../death-style";
 import { shadowless } from "./shadow-schedule";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
@@ -466,7 +466,7 @@ export function effect(self: Renderer, e: Event) {
       actor = self.people[e.actor];
     if (p && rig && actor && !rig.remnantCreated) {
       showRifle(rig, !p.weaponDropped);
-      rig.deathStyle = deathStyle(self.deathCauses?.get(e.actor));
+      rig.deathStyle = deathStyle(self.deathCauses?.get(e.actor), onFoot(p));
       if (rig.standIn) {
         rig.standIn = false;
         rig.gait = undefined;

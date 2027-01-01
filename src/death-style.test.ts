@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { drop, deathImpulse, deathPose, deathStyle, deathStyleTicks, type DeathStyle } from "./death-style";
 
 test("the way a soldier falls follows what killed him", () => {
@@ -85,4 +85,19 @@ test("a falling man gathers speed until he lands, and never eases to a stop in t
     expect(last).toBeGreaterThan(at(Math.round(fall * 0.7)) - at(Math.round(fall * 0.7) - 1) - 1e-6);
   }
   expect(drop(0.5)).toBeLessThan(0.35);
+});
+
+describe("killed at a run", () => {
+  const shot = { kind: "bullet", zone: "chest", hpBefore: 20, amount: 20 } as const;
+  it("goes on the way he was running, unless something stronger throws him", () => {
+    expect(deathStyle(shot, 7)).toBe("pitched");
+    expect(deathStyle(shot, 1)).not.toBe("pitched");
+    expect(deathStyle(undefined, 7)).toBe("pitched");
+  });
+  it("pitches over along his way within a third of a second", () => {
+    const { fall } = deathStyleTicks.pitched,
+      end = deathPose("pitched", fall, { x: 0, z: -7 });
+    expect(fall).toBeLessThanOrEqual(10);
+    expect(Math.abs(end.pitch)).toBeGreaterThan(40);
+  });
 });

@@ -35,7 +35,7 @@ import { inFortRect } from "../fort-plan";
 import { maskProgress } from "../gas";
 import { battlePerformance } from "../engine/battle-performance";
 import { drawFlameKits } from "./flame-kits";
-import { deathStyle } from "../death-style";
+import { deathStyle, onFoot } from "../death-style";
 import { visualWeapon, aimBlend } from "../weapon-handling";
 import { flagColor, flagRingColor, lockedRingColor, type FlagState } from "../flag";
 import { hue } from "../team-colors";
@@ -336,6 +336,7 @@ export function draw(
       rig.settled = false;
       rig.deathStyle = undefined;
       rig.deathFrom = undefined;
+      rig.runRoom = undefined;
       // Just put down: he falls from the shape he was last drawn in.
       const downed = visible.downed;
       if (!downed) rig.downedFrom = undefined;
@@ -371,7 +372,7 @@ export function draw(
     } else {
       if (rig.deathAt === null) {
         rig.deathAt = tick;
-        rig.deathStyle ??= deathStyle(self.deathCauses?.get(p.id));
+        rig.deathStyle ??= deathStyle(self.deathCauses?.get(p.id), onFoot(p));
         self.soldierStats.collapses++;
       }
       rig.alive = false;

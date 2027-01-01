@@ -236,8 +236,9 @@ it("takes one step in a busy frame and the other in the next, without falling fu
   physics.create(parts(), new Vec3());
   const step = vi.spyOn(world, "step").mockImplementation(() => {});
   const taken = (dt: number, busy: boolean) => {
+    step.mockClear();
     physics.step(dt, busy);
-    return Math.round(Math.min(2, step.mock.lastCall![0] * 60));
+    return Math.round(Math.min(2, step.mock.calls.reduce((sum, [time]) => sum + time, 0) * 60));
   };
   expect(taken(1 / 30, false)).toBe(2);
   expect(taken(1 / 30, true)).toBe(1);
@@ -260,8 +261,9 @@ it("never takes two steps a frame while each one is dear, and does again once th
     clock += cost * Math.max(1, Math.min(2, Math.round(dt * 60)));
   });
   const taken = () => {
+    step.mockClear();
     physics.step(1 / 30);
-    return Math.round(Math.min(2, step.mock.lastCall![0] * 60));
+    return Math.round(Math.min(2, step.mock.calls.reduce((sum, [time]) => sum + time, 0) * 60));
   };
   const last = (frames: number) => Array.from({ length: frames }, taken).at(-1);
   expect(last(10)).toBe(2);
