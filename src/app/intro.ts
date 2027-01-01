@@ -48,7 +48,7 @@ export function introShort() {
   if (coopMode || params.get("intro") === "full") return false;
   return career.log.filter((entry) => entry.map === map.id).length >= introRules.shortAfter;
 }
-let introFlare: { t: number; x: number; z: number } | null = null;
+let introFlares: { t: number; x: number; z: number }[] = [];
 export function beginIntro() {
   endIntro(false);
   // A mission that starts again from its last big step has no way in.
@@ -88,9 +88,9 @@ export function beginIntro() {
     `<div class="intro-skip">${phoneVisit.on ? "TAP TO SKIP" : "ANY KEY · SKIP"}</div>`;
   // Fort Vaux: the plan inks itself in.
   if (plan.signature.plan) root.insertAdjacentHTML("beforeend", fortPlanSVG(game.map, game.sectors, game.localPlayer.team));
-  // Night: a star shell over no man's land as the camera crosses it. It is
-  // the simulation's own flare, so only where this page runs the battle.
-  introFlare = !coopMode ? intro.flare(introHome()) : null;
+  // Night: star shells over the camera's way. They are the simulation's
+  // own flares, so only where this page runs the battle.
+  introFlares = !coopMode ? intro.flares(introHome()) : [];
   root.dataset.stage = "title";
   root.classList.toggle("short", plan.short);
   root.classList.remove("skipped");
@@ -187,15 +187,16 @@ export function introOverlay(drawTick: number) {
   const t = intro.time(drawTick / 30),
     root = el("intro"),
     plan = intro.plan;
-  if (introFlare && t >= introFlare.t && t < plan.dropAt) {
+  if (introFlares.length && t >= introFlares[0].t && t < plan.dropAt) {
+    const { x, z } = introFlares.shift()!;
     const burst = Math.ceil(game.tick) + 20,
       lit = Math.min(flareRules.burnTicks, game.standTo - burst - 15);
     if (!game.standingTo || lit > 90) {
       const flare = {
         team: game.localPlayer.team,
         actor: game.localPlayerId,
-        x: introFlare.x,
-        z: introFlare.z,
+        x,
+        z,
         heading: Math.PI / 2,
         burstAt: burst,
         endsAt: burst + (game.standingTo ? lit : flareRules.burnTicks),
@@ -203,7 +204,6 @@ export function introOverlay(drawTick: number) {
       game.flares.flares.push({ id: ++game.flares.sequence, ...flare });
       simWorker?.send({ type: "flare", flare });
     }
-    introFlare = null;
   }
   root.dataset.stage = t < introRules.title ? "title" : t < plan.dropAt ? "fly" : "drop";
   const label = root.querySelector<HTMLElement>(".intro-label")!,

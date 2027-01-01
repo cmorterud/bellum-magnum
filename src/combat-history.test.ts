@@ -147,7 +147,7 @@ it("uses the impact location for grenade and ambient artillery deaths, not a dis
     g.explode(at, ambient ? -1 : 5, ambient ? null : "red", { ...profile, craterRadius: 0, terrainReach: 0 });
     expect(v.lastDeath?.kind).toBe(ambient ? "artillery" : "grenade");
     expect(v.lastDeath?.from).toEqual(at);
-    expect(v.lastDeath?.weapon).toBe(ambient ? "Ambient artillery" : "Fragmentation grenade");
+    expect(v.lastDeath?.weapon).toBe(ambient ? "Stray shell" : "Fragmentation grenade");
     expect(v.lastDeath!.distance).toBeLessThan(2);
   }
 });

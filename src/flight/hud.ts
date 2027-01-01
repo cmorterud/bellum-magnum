@@ -211,6 +211,11 @@ const hiding = (m: MissionState, at: V3, id: number) => {
   const own = seenFrom(m, id)?.own;
   return !!own && apart(at, own) > 130 && (inCloud(m.air!.sky, at) || inCloud(m.air!.sky, own));
 };
+/** Where the patrol is going, for the big map: its targets, or home. */
+export const flightGoals = (m: MissionState, tick: number, id: number) =>
+  flightPins(m, tick, id).flatMap((q) =>
+    q.label && (q.kind === "job" || q.kind === "own") ? [{ at: q.at, label: q.edge ?? q.label }] : [],
+  );
 /** What is worth a mark in the sky or on the ground now. */
 export function flightPins(m: MissionState, tick: number, id: number, others = "YOUR FRIENDS"): Pin[] {
   const a = m.air!,

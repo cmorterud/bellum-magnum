@@ -74,6 +74,8 @@ export class ArtilleryMap {
   private exerciseIntro = false;
   /** Online: the squad's marks (src/coop/squad-marks.ts), and pointing at the cursor for it with this key. */
   squad?: { marks: () => readonly { at: Vec; hostile: boolean; text: string }[]; key: () => string };
+  /** What the pilot is after, for a mission in the air (src/flight/hud.ts, which only such a mission fetches). */
+  aloft?: () => readonly { at: Vec; label: string }[];
   // Drawn over the map after each update, such as the gas front.
   decorate?: (grid: HTMLElement) => void;
   constructor(
@@ -423,7 +425,8 @@ export class ArtilleryMap {
     if (g.scoring !== "domination" && g.scoring !== "ctf") return;
     const { width, height } = this.alliesSize,
       area = playArea(g.map),
-      roomy = width / area.width > 3;
+      roomy = width / area.width > 3,
+      names: { x: number; y: number; half: number }[] = [];
     shownFlags(g).forEach((s, i) => {
       const f = g.ctf?.flags[i],
         spot = (f && flagPosition(g, f)) ?? s,
@@ -455,11 +458,16 @@ export class ArtilleryMap {
       const said = [roomy && !f ? s.name : "", age === undefined ? "" : `seen ${agoText(age)}`].filter(Boolean).join(" · ");
       if (said) {
         ctx.font = "600 10px system-ui, sans-serif";
+        // Under its flag, or over it where a neighbour's name is in the way.
+        const half = ctx.measureText(said).width / 2 + 3,
+          line = [y + r + 13, y - r - 6].find((v) => !names.some((n) => Math.abs(n.x - x) < n.half + half && Math.abs(n.y - v) < 12));
+        if (line === undefined) return;
+        names.push({ x, y: line, half });
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#0d1a1c";
-        ctx.strokeText(said, x, y + r + 13);
+        ctx.strokeText(said, x, line);
         ctx.fillStyle = "#f4f1e6";
-        ctx.fillText(said, x, y + r + 13);
+        ctx.fillText(said, x, line);
       }
     });
     ctx.globalAlpha = 1;
@@ -467,6 +475,40 @@ export class ArtilleryMap {
   }
   // Your side's soldiers as blue dots, people in a co-op squad as green dots
   // with their "P2"-style tag.
+  /** A mission's jobs that can be worked on now, by the numbers their marks on the screen carry; in the air, what the pilot is after. */
+  private drawGoals(g: Game, ctx: CanvasRenderingContext2D) {
+    const m = g.mission;
+    if (!m || m.result) return;
+    const { width, height } = this.alliesSize,
+      area = playArea(g.map);
+    const jobs = m.air
+      ? (this.aloft?.() ?? []).map((q) => ({ ...q, pin: "" }))
+      : m.goals
+          .map((q, i) => ({ at: q, pin: String(i + 1), label: q.label, q }))
+          .filter(({ q }) => (q.open && !q.done && q.near === undefined) || q.until !== undefined);
+    for (const { at: spot, pin, label } of jobs) {
+      // One past the map's edge stands on it, on the side it lies.
+      const x = Math.max(12, Math.min(width - 12, (spot.x / area.width + 0.5) * width)),
+        y = Math.max(12, Math.min(height - 26, (spot.z / area.depth + 0.5) * height));
+      ctx.beginPath();
+      ctx.arc(x, y, pin ? 9 : 6, 0, 2 * Math.PI);
+      ctx.fillStyle = "#efd07b";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.stroke();
+      ctx.font = "800 12px system-ui, sans-serif";
+      ctx.fillStyle = "#132222";
+      ctx.fillText(pin, x, y + 4.3);
+      ctx.font = "700 10px system-ui, sans-serif";
+      const half = ctx.measureText(label).width / 2 + 3,
+        middle = Math.max(half, Math.min(width - half, x));
+      ctx.lineWidth = 3;
+      ctx.strokeText(label, middle, y + 21);
+      ctx.fillStyle = "#f4f1e6";
+      ctx.fillText(label, middle, y + 21);
+    }
+  }
   private drawAllies(g: Game) {
     const { width, height } = this.alliesSize,
       ctx = fitCanvas(this.allies, width, height);
@@ -508,6 +550,7 @@ export class ArtilleryMap {
       }
     }
     this.drawFlags(g, ctx);
+    this.drawGoals(g, ctx);
     for (const { at: spot, hostile, text } of this.squad?.marks() ?? []) {
       const x = at(spot.x, area.width, width),
         y = at(spot.z, area.depth, height);

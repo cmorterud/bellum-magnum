@@ -21,6 +21,7 @@ import { firstBattle, root, el, combatFeedback, minimap, tacticalGas } from "./p
 import { browserStorage, coopMode } from "./params";
 import { coopState } from "./coop-state";
 import { map, training } from "./page-map";
+import { flightKit } from "../render/map-models";
 import { settings, audio, setPreferredFirstPerson, sprintInput, keys, started, game } from "./battle-state";
 import { soundCues } from "./sounds";
 
@@ -129,6 +130,7 @@ if (coopMode) {
   tacticalMap.squad = { marks: () => coopState.marks, key: () => keyLabel(settings.bindings.spot) };
   minimap.marks = () => coopState.marks;
 }
+tacticalMap.aloft = () => flightKit().flightGoals(game.mission!, game.tick, game.localPlayerId);
 tacticalMap.decorate = (grid) => tacticalGas.update(game, grid);
 export let trained = trainingDone(browserStorage);
 export const setTrained = (value: typeof trained) => (trained = value);
