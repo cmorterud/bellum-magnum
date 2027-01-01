@@ -6,19 +6,36 @@ import { groundHeight } from "../map";
 import { rollingAt } from "../rolling-stock";
 import type { Renderer } from "../rendering";
 import type { CampMesh } from "../painted-builder";
+import { joined } from "../painted-parts";
 import { paintedSquares } from "./painted-show";
 import type { RenderScene } from "./scene";
 
+/** A wagon of a rake that can be blown out of it (MomentPlan "burst"): what it is while its box stands, and what is left on the rails after. */
+export interface LooseWagon {
+  box: string;
+  mesh: CampMesh;
+  fine?: CampMesh;
+  wreck: CampMesh;
+}
 /** A rake's mesh, and where its engine's smoke leaves it when the map stands it (nothing for a trolley). */
 export interface RollingModel {
   id: string;
   mesh: CampMesh;
   /** What is too small to cast a shadow of its own. */
   fine?: CampMesh;
+  wagon?: LooseWagon;
   chimney?: { x: number; y: number; z: number };
 }
 interface RollingView {
-  tracks: { root: pc.Entity; bodies: { entity: pc.Entity; z: number }[]; offset: number; model: RollingModel; puff: number }[];
+  tracks: {
+    root: pc.Entity;
+    bodies: { id: string; entity: pc.Entity; z: number }[];
+    offset: number;
+    model: RollingModel;
+    puff: number;
+    /** The rake before its wagon goes, and after. */
+    wagon?: { before: pc.Entity; after: pc.Entity; gone: boolean };
+  }[];
 }
 const views = new WeakMap<Renderer, RollingView>();
 
@@ -37,20 +54,33 @@ export function buildRollingStock(self: Renderer, models: RollingModel[] | undef
   const tracks = models.map((model) => {
     const track = self.map.rollingStock!.find((t) => t.id === model.id)!,
       root = self.joint(`rolling ${model.id}`, self.mapRoot);
-    root.addComponent("render", {
-      meshInstances: [new pc.MeshInstance(upload(model.mesh), self.paintedMaterial(), root)],
-      castShadows: true,
-      receiveShadows: true,
-    });
-    if (model.fine) {
-      const fittings = new pc.Entity(`rolling ${model.id} fittings`);
+    const show = (on: pc.Entity, mesh: CampMesh, fine?: CampMesh) => {
+      on.addComponent("render", {
+        meshInstances: [new pc.MeshInstance(upload(mesh), self.paintedMaterial(), on)],
+        castShadows: true,
+        receiveShadows: true,
+      });
+      if (!fine) return;
+      const fittings = new pc.Entity(`${on.name} fittings`);
       fittings.addComponent("render", {
-        meshInstances: paintedSquares(self, model.fine, self.paintedMaterial(), fittings),
+        meshInstances: paintedSquares(self, fine, self.paintedMaterial(), fittings),
         castShadows: false,
         receiveShadows: true,
       });
-      root.addChild(fittings);
-    }
+      on.addChild(fittings);
+    };
+    let wagon: RollingView["tracks"][number]["wagon"];
+    if (model.wagon) {
+      // The rake twice over, with the wagon and with its wreck, one of them shown: as meshes of
+      // their own the wagons cost every frame more draws than the yard has to spare.
+      const { mesh, fine, wreck } = model.wagon,
+        before = self.joint(`rolling ${model.id} whole`, root),
+        after = self.joint(`rolling ${model.id} broken`, root);
+      show(before, joined(model.mesh, mesh), model.fine && fine ? joined(model.fine, fine) : (model.fine ?? fine));
+      show(after, joined(model.mesh, wreck), model.fine);
+      after.enabled = false;
+      wagon = { before, after, gone: false };
+    } else show(root, model.mesh, model.fine);
     // What bodies and fallen rifles land on. The match's boxes may already
     // stand down the line (a match joined late); these are put right on the first frame.
     const now = rollingAt(track, 0).offset,
@@ -60,9 +90,9 @@ export function buildRollingStock(self: Renderer, models: RollingModel[] | undef
           const entity = self.joint(`rolling ${b.id}`, self.mapRoot, b.x, (b.baseY ?? 0) + b.h / 2, b.z);
           entity.addComponent("collision", { type: "box", halfExtents: new pc.Vec3(b.w / 2, b.h / 2, b.d / 2) });
           entity.addComponent("rigidbody", { type: "static", friction: 0.6 });
-          return { entity, z: b.z };
+          return { id: b.id!, entity, z: b.z };
         });
-    return { root, bodies, offset: now, model, puff: 0 };
+    return { root, bodies, offset: now, model, puff: 0, wagon };
   });
   views.set(self, { tracks });
 }
@@ -85,6 +115,14 @@ export function drawRollingStock(self: Renderer, g: RenderScene, alpha: number, 
         for (let k = -half.z; k <= half.z; k += 1.5)
           self.battle().core.clearHoles({ x: p.x, y: p.y, z: p.z + k }, Math.hypot(half.x, half.y) + 0.2);
       }
+    }
+    const own = t.wagon && self.map.destruction?.objects[t.model.wagon!.box];
+    // Back in its place when the battle begins again.
+    if (own && t.wagon!.gone !== (own.stage === 2)) {
+      const gone = (t.wagon!.gone = own.stage === 2);
+      t.wagon!.before.enabled = !gone;
+      t.wagon!.after.enabled = gone;
+      for (const { id, entity } of t.bodies) if (id === own.id) entity.enabled = !gone;
     }
     if (track.flag && g.scoring === "domination") {
       const i = g.sectors.findIndex((s) => s.id === track.flag),

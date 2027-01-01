@@ -85,7 +85,14 @@ function yard(self: Renderer): { solid: CampMesh; fine?: CampMesh } {
 }
 function trains(): RollingModel[] {
   const parts = propModel(railwayModel);
-  return parts ? modelledTrains(parts).map(({ mesh, ...rest }) => ({ ...rest, mesh: mesh.solid, fine: mesh.fine })) : railheadTrains();
+  return parts
+    ? modelledTrains(parts).map(({ mesh, wagon, ...rest }) => ({
+        ...rest,
+        mesh: mesh.solid,
+        fine: mesh.fine,
+        wagon: wagon && { ...wagon, mesh: wagon.mesh.solid, fine: wagon.mesh.fine },
+      }))
+    : railheadTrains();
 }
 
 export const railheadKit: YardKit = { build, drawsBox: railheadDrawsBox, rolls: trains };

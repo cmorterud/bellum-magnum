@@ -1,6 +1,7 @@
 import type { Box, MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
+import type { MomentPlan } from "./moment-plan";
 import type { RollingTrack } from "./rolling-stock";
 import { lazyMap, onceWork } from "./lazy-map";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
@@ -208,6 +209,43 @@ function bridgeBoxes(): Box[] {
   return boxes;
 }
 
+// The great moment (src/moments.ts; Cody, 2027-01-01): the two tall vans carry
+// powder. Each side lights the fuse on its own rake's van, and the one sets off
+// the other across the shells on the trolley between, so that neither side is
+// left the better yard. Where they stood the sidings lie open until the end.
+const powderVan = railheadWagons.findIndex((w) => w.type === "van"),
+  van = { x: railheadRules.sidings[0], z: railheadWagons[powderVan].z },
+  // Out of a passing wagon's way, on the trolley's side of it.
+  fuse = { x: van.x + wagonWidth / 2 + 0.9, z: van.z };
+/** The powder van's box in a rake. */
+export const powderVanBox = (turned: boolean) => `railhead-wagon-${powderVan}-${turned ? "east" : "west"}`;
+const powder: MomentPlan = {
+  id: "railhead-powder",
+  by: "either",
+  charge: fuse,
+  redCharge: { x: -fuse.x, z: -fuse.z },
+  rides: { blue: "west", red: "east" },
+  // Half of all battles here are over in under five minutes, so it comes early.
+  opens: 60,
+  prompt: { alone: 30, player: 45 },
+  light: 4,
+  cut: 3,
+  fuse: 15,
+  pieces: `railhead-wagon-${powderVan}-`,
+  drop: 0.1,
+  fall: { kind: "burst" },
+  leaves: [],
+  danger: { a: van, b: { x: -van.x, z: -van.z }, r: 4.5, when: "bang" },
+  middle: { x: 0, y: ground + 1, z: 0 },
+  words: {
+    name: "THE POWDER VANS",
+    light: "BLOW UP THE POWDER VANS",
+    under: "TOO NEAR THE POWDER",
+    done: "THE POWDER VANS ARE GONE · THE SIDINGS ARE OPEN",
+    weapon: "Powder van",
+  },
+};
+
 // Capture the flag: three pickups along each home end and one drop point
 // beside each spawn, so every carry crosses the whole yard.
 const ctfLayout: MapDefinition["ctfLayout"] = {
@@ -265,6 +303,7 @@ const railhead = onceWork(function* () {
     // No houses, but a yard on two levels: the footbridge has ground under it.
     buildings: [],
     rollingStock,
+    moment: powder,
     boxes,
     terrain: {
       columns: width,

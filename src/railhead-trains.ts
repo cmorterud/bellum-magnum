@@ -1,4 +1,4 @@
-import { engineBoiler, railheadRules, railheadWagonPlacements, wagonWidth } from "./railhead-map";
+import { engineBoiler, powderVanBox, railheadRules, railheadWagonPlacements, wagonWidth } from "./railhead-map";
 import type { V3 } from "./engine/vec";
 import { Builder, type CampMesh } from "./painted-builder";
 
@@ -274,15 +274,71 @@ export function footbridge(b: Builder) {
   }
 }
 
+type Placed = ReturnType<typeof railheadWagonPlacements>[number];
+/** What tells a powder van from any other across the yard: a broad pale band with a red bar through it, on all four sides. */
+export function powderSigns(b: Builder, { x, z, length }: Pick<Placed, "x" | "z" | "length">) {
+  const band = "#d8cfb4",
+    bar = "#a3271c";
+  for (const s of [-1, 1]) {
+    const face = x + s * (wagonWidth / 2 + 0.05);
+    for (const e of [-1, 1]) {
+      const at = z + e * (length / 2 - 0.95);
+      b.box(face, y0 + 1.25, at, 0.03, 1.15, 1.15, band);
+      b.box(face + s * 0.02, y0 + 1.66, at, 0.02, 0.34, 1.15, bar);
+    }
+    const end = z + s * (length / 2 + 0.05);
+    b.box(x - 0.35, y0 + 1.25, end, 1.15, 1.15, 0.03, band);
+    b.box(x - 0.35, y0 + 1.66, end + s * 0.02, 1.15, 0.34, 0.02, bar);
+  }
+}
+/** What is left of one: its floor burnt black and beaten flat between the rails, low enough to walk over, and bent iron. */
+export function powderWreck({ x, z, length }: Pick<Placed, "x" | "z" | "length">): CampMesh {
+  const b = new Builder();
+  for (const s of [-1, 1]) b.box(x + s * 0.62, y0 + 0.02, z, 0.14, 0.12, length - 0.2, "#1b1917", s * 0.03);
+  for (let k = 0; k < 13; k++) {
+    const at = z - length / 2 + 0.4 + k * ((length - 0.8) / 12),
+      long = 1.1 + hash(k * 5.1) * 1.1;
+    b.box(
+      x + (hash(k * 3.7) - 0.5) * 0.5,
+      y0 + 0.08 + hash(k) * 0.03,
+      at,
+      long,
+      0.05,
+      0.28,
+      hash(k * 9) > 0.4 ? "#171412" : "#2b211a",
+      (hash(k * 2.3) - 0.5) * 0.5,
+    );
+  }
+  // Wheels lying on their sides, and hoops off the roof.
+  for (const [i, [dx, dz]] of [
+    [-1.25, -2.1],
+    [1.3, -0.6],
+    [-1.15, 1.4],
+    [1.2, 2.4],
+  ].entries()) {
+    b.frustum([x + dx, y0 + 0.02, z + dz], [0, 1, 0], 0.46, 0.46, 0.1, 12, "#24211e");
+    b.frustum([x + dx, y0 + 0.02, z + dz], [0, 1, 0], 0.13, 0.13, 0.16, 6, i % 2 ? "#3a2a20" : "#1b1917");
+  }
+  return b.mesh;
+}
+
 /** The yard's rakes and the trolley, each its own mesh standing where the map has it; the page rolls them along z. */
-export function railheadTrains(): { id: string; mesh: CampMesh; chimney?: V3 }[] {
+export function railheadTrains(): { id: string; mesh: CampMesh; chimney?: V3; wagon?: { box: string; mesh: CampMesh; wreck: CampMesh } }[] {
   const placed = railheadWagonPlacements(),
     rakes = [false, true].map((turned) => {
-      const b = new Builder();
-      placed.forEach((p, i) => p.turned === turned && wagon(b, p, i + 1));
+      const b = new Builder(),
+        own = new Builder();
+      placed.forEach((p, i) => p.turned === turned && wagon(p.type === "van" ? own : b, p, i + 1));
+      const van = placed.find((p) => p.turned === turned && p.type === "van")!;
+      powderSigns(own, van);
       const engine = placed.find((p) => p.turned === turned && p.type === "engine")!,
         chimney = { x: engine.x, y: y0 + engineSmoke, z: engine.z + (turned ? 1 : -1) * engineChimney };
-      return { id: turned ? "east" : "west", mesh: b.mesh, chimney };
+      return {
+        id: turned ? "east" : "west",
+        mesh: b.mesh,
+        chimney,
+        wagon: { box: powderVanBox(turned), mesh: own.mesh, wreck: powderWreck(van) },
+      };
     }),
     b = new Builder();
   trolley(b);

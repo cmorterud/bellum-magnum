@@ -20,6 +20,11 @@ export interface MomentPlan {
   /** Where a man sets it; red's own firing post, where each side has one. */
   charge: Vec;
   redCharge?: Vec;
+  /**
+   * On wagons that move (src/rolling-stock.ts): the track that carries `charge` and the danger's
+   * `a`, and the one that carries `redCharge` and its `b`. The plan has them where the map stands them.
+   */
+  rides?: { blue: string; red: string };
   /** Seconds of fighting before anybody can. */
   opens: number;
   /**
@@ -44,7 +49,9 @@ export interface MomentPlan {
     // A cliff face: what it leaves comes down with it.
     | { kind: "slide" }
     // The mine under the field (MapDefinition.mine, src/mine.ts), and how far round it the wood goes down.
-    | { kind: "mine"; fells?: number };
+    | { kind: "mine"; fells?: number }
+    // Wagons blown to pieces where they stand (src/render/van-burst.ts).
+    | { kind: "burst" };
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */
   leaves: Box[];
   ground?: MomentGround;
