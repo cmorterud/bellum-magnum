@@ -196,22 +196,35 @@ function repositoryName() {
   return repository;
 }
 
-export async function api(path, { method = "GET", body, missing = false } = {}) {
+// GitHub takes only so many requests a minute, and sending a file counts as five. A release that changes more
+// than some 200 files goes past it (403 "secondary rate limit", production run 53203518434). GitHub did nothing
+// with the request it refused, so wait as long as it says, or longer each time when it doesn't, and send it again.
+const limitWaits = [60, 120, 180];
+export async function api(path, { method = "GET", body, missing = false } = {}, { wait = delay, waits = limitWaits } = {}) {
   if (!process.env.GH_TOKEN) throw Error("Missing publication token");
-  const response = await fetch(`https://api.github.com/repos/${repositoryName()}/${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${process.env.GH_TOKEN}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(60000),
-  });
-  if (missing && response.status === 404) return null;
-  if (!response.ok) throw Error(`GitHub ${method} ${path}: ${response.status} ${(await response.text()).slice(0, 600)}`);
-  return response.status === 204 ? null : response.json();
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`https://api.github.com/repos/${repositoryName()}/${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${process.env.GH_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (missing && response.status === 404) return null;
+    if (response.ok) return response.status === 204 ? null : response.json();
+    const text = await response.text();
+    const limited = [403, 429].includes(response.status) && /secondary rate limit/i.test(text);
+    const seconds = Math.max(waits[attempt] ?? 0, Number(response.headers?.get("retry-after")) || 0);
+    // Past five minutes the job would run out of time: better to say what stopped it.
+    if (!limited || attempt >= waits.length || seconds > 300)
+      throw Error(`GitHub ${method} ${path}: ${response.status} ${text.slice(0, 600)}`);
+    console.log(`GitHub wants fewer requests a minute; going on in ${seconds} s`);
+    await wait(seconds * 1000);
+  }
 }
 
 // GitHub can answer a ref write with 422 "Object does not exist" for a commit

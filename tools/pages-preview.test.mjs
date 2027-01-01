@@ -24,6 +24,7 @@ import {
   verifyDeployed,
   verifyWithRetry,
   stageSite,
+  api,
   writeRef,
   writeTree,
   reportPreview,
@@ -333,6 +334,40 @@ test("a ref write waits for GitHub to see the new commit, and only for that", as
   assert.deepEqual(await run([unseen, unseen, unseen]), { result: unseen, waited: [1, 2], calls: 3 });
   const moved = Error('GitHub PATCH git/refs/heads/pages-content: 422 {"message":"Update is not a fast forward"}');
   assert.deepEqual(await run([moved]), { result: moved, waited: [], calls: 1 });
+});
+
+test("a request GitHub refuses for coming too fast is sent again after a wait, and any other refusal is not", async () => {
+  const oldFetch = globalThis.fetch;
+  const env = { GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY, GH_TOKEN: process.env.GH_TOKEN };
+  Object.assign(process.env, { GITHUB_REPOSITORY: repository, GH_TOKEN: "test" });
+  const fast = (headers) => new Response('{"message":"You have exceeded a secondary rate limit."}', { status: 403, headers });
+  const run = async (answers) => {
+    const waited = [];
+    let calls = 0;
+    globalThis.fetch = async () => answers[calls++] ?? Response.json({ sha: "sent" });
+    const options = { method: "POST", body: { content: "game" } };
+    const result = await api("git/blobs", options, { wait: async (ms) => waited.push(ms / 1000), waits: [60, 120] }).catch(
+      (error) => error.message,
+    );
+    return { result, waited, calls };
+  };
+  try {
+    assert.deepEqual(await run([fast()]), { result: { sha: "sent" }, waited: [60], calls: 2 });
+    assert.deepEqual((await run([fast({ "retry-after": "90" }), fast({ "retry-after": "5" })])).waited, [90, 120]);
+    const gaveUp = await run([fast(), fast(), fast()]);
+    assert.match(gaveUp.result, /403 .*secondary rate limit/);
+    assert.deepEqual([gaveUp.waited, gaveUp.calls], [[60, 120], 3]);
+    assert.equal((await run([fast({ "retry-after": "3600" })])).calls, 1);
+    const denied = await run([new Response('{"message":"Resource not accessible by integration"}', { status: 403 })]);
+    assert.match(denied.result, /403 .*not accessible/);
+    assert.equal(denied.calls, 1);
+  } finally {
+    globalThis.fetch = oldFetch;
+    for (const [key, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("the site's list of files goes to GitHub in parts, and a part it was too slow for goes again", async () => {
