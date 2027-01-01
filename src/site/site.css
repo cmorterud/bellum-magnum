@@ -433,6 +433,8 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 
 /* What's new (src/site/whats-new-page.ts): the line by Play, the latest days
    on the home page as sheets of field-service paper, and the page itself. */
+.flash-warning { max-width: 60ch; margin: 14px 0 0; font-size: 15px; line-height: 1.45; color: #fbf3e2; text-shadow: 0 1px 3px #000c, 0 1px 12px #000; }
+.flash-warning b { color: #f3d49a; }
 .hero-new { max-width: 60ch; margin: 14px 0 0; font-size: 15px; color: #fbf3e2; text-shadow: 0 1px 3px #000c, 0 1px 12px #000; }
 .hero-new b { color: #f3d49a; }
 .hero-new a { color: #fbf3e2; font-weight: 700; white-space: nowrap; }
