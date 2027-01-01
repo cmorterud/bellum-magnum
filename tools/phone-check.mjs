@@ -16,7 +16,7 @@
 // --auto-on comes in with it on already, as from the results of a battle where it was.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
-// --guns (with --map gallipoli or st-eloi) raises the field glasses, puts them away, and opens and closes the map.
+// --guns (with --map st-eloi) raises the field glasses, puts them away, and opens and closes the map.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
 // --class medic (or another kit) picks that class first: Swap is there for one with a pistol, and gone for the others.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
