@@ -32,7 +32,7 @@ const driverPath = env.GECKODRIVER ?? (env.GECKOWEBDRIVER ? join(env.GECKOWEBDRI
 const driver = spawn(driverPath, ["--port", String(driverPort), "--allow-system-access"], { stdio: ["ignore", "ignore", "inherit"] });
 
 async function call(method, path, body) {
-  const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, { method, body: body && JSON.stringify(body) });
+  const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   const { value } = await answer.json();
   if (value?.error) throw Error(`${path}: ${value.message}`);
   return value;
