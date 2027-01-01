@@ -505,7 +505,12 @@ async function play() {
   await step("The next battle", async () => {
     const button = await page.textContent("#primary");
     must(/^(Next:|Play again)/.test(button.trim()), `the main button says "${button}"`);
-    await page.click("#primary");
+    // Another battlefield is another page. Nothing can be asked of this one while it leaves, its clock least of all.
+    const from = page.url(),
+      gone = /^Play again/.test(button.trim())
+        ? undefined
+        : page.waitForURL((url) => url.href !== from, { waitUntil: "commit", timeout: 60_000 });
+    await Promise.all([gone, page.click("#primary")]);
     await clock.hold();
     const now = await toTheWhistle();
     must(
