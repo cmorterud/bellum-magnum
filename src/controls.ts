@@ -57,6 +57,8 @@ export interface ControlSettings {
   toggleAim: boolean;
   /** Shells, enemy fire and near misses shown as markers round the crosshair (src/sound-cues.ts). */
   soundCues: boolean;
+  /** The last two seconds again from the killer's side, after a death (src/killcam.ts). */
+  killcam: boolean;
   /** The enemy's flags are marked by shape as well as colour. */
   teamShapes: boolean;
   /** Levels under the battlefield volume, 0..1: the fighting, weather/wind/the distant front, and the score (src/battle-music.ts). */
@@ -159,6 +161,7 @@ export function freshControls(): ControlSettings {
     invertY: false,
     toggleAim: false,
     soundCues: false,
+    killcam: true,
     teamShapes: false,
     battleVolume: 1,
     ambienceVolume: 1,
@@ -183,6 +186,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (typeof saved.invertY === "boolean") settings.invertY = saved.invertY;
     if (typeof saved.toggleAim === "boolean") settings.toggleAim = saved.toggleAim;
     if (typeof saved.soundCues === "boolean") settings.soundCues = saved.soundCues;
+    if (typeof saved.killcam === "boolean") settings.killcam = saved.killcam;
     if (typeof saved.teamShapes === "boolean") settings.teamShapes = saved.teamShapes;
     for (const key of ["battleVolume", "ambienceVolume", "musicVolume", "posterLook"] as const)
       if (typeof saved[key] === "number" && saved[key] >= 0 && saved[key] <= 1) settings[key] = saved[key];

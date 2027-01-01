@@ -150,6 +150,9 @@ const stance = {
 const steady = { ...identityAndBody, ...weapons, ...score };
 const passing = { ...actions, ...wounds, ...stance };
 
+/** Everything it takes to draw a soldier, whoever he is. The killcam keeps these of the last seconds (src/killcam.ts). */
+export const drawnFields = [...Object.keys(steady), ...Object.keys(passing)] as (keyof Soldier)[];
+
 type PoseCommand = Partial<Pick<Command, "aim" | "fire" | "sprint" | "firstPerson" | "observing">>;
 type Steady = keyof typeof steady;
 type Passing = keyof typeof passing;

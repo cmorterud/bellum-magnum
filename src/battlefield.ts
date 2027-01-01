@@ -143,6 +143,14 @@ export const takedownHeard = 7;
 // The trench gun works a slide where the others turn a bolt.
 const shellActions: Record<string, string> = { boltOpen: "pumpBack", boltClose: "pumpHome", cartridges: "shell" };
 
+// What a shot sounds like, by what fired it.
+const reportOf = (e: Extract<Event, { type: "fire" }>): SoundKind =>
+  e.emplacement !== undefined
+    ? "heavyGun"
+    : e.weapon === "pistol" || e.weapon === "machineGun" || e.weapon === "serviceRifle"
+      ? e.weapon
+      : "rifle";
+
 // Presentation only: never writes commands, simulation state or gameplay RNG.
 export class BattlefieldFeedback {
   private feet = new Map<number, { x: number; z: number; stride: number }>();
@@ -276,6 +284,10 @@ export class BattlefieldFeedback {
       ...(line ? { line } : {}),
     });
   }
+  /** A shot of a moment ago, heard from beside whoever fires it (src/killcam.ts). */
+  replay(g: Game, e: Extract<Event, { type: "fire" }>) {
+    if (e.weapon !== "flamethrower") this.cue(g, reportOf(e), e.from, 0.42, true, false, e.id, undefined, { weaponId: e.weaponId });
+  }
   coopVoice(g: Game, actor: number, line: CoopVoiceLine, at: V3 = g.players[actor]) {
     const speaker = g.players[actor],
       listener = g.localPlayer;
@@ -343,17 +355,7 @@ export class BattlefieldFeedback {
       }
       if (this.farFires < farFireRules.perStep) {
         this.farFires++;
-        const kind =
-          e.emplacement !== undefined
-            ? "heavyGun"
-            : e.weapon === "pistol"
-              ? "pistol"
-              : e.weapon === "machineGun"
-                ? "machineGun"
-                : e.weapon === "serviceRifle"
-                  ? "serviceRifle"
-                  : "rifle";
-        this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, {
+        this.cue(g, reportOf(e), e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, {
           weaponId: e.weaponId,
           hostile,
           aimed,
@@ -364,15 +366,7 @@ export class BattlefieldFeedback {
     if (e.type === "fire" && Math.hypot(p.x - e.from.x, p.z - e.from.z) < 125) {
       this.cue(
         g,
-        e.emplacement !== undefined
-          ? "heavyGun"
-          : e.weapon === "pistol"
-            ? "pistol"
-            : e.weapon === "machineGun"
-              ? "machineGun"
-              : e.weapon === "serviceRifle"
-                ? "serviceRifle"
-                : "rifle",
+        reportOf(e),
         e.from,
         e.actor === g.localPlayerId
           ? e.emplacement !== undefined

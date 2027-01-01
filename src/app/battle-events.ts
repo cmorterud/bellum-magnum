@@ -66,6 +66,7 @@ import {
   gasAudio,
   last,
 } from "./battle-state";
+import { hearKillcam } from "./killcam-view";
 import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
@@ -138,6 +139,7 @@ export function handle(e: Event) {
   if (hitFeel.event(e) && e.type === "impact") renderer.battle().core.wakes.end(wakeId.round(e.projectile), e.at);
   else if (!coopMode || !overUnseen(e.type, performance.now() - last)) renderer.effect(e);
   battlefield.event(game, e);
+  hearKillcam(e);
   if (e.type === "drill") hearDrill(e);
   if (soundCues.enabled) {
     const p = game.localPlayer,

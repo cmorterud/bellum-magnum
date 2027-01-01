@@ -385,6 +385,20 @@ export class ControlsPanel {
     cuesNote.textContent = "Marks shells landing near you, enemy fire close by and rounds cracking past, in the direction they came from.";
     cues.append(cuesBox, " Show sounds on screen", cuesNote);
     this.panel.append(cues);
+    const again = document.createElement("label");
+    again.className = "reduce-motion";
+    const againBox = document.createElement("input");
+    againBox.type = "checkbox";
+    againBox.checked = this.settings.killcam;
+    againBox.onchange = () => {
+      this.settings.killcam = againBox.checked;
+      this.changed();
+    };
+    const againNote = document.createElement("small");
+    againNote.textContent =
+      "While you wait to come back, the last two seconds again from behind whoever killed you. It never makes the wait longer, and it stays off with Reduce motion.";
+    again.append(againBox, " Show the killcam after a death", againNote);
+    this.panel.append(again);
     const shapes = document.createElement("label");
     shapes.className = "reduce-motion";
     const shapesBox = document.createElement("input");
