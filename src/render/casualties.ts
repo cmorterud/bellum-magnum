@@ -223,6 +223,9 @@ export function drawSettled(self: Renderer) {
 export function releaseCasualty(self: Renderer, c: (typeof self.casualties)[number]) {
   c.ragdoll.destroy();
   c.entity.destroy();
+  // The engine lets go of bones it did not hand out itself without freeing them: a picture of them
+  // stayed on the graphics card for every man who fell near the player.
+  for (const skin of c.skins) skin.destroy();
 }
 
 const joints = (rig: SoldierRig) => [
@@ -579,7 +582,7 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     drawn.skinInstance = skin;
     return [drawn];
   });
-  const skin = instance.skinInstance!;
+  const skins = [instance, ...holding].map((drawn) => drawn.skinInstance!);
   // The render component's own castShadows (default on) decides, so the
   // instance's flag alone never kept the body out of the shadow passes. Like
   // the living rigs, a body casts into the near two cascades only
@@ -597,7 +600,7 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     // His cloak lies over them.
     legs: [part("left thigh"), part("left calf"), part("right thigh"), part("right calf")],
   };
-  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
+  const corpse = { entity, mesh, skins, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
   if (self.app.graphicsDevice) {
     const worn = bodyWorn(self, p),
