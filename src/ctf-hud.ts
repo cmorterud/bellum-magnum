@@ -95,7 +95,8 @@ export function ctfStrip(g: Game) {
 
 // Label heights over the ground: above the top of a flag on its stand, and of
 // one held high by a carrier (src/flag-carry.ts).
-export const flagLabelHeight = { home: 5.2, carried: 3.9 };
+// Nearer to one another than `apart` metres, two labels cover each other from across the field.
+export const flagLabelHeight = { home: 5.2, carried: 3.9, apart: 12 };
 
 // A line under the "deploying" card on every deploy: which mode this is and
 // what to do in it, coloured as the flags are.
@@ -122,12 +123,16 @@ export function ctfLabels(
       : "";
   };
   const out: string[] = [];
+  // Where to bring a flag matters only while his side has one. It stands by his own flag's stand, so its label takes that one's place.
+  const drop = ctf.drops[viewer.team],
+    bringing = ctf.flags.some((f) => f.team !== viewer.team && f.state === "carried");
   for (const f of ctf.flags) {
     const at = flagPosition(g, f);
     if (!at) continue;
     // Each label says what the flag asks of the viewer: take theirs, guard
     // ours, stop the man running off with ours, escort the man bringing theirs.
     const ours = f.team === viewer.team;
+    if (ours && bringing && f.state === "home" && dist(at, drop) < flagLabelHeight.apart) continue;
     if (f.state === "home")
       out.push(
         label(
@@ -161,8 +166,7 @@ export function ctfLabels(
         ),
       );
   }
-  const drop = ctf.drops[viewer.team];
-  out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "BRING FLAG HERE", "Bring the flag here"));
+  if (bringing) out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "BRING FLAG HERE", "Bring the flag here"));
   return out;
 }
 

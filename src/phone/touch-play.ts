@@ -10,12 +10,14 @@ import type { crewOf } from "../missions/dawn/state";
 import type { canDraw } from "../loadouts";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
+import type { weaponProfile } from "../weapons";
 import type { planMantle } from "../movement";
+import type { Soldier } from "../sim-types";
 import { ClimbAhead, comeRound, dragged, followRules, promptNames, push, thumbRules, turnFor } from "./thumbs";
 import { takeWholeScreen } from "./whole-screen";
 import "./touch-play.css";
 
-type Press = ControlAction | "fire" | "aim" | "pause" | "swap";
+type Press = ControlAction | "fire" | "aim" | "pause" | "swap" | "hop";
 /** What the battle's code lends these controls. Handed over, not imported: shared, it would leave the game in smaller, worse packed files. */
 export interface TouchTools {
   buttons: typeof Buttons;
@@ -25,29 +27,41 @@ export interface TouchTools {
   planMantle: typeof planMantle;
   crewOf: typeof crewOf;
   canDraw: typeof canDraw;
+  weaponProfile: typeof weaponProfile;
   /** The switch for walking by himself starts on. */
   autoMove: boolean;
 }
 interface Button {
   id: Press;
   name: string;
-  /** Only while this holds. */
-  when?: (host: PadHost, tools: TouchTools) => boolean;
+  /** Only while this holds. `asked`: a prompt on screen names the button. */
+  when?: (host: PadHost, tools: TouchTools, asked: boolean) => boolean;
 }
+/** On his own two feet, with nothing to get off, out of or up from. */
+const afoot = (p: Soldier) =>
+  p.mountedGun === undefined && p.sidecar === undefined && p.tank === undefined && p.flameKit === undefined && !p.downed && !p.slide;
+/** The glass is crowded (Cody, 2026-12-31): what does nothing at the moment isn't there, and each keeps its place for when it is. */
 const main: readonly Button[] = [
   { id: "fire", name: "FIRE" },
   { id: "aim", name: "AIM" },
-  { id: "reload", name: "RELOAD" },
-  { id: "mantle", name: "JUMP" },
+  {
+    id: "reload",
+    name: "RELOAD",
+    when: ({ game: { localPlayer: p } }, { weaponProfile }) =>
+      !afoot(p) || (!p.slung && !p.reloadAt && p.reserve > 0 && p.ammo < weaponProfile(p).magazine),
+  },
+  // He climbs what he is pushed against by himself (ClimbAhead); to jump on open ground is under More.
+  { id: "mantle", name: "JUMP", when: ({ game: { localPlayer: p } }, _, asked) => asked || !afoot(p) },
   { id: "crouch", name: "CROUCH" },
   { id: "melee", name: "STAB" },
   { id: "grenade", name: "BOMB" },
-  { id: "interact", name: "USE" },
+  { id: "interact", name: "USE", when: ({ game: { localPlayer: p } }, _, asked) => asked || !afoot(p) },
   // Half the kits carry no pistol (src/soldier-classes.ts).
   { id: "swap", name: "SWAP", when: (h, { canDraw }) => !!h.game.localPlayer.slung || canDraw(h.game.localPlayer, h.other) },
 ];
 const more: readonly Button[] = [
   { id: "prone", name: "LIE DOWN" },
+  { id: "hop", name: "JUMP" },
   { id: "smoke", name: "SMOKE" },
   { id: "whistle", name: "WHISTLE" },
   { id: "order", name: "ORDER" },
@@ -139,7 +153,8 @@ export class TouchPlay {
     const { bindings } = this.host.settings,
       keys = new Map<string, string>();
     for (const b of [...main, ...more])
-      if (b.id === "swap") for (const slot of ["primary", "sidearm"] as const) keys.set(bindings[slot], b.name);
+      if (b.id === "hop") continue;
+      else if (b.id === "swap") for (const slot of ["primary", "sidearm"] as const) keys.set(bindings[slot], b.name);
       else if (b.id in bindings) keys.set(bindings[b.id as ControlAction], b.name);
     const flying = this.seat === "pilot";
     keys.set(bindings.forward, flying ? "LEFT THUMB UP" : "LEFT THUMB");
@@ -214,7 +229,13 @@ export class TouchPlay {
     if (this.climb.step(now, Math.hypot(this.walk.move.x, this.walk.move.z), speed, () => this.ledgeAhead())) this.press("mantle");
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
     // In an aeroplane the seat settles it (sit).
-    for (const b of this.seat ? more : [...main, ...more]) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
+    for (const b of this.seat ? more : [...main, ...more])
+      if (b.when) this.shown.get(b.id)!.hidden = !this.holds(b) && !b.when(this.host, this.tools, promptNames(asked, b.name));
+  }
+  /** A button under a thumb stays until it lifts. */
+  private holds(b: Button) {
+    for (const t of this.touches.values()) if (t.button === b) return true;
+    return false;
   }
   /** Only the buttons that do something where he sits. */
   private sit() {
@@ -428,7 +449,8 @@ export class TouchPlay {
     this.openMore(false);
   }
 
-  private key(action: ControlAction, down: boolean) {
+  private key(action: ControlAction | "hop", down: boolean) {
+    if (action === "hop") action = "mantle";
     this.code(this.host.settings.bindings[action], down);
   }
   private tap(code: string) {

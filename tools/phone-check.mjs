@@ -440,6 +440,10 @@ try {
       // The controls are the other runs' work: against hard bots he may fall while they are tried.
       break play;
     }
+    const seen = (id) => phone.run((s) => !!document.querySelector(s)?.checkVisibility(), `.touch-main [data-press="${id}"]`);
+    const asked = () =>
+      phone.run(() => /USE/.test([...document.querySelectorAll("#capture, .hud-prompts, #health small")].map((e) => e.textContent).join()));
+    if (!(await asked())) must(!(await seen("interact")), "Use is gone while there is nothing to use");
     let was = await state();
     if (process.argv.includes("--auto")) {
       const signed = () => phone.run(() => document.querySelector(".touch-auto-on").checkVisibility());
@@ -467,6 +471,7 @@ try {
     await delay(700);
     let now = await state();
     must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
+    await until("Reload, now that a round is gone", () => !!document.querySelector('[data-press="reload"]').checkVisibility(), 20_000);
     was = now;
     // From where the right thumb rests, which no button may cover.
     await phone.slide([w - 100, h - 100], [w - 210, h - 100], 100);

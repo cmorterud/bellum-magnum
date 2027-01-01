@@ -415,7 +415,7 @@ export function hud(host: HudHost, now: number) {
         : host.game.scoring === "eliminations"
           ? '<span class="sector">MOST KILLS WINS</span>'
           : (host.game.scoring === "domination"
-              ? `<span class="mode-tag">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
+              ? `<span class="mode-tag domination-mode">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
               : "") +
             shownFlags(host.game)
               .map(

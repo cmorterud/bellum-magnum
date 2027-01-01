@@ -23,6 +23,7 @@ import { inputNames } from "../input-names";
 import { kitName } from "../loadout-picker";
 import { masteryOffered, samePicks } from "../class-mastery";
 import { canDraw, scoped } from "../loadouts";
+import { weaponProfile } from "../weapons";
 import { scopeZoom } from "../player-view";
 import { type PadHost, PadPlay } from "./pad-play";
 import { autoMoveAsked, phoneVisit } from "../phone-visit";
@@ -615,6 +616,7 @@ if (phoneVisit.on)
         planMantle,
         crewOf,
         canDraw,
+        weaponProfile,
         autoMove: autoMoveAsked(params),
       }),
   );
