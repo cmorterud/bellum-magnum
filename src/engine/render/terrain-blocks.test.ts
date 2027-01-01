@@ -1,5 +1,7 @@
 import * as pc from "playcanvas";
 import { describe, expect, it, vi } from "vitest";
+import { onCard, withCard } from "./card.fixture";
+import { onCardOnly } from "./give-back";
 import { StillCasters } from "./still-casters";
 import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
 import { patchStamp } from "./mesh-math";
@@ -30,7 +32,7 @@ const patch = (quads: number, tangents = true): TerrainPatchArrays => {
   };
 };
 function ground(thinned = false) {
-  const device = multiDrawDevice(),
+  const device = withCard(multiDrawDevice()),
     scene = new pc.Scene(device),
     layer = new pc.Layer({ id: pc.LAYERID_WORLD });
   scene.layers = new pc.LayerComposition();
@@ -50,11 +52,11 @@ function drawn(blocks: TerrainBlocks) {
   const { mesh } = blockOf(blocks),
     buffer = mesh.vertexBuffer,
     index = mesh.indexBuffer[0]!,
-    memory = index.lock() as ArrayBuffer,
+    memory = onCard(index),
     indices = index.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(memory) : new Uint16Array(memory),
     all = [...buffer.format.elements].map(({ offset, numComponents }) => ({
       size: numComponents,
-      data: new Float32Array(buffer.lock() as ArrayBuffer, offset, buffer.numVertices * numComponents),
+      data: new Float32Array(onCard(buffer), offset, buffer.numVertices * numComponents),
     }));
   return [...indices.subarray(0, mesh.primitive[0].count)].map((v) =>
     all.flatMap(({ size, data }) => [...data.subarray(v * size, (v + 1) * size)]),
@@ -123,16 +125,17 @@ describe("a block of ground", () => {
   });
 
   it("sends only the patch that changed", () => {
-    const { blocks } = ground();
+    const { blocks, device } = ground(),
+      { gl } = device as unknown as { gl: { bufferSubData(target: number, at: number, part: ArrayBufferView): void } };
     for (let i = 0; i < 4; i++) blocks.set(`${i},0`, patch(10));
     blocks.flush();
     const { mesh } = blockOf(blocks),
       buffer = mesh.vertexBuffer,
-      vertices = vi.spyOn(buffer, "unlock"),
+      vertices = vi.spyOn(gl, "bufferSubData"),
       indices = vi.spyOn(mesh.indexBuffer[0]!, "unlock");
     blocks.set("2,0", patch(10));
     blocks.flush();
-    expect(vertices.mock.calls.reduce((sum, [, bytes]) => sum + bytes!, 0)).toBe(buffer.numBytes / 4);
+    expect(vertices.mock.calls.reduce((sum, [, , part]) => sum + part.byteLength, 0)).toBe(buffer.numBytes / 4);
     expect(indices).not.toHaveBeenCalled();
     expect(mesh.vertexBuffer).toBe(buffer);
   });
@@ -223,6 +226,22 @@ describe("a block of ground", () => {
     expect(sorted(layer)).toEqual(sorted(fresh.layer));
   });
 
+  it("keeps no copy of its corners, and sends them all again when the card was away", () => {
+    const { blocks } = ground();
+    blocks.set("0,0", patch(3));
+    blocks.set("1,0", patch(2));
+    blocks.flush();
+    blocks.step();
+    blocks.set("1,0", patch(2));
+    blocks.step();
+    const before = drawn(blocks),
+      buffer = blockOf(blocks).mesh.vertexBuffer as pc.VertexBuffer & { loseContext(): void; restoreContext(): void };
+    expect(onCardOnly(buffer)).toBe(true);
+    buffer.loseContext();
+    buffer.restoreContext();
+    expect(drawn(blocks)).toEqual(before);
+    blocks.destroy();
+  });
   it("lays a block out over several frames in battle, showing the old ground until then", () => {
     const { blocks, layer, device } = ground(),
       keys = Array.from({ length: 16 }, (_, i) => `${i % 4},${Math.floor(i / 4)}`),

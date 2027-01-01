@@ -28,11 +28,16 @@ const preview = spawn(
   [join(project, "node_modules/vite/bin/vite.js"), "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", "/"],
   { cwd: project, stdio: "ignore" },
 );
-const driverPath = env.GECKODRIVER ?? (env.GECKOWEBDRIVER ? join(env.GECKOWEBDRIVER, windows ? "geckodriver.exe" : "geckodriver") : "geckodriver");
+const driverPath =
+  env.GECKODRIVER ?? (env.GECKOWEBDRIVER ? join(env.GECKOWEBDRIVER, windows ? "geckodriver.exe" : "geckodriver") : "geckodriver");
 const driver = spawn(driverPath, ["--port", String(driverPort), "--allow-system-access"], { stdio: ["ignore", "ignore", "inherit"] });
 
 async function call(method, path, body) {
-  const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
   const { value } = await answer.json();
   if (value?.error) throw Error(`${path}: ${value.message}`);
   return value;
@@ -64,10 +69,12 @@ function tell(file, least = 12) {
     }
     console.log(`  == ${process.replace(/\(.*?pid/, "(pid")}`);
     for (const [path, amount] of Object.entries(other))
-      if (mb(amount) >= least && !/^(decommitted|vsize|address-space|window-objects|js-main)/.test(path)) console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
+      if (mb(amount) >= least && !/^(decommitted|vsize|address-space|window-objects|js-main)/.test(path))
+        console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
     console.log(`     ${mb((other["heap-allocated"] ?? 0) - heap)} MB heap nobody claims`);
     for (const [path, amount] of [...sums].sort(([a], [b]) => (a < b ? -1 : 1)))
-      if (mb(amount) >= least) console.log(`     ${"  ".repeat(path.split("/").length - 1)}${mb(amount)} ${path.split("/").pop().slice(0, 110)}`);
+      if (mb(amount) >= least)
+        console.log(`     ${"  ".repeat(path.split("/").length - 1)}${mb(amount)} ${path.split("/").pop().slice(0, 110)}`);
   }
 }
 let session,
@@ -96,7 +103,6 @@ function measured() {
   most = Math.max(most, limit);
   return said;
 }
-
 
 try {
   await until("the preview", 60_000, async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
@@ -132,12 +138,19 @@ try {
   // A computer short of memory: another program takes all but so much of what Windows can promise.
   if (env.MEMORY_LEFT) {
     const free = Number(
-      execFileSync("powershell", ["-NoProfile", "-Command", "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB)"]).toString(),
+      execFileSync("powershell", [
+        "-NoProfile",
+        "-Command",
+        "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB)",
+      ]).toString(),
     );
     hog = spawn(
       process.execPath,
       // It asks again when refused: Windows says no while it makes the page file larger.
-      ["-e", `const kept = []; let owed = 0; const take = () => { try { for (; owed > 0; owed -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); } catch {} }; setInterval(take, 200); process.stdin.on("data", (said) => { for (const mb of String(said).split(" ")) owed += Number(mb); take(); });`],
+      [
+        "-e",
+        `const kept = []; let owed = 0; const take = () => { try { for (; owed > 0; owed -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); } catch {} }; setInterval(take, 200); process.stdin.on("data", (said) => { for (const mb of String(said).split(" ")) owed += Number(mb); take(); });`,
+      ],
       { stdio: ["pipe", "inherit", "inherit"] },
     );
     hog.stdin.write(`${free - Number(env.MEMORY_LEFT)} `);
@@ -145,7 +158,10 @@ try {
     console.log(`${env.MEMORY_LEFT} MB left for the battle`, processes());
   }
   const click = async (css, inFrame) => {
-    if (inFrame) await call("POST", `${session}/frame`, { id: await call("POST", `${session}/element`, { using: "css selector", value: "iframe.battle-ahead" }) });
+    if (inFrame)
+      await call("POST", `${session}/frame`, {
+        id: await call("POST", `${session}/element`, { using: "css selector", value: "iframe.battle-ahead" }),
+      });
     try {
       const element = await call("POST", `${session}/element`, { using: "css selector", value: css });
       await call("POST", `${session}/element/${Object.values(element)[0]}/click`, {});
@@ -153,13 +169,17 @@ try {
       if (inFrame) await call("POST", `${session}/frame`, { id: null });
     }
   };
-  await until("Play", 60_000, () => run(`dispatchEvent(new PointerEvent("pointermove")); return !!document.querySelector("#hero-deploy:not([disabled])")`));
+  await until("Play", 60_000, () =>
+    run(`dispatchEvent(new PointerEvent("pointermove")); return !!document.querySelector("#hero-deploy:not([disabled])")`),
+  );
   await delay(5000);
   await click("#hero-deploy");
   const state = () =>
     run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window, d = w.document;
       const go = d.querySelector(".cover-go:not([hidden])");
-      return { framed: !!f, go: !!go, ...w.__matchState?.(), errors: (w.__errors ??= (w.addEventListener("error", (e) => w.__errors.push(String(e.message))), [])) }`).catch((e) => ({ failed: e.message }));
+      return { framed: !!f, go: !!go, ...w.__matchState?.(), errors: (w.__errors ??= (w.addEventListener("error", (e) => w.__errors.push(String(e.message))), [])) }`).catch(
+      (e) => ({ failed: e.message }),
+    );
   let now,
     lines = 0;
   for (const by = Date.now() + 400_000; Date.now() < by; await delay(2000)) {
@@ -173,7 +193,15 @@ try {
   // Without a graphics chip a frame takes half a second, and the battle with it. Everything but the drawing goes on at a player's speed.
   await run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window;
     for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) w.WebGL2RenderingContext.prototype[name] = () => {};`);
-  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000)) console.log(at(), processes(), ((n) => `tick ${n.tick} frames ${n.frames} vram ${mb(n.vram ?? 0)} errors ${[...new Set(n.errors)].join(" | ").slice(0, 300)} ${n.failed ?? ""}`)(await state()));
+  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000))
+    console.log(
+      at(),
+      processes(),
+      ((n) =>
+        `tick ${n.tick} frames ${n.frames} vram ${mb(n.vram ?? 0)} errors ${[...new Set(n.errors)].join(" | ").slice(0, 300)} ${n.failed ?? ""}`)(
+        await state(),
+      ),
+    );
   now = await state();
   console.log(at(), JSON.stringify(now));
   await report(`after ${seconds} s more, ${at()}`);

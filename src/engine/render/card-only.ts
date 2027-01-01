@@ -1,5 +1,5 @@
 import type * as pc from "playcanvas";
-import { giveBack } from "./give-back";
+import { giveBack, markCardOnly, onCardOnly } from "./give-back";
 import { sendNow } from "./late-upload";
 
 // The engine keeps a copy on the page of every buffer it has sent to the
@@ -16,20 +16,15 @@ type Engine = {
   device: { gl?: WebGL2RenderingContext };
 };
 
-const left = new WeakSet<pc.VertexBuffer>();
-
-/** Whether the page has no copy of this buffer: `lock()` then makes a new one each time, and writing to that changes nothing. */
-export const onCardOnly = (buffer: object) => left.has(buffer as pc.VertexBuffer);
-
 /** Sends a buffer, if it has not gone yet, and gives the page's copy back. `write` fills memory with what the buffer holds. */
 export function leaveOnCard(buffer: pc.VertexBuffer, write: (memory: ArrayBuffer) => void) {
-  if (left.has(buffer)) return;
+  if (onCardOnly(buffer)) return;
   const engine = buffer as unknown as Engine,
     { destroy } = buffer;
   sendNow(buffer);
   giveBack(engine.storage);
   engine.impl.uploadView = null;
-  left.add(buffer);
+  markCardOnly(buffer);
   const made = () => {
     const memory = new ArrayBuffer(engine.numBytes);
     write(memory);
@@ -45,18 +40,14 @@ export function leaveOnCard(buffer: pc.VertexBuffer, write: (memory: ArrayBuffer
 
 /** Writes part of a buffer, from byte `at` on, and sends only that. */
 export function sendPart(buffer: pc.VertexBuffer, at: number, part: ArrayBufferView) {
-  const { storage, impl, device } = left.has(buffer)
-    ? { ...pick(buffer), storage: undefined }
-    : { ...pick(buffer), storage: (buffer as unknown as Engine).storage };
-  if (storage) {
-    new Uint8Array(storage).set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), at);
-    buffer.unlock(at, part.byteLength);
-  } else if (device.gl && impl.bufferId) {
-    device.gl.bindBuffer(device.gl.ARRAY_BUFFER, impl.bufferId);
-    device.gl.bufferSubData(device.gl.ARRAY_BUFFER, at, part);
+  if (!onCardOnly(buffer)) {
+    new Uint8Array(buffer.lock() as ArrayBuffer).set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), at);
+    return buffer.unlock(at, part.byteLength);
   }
+  const { impl, device } = buffer as unknown as Engine,
+    { gl } = device;
+  // While the card is away there is nothing to send to: it all goes again once it is back.
+  if (!gl || !impl.bufferId) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, impl.bufferId);
+  gl.bufferSubData(gl.ARRAY_BUFFER, at, part);
 }
-const pick = (buffer: pc.VertexBuffer) => {
-  const { impl, device } = buffer as unknown as Engine;
-  return { impl, device };
-};

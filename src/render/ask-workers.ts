@@ -10,6 +10,7 @@ import { askForHands, installOwnPictures, lateHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
 import { basicComputer } from "../basic-computer";
 import { phoneVisit } from "../phone-visit";
+import { PictureCopies } from "./picture-copies";
 import { plainSurface } from "../plain-surfaces";
 import { allDrawn } from "../engine/render/quiet-moment";
 import { runSliced, type Work } from "../engine/sliced-work";
@@ -93,11 +94,15 @@ function* settle(self: Renderer): Work {
     self.afterwards.set(
       "textures",
       (function* () {
-        void baker.sharpen(hands).then(() => (self.surfaceBaker = undefined));
+        void baker.sharpen(hands).then(() => dismiss(self, baker));
       })(),
     );
     return;
   }
   baker?.finish();
+  dismiss(self, baker);
+}
+function dismiss(self: Renderer, baker?: SurfaceBaker) {
   self.surfaceBaker = undefined;
+  if (baker) new PictureCopies(self.app.graphicsDevice, baker.filled);
 }

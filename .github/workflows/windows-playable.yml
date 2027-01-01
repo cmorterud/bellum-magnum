@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ref: "5830849", quality: medium, seconds: 60, left: 2400 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 2800 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3200 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3600 }
+          - { ref: "", quality: medium, seconds: 60 }
+          - { ref: "5830849", quality: medium, seconds: 60 }
+          - { ref: "", quality: medium, seconds: 60, left: 3400 }
+          - { ref: "5830849", quality: medium, seconds: 60, left: 3400 }
     defaults:
       run:
         shell: bash
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - run: cp tools/firefox-memory.mjs "$RUNNER_TEMP/" && git checkout -q ${{ matrix.ref }} && npm ci
+      - run: cp tools/firefox-memory.mjs "$RUNNER_TEMP/" && git checkout -q ${{ matrix.ref || github.sha }} && npm ci
       - run: npx vite build 2>&1 | tail -3
       - run: node "$RUNNER_TEMP/firefox-memory.mjs" .
         env:

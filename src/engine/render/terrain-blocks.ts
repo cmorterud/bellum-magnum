@@ -1,3 +1,4 @@
+import { leaveOnCard, sendPart } from "./card-only";
 import { DistantBlock, distantBlockRules } from "./distant-block";
 import { destroyBuffer, giveBack } from "./give-back";
 import * as pc from "playcanvas";
@@ -226,9 +227,8 @@ class TerrainBlock {
     const buffer = this.mesh.vertexBuffer;
     for (const key of this.changed) {
       const patch = this.parts.get(key)!,
-        { from, size } = this.stretches.get(key)!;
-      this.fill(buffer, key, from);
-      for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + from * stride, size * stride);
+        { from } = this.stretches.get(key)!;
+      for (const { stream, at } of this.places(buffer, patch, from)) sendPart(buffer, at, stream);
       if (!this.owesShadow) this.shape?.move(from, patch.positions, this.mesh.aabb);
     }
     if (!this.owesShadow) this.divide();
@@ -264,7 +264,7 @@ class TerrainBlock {
         laid++;
         const size = corners(this.parts.get(key)!);
         stretches.set(key, { from, size });
-        this.fill(buffer, key, from);
+        this.fill(buffer, buffer.lock() as ArrayBuffer, key, from);
         from += size;
       }
       yield;
@@ -288,7 +288,10 @@ class TerrainBlock {
     this.mesh.indexBuffer[0]!.unlock();
   }
 
-  /** Gives the shape that casts the block's shadow all of its corners, spare ones too. */
+  /**
+   * Gives the shape that casts the block's shadow all of its corners, spare ones too. Then the
+   * page's copy of them goes: the patches' own arrays say the same.
+   */
   cast() {
     this.owesShadow = false;
     const buffer = this.mesh.vertexBuffer,
@@ -300,6 +303,10 @@ class TerrainBlock {
       Math.min(this.mesh.primitive[0].count, indices.numIndices),
     );
     this.divide();
+    const { stretches } = this;
+    leaveOnCard(buffer, (memory) => {
+      for (const [key, { from, size }] of stretches) this.fill(buffer, memory, key, from, size);
+    });
   }
 
   // Each patch casts by itself, in the order join() writes their triangles.
@@ -318,13 +325,20 @@ class TerrainBlock {
     return streams.filter(([name]) => tangents || name !== "tangents");
   }
 
-  private fill(buffer: pc.VertexBuffer, key: string, from: number) {
-    const patch = this.parts.get(key)!,
-      memory = buffer.lock() as ArrayBuffer;
-    for (const { name, offset, stride } of buffer.format.elements) {
+  // Each of a patch's arrays, and the byte of the buffer it begins at.
+  private places(buffer: pc.VertexBuffer, patch: Patch, from: number) {
+    return buffer.format.elements.map(({ name, offset, stride }) => {
       const [stream] = streams.find(([, semantic]) => semantic === name)!;
-      new Float32Array(memory, offset + from * stride).set(patch[stream]!);
-    }
+      return { stream: patch[stream]!, at: offset + from * stride };
+    });
+  }
+
+  /** `size`: the corners there is room for, where a patch may have changed since. */
+  private fill(buffer: pc.VertexBuffer, memory: ArrayBuffer, key: string, from: number, size?: number) {
+    const patch = this.parts.get(key)!,
+      most = size === undefined ? 1 : Math.min(1, size / corners(patch));
+    for (const { stream, at } of this.places(buffer, patch, from))
+      new Float32Array(memory, at).set(most < 1 ? stream.subarray(0, stream.length * most) : stream);
   }
 
   private joins() {
