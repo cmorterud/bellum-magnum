@@ -59,6 +59,12 @@ function barAt(ms: number) {
   if (ms < barRules.arriveMs) return from + ((to - from) * ms) / barRules.arriveMs;
   return to + Math.max(0, barRules.creepTo - to) * Math.min(1, (ms - barRules.arriveMs) / barRules.creepMs);
 }
+/**
+ * Firefox makes the battle's shaders and every new picture of the page in turn, on one thread: a cover that moves took a
+ * quarter of the whole loading (Verdun 20 s in place of 27, Windows, 2027-01-01). So there it holds still, and the bar
+ * goes on a percent at a time.
+ */
+const holdsStill = () => /firefox/i.test(navigator.userAgent);
 const barNow = () => barAt(performance.now() - since);
 function moveBar(done: number) {
   from = barNow();
@@ -68,14 +74,19 @@ function moveBar(done: number) {
   const { arriveMs, creepMs, creepTo } = barRules,
     duration = arriveMs + creepMs,
     at = (share: number, offset: number) => ({ transform: `scaleX(${share.toFixed(4)})`, offset });
+  if (cover!.classList.contains("still")) return count();
   const bar = part("bar")!;
   for (const old of bar.getAnimations?.() ?? []) old.cancel();
   bar.animate?.([at(from, 0), at(to, arriveMs / duration), at(Math.max(to, creepTo), 1)], { duration, fill: "forwards" });
   count();
 }
 function count() {
-  const percent = part("percent");
-  if (percent) percent.textContent = `${Math.floor(barNow() * 100 + 0.001)}%`;
+  const percent = part("percent"),
+    now = Math.floor(barNow() * 100 + 0.001),
+    text = `${now}%`;
+  if (!percent || percent.textContent === text) return;
+  percent.textContent = text;
+  if (cover!.classList.contains("still")) part("bar")!.style.transform = `scaleX(${now / 100})`;
 }
 // Deploy takes the mouse, so say how to get it back.
 const held = () => cover?.classList.toggle("held", !!document.pointerLockElement);
@@ -88,6 +99,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
   if (!cover) {
     cover = doc.createElement("div");
     cover.className = "loading-cover";
+    cover.classList.toggle("still", holdsStill());
     cover.setAttribute("role", "status");
     cover.innerHTML = `<div class="cover-frame" aria-hidden="true"><div class="cover-picture" data-cover="picture"></div></div>
       <div class="cover-body">
