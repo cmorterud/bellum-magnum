@@ -1,4 +1,5 @@
 import { trenchClub } from "./close-quarters";
+import type { Soldier } from "./sim-types";
 import type { HitZone } from "./weapon-stats";
 
 // How a soldier goes down, picked from what killed him (polish A2 PR 2).
@@ -13,8 +14,9 @@ import type { HitZone } from "./weapon-stats";
 //   sag      gas, fire, or a wounded man finished slowly: to his knees, then over
 //   doubled  a bayonet thrust: doubled over the blade, to his knees, then over
 //   driven   a bayonet charge: driven back off his feet by the man behind it
+//   pitched  killed at a run: his legs stop and the rest of him doesn't
 // A rifle butt spins him away from the blow.
-export type DeathStyle = "fall" | "crumple" | "spin" | "thrown" | "sag" | "doubled" | "driven";
+export type DeathStyle = "fall" | "crumple" | "spin" | "thrown" | "sag" | "doubled" | "driven" | "pitched";
 
 // What the renderer saw of the last hits on this soldier before he died.
 export type DeathCause = {
@@ -38,9 +40,16 @@ export const deathStyleRules = {
   // Rounds inside the burst window that make a spin.
   burstHits: 2,
   burstTicks: 15,
+  // Going faster than this (m/s), he goes on the way he was running.
+  running: 3,
 };
 
-export function deathStyle(cause: DeathCause | undefined): DeathStyle {
+/** `speed`: how fast he was going, metres a second. */
+export function deathStyle(cause: DeathCause | undefined, speed = 0): DeathStyle {
+  const style = styleOf(cause);
+  return speed > deathStyleRules.running && !["thrown", "doubled", "driven"].includes(style) ? "pitched" : style;
+}
+function styleOf(cause: DeathCause | undefined): DeathStyle {
   if (!cause) return "fall";
   switch (cause.kind) {
     case "grenade":
@@ -67,6 +76,10 @@ export function deathStyle(cause: DeathCause | undefined): DeathStyle {
   return "fall";
 }
 
+/** How fast a man goes on his own legs, metres a second. */
+export const onFoot = (p: Pick<Soldier, "vx" | "vz" | "tank" | "sidecar" | "mountedGun" | "downed">) =>
+  p.tank !== undefined || p.sidecar !== undefined || p.mountedGun !== undefined || p.downed ? 0 : Math.hypot(p.vx, p.vz);
+
 // Ticks until the ragdoll may take over (fall) and, for a body beyond
 // ragdoll range, the further ticks until it lies flat (lie).
 export const deathStyleTicks: Record<DeathStyle, { fall: number; lie: number }> = {
@@ -77,6 +90,7 @@ export const deathStyleTicks: Record<DeathStyle, { fall: number; lie: number }> 
   sag: { fall: 34, lie: 18 },
   doubled: { fall: 28, lie: 16 },
   driven: { fall: 14, lie: 12 },
+  pitched: { fall: 8, lie: 14 },
 };
 
 export type DeathPose = {
@@ -119,6 +133,7 @@ export const jar = (t: number, at: number, length: number) => Math.sin(Math.PI *
 
 // `hit` is the killing round's direction in the soldier's own space (+z is
 // backwards, away from a shooter in front). Without one the body slumps forward.
+// For a man pitched over at a run it is the way he was going.
 export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: number }): DeathPose {
   const ticks = deathStyleTicks[style];
   const t = clamp(age / ticks.fall),
@@ -132,19 +147,20 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
   const base = { fallen: age >= ticks.fall, lying: age >= ticks.fall + ticks.lie };
   switch (style) {
     case "crumple":
-      // Straight down onto the knees and folded, then over on the face.
+      // Everything lets go: straight down through the knees and over to one side, so that he comes to rest
+      // stretched out. Square on his knees he would stay there, folded up with his brow on the ground.
       return {
         ...base,
-        drop: 0.58 * b + 0.2 * lie,
+        drop: 0.52 * b + 0.26 * lie,
         back: 0,
-        pitch: -12 * b - 66 * lie,
-        roll: -side * 6 * b,
-        yaw: 0,
-        twist: side * 8 * b,
-        slump: -30 * b * (1 - lie),
-        hip: 80 * b * (1 - lie) + 10 * lie,
-        knee: -135 * b * (1 - lie) - 10 * lie,
-        ankle: 55 * b * (1 - lie),
+        pitch: -16 * b - 62 * lie,
+        roll: -sideSign * (26 * b - 20 * lie),
+        yaw: sideSign * 20 * b,
+        twist: sideSign * 12 * b * (1 - lie),
+        slump: -16 * b * (1 - lie),
+        hip: 42 * b * (1 - lie) + 10 * lie,
+        knee: -100 * b * (1 - lie) - 10 * lie,
+        ankle: 50 * b * (1 - lie),
         arm: ease(t * 2.5),
       };
     case "spin": {
@@ -242,6 +258,22 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
         arm: ease(t * 2),
       };
     }
+    case "pitched":
+      // Tripped by his own legs, one left behind him, and down along his way.
+      return {
+        ...base,
+        drop: 0.34 * b + 0.4 * lie,
+        back: 0,
+        pitch: back * (50 * b + 34 * lie),
+        roll: -side * 46 * b * (1 - lie),
+        yaw: sideSign * 14 * b,
+        twist: sideSign * 16 * b * (1 - lie),
+        slump: -10 * b * (1 - lie),
+        hip: -12 * b * (1 - lie),
+        knee: -48 * b * (1 - lie) - 8 * lie,
+        ankle: 12 * b * (1 - lie),
+        arm: ease(t * 2),
+      };
     default:
       return {
         ...base,

@@ -299,6 +299,8 @@ export type SoldierRig = {
   // from the shape he was in, not from standing to attention.
   downedFrom?: JointPose & { since: number; prone: boolean };
   deathFrom?: JointPose;
+  /** Metres a man killed at a run may still go on (src/render/casualties.ts). */
+  runRoom?: number;
   // How he lay when last drawn alive, if he was on the ground.
   lowPose?: LowPose;
   // How this soldier goes down (src/death-style.ts), picked at death.

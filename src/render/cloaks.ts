@@ -11,7 +11,7 @@ import { cloakLink, cloakMesh, type CloakDetail } from "../cloak-geometry";
 import { cloakArmyFor, cloakFade, cloakLooks, cloakPatch, type CloakArmy, type CloakCloth } from "../cloak-look";
 import { classDress, classIndex, cloakFinish } from "../class-dress";
 import { soldierClassIds, type SoldierClass } from "../soldier-classes";
-import { cloakRules, hangCloak, moveCloak, newCloak, type CloakState, type CloakSurroundings } from "../cloak-motion";
+import { cloakRules, hangCloak, moveCloak, newCloak, settleCloak, type CloakState, type CloakSurroundings } from "../cloak-motion";
 import { cloakDiffusePS, cloakInstancingVS, cloakNormalVS, cloakStride, cloakTransformVS } from "../cloak-shader";
 import { nearCascades, viewDistanceScale } from "../detail-budget";
 import { setMaterialChunk } from "../engine/render/shader-chunks";
@@ -338,12 +338,13 @@ export class CloakView {
       const m = this.matrix;
       m.set(bone.getWorldTransform().data);
       for (let a = 0; a < 3; a++) m[12 + a] -= m[4 + a] * 0.22 + m[8 + a] * 0.045;
-      this.windAt(m[12], m[14]);
+      // No wind under the cloak of a man on the ground: it lay over the fallen like a tent.
+      this.around.windX = this.around.windZ = 0;
       this.fallenLegs(body.bones, body.settle!.legs);
       this.around.legs = this.legs;
       this.around.groundAt = this.groundBelow;
       this.lift = Math.max(0, m[9]) * 0.12;
-      moveCloak(cloak.state, m, cloak.link, this.around, dt);
+      settleCloak(cloak.state, m, cloak.link, this.around, dt);
       this.write(cloak, m);
       this.place(cloak, m[12], m[13], m[14], eye, look, scale);
     }

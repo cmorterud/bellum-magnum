@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deathFrame, deathScreen, deathSide, deathTimeline, fallCurve, fallTicks } from "./death-sequence";
-import { deathStyleTicks, type DeathStyle } from "./death-style";
+import { type EyeStyle, deathFrame, deathScreen, deathSide, deathTimeline, fallCurve, fallTicks } from "./death-sequence";
+import { deathStyleTicks } from "./death-style";
 import { redeployTicks } from "./offensive";
 
-const styles: DeathStyle[] = ["fall", "crumple", "spin", "thrown", "sag", "doubled", "driven"];
+const styles: Exclude<EyeStyle, "limp">[] = ["fall", "crumple", "spin", "thrown", "sag", "doubled", "driven"];
 
 describe("player death sequence", () => {
   it("lands the eye when the body's own fall ends", () => {

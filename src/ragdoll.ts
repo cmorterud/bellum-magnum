@@ -63,6 +63,10 @@ function jointSettings(spec: RagdollPart): Settings {
 // Where more than `crowd` are awake at once, they settle after `crowdLimit`.
 export const ragdollRestRules = { awakeLimit: 3, creepSpeed: 0.6, crowd: 8, crowdLimit: 1.6 };
 
+// A body with no life in it still folds up where it drops, knees under it and brow on the ground, and balances
+// there like a stool. While he goes down, the chest and the shins are eased apart until he lies at some length.
+export const sprawlRules = { seconds: 1.3, length: 1.5, push: 300 };
+
 export class Ragdoll {
   readonly bodies: Body[] = [];
   readonly joints: Joint[] = [];
@@ -188,6 +192,26 @@ export class Ragdoll {
       if (this.velocity.lengthSq() > limit) return false;
     }
     return true;
+  }
+  /** Eases him out of a heap for the next step of the physics, `since` seconds into the frame (sprawlRules). */
+  sprawl(since: number) {
+    const time = 1 - (this.age + since) / sprawlRules.seconds;
+    if (this.frozen || time <= 0) return;
+    const at = (name: string) => this.parts.findIndex((p) => p.name === name),
+      [head, chest, left, right] = [at("head"), at("torso"), at("left calf"), at("right calf")];
+    if (Math.min(head, chest, left, right) < 0) return;
+    for (const i of [head, left, right]) this.bodies[i].getTransform(this.positions[i], this.rotations[i]);
+    const along = this.velocity.copy(this.positions[head]).mulScalar(2).sub(this.positions[left]).sub(this.positions[right]).mulScalar(0.5),
+      short = sprawlRules.length - along.length() - 0.2;
+    // Along the ground only: he is laid out, never lifted.
+    along.y = 0;
+    if (short <= 0 || along.length() < 0.05) return;
+    // It dies away towards the end, so a late frame never gives him a last shove.
+    along.normalize().mulScalar(sprawlRules.push * ragdollStep * Math.min(1, short * 4, time * 4));
+    this.bodies[chest].applyImpulse(along, Vec3.ZERO);
+    along.mulScalar(-0.5);
+    this.bodies[left].applyImpulse(along, Vec3.ZERO);
+    this.bodies[right].applyImpulse(along, Vec3.ZERO);
   }
   // Keeps Bullet from leaving it asleep over ground that has just changed.
   activate() {
@@ -365,6 +389,9 @@ export class RagdollPhysics {
   }
   // The step a busy frame left for the next one, in seconds.
   private owed = 0;
+  // How far Bullet is into its next step, in seconds.
+  private part = 0;
+  private fresh = true;
   // What a step has taken lately, in ms.
   private stepMs = 0;
   now = () => performance.now();
@@ -396,7 +423,17 @@ export class RagdollPhysics {
         else this.owed = 0;
       } else if (busy && time >= most) time = this.owed = ragdollStep;
       const began = this.now();
-      this.world.step(time, ragdollMaxSubsteps, ragdollStep);
+      // A step a call, so that easing them out of a heap comes out the same at any frame rate.
+      const all = Math.min(time, most);
+      for (let done = 0; done < all - 1e-6; done += ragdollStep) {
+        const part = Math.min(all - done, ragdollStep);
+        // Once for each step Bullet takes, right after the one before: several fast frames may share one.
+        if (this.fresh) for (const doll of this.ragdolls) doll.sprawl(done);
+        this.part += part;
+        this.fresh = this.part > ragdollStep - 1e-6;
+        if (this.fresh) this.part = Math.max(0, this.part - ragdollStep);
+        this.world.step(part, 1, ragdollStep);
+      }
       // Eased, so that one slow frame of the machine's own doesn't count.
       this.stepMs += ((this.now() - began) / Math.max(1, Math.min(time, most) / ragdollStep) - this.stepMs) * 0.2;
     } else this.owed = this.stepMs = 0;

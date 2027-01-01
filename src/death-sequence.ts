@@ -39,7 +39,8 @@ export const deathSequenceRules = {
 // pitch while falling and at rest (radians, + up), roll at rest (degrees),
 // and turn while falling (radians, signed by side).
 // "limp" is a man dying where he lay wounded: his head sinks back and rolls.
-export type EyeStyle = DeathStyle | "limp";
+// His own eyes go down the same way at a run as from standing.
+export type EyeStyle = Exclude<DeathStyle, "pitched"> | "limp";
 type Landing = { reach: number; fallPitch: number; restPitch: number; roll: number; turn: number; back: boolean };
 export const deathLandings: Record<EyeStyle, Landing> = {
   fall: { reach: 1.3, fallPitch: -0.75, restPitch: -0.06, roll: 70, turn: 0.35, back: false },
