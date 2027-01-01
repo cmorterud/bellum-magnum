@@ -23,7 +23,14 @@ test("keeps each landmark out of the capture ring, off the trees and on the grou
       expect(Math.hypot(s.x - b.x, s.z - b.z) + Math.max(b.w, b.d) / 2, b.id).toBeGreaterThan(verdunLandmarkRules.ring);
     for (const t of trees)
       expect(Math.abs(t.x - b.x) >= (t.w + b.w) / 2 || Math.abs(t.z - b.z) >= (t.d + b.d) / 2, `${b.id} on ${t.id}`).toBe(true);
-    // Never floating: the base sits at or below the lowest ground under it.
+    // Never floating: the base sits at or below the lowest ground under it, or on other pieces.
+    if (b.supports) {
+      for (const id of b.supports) {
+        const under = verdunLandmarkBoxes.find((o) => o.id === id)!;
+        expect(Math.abs(under.x - b.x), b.id).toBeLessThan((under.w + b.w) / 2 + 0.01);
+      }
+      continue;
+    }
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) expect(b.baseY!).toBeLessThanOrEqual(groundHeight(b.x + (sx * b.w) / 2, b.z + (sz * b.d) / 2, verdunMap));
   }

@@ -21,6 +21,7 @@ import { propModel } from "./blender-props";
 import { sandbagMaterial } from "./pale-materials";
 import { drawSceneryModel } from "./scenery-models";
 import { drawBrokenDuckboard, drawTrenchPanel, unsettledPanels } from "./trench-panels";
+import { earthRoof, isEarthRoof, roofGrass } from "../earth-roof";
 import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
@@ -630,6 +631,16 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         (m: { surface: ArchitectureSurface; meshKey: string }) =>
           new pc.MeshInstance(self.kitMeshes.get(m.meshKey)!, architectureMaterial(self, m.surface), skin),
       );
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (isEarthRoof(b)) {
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
+    for (const sheet of earthRoof(b, h))
+      solidMesh(self, `earth-${object.id}-${h}-${sheet.surface}`, sheet, architectureMaterial(self, sheet.surface), b, base, root);
+    for (const t of roofGrass(b, h))
+      self.forestPart("low grass", "grass", t.variant, b.x + t.x, base + t.y, b.z + t.z, t.size, t.tall, t.size, "#7c8450", root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;
