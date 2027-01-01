@@ -107,6 +107,16 @@ export function healthQueries(now: number, midnight: number, build = "") {
       query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, argMax(blob4, timestamp) AS map, argMax(blob7, timestamp) AS os, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
       params: { from: iso(since.week) },
     },
+    // How long clicks waited (src/click-waits.ts), a line a visit. Its last word is the one that says how it ended.
+    clicks: {
+      query: `SELECT index1 AS visit, SUM(double5) AS site, SUM(double6) AS siteSlow, SUM(double7) AS siteVerySlow, SUM(double8) AS menu, SUM(double9) AS menuSlow, SUM(double10) AS menuVerySlow, argMax(double12, timestamp) AS ended, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' GROUP BY visit ORDER BY told DESC LIMIT ${mostLoadRows}`,
+      params: { from: iso(since.week) },
+    },
+    // What kept people waiting longest in those.
+    slowClicks: {
+      query: `SELECT blob8 AS what, COUNT(*) AS times, APPROX_MAX(double11) AS worst FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' AND double11 > 0 AND blob8 != '' GROUP BY what ORDER BY times DESC LIMIT 10`,
+      params: { from: iso(since.week) },
+    },
     // Errors, crashed pages, server errors: one line a message.
     errors: {
       query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, ${current}, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND ${released} AND (blob9 != 'linux' OR blob7 NOT LIKE '%SwiftShader%') AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,

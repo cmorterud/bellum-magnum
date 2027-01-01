@@ -4,6 +4,7 @@ import { healthPage } from "./health-page";
 import { answers, type Kept } from "./health-kept";
 import { healthQueries, type HealthQuestion, mostEventHours, pastEvents } from "./health-queries";
 import {
+  clickSummary,
   healthChecks,
   loadList,
   loadSummary,
@@ -11,6 +12,7 @@ import {
   sameErrors,
   visitList,
   withoutTests,
+  type ClickRow,
   type ErrorRow,
   type EventRow,
   type HealthReply,
@@ -18,6 +20,7 @@ import {
   type LinkRow,
   type MapRow,
   type PlaceRow,
+  type SlowClick,
   serverPlaces,
 } from "./health-report";
 import { ownerAllowed } from "./owner-only";
@@ -114,6 +117,7 @@ export async function healthReport(
     loadRows = rows<LoadRow>("loads"),
     maps = mapPaces(rows<MapRow>("maps")),
     links = rows<LinkRow>("links"),
+    clicks = rows<ClickRow & Record<string, unknown>>("clicks"),
     tests = rows<NonNullable<HealthReply["tests"]>>("tests"),
     battles = rows<BattleRow & Record<string, unknown>>("battles"),
     errors = rows<ErrorRow>("errors"),
@@ -146,6 +150,7 @@ export async function healthReport(
     visits: events && visitList(withoutTests(events), asOf("events")),
     loads: loadRows && loadSummary(loadList(withoutTests(loadRows), asOf("loads"), rows<{ visit: string; load: number }>("played") ?? [])),
     maps,
+    clicks: clicks && clickSummary(clicks, rows<SlowClick & Record<string, unknown>>("slowClicks") ?? []),
     links,
     tests: tests && (tests[0] ?? { visits: 0, played: 0, pressed: 0 }),
     battles: battles && battleSummary(battles),

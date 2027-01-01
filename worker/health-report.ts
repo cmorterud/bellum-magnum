@@ -293,13 +293,13 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
   return [...visits]
     .map(([id, events]): Visit => {
       // A page's last minute, its notes and its goodbye go out in the same second.
-      const late = (e: EventRow) => ["notes", "left"].indexOf(e.step);
+      const late = (e: EventRow) => ["notes", "clicks", "left"].indexOf(e.step);
       events.sort((a, b) => a.at - b.at || late(a) - late(b));
       // Each note of a battle holds what the ones before it did.
       const notes = new Map(events.filter((e) => e.step === "notes").map((e) => [e.n0, e]));
       events = events.filter((e) => e.step !== "notes" || notes.get(e.n0) === e);
-      // Where he is now, notes aside: they go with something else.
-      const last = events.filter((e) => e.step !== "notes").at(-1) ?? events.at(-1)!,
+      // Where he is now, notes and clicks aside: they go with something else.
+      const last = events.filter((e) => e.step !== "notes" && e.step !== "clicks").at(-1) ?? events.at(-1)!,
         minutes = events.filter((e) => e.step === "minute"),
         known = (key: "gpu" | "quality" | "map" | "area") => [...events].reverse().find((e) => e[key])?.[key] ?? "";
       const quiet = now - last.at > quietSeconds;
@@ -383,6 +383,48 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
   return [...problems.values()];
 }
 
+export interface ClickRow {
+  site: number;
+  siteSlow: number;
+  siteVerySlow: number;
+  menu: number;
+  menuSlow: number;
+  menuVerySlow: number;
+  /** Whether the last click before he left was slow, 1 or 0; -1 when he clicked nothing in his last 30 seconds or the page never said that it closed. */
+  ended: number;
+}
+export interface SlowClick {
+  what: string;
+  /** In how many reports it was the slowest. */
+  times: number;
+  worst: number;
+}
+export interface ClickSummary {
+  visits: number;
+  /** Visits that had a slow click. */
+  slowVisits: number;
+  site: { all: number; slow: number; verySlow: number };
+  menu: { all: number; slow: number; verySlow: number };
+  /** Visits that closed within 30 seconds of a click, and those whose last click was slow. */
+  left: number;
+  leftSlow: number;
+  worst: SlowClick[];
+}
+/** How long the website and menus took to answer. Slow clicks drive people away if they are more common among the last ones than among all. */
+export function clickSummary(rows: ClickRow[], worst: SlowClick[] = []): ClickSummary {
+  const sum = (key: keyof ClickRow) => rows.reduce((n, r) => n + r[key], 0),
+    ended = rows.filter((r) => r.ended >= 0);
+  return {
+    visits: rows.length,
+    slowVisits: rows.filter((r) => r.siteSlow + r.menuSlow > 0).length,
+    site: { all: sum("site"), slow: sum("siteSlow"), verySlow: sum("siteVerySlow") },
+    menu: { all: sum("menu"), slow: sum("menuSlow"), verySlow: sum("menuVerySlow") },
+    left: ended.length,
+    leftSlow: ended.filter((r) => r.ended > 0).length,
+    worst,
+  };
+}
+
 export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
 export interface Check {
   id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers" | "release";
@@ -415,6 +457,8 @@ export interface HealthReply {
   visits: Visit[] | null;
   loads: LoadSummary | null;
   maps: MapRow[] | null;
+  /** How the website and the menus answered in the last week. */
+  clicks: ClickSummary | null;
   battles: BattleSummary | null;
   /** The same week of battles, map by map. */
   battleMaps: MapBattles[] | null;

@@ -17,6 +17,7 @@ export const visitSteps = [
   "minute", // A minute of play with somebody at the controls (minuteNumbers).
   "end", // The battle is over: kills and deaths.
   "notes", // What he did in the battle so far (BattleNotes, battleNumbers); the latest of a battle holds it all.
+  "clicks", // How long the website and the menus took to answer since the last one (clickNumbers in src/click-waits.ts).
   "error", // A script error: a number (onPage) when no field report tells of it too.
   "left", // The page is closed.
 ] as const;

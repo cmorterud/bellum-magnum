@@ -210,6 +210,7 @@ const load = (l) => {
   return put("li", "", make("span", ends[l.end], "tag bad"), " " + (place(l.map) || "Unknown map") + ", " + (kinds[l.kind] ?? l.kind) + ": " + waited,
     make("small", device(l) + ", " + ago(latest.at / 1000 - l.at) + (l.stage ? ". Last said: " + l.stage : "")));
 };
+const tenths = (ms) => (ms / 1000).toFixed(1) + " s";
 const did = {
   here: (e) => "Opened " + (e.text || "the site"),
   press: (e) => "Pressed Play: " + place(e.map),
@@ -223,6 +224,10 @@ const did = {
   minute: (e) => "Playing: " + Math.round(e.n[0]) + " frames a second" + (e.n[4] ? ", " + plural(e.n[4], "freeze") + " (longest " + secs(e.n[2] / 1000) + ")" : "") + (e.n[6] >= 0 ? ", connection uneven " + Math.round(e.n[6]) + "% of the time" + (e.n[5] > 0 ? ", ping " + Math.round(e.n[5]) + " ms" : "") : "") + (e.text ? " (" + e.text + ")" : ""),
   end: (e) => "Battle " + ({ won: "won", lost: "lost", draw: "drawn" }[e.text] ?? "over") + ": " + plural(e.n[0], "kill") + ", " + plural(e.n[1], "death"),
   notes: (e) => (e.story ?? []).join(" "),
+  clicks: (e) => {
+    const all = e.n[0] + e.n[3], slow = e.n[1] + e.n[4];
+    return plural(all, "click") + " on the site and in menus, " + (slow ? slow + " slow, the longest " + tenths(e.n[6]) + (e.text ? " (" + e.text + ")" : "") : "none slow") + (e.n[7] > 0 ? ". The last one before this was slow" : "");
+  },
   error: (e) => "Error: " + e.text,
   left: (e) => "Left" + (e.n[0] ? ", " + secs(e.n[0] / 1000) + " into loading" : ""),
 };
@@ -304,6 +309,12 @@ function show(r) {
   el("maps").hidden = !r.maps?.length;
   el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  const c = r.clicks, part = (n, of) => n + " of " + of + " (" + (of ? (100 * n / of).toFixed(1) : 0) + "%)";
+  el("clicks").replaceChildren(...(!c ? [make("p", cannot)] : !c.visits ? [make("p", "No clicks have been timed yet.")] : [
+    make("p", "In the last 7 days, on the site " + part(c.site.slow, c.site.all) + " clicks were slow and " + c.site.verySlow + " very slow. In menus it was " + part(c.menu.slow, c.menu.all) + " and " + c.menu.verySlow + ". " + part(c.slowVisits, c.visits) + " visits had a slow one."),
+    make("p", c.left ? "When someone left within 30 seconds of a click, that click was slow in " + part(c.leftSlow, c.left) + " visits. Of all clicks, " + part(c.site.slow + c.menu.slow, c.site.all + c.menu.all) + " were. If the first share stays well above the second, slow clicks go with leaving." : "Nobody has been seen leaving soon after a click yet.")]));
+  el("slowest").hidden = !c?.worst.length;
+  el("slowrows").replaceChildren(...(c?.worst ?? []).map((w) => put("tr", "", ...[w.what, w.times, tenths(w.worst)].map((t) => make("td", t)))));
   el("places").hidden = !r.places?.length;
   el("placerows").replaceChildren(...(r.places ?? []).map((s) => put("tr", "", ...[ago(latest.at / 1000 - s.at), place(s.map), [s.server.slice(0, 3).toUpperCase() || "?", s.object && s.object !== s.server.slice(0, 3).toUpperCase() ? "by way of " + s.object : ""].filter(Boolean).join(" "), s.entries.join(" ") || "–", s.pings.length ? s.pings.join(" ") + " ms" : "–"].map((t) => make("td", t)))));
   el("links").hidden = !r.links?.length;
@@ -420,6 +431,9 @@ export function healthPage(): Response {
 <h2>How it runs, by map</h2>
 <p id="nomaps"></p>
 <div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
+<h3>How fast clicks are answered</h3>
+<div id="clicks"></div>
+<details class="table" id="slowest" hidden><summary>What was slowest</summary><div class="wide"><table><thead><tr><th>Pressed</th><th>Times slowest</th><th>Longest wait</th></tr></thead><tbody id="slowrows"></tbody></table></div></details>
 <details class="table" id="places" hidden><summary>Where online battles ran</summary><p>Each place is a Cloudflare data center, named by its nearest airport. The first player is who the server was started for. Pings are from the last look at the battle.</p><div class="wide"><table><thead><tr><th>Ended</th><th>Map</th><th>Server</th><th>Players came in at</th><th>Pings</th></tr></thead><tbody id="placerows"></tbody></table></div></details>
 </section>
 <section class="does">
