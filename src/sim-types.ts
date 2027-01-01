@@ -179,7 +179,14 @@ export interface SoldierWeapons {
   // Heat of the carried primary's barrel (src/weapon-heat.ts).
   barrel: BarrelHeat;
   throwUntil: number;
-  throwAction: { startTick: number; releaseTick: number; smoke: boolean; released: boolean } | null;
+  throwAction: {
+    startTick: number;
+    releaseTick: number;
+    smoke: boolean;
+    released: boolean;
+    /** How hard a bot means to throw. */
+    speed?: number;
+  } | null;
   nextGrenade: number;
 }
 // The guns and vehicles he crews.

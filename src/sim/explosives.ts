@@ -21,6 +21,7 @@ import { groundHeight } from "../map";
 import { deformExplosion, grenadeExplosionProfile, proneShare, type ExplosionProfile } from "../destruction";
 import { flagOccupant } from "../domination";
 import { clamp, type V3 } from "../engine/vec";
+import type { Command } from "../command";
 import type { Grenade, Soldier, Team } from "../sim-types";
 import {
   grenadeBlastRadius,
@@ -68,6 +69,26 @@ export function grenadeSweep(g: Game, from: V3, to: V3) {
   return fraction;
 }
 
+/** He draws his arm back. A bot does as a player does, so that he is seen to before his grenade flies. */
+export function windUp(g: Game, p: Soldier, c: Command) {
+  const speed = g.humanPlayerIds.includes(p.id) ? undefined : c.throwSpeed;
+  p.throwAction = { startTick: g.tick, releaseTick: g.tick + 6, smoke: !!c.smoke, released: false, ...(speed !== undefined && { speed }) };
+  p.throwUntil = g.tick + 21;
+  p.nextGrenade = g.tick + 30;
+  p.protectedUntil = 0;
+}
+/** Lets it go when his arm comes through, unless something has stopped him. */
+export function releaseThrow(g: Game, p: Soldier) {
+  if (p.throwAction && g.tick >= p.throwUntil) p.throwAction = null;
+  const action = p.throwAction;
+  if (!action || action.released || g.tick < action.releaseTick) return;
+  action.released = true;
+  if (!p.mantle && !p.melee && !p.reloadAt && g.tick >= p.staggerUntil) g.throwGrenade(p, action.smoke, action.speed);
+  else {
+    p.throwAction = null;
+    p.throwUntil = g.tick;
+  }
+}
 export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: number) {
   // On a raid the smoke key throws an empty tin (src/missions/raider.ts).
   const tin = smoke && !!g.map.mission?.raid;
