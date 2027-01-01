@@ -80,6 +80,12 @@ export function aboveSights<P extends { x: number; y: number }>(at: P, width: nu
   if (Math.abs(dx) >= 1 || dy > 0.1 || dy < -1) return at;
   return { ...at, y: Math.min(at.y, height / 2 - 0.85 * room.y * Math.sqrt(1 - dx * dx)) };
 }
+
+/** A flag's marker lifted clear of its job's mark, whose place is often under the flag or a few metres from it. */
+export function aboveJob<P extends { x: number; y: number }>(at: P, job: { x: number; y: number }, half: number): P {
+  const clear = job.y - 62;
+  return Math.abs(at.x - job.x) < half + 24 && at.y > clear && at.y < job.y + 34 ? { ...at, y: clear } : at;
+}
 export function edgePoint(bearing: number, width: number, height: number, inset: Inset) {
   const left = inset.left,
     right = width - inset.right,

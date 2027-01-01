@@ -181,7 +181,7 @@ describe("Changing Orders", () => {
   it("names every place the orders may send you in the intro", () => {
     const { g } = battle();
     const plan = planIntro(g, "blue");
-    for (const s of map.sectors) expect(plan.stops.map((q) => q.label)).toContain(s.name!.toUpperCase());
+    for (const s of map.sectors) expect(plan.stops.map((q) => q.label)).toContain(`${s.id} · ${s.name!.toUpperCase()}`);
     expect(plan.title.mode).toBe("CHANGING ORDERS");
   });
 });

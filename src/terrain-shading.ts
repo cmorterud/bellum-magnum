@@ -7,7 +7,9 @@ import type { TerrainGeometry } from "./terrain-geometry";
 // 4 m list the hashes so an edit can drop the normals it can reach. No string
 // keys: those were most of the cost of a patch's normals.
 type NormalEntry = { x: number; y: number; z: number; normal: number[] };
-type NormalCache = { revision: number; entries: Map<number, NormalEntry[]>; buckets: Map<number, Set<number>> };
+type NormalCache = { revision: number; entries: Map<number, NormalEntry[]>; buckets: Map<number, Set<number>>; added: number };
+/** Kept normals, some 25 fully dug patches of them, before all are let go: a long battle digs hundreds. */
+export const keptNormals = 30_000;
 const normalCaches = new WeakMap<MapDefinition, NormalCache>();
 const revisionOf = (map: MapDefinition) => map.destruction?.terrainRevision ?? map.destruction?.revision ?? 0;
 const pointHash = (x: number, z: number) => Math.round(x * 64) * 1048576 + Math.round(z * 64);
@@ -16,7 +18,7 @@ function normalCache(map: MapDefinition) {
   const revision = revisionOf(map);
   let cache = normalCaches.get(map);
   if (!cache || cache.revision !== revision) {
-    cache = { revision, entries: new Map(), buckets: new Map() };
+    cache = { revision, entries: new Map(), buckets: new Map(), added: 0 };
     normalCaches.set(map, cache);
   }
   return cache;
@@ -85,6 +87,11 @@ export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNo
   // This build's normals by point and height to the millimetre.
   const local = new Map<number, { x: number; level: number; z: number; normal: number[] }[]>();
   const shared = keep ? normalCache(map) : undefined;
+  if (shared && shared.added > keptNormals) {
+    shared.entries.clear();
+    shared.buckets.clear();
+    shared.added = 0;
+  }
   const probe = 0.001;
   const step = terrainResolution;
   const positions = data.positions,
@@ -198,6 +205,7 @@ export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNo
         normal = [-dx / length, 1 / length, -dz / length];
         if (shared) {
           const entry = { x, y, z, normal };
+          shared.added++;
           if (kept) kept.push(entry);
           else shared.entries.set(hash, [entry]);
           const bucketKey = bucketOf(x, z);

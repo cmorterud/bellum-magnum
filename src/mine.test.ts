@@ -7,6 +7,8 @@ import { groundHeight, walkSegment, type MapDefinition } from "./map";
 import { mineLethal, mineRules } from "./mine";
 import { mineRim, mineShape, mineTiles } from "./mine-shape";
 import { mineLine, mineMarked, mineTremble } from "./mine-view";
+import { momentMark, momentOnMap } from "./moment-view";
+import { momentWork } from "./moments";
 import { nightRaidMap } from "./night-map";
 import { Game } from "./simulation";
 import { trenchMap, ypresMap } from "./ypres-map";
@@ -29,6 +31,21 @@ describe("the Ypres mine", () => {
       expect(mineLine(g)).toBeUndefined();
       expect(mineMarked(g)).toBe(false);
     }
+  });
+
+  it("is marked for the attackers until the flag over it is theirs", () => {
+    const g = new Game(new WorldCollision(ypresMap), true, 14400, 7, undefined, { map: ypresMap, teamSize: 2, humanTeam: "blue" }),
+      p = g.localPlayer,
+      charge = g.map.moment!.charge;
+    g.tick = g.moment!.opens + 1;
+    Object.assign(p, { x: charge.x - 10, z: charge.z });
+    expect(momentMark(g)).toBe("FIRE THE MINE · 10 m");
+    expect(momentOnMap(g, "blue")).toEqual(charge);
+    g.offensive!.phase++;
+    // It can still be fired, but nothing sends him there.
+    expect(momentWork(g, "blue")).toBe("light");
+    expect(momentMark(g)).toBeUndefined();
+    expect(momentOnMap(g, "blue")).toBeUndefined();
   });
 
   it("warns, blows, and opens the same walkable crater on the server and on a page", () => {
