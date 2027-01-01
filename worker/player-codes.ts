@@ -10,14 +10,14 @@ import type { SquadLobby } from "./squad-lobby";
 
 type Sql = Pick<SqlStorage, "exec">;
 
-/** This object's key, made the first time it is asked for. */
-export function ownSecret(sql: Sql): string {
+/** This object's key, made the first time it is asked for; `fresh` that once. */
+export function ownSecret(sql: Sql): { value: string; fresh: boolean } {
   sql.exec(`CREATE TABLE IF NOT EXISTS secret (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL)`);
   const kept = sql.exec<{ value: string }>(`SELECT value FROM secret WHERE id = 1`).toArray()[0];
-  if (kept) return kept.value;
+  if (kept) return { value: kept.value, fresh: false };
   const value = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
   sql.exec(`INSERT INTO secret (id, value) VALUES (1, ?)`, value);
-  return value;
+  return { value, fresh: true };
 }
 
 const addressHeader = "X-Player-Code",

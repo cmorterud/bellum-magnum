@@ -3,7 +3,9 @@ import { expect, it, vi } from "vitest";
 import { fairPlayRules } from "../src/coop/fair-play";
 import { battleSetup } from "../src/coop/protocol";
 import { runExpiryMs } from "../src/net/room-cap";
+import { trainingCourseRevision } from "../src/training-leaderboard";
 import { TrainingBoard } from "./leaderboard";
+import { oldCodeSweeps } from "./old-codes";
 import { codesOf, withPlayerCodes } from "./player-codes";
 import { SquadLobby } from "./squad-lobby";
 import { testRoom } from "./test-room";
@@ -59,32 +61,57 @@ it("keeps one key through restarts, and no two objects the same", () => {
   expect(start(storage())).not.toBe(start());
 });
 
-it("forgets who led a battle that stopped without a word", async () => {
+it("forgets who led a battle that stopped without a word, and clears the bans from before the key", async () => {
   const store = storage(),
-    lobby = new SquadLobby({ storage: store.kept } as never, {} as never),
+    cleared: string[] = [];
+  const query = vi.fn(async () => ({ data: [{ room: "pb-abcdefghjkmn" }] }));
+  const COOP_ROOMS = { getByName: (room: string) => ({ clearOldBans: async () => void cleared.push(room) }) };
+  const lobby = new SquadLobby({ storage: store.kept } as never, { ANALYTICS_SQL: { query }, COOP_ROOMS } as never),
     now = Date.now();
   lobby.claimRun("pb-bcdefghjkmnp", "code", now);
   await vi.waitFor(() => expect(store.kept.alarm).toBe(now + runExpiryMs));
-  store.kept.alarm = null;
   await lobby.tidy(now + runExpiryMs);
   expect(store.all("running")).toEqual([]);
+  expect(query).not.toHaveBeenCalled();
+  // Then only the old bans are left to look for, a few times.
+  for (let i = 0; i < 20 && store.kept.alarm; i++) {
+    const at = store.kept.alarm;
+    store.kept.alarm = null;
+    await lobby.tidy(at);
+  }
+  expect(cleared).toHaveLength(oldCodeSweeps.times);
   expect(store.kept.alarm).toBeNull();
 });
 
-it("forgets each code on the Training board after an hour", async () => {
-  const store = storage(),
-    board = new TrainingBoard({ storage: store.kept } as never, {} as never),
+it("clears the Training board's old codes at once, and each new one after an hour", async () => {
+  const boards = new Map<string, ReturnType<typeof storage>>();
+  const open = (course: string) => {
+    if (!boards.has(course)) boards.set(course, storage());
+    return new TrainingBoard({ storage: boards.get(course)!.kept } as never, { TRAINING_BOARD: { getByName: open } } as never);
+  };
+  for (const course of ["2026-12-05", trainingCourseRevision]) {
+    const old = storage();
+    old.db.exec(`CREATE TABLE posts (address TEXT NOT NULL, at INTEGER NOT NULL); INSERT INTO posts VALUES ('old', ${Date.now()})`);
+    boards.set(course, old);
+  }
+  const board = open(trainingCourseRevision),
     now = Date.now();
-  store.db.exec(`INSERT INTO posts VALUES ('a', ${now}), ('b', ${now + 1000})`);
+  await board.alarm();
+  for (const store of boards.values()) {
+    expect(store.all("posts")).toEqual([]);
+    expect(store.all("uncleared")).toEqual([]);
+  }
+  boards.get(trainingCourseRevision)!.db.exec(`INSERT INTO posts VALUES ('a', ${now}), ('b', ${now + 1000})`);
   await board.tidy(now + hour);
-  expect(store.all("posts")).toHaveLength(1);
-  expect(store.kept.alarm).toBe(now + 1000 + hour);
+  expect(boards.get(trainingCourseRevision)!.all("posts")).toHaveLength(1);
+  expect(boards.get(trainingCourseRevision)!.kept.alarm).toBe(now + 1000 + hour);
 });
 
 it("keeps a player voted out of a battle away for half an hour, then forgets him", async () => {
   const room = await testRoom("pb-cdefghjkmnpr");
   try {
     const now = Date.now();
+    room.store.set("removed", [["old", 1]]);
     room.store.set("bans", [
       ["code", now + fairPlayRules.removedMs],
       ["over", now - 1],
@@ -96,6 +123,8 @@ it("keeps a player voted out of a battle away for half an hour, then forgets him
     vi.spyOn(Date, "now").mockReturnValue(now + fairPlayRules.removedMs);
     await room.inner.alarm();
     expect(room.store.has("bans")).toBe(false);
+    await room.inner.clearOldBans();
+    expect(room.store.has("removed")).toBe(false);
   } finally {
     vi.restoreAllMocks();
     room.stop();
