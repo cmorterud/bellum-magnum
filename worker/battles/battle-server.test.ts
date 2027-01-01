@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BattleServer, waysTo } from "./battle-server";
+import { Battles } from "./door";
 import type { BattlesEnv } from "./env";
 import { RoomLinks } from "./room-links";
 import { ServerBook, serverExpiryMs } from "./server-book";
@@ -229,6 +230,33 @@ describe("a battle tried in three places", () => {
     const ways = waysTo("r", { COOP_SERVER_TRIES: "3", SERVERS: { getByName } } as never);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await ways).toEqual([30, 10, Infinity]);
+  });
+
+  it("waits no longer than a moment for an object that never answers, and starts the servers all the same", async () => {
+    const { at, running } = places(5, 3, 4),
+      never = new Promise<void>(() => undefined);
+    at("r~2").here = () => never;
+    at("r~3").here = async () => {
+      throw Error("out of reach");
+    };
+    const env = { COOP_SERVER_TRIES: "3", SERVERS: { getByName: at } } as never;
+    const placed = new Battles({} as never, env).place("r", "abc1234", true);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(await Promise.race([placed, "still waiting"])).toBe("server");
+    expect(running()).toEqual(["r"]);
+  });
+
+  it("starts a server when no way could be timed at all", async () => {
+    for (const here of [() => new Promise<void>(() => undefined), () => Promise.reject(Error("out of reach"))]) {
+      const { at, running } = places(40, 12, 30),
+        env = { COOP_SERVER_TRIES: "3", SERVERS: { getByName: at } } as never;
+      for (const name of ["r", "r~2", "r~3"]) at(name).here = here;
+      const placed = new Battles({} as never, env).place("r", "abc1234", true);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await Promise.race([placed, "still waiting"])).toBe("server");
+      // The nearest to its own object, as before ways were timed.
+      expect(running()).toEqual(["r~2"]);
+    }
   });
 
   it("goes to the live Worker when none starts", async () => {

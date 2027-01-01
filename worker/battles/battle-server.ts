@@ -19,6 +19,8 @@ const port = 8080,
   // one server is up, and not at all for one this near.
   othersWithinMs = 1_000,
   nearMs = 8,
+  // Timing the ways to them may hold a battle up this long at the most: it only makes the choice better.
+  timedWithinMs = 1_500,
   idleStopMs = 5 * 60_000,
   // Servers started for one battle, unless the deploy says fewer. With four, 17 of
   // 20 had one within 3 ms of the object (2026-12-30, docs/BATTLE_SERVERS.md).
@@ -43,25 +45,32 @@ const placesFor = (room: string, env: BattlesEnv) => Array.from({ length: triesO
  * player comes in (door.ts). Asked from there, each object is also made near
  * him by itself. Made by the room's own object they all stood beside that one,
  * and when Cloudflare had no server free near it, all four were as far away.
+ *
+ * Nothing here may cost a player his battle: an object that fails, or is not
+ * timed soon, counts as far away, and the servers are started all the same.
  */
 export async function waysTo(room: string, env: BattlesEnv): Promise<number[]> {
-  return Promise.all(
-    placesFor(room, env).map(async (name) => {
-      const object = env.SERVERS.getByName(name);
-      let ms = Infinity;
+  const names = placesFor(room, env),
+    ways = names.map(() => Infinity);
+  const timed = Promise.all(
+    names.map(async (name, n) => {
       try {
+        const object = env.SERVERS.getByName(name);
         // The first also makes the object.
         for (let i = 0; i < 4; i++) {
           const asked = Date.now();
           await object.here();
-          if (i) ms = Math.min(ms, Date.now() - asked);
+          if (i) ways[n] = Math.min(ways[n], Date.now() - asked);
         }
       } catch (error) {
         console.warn("A battle server's object didn't answer", error);
       }
-      return ms;
     }),
   );
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([timed, new Promise((done) => (limit = setTimeout(done, timedWithinMs)))]);
+  clearTimeout(limit);
+  return [...ways];
 }
 
 /**
@@ -86,7 +95,7 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   }
 
   /** Answers at once, to be timed. */
-  here() {}
+  here(): void | Promise<void> {}
 
   /** Where the room is, starting a server for it if asked and allowed. ways: the first player's round trip to each object that may start one. */
   async place(room: string, build: string, start: boolean, ways: number[] = []): Promise<Place> {
