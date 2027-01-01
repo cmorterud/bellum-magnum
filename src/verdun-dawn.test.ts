@@ -13,6 +13,6 @@ test("opens Verdun at dawn: a low sun over the German side that climbs as the mi
   expect(look.fogLift!.start).toBeLessThan(look.fog.start);
   expect(look.fogLift!.seconds).toBeGreaterThanOrEqual(180);
   // Light shafts through the mist are on by default at Verdun only, and the piece cut from it for phones.
-  expect(mapsWith((t) => t.lightShafts).toSorted()).toEqual(["souville", "verdun"]);
+  expect([...mapsWith((t) => t.lightShafts)].sort()).toEqual(["souville", "verdun"]);
   expect(lightShaftsFor(verdunMap, true)).toBeDefined();
 });
