@@ -1645,8 +1645,8 @@ export class Renderer {
   wetKit(dry: pc.StandardMaterial, textured: boolean) {
     return wetKit(this, dry, textured);
   }
-  poseArm(rig: Pick<SoldierRig, "arms">, index: number, target: pc.Vec3, upperLength: number, forearmLength: number, weight = 1) {
-    return poseArm(this, rig, index, target, upperLength, forearmLength, weight);
+  poseArm(rig: Pick<SoldierRig, "arms">, index: number, target: pc.Vec3, upper: number, forearm: number, weight = 1, elbowOut = 0) {
+    return poseArm(this, rig, index, target, upper, forearm, weight, elbowOut);
   }
   alignGripHand(rig: Pick<SoldierRig, "arms" | "rifle" | "bolt">, p: Soldier, tick: number) {
     return alignGripHand(this, rig, p, tick);

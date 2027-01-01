@@ -302,16 +302,16 @@ const turned = new pc.Quat(),
 /**
  * Reaches an arm so the hand's grip is on `target` (in the rig root's frame).
  * `orient` turns the hand's grip frame; it runs after each solve because a
- * gesture turns the hand with the forearm.
+ * gesture turns the hand with the forearm. `elbowOut`, 0 to 1, lifts the elbow level with the hand.
  */
-export function reachViewArm(self: Renderer, rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3, orient?: () => void) {
+export function reachViewArm(self: Renderer, rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3, orient?: () => void, elbowOut = 0) {
   const hand = rig.hands?.[index];
-  self.poseArm(rig, index, target, armLengths.upper, armLengths.forearm);
+  self.poseArm(rig, index, target, armLengths.upper, armLengths.forearm, 1, elbowOut);
   orient?.();
   if (!hand) return;
   turned.copy(rig.root.getRotation()).invert().mul(hand.frame.getRotation());
   turned.transformVector(hand.wrist, behind);
-  self.poseArm(rig, index, behind.add(target), armLengths.upper, armLengths.forearm);
+  self.poseArm(rig, index, behind.add(target), armLengths.upper, armLengths.forearm, 1, elbowOut);
   orient?.();
   // The right hand hangs from the forearm: slide its grip back off the wrist.
   // (The left is built on the weapon and stays where it holds.)

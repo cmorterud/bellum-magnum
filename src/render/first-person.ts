@@ -41,7 +41,7 @@ import { armLengths, boltMotion } from "../weapons";
 import { reloadMotion, chargePresentation, throwPresentation } from "../soldier-presentation";
 import { handlingWrist } from "../handling-pose";
 import { recoilFeel, feelFor, recoilBuzz } from "../recoil";
-import { actionRock, viewKick } from "../view-kick";
+import { actionRock, boltDip, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
 import { supportHeight } from "../map";
@@ -421,7 +421,8 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const buzz = feel.buzz ? recoilBuzz(p.recoilShots, p.id) : 1;
   // Working the bolt or the slide rocks the weapon, less with the cheek on the stock.
   const rock = !loading && !throwing && !p.melee ? actionRock(p, tick) : undefined,
-    rocked = 1 - 0.72 * rig.ads;
+    rocked = 1 - 0.72 * rig.ads,
+    dip = rock ? boltDip(p, tick, rig.ads, rig.own?.knob) : 0;
   const hipBob =
     !p.command.sprint && !p.melee && !loading && !throwing ? (1 - rig.ads) * (Math.cos(source.phase * 2) - 1) * source.motion * 0.004 : 0;
   // Badly wounded, the rifle heaves with slow, heavy breaths (never in the sights).
@@ -439,7 +440,8 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       hipBob +
       heave -
       change.lower * 0.55 -
-      lower * 0.12 +
+      lower * 0.12 -
+      dip +
       present * viewClipPose.y -
       throwLower * 0.15 -
       sprint * 0.09 +
@@ -693,14 +695,17 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     );
   }
   if (working) leanToReach(rig, 1, right);
-  reachViewArm(self, rig, 1, right, () => {
+  // In the sights he lifts his elbow to the bolt: from below, the wrist broke, and the lowered rifle shows it.
+  const elbowOut = dip ? boltMotion(p, tick)!.reach * rig.ads : 0;
+  const turnHand = () => {
     self.alignGripHand(rig, p, tick);
     // The fist is upright round a bomb, wherever the rifle has gone.
     const bare = throwing && rig.hands?.[1].bomb && rig.hands[1].frame;
     if (bare) bare.setRotation(new pc.Quat().slerp(bare.getRotation(), rig.root.getRotation(), throwing.weight));
     if (gesture) self.poseGestureWrist(rig, gesture);
     if (club) rig.hands?.[1].frame.setRotation(rig.root.getRotation().clone().mul(clubTurn(club)));
-  });
+  };
+  reachViewArm(self, rig, 1, right, turnHand, elbowOut);
   poseViewClub(self, rig, throwing ? null : club, right);
   poseViewBoot(self, rig, p, tick);
 }

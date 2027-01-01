@@ -6,6 +6,7 @@
 // it: a couple of hundredths of a second up, then a swing back that carries a
 // little past the rest and settles, slow for a rifle, quick for a pistol,
 // clipped short for a machine gun whose next round is already coming.
+import { weaponDesign } from "./weapon-design";
 import type { WeaponKind } from "./weapons";
 import { boltMotion } from "./weapons";
 
@@ -79,6 +80,19 @@ export function actionRock(p: Shooter, tick: number) {
     roll: 9 * now.reach + 3 * now.lift,
   };
 }
+
+/**
+ * How far a rifle sinks out of the sights while its bolt is worked (metres): the hand on the bolt
+ * otherwise covers the field just as he looks for where his shot went. A straight bolt swings its
+ * knob up higher than a bent one, so that rifle sinks deeper.
+ */
+export const boltDip = (p: Shooter, tick: number, ads: number, knob = weaponDesign(p)?.boltGrip ?? [0, 0, 0]) => {
+  const now = boltMotion(p, tick);
+  if (!now || now.pump) return 0;
+  const turn = ((weaponDesign(p)?.lift ?? 65) * Math.PI) / 180,
+    raised = knob[0] * Math.sin(turn) + knob[1] * Math.cos(turn);
+  return Math.max(0.05, Math.min(0.15, 0.07 + raised)) * now.reach * ads;
+};
 
 /** How far back an automatic's bolt is just after a round, 0..1: its handle runs with it. */
 export function boltStroke(p: Pick<Shooter, "weapon" | "hp" | "lastShotAt" | "reloadAt">, tick: number) {

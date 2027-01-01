@@ -86,6 +86,7 @@ export function poseArm(
   upperLength: number,
   forearmLength: number,
   weight = 1,
+  elbowOut = 0,
 ) {
   const arm = rig.arms[index];
   const shoulder = arm.shoulder.getLocalPosition();
@@ -93,7 +94,7 @@ export function poseArm(
   const distance = Math.max(0.001, Math.min(direction.length(), upperLength + forearmLength - 0.001));
   direction.normalize();
   const hand = shoulder.clone().add(direction.clone().mulScalar(distance));
-  const bend = new pc.Vec3(index === 0 ? -0.7 : 0.7, -1, 0.1);
+  const bend = new pc.Vec3((index === 0 ? -1 : 1) * (0.7 + 0.3 * elbowOut), elbowOut - 1, 0.1);
   bend.sub(direction.clone().mulScalar(bend.dot(direction))).normalize();
   const along = (upperLength ** 2 - forearmLength ** 2 + distance ** 2) / (2 * distance);
   const height = Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2));
