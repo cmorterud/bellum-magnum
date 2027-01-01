@@ -143,7 +143,7 @@ import { selectLoadout, selectMasteries, respawn, redeploy, finishDowned, evacua
 import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
-import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
+import { grenadeSweep, releaseThrow, throwGrenade, windUp, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { bothHandsCommand } from "./both-hands";
 import { ringShut, type FlagJobsState } from "./flag-job-state";
 import { advanceFlagJobs, createFlagJobs } from "./flag-jobs";
@@ -1058,17 +1058,10 @@ export class Game {
       if (c.artillery) requestArtillery(this, p, c.artillery);
       else if (c.gasStrike) requestGasStrike(this, p, c.gasStrike);
       if (c.flare) requestFlare(this, p, c.flare);
+      // He keeps his eye on the spot he means to hit.
+      if (p.throwAction && !p.throwAction.released && !playerControlled) Object.assign(c, { yaw: p.yaw, pitch: p.pitch });
       this.lookStep(p, c);
-      if (p.throwAction && this.tick >= p.throwUntil) p.throwAction = null;
-      if (p.throwAction && !p.throwAction.released && this.tick >= p.throwAction.releaseTick) {
-        const action = p.throwAction;
-        action.released = true;
-        if (!p.mantle && !p.melee && !p.reloadAt && this.tick >= p.staggerUntil) this.throwGrenade(p, action.smoke);
-        else {
-          p.throwAction = null;
-          p.throwUntil = this.tick;
-        }
-      }
+      releaseThrow(this, p);
       if (
         c.grenade &&
         rifleGrenadeReady(p, c) &&
@@ -1091,12 +1084,7 @@ export class Game {
         (c.smoke ? p.smokes > 0 : p.grenades > 0) &&
         this.tick >= p.nextGrenade
       ) {
-        if (this.humanPlayerIds.includes(p.id)) {
-          p.throwAction = { startTick: this.tick, releaseTick: this.tick + 6, smoke: !!c.smoke, released: false };
-          p.throwUntil = this.tick + 21;
-          p.nextGrenade = this.tick + 30;
-          p.protectedUntil = 0;
-        } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
+        windUp(this, p, c);
       }
       // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
       // Nor do those of a man up behind a friend on his horse (src/missions/pillion.ts).
