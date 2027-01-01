@@ -67,7 +67,6 @@ describe("the last fort, cut out of Verdun", () => {
     expect(phoneFields.map((f) => f.id)).toEqual(["souville"]);
     expect(fields.map((f) => f.id)).not.toContain("souville");
     expect(fieldById("souville")?.name).toBe(souvilleMap.name);
-    // Behind a link until Cody has seen it: this goes the day phones are offered it.
-    expect(phoneMaps).not.toContain("souville");
+    expect(phoneMaps).toContain("souville");
   });
 });
