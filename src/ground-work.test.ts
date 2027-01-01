@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { CraterMarkIndex, craterSoil, paintCraterMarks } from "./crater-marks";
 import { artilleryExplosionProfile, deformExplosion, grenadeExplosionProfile, runtimeMap, type DestructionChange } from "./destruction";
 import { GroundShaper, groundCuts, groundMap, groundRevision, type GroundPatch } from "./ground-work";
+import { weldGround } from "./ground-weld";
 import { groundMaterial } from "./impact-surface";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { terrainGeometry } from "./terrain-geometry";
@@ -20,14 +21,13 @@ function fromScratch(map: MapDefinition, key: string, marks: CraterMarkIndex): G
   forgetTerrainNormals(map);
   const normals = terrainNormals(map, data, pc.calculateNormals(data.positions, data.indices));
   const colors = paintCraterMarks(data.positions, data.colors, marks.near(key), craterSoil(groundMaterial(map)), !!map.terrain);
+  const welded = weldGround({ ...data, normals, colors });
   return {
     key,
-    positions: Float32Array.from(data.positions),
-    normals: Float32Array.from(normals),
-    uvs: Float32Array.from(data.uvs),
-    tangents: map.terrain && Float32Array.from(pc.calculateTangents(data.positions, normals, data.uvs, data.indices)),
-    colors: Float32Array.from(colors),
-    indices: Uint16Array.from(data.indices),
+    ...welded,
+    tangents:
+      map.terrain &&
+      Float32Array.from(pc.calculateTangents([...welded.positions], [...welded.normals], [...welded.uvs], [...welded.indices])),
   };
 }
 const sameBytes = (a: ArrayBufferView, b: ArrayBufferView) =>

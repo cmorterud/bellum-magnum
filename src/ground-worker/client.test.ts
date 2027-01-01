@@ -3,11 +3,10 @@ import { expect, it, vi } from "vitest";
 import * as pc from "playcanvas";
 import { artilleryExplosionProfile, deformExplosion, runtimeMap } from "../destruction";
 import { VisualWorkQueue } from "../engine/render/visual-work";
-import { GroundShaper } from "../ground-work";
+import { GroundShaper, groundCuts, groundMap } from "../ground-work";
 import { groundHeight, testYard } from "../map";
 import { TerrainPhysics } from "../physics";
 import { Renderer } from "../rendering";
-import { terrainGeometry } from "../terrain-geometry";
 import { GroundWorker, groundInFlight, groundQuietMs } from "./client";
 import type { GroundAnswer, GroundRequest } from "./protocol";
 
@@ -105,7 +104,9 @@ function scene() {
   };
   return { map, r, worker, port, shell, drawn, floor, settle, wait, close };
 }
-const now = (map: Parameters<typeof terrainGeometry>[0], key: string) => terrainGeometry(map, key).positions.map(Math.fround);
+const now = (map: Parameters<typeof groundMap>[0], key: string) => [
+  ...new GroundShaper(groundMap(map, "soil"), groundCuts(map)).shape(key).positions,
+];
 
 it("draws and collides the worker's ground, asking for the nearest patches first and a few at a time", () => {
   const { map, r, worker, port, shell, drawn, floor, settle, close } = scene();

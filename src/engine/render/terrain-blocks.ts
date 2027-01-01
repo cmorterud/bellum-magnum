@@ -249,8 +249,8 @@ class TerrainBlock {
       used = [...this.parts.values()].reduce((sum, patch) => sum + corners(patch), 0),
       { spare, spareVertices, layPatches } = terrainBlockRules,
       room = again ? Math.ceil(used * (1 + spare)) + spareVertices : used,
-      // Two triangles to four corners, as the ground is cut, unless the patches have more.
-      indexRoom = again ? Math.max(this.joins(), Math.ceil(room * 1.5)) : this.joins();
+      // Two triangles to a corner where the ground is cut fine, as a shell leaves it.
+      indexRoom = this.joins() + (again ? (room - used) * 6 : 0);
     const format = new pc.VertexFormat(
         this.device,
         this.streams().map(([, semantic, components]) => kept(semantic, components)),
