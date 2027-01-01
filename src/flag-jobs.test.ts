@@ -236,7 +236,7 @@ describe("blowing up the railway gun", () => {
     expect(at.owner).toBe("blue");
     put(q, { x: -120, z: -60 });
     work([p], ordersRules.layTicks);
-    work([], ordersRules.fuseTicks + 1);
+    work([], flagJobRules.bombFuse + 1);
     expect(g.flagJobs!.blown).toMatchObject([{ gun: 0 }]);
     expect(at.owner).toBe("red");
   });

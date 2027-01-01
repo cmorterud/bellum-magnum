@@ -1698,15 +1698,20 @@ function* build() {
     kind: "raid",
     sites: {
       blue: { flag: "A", spawn: layout.gunRaid },
-      red: { flag: "F", spawn: { red: { x: along(134), z: -44, half: 24 }, blue: { x: howitzer.x - 67, z: 20, half: 34 } } },
+      red: { flag: "F", spawn: { red: { x: along(134), z: -44, half: 24 }, blue: { x: howitzer.x - 63, z: 20, half: 34 } } },
     },
   };
   map.ctfLayout = ctf;
   // Changing Orders (src/orders.ts), west to east: Britain's railway gun and
   // its brigade HQ, the village and the windmill between the lines, and a
   // German dump and howitzer as deep in Germany's rear.
+  // Where each side comes back decides who wins an order, and a few metres are
+  // enough: with Britain 3 m further west Germany held the village and the
+  // windmill in 16 orders of 16 (bots, 2027-01-01). A side that keeps a place
+  // comes back well off to one side of it, so that it can be taken at all.
   map.ordersLayout = {
     teamSize: 24,
+    captureTicks: 13 * 30,
     sectors: [
       { id: "A", name: "Railway gun", x: railhead.x - 36, z: railhead.z + 5, home: "blue" },
       { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
@@ -1718,14 +1723,14 @@ function* build() {
     siegeGuns: [{ model: "howitzer-42cm", x: howitzer.x, z: howitzer.z - 5.5, facing: -1, first: 31, every: 47 }],
     guns: { A: 0, F: 1 },
     orders: [
-      { kind: "hold", site: { flag: "C", spawn: { blue: { x: -66, z: 0 }, red: { x: 62, z: 0 } } } },
+      { kind: "hold", site: { flag: "C", spawn: { blue: { x: -63, z: 0 }, red: { x: 62, z: 0 } } } },
       raid,
       {
         kind: "defend",
         sites: {
           blue: {
-            blue: { flag: "B", spawn: { blue: { x: along(-132), z: 3, half: 24 }, red: { x: hq.x + 54, z: -6, half: 40 } } },
-            red: { flag: "B", spawn: { red: { x: hq.x + 36, z: -6, half: 34 }, blue: { x: along(-130), z: 42, half: 24 } } },
+            blue: { flag: "B", spawn: { blue: { x: -164, z: 34, half: 24 }, red: { x: hq.x + 54, z: -6, half: 40 } } },
+            red: { flag: "B", spawn: { red: { x: hq.x + 36, z: -6, half: 34 }, blue: { x: -164, z: 66, half: 24 } } },
           },
           red: {
             red: { flag: "E", spawn: layout.dumpDefence },
@@ -1733,7 +1738,7 @@ function* build() {
           },
         },
       },
-      { kind: "hold", site: { flag: "D", spawn: { blue: { x: -66, z: 20 }, red: { x: 62, z: 20 } } } },
+      { kind: "hold", site: { flag: "D", spawn: { blue: { x: -59, z: 20 }, red: { x: 62, z: 20 } } } },
       raid,
     ],
   };

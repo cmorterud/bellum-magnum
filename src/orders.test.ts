@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { battleModes } from "./battle-modes";
+import { botCommand } from "./bot-brain";
 import { orderLines, mapBriefing } from "./briefings";
 import { WorldCollision } from "./collision-world";
 import { type Command, idle } from "./command";
@@ -184,4 +185,21 @@ describe("Changing Orders", () => {
     for (const s of map.sectors) expect(plan.stops.map((q) => q.label)).toContain(`${s.id} · ${s.name!.toUpperCase()}`);
     expect(plan.title.mode).toBe("CHANGING ORDERS");
   });
+
+  it("sends whoever attacks in together, and nobody in waves while both sides are after the flag", () => {
+    // Who has sent a wave a minute into an order, or sooner if anyone does.
+    const fought = (index: number, won: Team[]) => {
+      const g = new Game(new WorldCollision(map), true, 0, 5, { linkDelayTicks: 0 }, { map, humanPlayerIds: [] });
+      if (index) g.orders = openOrder(g, index, g.tick, { ...g.orders!, won });
+      for (const p of g.players) g.respawn(p);
+      for (let i = 0; i < 60 * 30; i++) {
+        g.step(botCommand(g, g.players[0]));
+        for (const e of g.events) if (e.type === "wave") return e.team;
+      }
+      return undefined;
+    };
+    expect(fought(0, [])).toBeUndefined();
+    expect(fought(1, ["blue"])).toBe("blue");
+    expect(fought(1, ["red"])).toBe("red");
+  }, 180_000);
 });

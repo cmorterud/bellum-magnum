@@ -29,6 +29,8 @@ export const flagJobRules = {
   menders: 4,
   rolls: 0.5,
   climbsIn: 3 * 30,
+  // A bomb at a gun or a kiln goes off this long after it is set.
+  bombFuse: 25 * 30,
   // The phone cable: one man's work, and how long the enemy's guns then get no calls.
   cable: 20 * 30,
   silence: 90 * 30,

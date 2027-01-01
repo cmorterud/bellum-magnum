@@ -20,7 +20,8 @@
 // come back after it has gone in form the next wave behind it.
 //
 // Nothing here names a map: the line comes from where the men and the flag are,
-// and the ground between. A plan opts in (AiWorld.map.offensive.waves).
+// and the ground between. A plan opts in (AiWorld.map.offensive.waves), and in
+// Changing Orders whoever attacks goes so (AiWorld.orders).
 import type { AiCommand, AiSoldier, AiSquad, AiWorld, Side } from "./world";
 import { dist, type Vec } from "../engine/vec";
 import type { IntentBoard } from "./commander";
@@ -172,7 +173,8 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
     quiet = !!lull && g.tick < lull.until,
     // Lines formed in the quiet go at its end, whether or not the plan has waves besides.
     after = !!lull && g.tick < lull.until + waveRules.lullLate;
-  if (!g.map.offensive?.waves && !after && !board.waves) return;
+  const inWaves = !!g.map.offensive?.waves || g.orders?.attacker === team;
+  if (!inWaves && !after && !board.waves) return;
   const waves: Waves = (board.waves ??= { gone: new Map(), sent: 0 });
   for (const [id, gone] of waves.gone) {
     // A fallen man's next life is a new one; a flag taken or shut ends the run on it.
@@ -194,7 +196,7 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
     if (wave) beside.push(wave);
   }
   waves.beside = beside.length ? beside : undefined;
-  if (!g.map.offensive?.waves && !after) {
+  if (!inWaves && !after) {
     waves.forming = undefined;
     return;
   }
