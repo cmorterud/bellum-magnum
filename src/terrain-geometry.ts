@@ -310,7 +310,8 @@ export class TerrainGeometryCache {
   private started?: { key: string; revision: number; work: Generator<void, TerrainGeometry, void>; data?: TerrainGeometry };
   constructor(
     private map: MapDefinition,
-    private capacity = 64,
+    // Up to a third of a megabyte each. Shells fall close together, so few more are ever asked for again.
+    private capacity = 16,
   ) {
     this.revision = this.currentRevision();
   }

@@ -92,9 +92,9 @@ import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from
 import { gasMap } from "../gas";
 import { type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus, laneDeploy } from "../offensive";
-import { aboveSights, bearingTo, clearOfOthers, edgePoint, markerRoom, objectiveVerb, offScreen } from "../objective-markers";
+import { aboveJob, aboveSights, bearingTo, clearOfOthers, edgePoint, markerRoom, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
-import { flagJobPrompt, flagJobRingNote, flagJobTask } from "../flag-jobs-view";
+import { flagJobMark, flagJobPrompt, flagJobRingNote, flagJobTask } from "../flag-jobs-view";
 import { ordersFlagNote, ordersPrompt } from "../orders-hud";
 import { finalPhase } from "../reinforcements";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
@@ -848,6 +848,10 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     eye = camera.getPosition(),
     forward = camera.forward;
   const pinned: { x: number; y: number }[] = [];
+  // While a flag's job has a mark of its own (src/app/flag-job-pin.ts), the flag's marker leaves the words to it.
+  const jobMark = g.flagJobs && flagJobMark(g, keyLabel(host.settings.bindings.interact)),
+    jobAt =
+      jobMark && host.renderer.project({ x: jobMark.at.x, y: groundHeight(jobMark.at.x, jobMark.at.z, g.map) + 1.6, z: jobMark.at.z });
   return shownFlags(g).map((s, i) => {
     const { goal } = host.firstBattle,
       // The stair that leads a newcomer to a flag on another floor carries the flag's marker until he is down it.
@@ -865,12 +869,14 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     // Someone new has the flag his line names marked like an objective.
     const verb = objectiveVerb(g, g.sectors[i]) ?? (goal?.flag.id === s.id ? (goal.defend ? "DEFEND" : "TAKE") : undefined);
     if (verb) {
-      const job = flagJobTask(g, i);
+      const marked = jobMark && jobMark.flag === i,
+        job = marked ? undefined : flagJobTask(g, i);
       const edge = offScreen(v, width, height, room.seen)
         ? clearOfOthers(edgePoint(bearingTo(eye, forward, mark), width, height, room.edge), pinned, width, room.edge)
         : undefined;
       const lifted = !edge && (phoneVisit.on || goal?.flag.id === s.id) ? aboveSights(v, width, height) : v,
-        at = edge ?? (lifted === v ? v : clearOfOthers(lifted, pinned, width, room.edge));
+        free = lifted === v ? v : clearOfOthers(lifted, pinned, width, room.edge),
+        at = edge ?? (marked && jobAt && jobAt.z > 0 ? aboveJob(free, jobAt, jobMark.text.length * 3.7 + 12) : free);
       return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : job ? `${job} · ` : ""}${stair && !edge ? stairWords(stair, range) : way}</small></div>`;
     }
     if (v.z <= 0) return "";

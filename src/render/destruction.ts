@@ -240,10 +240,10 @@ export function settleProps(self: Renderer, patches: string[]) {
 
 export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeometry) {
   const start = battlePerformance.begin();
-  const { normals, tangents, colors } = lightGround(self.map, data, self.craterMarks?.near(key), craterSoil(groundMaterial(self.map)));
+  const shaped = lightGround(self.map, data, self.craterMarks?.near(key), craterSoil(groundMaterial(self.map)));
   const patch = self.terrainPatches.get(key);
   if (patch) patch.data = self.groundWorker?.live ? undefined : data;
-  groundBlocks(self).set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
+  groundBlocks(self).set(key, shaped, true);
   battlePerformance.end("terrainMesh", start);
 }
 

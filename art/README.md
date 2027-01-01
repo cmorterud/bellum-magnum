@@ -71,6 +71,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 - Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
 - Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. `fitted` hangs something more on a gun (a telescope, the periscope's frame), and `bayonet` fixes a blade at the muzzle. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
 - One pair of hands serves every gun, closed round each one's own shape. Say in `plans` (`tools/gun-holds.ts`) where they go on a new gun, then run `npm run holds`; run it again whenever a gun's shape or the hand changes. A test checks that palms and fingers touch.
+- Its picture in the class menu and on the weapons page is drawn ahead from the model: `npm run gun-pictures` after its shape changes (`src/gun-pictures.ts`). A test says when one is out of date.
 
 ## Scenery
 

@@ -932,8 +932,8 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 /* Two pieces of news at once; what is less urgent waits its turn. */
 .hud-news > :nth-child(n + 3 of :not(:empty, [hidden])) { display: none; }
-/* Under other news your name card is only the name: the whole card would reach the crosshair. */
-.hud-news > :not(:empty, [hidden]) ~ .identity-notice > :not(strong) { display: none; }
+/* Your name card waits while there is other news: together they stood on the flag straight ahead. */
+.hud-news > :not(:empty, [hidden]) ~ .identity-notice { display: none; }
 .hud-under {
   position: absolute;
   z-index: 4;

@@ -7,6 +7,7 @@ import { paintCraterMarks, type CraterSoil } from "./crater-marks";
 import type { Crater, DestructionChange, DestructionState } from "./destruction";
 import { patchStamp, vertexNormals, vertexTangents } from "./engine/render/mesh-math";
 import { groundSheet } from "./ground-sheet";
+import { weldGround } from "./ground-weld";
 import { cutCells, updateTerrainCutGrid, type MapDefinition } from "./map";
 import { TerrainGeometryCache, terrainGeometry, type TerrainGeometry } from "./terrain-geometry";
 import { invalidateTerrainNormals, terrainNormals } from "./terrain-shading";
@@ -53,7 +54,7 @@ export function groundCuts(map: MapDefinition): GroundCuts {
   return { revision: groundRevision(map), cuts: state?.cuts ?? {}, patches: state?.patches ?? {}, swings: state?.swings };
 }
 
-/** A shaped patch's normals, tangents and painted colours. `keep`: it may be shaped again after a blast. */
+/** A shaped patch as it is drawn: lit, painted with the craters' marks, each corner once. `keep`: it may be shaped again after a blast. */
 export function lightGround(
   map: MapDefinition,
   data: TerrainGeometry,
@@ -61,12 +62,12 @@ export function lightGround(
   soil: CraterSoil,
   keep = true,
 ) {
-  const normals = terrainNormals(map, data, vertexNormals(data.positions, data.indices), keep);
-  return {
-    normals,
-    tangents: map.terrain ? vertexTangents(data.positions, normals, data.uvs, data.indices) : undefined,
+  const welded = weldGround({
+    ...data,
+    normals: terrainNormals(map, data, vertexNormals(data.positions, data.indices), keep),
     colors: paintCraterMarks(data.positions, data.colors, craters, soil, !!map.terrain),
-  };
+  });
+  return { ...welded, tangents: map.terrain && vertexTangents(welded.positions, welded.normals, welded.uvs, welded.indices) };
 }
 
 /** Its own copy of a battlefield's ground, kept up with the battle's cuts. */
@@ -105,23 +106,14 @@ export class GroundShaper {
   }
   shape(key: string, craters?: readonly Crater[]): GroundPatch {
     const data = this.once ? terrainGeometry(this.map, key) : this.cache.build(key),
-      { normals, tangents, colors } = lightGround(this.map, data, craters, this.soil, !this.once);
-    const positions = Float32Array.from(data.positions),
-      shaped = {
-        positions,
-        normals: Float32Array.from(normals),
-        uvs: Float32Array.from(data.uvs),
-        tangents,
-        colors: Float32Array.from(colors),
-        indices: positions.length / 3 > 0xffff ? Uint32Array.from(data.indices) : Uint16Array.from(data.indices),
-      },
+      shaped = lightGround(this.map, data, craters, this.soil, !this.once),
       triangles = patchStamp(shaped.indices);
     return {
       key,
       ...shaped,
       heights: groundSheet(this.map, key, data.positions),
       // The page asks it instead of going through every number: most of what taking up a patch cost it.
-      stamp: [patchStamp(positions, shaped.normals, shaped.uvs, tangents, shaped.colors) ^ triangles, triangles],
+      stamp: [patchStamp(shaped.positions, shaped.normals, shaped.uvs, shaped.tangents, shaped.colors) ^ triangles, triangles],
     };
   }
 }
