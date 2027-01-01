@@ -4,6 +4,7 @@
 //
 //   node tools/firefox-memory.mjs [dist folder's project]
 //   MEMORY_MAP=spring-offensive MEMORY_QUALITY=medium MEMORY_SECONDS=60 MEMORY_AHEAD=1
+//   MEMORY_EVERY=250 with MEMORY_SECONDS=1900 plays battle after battle and reports every so many seconds.
 //   FIREFOX=path GECKODRIVER=path; Windows' runners have both.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
