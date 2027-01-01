@@ -1,15 +1,24 @@
 // TEMPORARY: steps of a loading in Firefox on Windows, several builds in turn on one machine.
-import { spawn } from "node:child_process";
-import { setTimeout as delay } from "node:timers/promises";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, resolve } from "node:path";
 import { launchBrowser } from "./browser-launch.mjs";
 import { programWatcher } from "./program-watcher.mjs";
 const [name, maps, quality, runs, ...variants] = process.argv.slice(2);
 let port = 5180;
 const servers = new Map();
 for (const dir of new Set(variants.map((v) => v.split("?")[0]))) {
-  const p = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--outDir", dir, "--host", "127.0.0.1", "--port", String((port += 10)), "--strictPort", "--base", "/"], { stdio: ["ignore", "ignore", "inherit"] });
-  servers.set(dir, { p, base: `http://127.0.0.1:${port}/` });
-  for (let i = 0; i < 60; i++) { if (await fetch(servers.get(dir).base).then((r) => r.ok, () => false)) break; await delay(500); }
+  const at = (port += 10);
+  const p = createServer(async (q, r) => {
+    const path = decodeURIComponent(new URL(q.url, "http://x").pathname);
+    try {
+      const file = join(resolve(dir), path.endsWith("/") ? `${path}index.html` : path);
+      const body = await readFile(file);
+      r.setHeader("content-type", { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" }[extname(file)] ?? "application/octet-stream");
+      r.end(body);
+    } catch { r.writeHead(404).end(); }
+  }).listen(at, "127.0.0.1");
+  servers.set(dir, { p, base: `http://127.0.0.1:${at}/` });
 }
 const noDraws = `for (const n of ["drawElements","drawArrays","drawElementsInstanced","drawArraysInstanced","drawRangeElements"]) WebGL2RenderingContext.prototype[n] = () => {};`;
 // Who waits for the driver, and when it is through with the programs it was given.
@@ -49,4 +58,4 @@ for (const map of maps.split(","))
       }
       await browser.close();
     }
-for (const { p } of servers.values()) p.kill();
+for (const { p } of servers.values()) p.close();
