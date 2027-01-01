@@ -289,7 +289,8 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
       // Swing from exactly where the boot lifted to the spot it will land on:
       // half a stride ahead of where the hip will be at touchdown. Both ends are
       // still in world space, so the boot neither jumps nor skids at either.
-      if (!old || old.stance) {
+      // A man who sets off while a boot is still in the air from turning round swings it on from there.
+      if (!old || old.stance || old.step !== undefined || liftX === undefined) {
         liftX = old ? old.x : baseX - dx * (gait.stride - gait.land);
         liftZ = old ? old.z : baseZ - dz * (gait.stride - gait.land);
       }

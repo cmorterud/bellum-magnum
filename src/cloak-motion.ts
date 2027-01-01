@@ -307,6 +307,13 @@ export function moveCloak(c: CloakState, m: ArrayLike<number>, link: number, s: 
         if (speed[o + 1] > 0) speed[o + 1] *= 1 - lies;
       }
   }
+  // A point that is nowhere would stay so for the rest of his life, and some graphics cards draw it as a sheet up to the sky.
+  let sum = rush;
+  for (let i = 0; i < 18; i++) sum += at[i];
+  if (!Number.isFinite(sum)) {
+    hangCloak(c, m, link);
+    return;
+  }
   const target = Math.min(1, rush / 7);
   c.flutter += (target - c.flutter) * (1 - Math.exp(-5 * dt));
 }
