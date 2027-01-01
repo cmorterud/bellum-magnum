@@ -549,6 +549,8 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   }
   const { pose, mesh, held } = atFullSize(self, p, () => {
     const pose = self.ragdollPose(p);
+    // A limb that is nowhere would break the physics, and the shape every later man in his kit falls with.
+    if (!pose.parts.every(({ position: v, rotation: q }) => Number.isFinite(v.x + v.y + v.z + q.x + q.y + q.z + q.w))) return { pose };
     return { pose, mesh: self.casualtyMesh(p, pose), held: heldMesh(self, p, pose) };
   });
   if (!mesh) return;

@@ -31,6 +31,16 @@ describe("trench cloak motion", () => {
     }
   });
 
+  it("is hung afresh when a leg is nowhere for a moment", () => {
+    const c = newCloak(),
+      lost = { ...still, legs: new Float32Array(18).fill(NaN) };
+    run(c, 1, () => body());
+    run(c, 0.1, () => body(), lost);
+    expect([...c.at].every(Number.isFinite)).toBe(true);
+    run(c, 1, () => body());
+    expect(point(c, 0, 2)[1]).toBeLessThan(1.02 + cloakChain.top - link * 2.8);
+  });
+
   it("streams behind him at a run, and no higher than heavy cloth would", () => {
     const c = newCloak(1),
       end = body(0, 1.02, -12);

@@ -334,3 +334,34 @@ test("stand turn holds the legs, then follows the aim and never twists past 60 d
   expect(strideDip(0, 0.8)).toBeCloseTo(0.0005, 3);
   expect(strideDip(0.65, 0.8)).toBeGreaterThan(0.06);
 });
+
+test("a man who sets off while still turning round swings that boot on from where it is", () => {
+  const standing = {
+    x: 0,
+    z: 0,
+    rootY: 0,
+    yaw: 0,
+    phase: 0,
+    motion: 0,
+    sprint: 0,
+    crouch: 0,
+    forward: 1,
+    sideways: 0,
+    side: -1,
+    revision: 0,
+    dt: 1 / 60,
+  };
+  // Every point of the stride he can set off at: from a turn, and from a turn after an earlier stride.
+  for (const before of [false, true])
+    for (let phase = 0; phase < Math.PI * 2; phase += 0.1) {
+      let foot = updateFootContact(undefined, standing, flat)!.contact;
+      if (before)
+        for (let t = 0; t < 6; t += 0.2) foot = updateFootContact(foot, { ...standing, motion: 0.5, phase: t, z: -t * 0.2 }, flat)!.contact;
+      const at = before ? { x: 3, z: 3 } : { x: 0, z: 0 };
+      if (before) foot = updateFootContact({ ...foot, ...at, stance: true, step: undefined }, { ...standing, ...at }, flat)!.contact;
+      for (let i = 0; i < 4; i++) foot = updateFootContact(foot, { ...standing, ...at, facing: 1.5, turnTo: 1.5 }, flat)!.contact;
+      expect(foot.step).toBeDefined();
+      foot = updateFootContact(foot, { ...standing, ...at, motion: 0.3, phase }, flat)!.contact;
+      expect(Math.hypot(foot.x - at.x, foot.z - at.z)).toBeLessThan(1);
+    }
+});
