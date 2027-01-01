@@ -180,7 +180,7 @@ try {
     "dom.max_script_run_time": 0,
     "security.sandbox.content.level": 0,
   };
-  const firefoxOptions = { prefs, ...(env.FIREFOX ? { binary: env.FIREFOX } : {}), args: ["--width=800", "--height=600"] };
+  const firefoxOptions = { prefs, ...(env.FIREFOX ? { binary: env.FIREFOX } : {}), args: [...(process.platform === "linux" ? ["-headless"] : []), "--width=800", "--height=600"] };
   const made = await call("POST", "/session", { capabilities: { alwaysMatch: { "moz:firefoxOptions": firefoxOptions } } });
   session = `/session/${made.sessionId}`;
   await call("POST", `${session}/timeouts`, { script: 120_000, pageLoad: 120_000 });
