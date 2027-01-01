@@ -119,16 +119,9 @@ const modeName = (g: Pick<Game, "map" | "offensive" | "orders" | "scoring">, tea
             ? "DOMINATION"
             : "CAPTURE";
 
-const flagName = (s: { id: string; name?: string }) => s.name ?? `flag ${s.id}`;
-function list(names: string[]) {
-  const shown = names.slice(0, 3);
-  const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
-  return shown.length <= 1
-    ? shown.join("") + more
-    : more
-      ? `${shown.join(", ")}${more}`
-      : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
-}
+/** Flags by their letters, as the battle's own screen has them: the flight shows which place each letter is. */
+const flags = (letters: string[]) =>
+  letters.length > 1 ? `flags ${letters.slice(0, -1).join(", ")} and ${letters.at(-1)}` : `flag ${letters[0] ?? ""}`;
 
 /** The one line of orders under the flight. */
 export function introOrders(g: Pick<Game, "map" | "offensive" | "orders" | "scoring" | "scoreLimit" | "sectors" | "mission">, team: Team) {
@@ -136,20 +129,23 @@ export function introOrders(g: Pick<Game, "map" | "offensive" | "orders" | "scor
   const o = g.offensive;
   if (o) {
     const first = o.phases[o.phase] ?? o.phases[0] ?? [];
-    const names = first
-      .map((i) => g.sectors[i])
-      .filter((s) => !!s)
-      .map(flagName);
+    const named = flags(
+      first
+        .map((i) => g.sectors[i])
+        .filter((s) => !!s)
+        .map((s) => s.id),
+    );
     const more = o.phases.length - 1 - o.phase > 0;
     return o.attacker === team
-      ? `Take ${list(names)}${more ? (o.lanes ? ", then push on wherever you break through" : ", then push on to the next line") : ""}.`
-      : `Hold ${list(names)} against the attack.`;
+      ? `Take ${named}${more ? (o.lanes ? ", then push on wherever you break through" : ", then push on to the next line") : ""}.`
+      : `Hold ${named} against the attack.`;
   }
   if (g.orders)
-    return `Hold ${flagName(g.sectors[g.orders.flag])} first. Then the orders change. Win ${g.scoreLimit} of ${g.map.orders!.orders.length}.`;
+    return `Hold flag ${g.sectors[g.orders.flag].id} first. Then the orders change. Win ${g.scoreLimit} of ${g.map.orders!.orders.length}.`;
   if (g.scoring === "ctf") return "Bring the enemy's flag home to your own, and keep yours.";
-  const names = g.sectors.map(flagName);
-  return g.scoring === "domination" ? `Take and hold ${list(names)}.` : `Capture ${list(names)}.`;
+  return g.scoring === "domination"
+    ? `Take and hold more flags than the enemy. First to ${g.scoreLimit} points wins.`
+    : `Capture ${flags(g.sectors.map((s) => s.id))}.`;
 }
 
 // Objectives from the enemy's end of the field to yours, thinned to fit. A
@@ -191,7 +187,7 @@ function objectives(g: Pick<Game, "map" | "offensive" | "orders" | "sectors" | "
         x: s.x,
         y: s.y,
         z: s.z,
-        label: (s.name ?? `Flag ${s.id}`).toUpperCase(),
+        label: (s.name ? `${s.id} · ${s.name}` : `Flag ${s.id}`).toUpperCase(),
         side: holder === null ? "open" : holder === team ? "ours" : "theirs",
       };
     });
