@@ -2,9 +2,8 @@
 // line on the screen, the prompt at the charge, and the mark over it.
 import type { V3 } from "./engine/vec";
 import type { MomentEvent, MomentPlan } from "./moment-plan";
-import { chargeFor, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentWork } from "./moments";
+import { chargeFor, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
-import { flagStatus } from "./offensive";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 
@@ -56,12 +55,6 @@ export function momentPrompt(g: Game, p: Soldier, use: string): { text: string; 
   };
 }
 
-/** Under a flag his side has taken for good: fired now, it would only kill his own men, so nothing sends him to it. */
-const spent = (g: Omit<Scene, "localPlayer">, team: Soldier["team"]) =>
-  g.map.moment!.fall.kind === "mine" &&
-  g.offensive?.attacker === team &&
-  g.sectors.some((s) => flagStatus(g, s) === "taken" && fromDanger(g.map.moment!, s) < g.map.moment!.danger.r);
-
 /** What the mark over the charge says to this player, if it shows. */
 export function momentMark(g: Scene): string | undefined {
   const p = g.localPlayer,
@@ -69,7 +62,7 @@ export function momentMark(g: Scene): string | undefined {
   if (!g.moment || !plan || !p || p.hp <= 0) return;
   const work = momentWork(g, p.team),
     away = dist(p, chargeFor(g, p.team));
-  if (!work || away < momentRules.reach || (work === "light" && (away > momentViewRules.near || spent(g, p.team)))) return;
+  if (!work || away < momentRules.reach || (work === "light" && (away > momentViewRules.near || momentSpent(g, p.team)))) return;
   return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m`;
 }
 /** Where the maps mark it: the charge while it can be worked, the ground to be off while it burns. */
@@ -79,7 +72,7 @@ export function momentOnMap(g: Omit<Scene, "localPlayer">, team: Soldier["team"]
   if (!m || !plan) return;
   if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(plan);
   const work = momentWork(g, team);
-  return work === "cut" || (work === "light" && !spent(g, team)) ? chargeFor(g, team) : undefined;
+  return work === "cut" || (work === "light" && !momentSpent(g, team)) ? chargeFor(g, team) : undefined;
 }
 function dangerCircle({ danger: { a, b, r } }: MomentPlan) {
   return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: dist(a, b) / 2 + r };
