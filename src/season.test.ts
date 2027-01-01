@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { season, seasonAt, christmasEnds } from "./season";
 
-it("keeps Christmas until the end of 6 January in Detroit, and then stops by itself", () => {
+it("keeps Christmas until the end of January in Detroit, and then stops by itself", () => {
   expect(seasonAt(christmasEnds - 1, "?map=sawmill")).toBe("christmas");
   expect(seasonAt(christmasEnds, "?map=sawmill")).toBeUndefined();
-  expect(new Date(christmasEnds - 1).toLocaleDateString("en-US", { timeZone: "America/Detroit" })).toBe("1/6/2027");
+  expect(new Date(christmasEnds - 1).toLocaleDateString("en-US", { timeZone: "America/Detroit" })).toBe("1/31/2027");
 });
 
 it("shows it on any day to whoever asks, and never to whoever asks not to", () => {

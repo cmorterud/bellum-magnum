@@ -47,7 +47,7 @@ The land's colour tells the war: straw in 1914, the life gone from it by 1917, a
 
 ## A map for the season
 
-Until 6 January 2027 Sawmill Valley is under snow, with two Christmas trees at the mill. It is a look and nothing else (`src/maps/sawmill/christmas.ts`, `src/snow.ts`): same ground, rules and server, and it ends by itself (`src/season.ts`). `?season=christmas` shows it on any day and `?season=0` never; pages opened by our checks and cameras keep the ordinary map unless they ask. `snow: true` in a map's scene lays snow on any other map, which then needs a look and a plate of its own.
+Until the end of January 2027 Sawmill Valley is under snow, with two Christmas trees at the mill. It is a look and nothing else (`src/maps/sawmill/christmas.ts`, `src/snow.ts`): same ground, rules and server, and it ends by itself (`src/season.ts`). `?season=christmas` shows it on any day and `?season=0` never; pages opened by our checks and cameras keep the ordinary map unless they ask. `snow: true` in a map's scene lays snow on any other map, which then needs a look and a plate of its own.
 
 ## Building for it
 

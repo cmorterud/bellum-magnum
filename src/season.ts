@@ -1,10 +1,10 @@
-// What time of year the game keeps. For a few days a battlefield can wear the
+// What time of year the game keeps. For a few weeks a battlefield can wear the
 // season (src/maps/sawmill/christmas.ts): a look and nothing else, so that
 // every page and server still agrees about the battle. It ends by itself.
 export type Season = "christmas";
 
-/** Christmas is over with Twelfth Night: midnight after 6 January 2027, in Detroit. */
-export const christmasEnds = Date.UTC(2027, 0, 7, 5);
+/** The snow stays until the end of January 2027, midnight in Detroit (Cody, 2026-12-31). */
+export const christmasEnds = Date.UTC(2027, 1, 1, 5);
 
 /**
  * `?season=christmas` shows it on any day, and `?season=0` never. The pages our
