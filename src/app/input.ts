@@ -10,7 +10,7 @@ import { wrapTab } from "../engine/ui/focus-trap";
 import { canDropEmptyFlame } from "../flamethrower";
 import { classHint, deployOptions, deployPick } from "./hud";
 import { glassesRules } from "../field-glasses";
-import { callIndex, mapCallKey } from "../artillery-map";
+import { callIndex, mapCallKey, mapCalls } from "../artillery-map";
 import { canOpenBuilding, buildChoices } from "./hold-view";
 import { saveControls, keyLabel } from "../controls";
 import { saveStore } from "../save-store";
@@ -613,6 +613,7 @@ if (phoneVisit.on)
         inputNames,
         setsUpKit: (p) => setsUpKit(p) || canPlaceBag(game.localPlayer) || canOpenBuilding(game, game.localPlayer),
         gasMap,
+        mapCalls,
         planMantle,
         crewOf,
         canDraw,

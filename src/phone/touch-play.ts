@@ -5,6 +5,7 @@
 import type { buttons as Buttons } from "../app/buttons";
 import type { PadHost, PadPlay } from "../app/pad-play";
 import type { ControlAction } from "../controls";
+import type { mapCalls } from "../artillery-map";
 import type { gasMap } from "../gas";
 import type { crewOf } from "../missions/dawn/state";
 import type { canDraw } from "../loadouts";
@@ -24,6 +25,7 @@ export interface TouchTools {
   inputNames: typeof inputNames;
   setsUpKit: typeof setsUpKit;
   gasMap: typeof gasMap;
+  mapCalls: typeof mapCalls;
   planMantle: typeof planMantle;
   crewOf: typeof crewOf;
   canDraw: typeof canDraw;
@@ -67,17 +69,19 @@ const more: readonly Button[] = [
   { id: "order", name: "ORDER" },
   { id: "emplace", name: "SET UP", when: (h, { setsUpKit }) => setsUpKit(h.game.localPlayer) },
   { id: "mask", name: "MASK", when: (h, { gasMap }) => gasMap(h.game.map) },
-  { id: "glasses", name: "CALL GUNS", when: (h) => h.game.artillery.enabled },
+  { id: "glasses", name: "CALL GUNS", when: (h) => h.game.artillery.enabled || !!h.game.map.night },
   { id: "tactical", name: "MAP" },
   { id: "scoreboard", name: "SCORES" },
 ];
-/** What there is for the hands in an aeroplane, by seat; and hanging on under one, on the way to a mission. */
+/** What there is for the hands in an aeroplane, by seat; hanging on under one, on the way to a mission; and behind the field glasses. */
 const seats: Record<Exclude<Seat, "">, readonly Press[]> = {
   pilot: ["fire", "grenade", "swap"],
   gunner: ["fire", "grenade", "swap", "reload", "interact"],
   aloft: ["fire", "aim", "reload", "mantle", "interact", "swap"],
+  // On his feet, but with the field glasses in both hands.
+  glasses: ["fire", "aim", "swap"],
 };
-type Seat = "" | "pilot" | "gunner" | "aloft";
+type Seat = "" | "pilot" | "gunner" | "aloft" | "glasses";
 /** Down for as long as the thumb is; the others are pressed once. */
 const heldDown: readonly Press[] = ["fire", "interact"];
 /** Pressed as the thumb lands. The others wait for it to lift without having slid: the view is turned from there too, and a thumb that only came to look must not throw a grenade. */
@@ -242,14 +246,22 @@ export class TouchPlay {
     const { game } = this.host,
       p = game.localPlayer,
       crew = this.tools.crewOf(game.mission, p.id),
-      seat: Seat = crew ? (crew.pilot === p.id ? "pilot" : "gunner") : p.aloft ? "aloft" : "";
+      seat: Seat = crew ? (crew.pilot === p.id ? "pilot" : "gunner") : p.aloft ? "aloft" : this.host.glasses ? "glasses" : "";
     // Missions have no flags to walk to (src/auto-walk.ts); the switch keeps its place for the next battle.
     this.layer.classList.toggle("on-mission", !!game.mission);
+    const guns = this.shown.get("glasses")!,
+      sends = game.artillery.enabled ? "CALL GUNS" : "FLARE";
+    if (guns.textContent !== sends) guns.textContent = sends;
     if (seat === this.seat) return;
     this.seat = seat;
     this.layer.classList.toggle("in-plane", !!crew);
     document.documentElement.classList.toggle("phone-flying", !!crew);
     for (const b of main) this.shown.get(b.id)!.hidden = !!seat && !seats[seat].includes(b.id);
+    const through = seat === "glasses";
+    this.shown.get("aim")!.textContent = through ? "PUT AWAY" : "AIM";
+    this.shown.get("swap")!.textContent = through ? "NEXT" : "SWAP";
+    // What to send is a choice only where there are two.
+    if (through && this.tools.mapCalls(game.map).length < 2) this.shown.get("swap")!.hidden = true;
     this.nameButtons();
   }
   private setAuto(on: boolean) {
@@ -275,7 +287,7 @@ export class TouchPlay {
     for (const t of this.touches.values())
       if (t.kind === "walk") this.walkedAt = now;
       else this.busyAt = now;
-    this.walk.walksItself = now - this.walkedAt > 350 && !this.host.map.open;
+    this.walk.walksItself = now - this.walkedAt > 350 && !this.host.map.open && !this.host.glasses;
     if (!this.walk.walksItself || now - this.busyAt < followRules.quiet || p.hp <= 0 || p.downed || p.mantle) return;
     if (this.tools.buttons.aim || Math.hypot(p.vx, p.vz) < 1.5 || this.walk.nearEnemy(now)) return;
     const { look } = this.host;
@@ -356,7 +368,7 @@ export class TouchPlay {
     }
     const { settings } = this.host;
     const by = turnFor(dx, dy, {
-      aiming: this.tools.buttons.aim,
+      aiming: this.tools.buttons.aim || this.host.glasses,
       scoped: this.host.scoped,
       steady: this.walk.nearEnemy(performance.now()),
       speed: settings.lookSpeed,
@@ -412,6 +424,8 @@ export class TouchPlay {
   }
   private press(id: Press) {
     if (id === "fire") this.mouse(0, true);
+    else if (this.host.glasses && id === "aim") this.code(this.host.settings.bindings.glasses, true);
+    else if (this.host.glasses && id === "swap") return this.tap(this.host.callKey);
     else if (id === "aim") this.aim(!this.tools.buttons.aim);
     else if (id === "pause") this.tap("Escape");
     else if (id === "swap") this.key(this.host.other, true);

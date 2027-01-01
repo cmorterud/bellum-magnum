@@ -21,8 +21,20 @@ import { phoneAsked, phoneMaps, phoneMissions, phoneSizes, phoneVisit, straightO
 import { publicAsset } from "./public-assets";
 import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
+import { lightMachineGuns } from "./loadouts";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
-import { armyName, coverPicture, fieldById, fieldPreview, lightSize, missionPicture, modeOf, onlySide, roleOf } from "./site/catalogue";
+import {
+  armyName,
+  armyOf,
+  coverPicture,
+  fieldById,
+  fieldPreview,
+  lightSize,
+  missionPicture,
+  modeOf,
+  onlySide,
+  roleOf,
+} from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
@@ -85,7 +97,19 @@ if (ahead.misplaced) {
       ChoiceStore,
       // Nobody meets better bots on a phone than he asked for.
       levelPicked: saveStore.get(saveKeys.difficulty) !== null,
-      settings: { difficultyNames, mapTraits, armyName, onlySide, roleOf, byClass, classOfLoadout, classRules, phoneSizes },
+      settings: {
+        difficultyNames,
+        mapTraits,
+        armyName,
+        armyOf,
+        lightMachineGuns,
+        onlySide,
+        roleOf,
+        byClass,
+        classOfLoadout,
+        classRules,
+        phoneSizes,
+      },
     }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {

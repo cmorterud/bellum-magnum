@@ -101,7 +101,7 @@ export class FieldGlassesView {
       1,
       f.refusal
         ? `<span class="refused">${f.refusal}</span>`
-        : `<span class="ready">${fireName()} ${f.verb}</span>${f.range === null ? "" : ` · ${Math.round(f.range)} m AWAY`}`,
+        : `<span class="ready">${f.verb.startsWith(fireName()) ? "" : `${fireName()} `}${f.verb}</span>${f.range === null ? "" : ` · ${Math.round(f.range)} m AWAY`}`,
     );
     this.text(2, `${aimName()} PUT AWAY · ${f.map} MAP${f.note ? ` · ${f.note}` : ""}`);
   }

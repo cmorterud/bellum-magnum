@@ -3,12 +3,12 @@
 // (src/device-gate.ts). A computer's visit never loads any of it.
 export const phoneVisit = { on: false };
 
-/** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. The big ones take more memory than phones give a page. */
-export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "sawmill"];
+/** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. Gallipoli at its smallest takes what Sawmill Valley does; Verdun, Ypres and Mons take far more than phones give a page. */
+export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "st-eloi", "sawmill", "gallipoli"];
 /** The battlefields whose mission a phone is offered. The other missions take more memory than any battle a phone gets. */
 export const phoneMissions: readonly string[] = ["zeppelin", "flanders-sky"];
 /** The most a side a phone is offered, where the battlefield's own largest battle takes more memory than any other a phone gets. */
-const phoneLargest: Readonly<Record<string, number>> = { sawmill: 8 };
+const phoneLargest: Readonly<Record<string, number>> = { sawmill: 8, gallipoli: 16 };
 export const phoneSizes = (field: { id: string; sizes: readonly number[] }) =>
   field.sizes.filter((n) => n <= (phoneLargest[field.id] ?? Infinity));
 /** In the address of the battle picked on the results: it starts without the phone's page. Gone once it has, so that a reload stops there. */
