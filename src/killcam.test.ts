@@ -31,6 +31,7 @@ function battle(kind = "bullet", source = 6, before?: (g: Game) => void) {
   g.tick = 1000;
   walk(1099);
   const shot = { type: "fire", id: 1, tick: 1099, actor: 6, from: { x: 69, y: 1.5, z: 0 }, to: { x: 0, y: 1, z: 0 }, projectile: 5 };
+  cam.event(g, { ...shot, id: 0, tick: 1030 } as unknown as Event);
   cam.event(g, shot as unknown as Event);
   before?.(g);
   g.tick = 1100;
@@ -66,7 +67,7 @@ it("plays the killer's side of it again once the fall is over, and is done befor
   // Time only goes forward, and slows at the shot.
   for (let i = 1; i < seen.length; i++) expect(seen[i].show.tick).toBeGreaterThan(seen[i - 1].show.tick);
   expect(seen.filter((s) => s.show.rate < 1).length).toBeGreaterThan(15);
-  // The shot is heard and seen once.
+  // The shot is heard and seen once, and those from before it began not at all.
   expect(seen.flatMap((s) => s.show.told)).toHaveLength(1);
 });
 

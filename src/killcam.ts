@@ -356,7 +356,7 @@ export class Killcam {
       began: tick,
       age: 0,
       length,
-      tick: -Infinity,
+      tick: killcamClock(0, length, blow).tick,
       rate: 1,
       reel,
       men,
