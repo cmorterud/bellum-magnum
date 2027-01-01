@@ -35,6 +35,9 @@ describe("a basic computer", () => {
       "ANGLE (Intel Inc., Intel(R) Iris(TM) Plus Graphics 640, OpenGL 4.1)",
       d3d("AMD", "AMD Radeon(TM) Vega 8 Graphics (0x000015DD)"),
       "ANGLE (ARM, Mali-G57 MC2, OpenGL ES 3.2)",
+      "Adreno (TM) 710",
+      "ANGLE (Qualcomm, Adreno (TM) 619, OpenGL ES 3.2)",
+      "PowerVR Rogue GE8320",
       "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
     ])
       expect(isBasicChip(name), name).toBe(true);
@@ -44,6 +47,8 @@ describe("a basic computer", () => {
     for (const name of [
       "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
       "Apple GPU",
+      "Adreno (TM) 740",
+      "Mali-G715-Immortalis MC11",
       "Brave",
       "",
       d3d("Intel", "Intel(R) Graphics (0x00007D67)"),
@@ -57,6 +62,33 @@ describe("a basic computer", () => {
       "ANGLE (Qualcomm, Snapdragon(R) X Elite - Qualcomm(R) Adreno(TM) GPU Direct3D11 vs_5_0 ps_5_0, D3D11)",
     ])
       expect(isBasicChip(name), name).toBe(false);
+  });
+
+  it("is an Intel Mac in Safari, which calls every Mac's chip the same but can't draw what Apple's own can", () => {
+    expect(isBasicChip("Apple GPU", ["EXT_color_buffer_float", "WEBGL_compressed_texture_s3tc"])).toBe(true);
+    expect(isBasicChip("Apple GPU", ["WEBGL_compressed_texture_astc", "WEBGL_compressed_texture_s3tc"])).toBe(false);
+    // A browser that tells nothing says nothing of the chip.
+    expect(isBasicChip("Apple GPU", [])).toBe(false);
+    expect(isBasicChip("ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)", ["EXT_color_buffer_float"])).toBe(false);
+  });
+
+  it("is asked again where an older version of the game took it for an able one", async () => {
+    const started: { onmessage?: (e: { data: boolean }) => void }[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          started.push(this);
+        }
+      },
+    );
+    const store = browser({ [saveKeys.chip]: "able" });
+    findBasicComputer(none(), false, store);
+    started[0].onmessage!({ data: false });
+    await basicComputer.known;
+    expect(basicComputer.on).toBe(false);
+    findBasicComputer(none(), false, store);
+    expect(started).toHaveLength(1);
   });
 
   it("is looked up once, by a worker, and remembered", async () => {
@@ -104,6 +136,11 @@ describe("a basic computer", () => {
     expect(play(34)).toMatchObject({ quality: "low", done: true, tooSlow: true });
     expect(play(22)).toMatchObject({ quality: "low", done: true, tooSlow: false });
     expect(play(16)).toMatchObject({ quality: "high", done: true, tooSlow: false });
+    // So slow that every frame is as long as a freeze; but a freeze now and then says nothing.
+    expect(play(450)).toMatchObject({ quality: "low", done: true, tooSlow: true });
+    const fine = new AutoQuality();
+    for (let i = 0; i < 6000 && !fine.done; i++) fine.frame(i % 50 < 2 ? 400 : 16);
+    expect(fine.quality).toBe("high");
     const store = browser({ [saveKeys.chip]: "able" });
     foundTooSlow(store);
     expect(store.get(saveKeys.chip)).toBe("basic");

@@ -6,6 +6,7 @@ import { groundHeight } from "../map";
 import { rollingAt } from "../rolling-stock";
 import type { Renderer } from "../rendering";
 import type { CampMesh } from "../painted-builder";
+import { paintedSquares } from "./painted-show";
 import type { RenderScene } from "./scene";
 
 /** A rake's mesh, and where its engine's smoke leaves it when the map stands it (nothing for a trolley). */
@@ -44,7 +45,7 @@ export function buildRollingStock(self: Renderer, models: RollingModel[] | undef
     if (model.fine) {
       const fittings = new pc.Entity(`rolling ${model.id} fittings`);
       fittings.addComponent("render", {
-        meshInstances: [new pc.MeshInstance(upload(model.fine), self.paintedMaterial(), fittings)],
+        meshInstances: paintedSquares(self, model.fine, self.paintedMaterial(), fittings),
         castShadows: false,
         receiveShadows: true,
       });

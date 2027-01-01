@@ -21,8 +21,9 @@ export interface QualityProfile {
   canvasSamples?: number;
   // The canvas may go down to this share of the page's pixels across while frames are late.
   leastPixels?: number;
-  // And to this while it is under 20 frames a second even so.
+  // And to this while it is under 20 frames a second even so, or while frames take longer than `crawlMs`.
   lastPixels?: number;
+  crawlMs?: number;
   // The only cascade is drawn once in this many frames, sooner when the view leaves it.
   shadowEvery?: number;
 }
@@ -65,9 +66,22 @@ export const basicProfile: QualityProfile = {
   leastPixels: 0.7,
   lastPixels: 0.5,
 };
-/** What a level is drawn with; `eased` only counts at Medium, `basic` at Low. */
-export const profileOf = (quality: Quality, eased = false, basic = false): QualityProfile & { pixelRatio?: number } =>
-  eased && quality === "medium" ? easedProfile : basic && quality === "low" ? basicProfile : qualityProfiles[quality];
+// Low on a phone. Its graphics chip is the limit on the slow ones: the page's own
+// work is a few milliseconds a frame, yet they stood at a fraction of 60 FPS with
+// the picture already at its lowest step. A phone that stays slow goes below that
+// step, though not as far as a laptop: its page is small, and a coarse picture is
+// blown up further.
+const onPhone = { shadowEvery: 2, leastPixels: 1, lastPixels: 0.7, crawlMs: 40 } satisfies Partial<QualityProfile>;
+export const phoneProfile: QualityProfile = { ...qualityProfiles.low, ...onPhone };
+export const basicPhoneProfile: QualityProfile = { ...basicProfile, ...onPhone };
+
+/** What a level is drawn with; `eased` only counts at Medium, `basic` and `phone` at Low. */
+export function profileOf(quality: Quality, eased = false, basic = false, phone = false): QualityProfile & { pixelRatio?: number } {
+  if (eased && quality === "medium") return easedProfile;
+  if (quality !== "low") return qualityProfiles[quality];
+  if (phone) return basic ? basicPhoneProfile : phoneProfile;
+  return basic ? basicProfile : qualityProfiles.low;
+}
 
 export const qualityStorageKey = saveKeys.quality;
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {
@@ -94,6 +108,12 @@ export class AutoQuality {
   // a smaller battle (src/basic-computer.ts). A screen at 60 Hz gives 33 ms
   // when it misses every other picture. Good laptops here settle at 22.
   static readonly tooSlowMs = 28;
+  // One frame longer than this is a freeze, or the page put aside, and says nothing
+  // of the level; from the third in a row it is how the machine draws.
+  static readonly freezeMs = 250;
+  static readonly asideMs = 1500;
+  static readonly crawl = 3;
+  private long = 0;
   tooSlow = false;
   quality: Quality = "high";
   done = false;
@@ -102,7 +122,9 @@ export class AutoQuality {
   private passed = 0;
   // Returns the new quality when it changes; null otherwise.
   frame(ms: number): Quality | null {
-    if (this.done || !(ms > 0) || ms > 250) return null;
+    if (this.done || !(ms > 0) || ms > AutoQuality.asideMs) return null;
+    this.long = ms > AutoQuality.freezeMs ? this.long + 1 : 0;
+    if (this.long && this.long < AutoQuality.crawl) return null;
     this.elapsed += ms;
     if (this.elapsed < AutoQuality.settleMs) return null;
     this.frames.push(ms);

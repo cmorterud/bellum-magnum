@@ -8,6 +8,7 @@ import { Builder } from "../painted-builder";
 import type { Renderer } from "../rendering";
 import { layBeyond } from "../beyond-models";
 import { beyondModel } from "./beyond-models";
+import { paintedSquares } from "./painted-show";
 import { addStone } from "../loose-stone";
 
 // The top of Fort Vaux as it is seen: torn earth over the concrete with the
@@ -422,10 +423,12 @@ export function* buildFortTop(self: Renderer): Work {
   yield "fort roof";
   place("the hills of Verdun", landSheet, false);
   yield "fort hills";
-  const data = pieces(self),
-    mesh = self.modelMesh("fort:pieces", () => ({ ...data, uvs: Array(data.positions.length / 1.5).fill(0) })),
-    loose = self.joint("wreckage on the roof", self.mapRoot);
-  loose.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.paintedMaterial(), loose)], castShadows: false });
+  const loose = self.joint("wreckage on the roof", self.mapRoot);
+  // Squares wider than the fort's own: the stumps on the slopes stand far apart.
+  loose.addComponent("render", {
+    meshInstances: paintedSquares(self, pieces(self), self.paintedMaterial(), loose, 24),
+    castShadows: false,
+  });
   yield "fort wreckage";
   // Tufts of what grass is left.
   const grass = self.joint("grass on the roof", self.mapRoot);

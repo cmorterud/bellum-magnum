@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { SlowWatch } from "./slow-watch";
+import { slowPhoneRules, SlowWatch } from "./slow-watch";
 import { accelerationSteps } from "./slow-help";
 
 const play = (watch: SlowWatch, ms: number, seconds: number) => {
@@ -22,6 +22,17 @@ it("says nothing of a slow start, a freeze, a page put aside or a merely slow ba
     expect(watch.frame(1400)).toBe(false);
     expect(watch.frame(60_000)).toBe(false);
     expect(play(watch, 70, 15)).toBe(0);
+  }
+});
+
+it("tells a phone that stays slow from one with a slow spell", () => {
+  const slow = new SlowWatch(slowPhoneRules),
+    fine = new SlowWatch(slowPhoneRules);
+  expect(play(slow, 45, 24)).toBe(0);
+  expect(play(slow, 45, 20)).toBe(1);
+  for (let i = 0; i < 5; i++) {
+    expect(play(fine, 45, 14)).toBe(0);
+    expect(play(fine, 20, 30)).toBe(0);
   }
 });
 

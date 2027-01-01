@@ -30,13 +30,13 @@ export function* fitShip(
   const fitted = fitOut(parts, self.map, loose && { ...loose, count: loose.parents.length }, racked);
   for (const at of lamps) stand(fitted.inside, parts, "lamp", at);
   yield "zeppelin";
-  showPainted(self, fittedInside, self.mapRoot, joined(fitted.inside.solid, fitted.inside.fine), inside, false);
+  showPainted(self, fittedInside, self.mapRoot, joined(fitted.inside.solid, fitted.inside.fine), inside, false, true);
   yield "zeppelin";
   showPainted(self, "airship fittings", self.mapRoot, fitted.outside.solid, self.paintedMaterial(), true);
-  showPainted(self, "airship fittings, small", self.mapRoot, fitted.outside.fine, self.paintedMaterial(), false);
+  showPainted(self, "airship fittings, small", self.mapRoot, fitted.outside.fine, self.paintedMaterial(), false, true);
   for (const [i, car] of fitted.loose.entries()) {
     showPainted(self, "airship fittings", loose!.parents[i], car.solid, self.paintedMaterial(), true);
-    showPainted(self, "airship fittings, small", loose!.parents[i], car.fine, self.paintedMaterial(), false);
+    showPainted(self, "airship fittings, small", loose!.parents[i], car.fine, self.paintedMaterial(), false, true);
   }
 }
 

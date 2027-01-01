@@ -5,6 +5,8 @@
 export interface MachineMinute {
   /** The page's own time on a frame, ms. */
   workMs: number;
+  /** Of that, drawing. It waits there for a graphics chip that can't keep up. */
+  drawMs?: number;
   /** The canvas's width as a share of the page's. */
   picture: number;
   /** The graphics chip's time on a picture, ms, where the browser can tell. */
@@ -22,7 +24,10 @@ export interface MachineMinute {
 const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
 
 export function machineText(m: MachineMinute) {
-  const parts = [`work ${m.workMs.toFixed(1)}`, `picture ${Math.round(100 * m.picture)}%`];
+  const parts = [
+    `work ${m.workMs.toFixed(1)}${m.drawMs === undefined ? "" : ` (draw ${m.drawMs.toFixed(1)})`}`,
+    `picture ${Math.round(100 * m.picture)}%`,
+  ];
   if (m.chipMs !== undefined) parts.push(`chip ${m.chipMs.toFixed(1)}`);
   if (m.battle !== undefined) parts.push(`battle ${Math.round(100 * m.battle)}%`);
   parts.push(`memory ${m.heap ? mb(m.heap) : "?"}+${mb(m.graphics)} MB`);

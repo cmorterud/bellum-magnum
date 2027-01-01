@@ -13,6 +13,7 @@ import type { Work } from "../engine/sliced-work";
 import { campSmokeRules } from "../camp-life";
 import { bakedTextures } from "./baked-textures";
 import { propModel } from "./blender-props";
+import { paintedSquares } from "./painted-show";
 import type { RollingModel } from "./rolling-stock";
 import type { YardKit } from "./yard-kits";
 
@@ -41,7 +42,7 @@ function* build(self: Renderer): Work {
     yield "fittings";
     const fittings = self.joint("railhead yard fittings", self.mapRoot);
     fittings.addComponent("render", {
-      meshInstances: [new pc.MeshInstance(upload(fine), self.paintedMaterial(), fittings)],
+      meshInstances: paintedSquares(self, fine, self.paintedMaterial(), fittings),
       castShadows: false,
       receiveShadows: true,
     });
@@ -63,7 +64,7 @@ function* build(self: Renderer): Work {
   yield "town";
   const beyond = self.joint("railhead backdrop", self.mapRoot);
   beyond.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadBackdrop(beyondModel)), self.paintedMaterial(), beyond)],
+    meshInstances: paintedSquares(self, railheadBackdrop(beyondModel), self.paintedMaterial(), beyond, 32),
     castShadows: false,
     receiveShadows: true,
   });

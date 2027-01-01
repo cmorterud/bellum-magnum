@@ -17,10 +17,20 @@ const basic = [
   // AMD's built-in ones up to Vega, by name, and those that say only "AMD Radeon(TM) Graphics", by number.
   /Radeon(\(TM\))? (R[2-7] Graphics|(RX )?Vega (3|6|7|8|9|10|11)\b)/i,
   /AMD.*\(0x0000(15D8|15DD|15E7|1636|1638|164C|1506|164E)\)/i,
-  // Chromebooks and small tablets with a keyboard.
-  /\bMali-|\bPowerVR\b|\bAdreno(\s*\(TM\))? [1-6]\d\d\b/i,
+  // Chromebooks, small tablets and phones, but the dearer phones of 2022 and later.
+  // The full picture at Low was too much for those of cheaper phones.
+  /\bMali-(?!G7[12]\d)|\bPowerVR\b|\bAdreno(\s*\(TM\))? ([1-6]\d\d|7[0-2]\d)\b/i,
   // No chip: the processor draws every pixel.
   /SwiftShader|llvmpipe|softpipe|Microsoft Basic Render/i,
 ];
 
-export const isBasicChip = (name: string) => basic.some((pattern) => pattern.test(name));
+// Safari calls the chip of every Mac "Apple GPU", also where it is an Intel one
+// that High is far too much for. Only Apple's own chips read pictures packed as ASTC, and every one of them does, the
+// iPhone's too. The youngest Intel Mac is from 2020, and nearly all are laptops.
+const applesOwn = "WEBGL_compressed_texture_astc";
+const hiddenIntel = (name: string, extensions: readonly string[]) =>
+  name === "Apple GPU" && extensions.length > 0 && !extensions.includes(applesOwn);
+
+/** `extensions`: what its WebGL offers. */
+export const isBasicChip = (name: string, extensions: readonly string[] = []) =>
+  basic.some((pattern) => pattern.test(name)) || hiddenIntel(name, extensions);

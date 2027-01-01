@@ -2,14 +2,18 @@
 // acceleration (src/slow-watch.ts, src/slow-help.ts). Scripted browsers draw
 // without a graphics chip and are left alone; ?slow=1 shows it at once anywhere.
 import { inputNames } from "../input-names";
-import { slowBattle, SlowWatch } from "../slow-watch";
+import { basicComputer, foundTooSlow } from "../basic-computer";
+import { phoneVisit } from "../phone-visit";
+import { slowBattle, slowPhoneRules, SlowWatch } from "../slow-watch";
 import { columns } from "./page-shell";
 import { params } from "./params";
 
 const asked = params.has("slow");
 let watch = asked || !navigator.webdriver ? new SlowWatch() : undefined;
+const phone = phoneVisit.on && !navigator.webdriver ? new SlowWatch(slowPhoneRules) : undefined;
 
 export function watchSlowBattle(ms: number, inBattle: boolean) {
+  if (inBattle && !basicComputer.on && phone?.frame(ms)) foundTooSlow();
   if (!watch || !inBattle || !(watch.frame(ms) || asked)) return;
   watch = undefined;
   void import("../slow-help").then(

@@ -124,7 +124,7 @@ fieldReports.heard = (message) => thisVisit.step("error", message);
 export const battleNotes = thisVisit.enabled && !training ? new BattleNotebook((text, n) => thisVisit.step("notes", text, n)) : undefined;
 let battleSpent = { by: simWorker, ms: 0, at: 0 };
 /** What the last minute asked of this machine (src/visit-machine.ts). */
-function machineMinute(workMs: number) {
+function machineMinute(workMs: number, drawMs?: number) {
   const device = renderer?.app.graphicsDevice,
     now = performance.now(),
     ms = simWorker?.spentMs ?? 0,
@@ -132,6 +132,7 @@ function machineMinute(workMs: number) {
   battleSpent = { by: simWorker, ms, at: now };
   return machineText({
     workMs,
+    drawMs,
     picture: device?.maxPixelRatio ?? 1,
     chipMs: renderer && frameCost(renderer.app).glance(),
     battle: simWorker && before.by === simWorker && before.at ? (ms - before.ms) / (now - before.at) : undefined,
@@ -140,9 +141,9 @@ function machineMinute(workMs: number) {
   });
 }
 export const visitMinutes = new VisitMinutes(
-  (n, workMs, seconds, freeze) => {
+  (n, workMs, seconds, freeze, drawMs) => {
     // The freeze first: a text too long for its room loses its end.
-    thisVisit.step("minute", [freeze && freezeText(freeze), machineMinute(workMs)].filter(Boolean).join(", "), n, seconds);
+    thisVisit.step("minute", [freeze && freezeText(freeze), machineMinute(workMs, drawMs)].filter(Boolean).join(", "), n, seconds);
     battleNotes?.tell();
   },
   (at) => {

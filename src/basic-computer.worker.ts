@@ -8,7 +8,7 @@ try {
   const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { powerPreference: "high-performance" });
   if (gl) {
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
-    basic = isBasicChip(String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    basic = isBasicChip(String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), gl.getSupportedExtensions() ?? []);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 } catch {

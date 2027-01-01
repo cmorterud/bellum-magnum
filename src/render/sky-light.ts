@@ -27,7 +27,7 @@ import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../engine/render/post-finish";
 import { frameCost } from "../engine/render/frame-cost";
 import { phoneVisit } from "../phone-visit";
-import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../engine/render/dynamic-resolution";
+import { DynamicResolution, dynamicResolutionEnabled, dynamicResolutionRules, pixelRatioFor } from "../engine/render/dynamic-resolution";
 import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
@@ -736,7 +736,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   self.rainView?.setQuality(quality);
   self.snowView?.setQuality(quality);
   self.heatView?.setQuality(quality);
-  const profile = profileOf(quality, self.eased, basicComputer.on),
+  const profile = profileOf(quality, self.eased, basicComputer.on, phoneVisit.on),
     light = self.sun.light!,
     look = self.look;
   light.numCascades = numberSwitch("cascades", profile.cascades, 1, 3);
@@ -763,7 +763,13 @@ export function setQuality(self: Renderer, quality: Quality) {
   const pixels = numberSwitch("pixels", 0, 10, 300);
   self.dynamicResolution =
     (ratio > 1 || least < 1) && !pixels
-      ? new DynamicResolution(ratio, undefined, frameCost(self.app), least, profile.lastPixels)
+      ? new DynamicResolution(
+          ratio,
+          profile.crawlMs ? { ...dynamicResolutionRules, crawlMs: profile.crawlMs } : undefined,
+          frameCost(self.app),
+          least,
+          profile.lastPixels,
+        )
       : undefined;
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? profile.pixelRatio ?? 1));
   setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : (profile.canvasSamples ?? 4));
@@ -836,7 +842,10 @@ export function resolutionFrame(self: Renderer, ms: number, active: boolean, pac
     const now = self.dynamicResolution;
     if (!now) return;
     if (basicComputer.on && !self.frame)
-      setScreenSamples(screenDevice(self.app), now.last ? 1 : (profileOf(self.quality, self.eased, true).canvasSamples ?? 4));
+      setScreenSamples(
+        screenDevice(self.app),
+        now.last ? 1 : (profileOf(self.quality, self.eased, true, phoneVisit.on).canvasSamples ?? 4),
+      );
     self.setPixelRatio(now.pixelRatio);
   };
   if (self.quiet) self.quiet.later(resize);
