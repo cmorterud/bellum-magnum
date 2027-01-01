@@ -13,22 +13,23 @@ const errs = []; page.on("pageerror", (e) => errs.push(e.message.slice(0, 300)))
 page.on("console", (m) => { if (m.type() === "error" && !/GL Driver|WebGL/.test(m.text())) errs.push("c:" + m.text().slice(0, 300)); });
 await page.addInitScript(() => {
   Error.stackTraceLimit = 14;
-  const P = WebGL2RenderingContext.prototype, live = new Map(); let bound = {}, tex;
-  window.__gl = { live, draws: 0 };
+  const P = WebGL2RenderingContext.prototype, info = new WeakMap(), all = new Set(); let bound = {};
+  // Held weakly: an object the page has forgotten goes with the browser's clean-up, as it would without this.
+  const gone = new FinalizationRegistry((e) => all.delete(e));
+  window.__gl = { all, draws: 0 };
   const track = (kind, make, kill) => {
     const m = P[make], k = P[kill];
-    P[make] = function (...a) { const o = m.apply(this, a); if (o) live.set(o, { kind, born: performance.now(), size: 0, stack: kind === "buffer" || kind === "texture" || kind === "vao" ? new Error().stack : "" }); return o; };
-    P[kill] = function (o) { live.delete(o); return k.call(this, o); };
+    P[make] = function (...a) { const o = m.apply(this, a); if (o) { const e = { kind, born: performance.now(), size: 0, stack: kind === "buffer" || kind === "texture" || kind === "vao" ? new Error().stack : "" }; info.set(o, e); all.add(e); gone.register(o, e); } return o; };
+    P[kill] = function (o) { if (o) all.delete(info.get(o)); return k.call(this, o); };
   };
   track("buffer", "createBuffer", "deleteBuffer"); track("texture", "createTexture", "deleteTexture"); track("vao", "createVertexArray", "deleteVertexArray");
   track("fbo", "createFramebuffer", "deleteFramebuffer"); track("rb", "createRenderbuffer", "deleteRenderbuffer"); track("program", "createProgram", "deleteProgram");
   track("shader", "createShader", "deleteShader"); track("query", "createQuery", "deleteQuery"); track("sync", "fenceSync", "deleteSync");
   const bb = P.bindBuffer; P.bindBuffer = function (t, o) { bound[t] = o; return bb.call(this, t, o); };
-  const bd = P.bufferData; P.bufferData = function (t, d, ...r) { const e = live.get(bound[t]); if (e) e.size = typeof d === "number" ? d : d.byteLength; return bd.call(this, t, d, ...r); };
-  const bt = P.bindTexture; P.bindTexture = function (t, o) { tex = o; return bt.call(this, t, o); };
+  const bd = P.bufferData; P.bufferData = function (t, d, ...r) { const e = bound[t] && info.get(bound[t]); if (e) e.size = typeof d === "number" ? d : d.byteLength; return bd.call(this, t, d, ...r); };
   window.__stub = () => { for (const n of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements", "clear", "clearBufferfv", "blitFramebuffer", "generateMipmap", "bindBufferBase", "invalidateFramebuffer", "bindFramebuffer", "texSubImage2D"]) P[n] = () => { window.__gl.draws++; }; };
-  window.__glCount = () => { const c = {}; for (const e of live.values()) { const k = (c[e.kind] ??= [0, 0]); k[0]++; k[1] += e.size; } for (const k in c) c[k][1] = Math.round(c[k][1] / 1048576 * 10) / 10; return c; };
-  window.__glNew = (since) => { const g = {}; for (const e of live.values()) if (e.born > since && e.stack) { const s = e.kind + "\n" + e.stack.split("\n").slice(2).map((l) => l.replace(/\(?https?:[^)]*\/([^/)]*)\)?/, "$1").trim()).join("\n"); const k = (g[s] ??= [0, 0]); k[0]++; k[1] += e.size; } return Object.entries(g).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]).slice(0, 60); };
+  window.__glCount = () => { const c = {}; for (const e of all) { const k = (c[e.kind] ??= [0, 0]); k[0]++; k[1] += e.size; } for (const k in c) c[k][1] = Math.round(c[k][1] / 1048576 * 10) / 10; return c; };
+  window.__glNew = (since) => { const g = {}; for (const e of all) if (e.born > since && e.stack) { const s = e.kind + "\n" + e.stack.split("\n").slice(2).map((l) => l.replace(/\(?https?:[^)]*\/([^/)]*)\)?/, "$1").trim()).join("\n"); const k = (g[s] ??= [0, 0]); k[0]++; k[1] += e.size; } return Object.entries(g).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]).slice(0, 60); };
 });
 const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${dport}/json/version`)).json()).webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));

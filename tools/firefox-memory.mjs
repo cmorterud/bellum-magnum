@@ -98,7 +98,7 @@ function tell(file, least = 12) {
     }
     console.log(`  == ${process.replace(/\(.*?pid/, "(pid")}`);
     for (const [path, amount] of Object.entries(other))
-      if (mb(amount) >= least && !/^(decommitted|vsize|address-space|window-objects|js-main)/.test(path))
+      if (mb(amount) >= least && !/^(address-space|window-objects)/.test(path))
         console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
     console.log(`     ${mb((other["heap-allocated"] ?? 0) - heap)} MB heap nobody claims`);
     for (const [path, amount] of [...sums].sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -186,12 +186,12 @@ try {
   await call("POST", `${session}/timeouts`, { script: 120_000, pageLoad: 120_000 });
   const run = (script, ...args) => call("POST", `${session}/execute/sync`, { script, args });
   let taken = 0;
-  const report = async (when) => {
+  const report = async (when, tidied = false) => {
     const file = join(out, `${taken++}.json.gz`);
     await call("POST", `${session}/moz/context`, { context: "chrome" });
     await call("POST", `${session}/execute/async`, {
-      script: `const [file, done] = arguments; Cc["@mozilla.org/memory-info-dumper;1"].getService(Ci.nsIMemoryInfoDumper).dumpMemoryReportsToNamedFile(file, () => done(1), null, false, false);`,
-      args: [file],
+      script: `const [file, tidied, done] = arguments; Cc["@mozilla.org/memory-info-dumper;1"].getService(Ci.nsIMemoryInfoDumper).dumpMemoryReportsToNamedFile(file, () => done(1), null, false, tidied);`,
+      args: [file, tidied],
     });
     await call("POST", `${session}/moz/context`, { context: "content" });
     console.log(`\n### ${when}`);
@@ -274,6 +274,10 @@ try {
   now = await state();
   console.log(at(), JSON.stringify(now));
   await report(`after ${seconds} s more, ${at()}`);
+  if (long) {
+    await report(`the same, with everything Firefox can spare given back, ${at()}`, true);
+    console.log(at(), processes());
+  }
 } catch (error) {
   console.log(`FAILED ${error.stack}`, processes());
   process.exitCode = 1;
