@@ -13,6 +13,7 @@
 //                                              real phone has) dies once the battle is drawn
 //
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
+// --auto-on comes in with it on already, as from the results of a battle where it was.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
@@ -30,6 +31,7 @@ const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   emulator = process.argv.includes("--emulator"),
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
+  autoOn = process.argv.includes("--auto-on"),
   map = process.argv.includes("--map") ? process.argv[process.argv.indexOf("--map") + 1] : undefined,
   kit = process.argv.includes("--class") ? process.argv[process.argv.indexOf("--class") + 1] : undefined,
   /** What --settings picks: nothing the page starts with. */
@@ -291,7 +293,7 @@ const must = (ok, what) => {
 
 try {
   play: {
-    await phone.goto(`${base}/?phone=1${phone.query}`);
+    await phone.goto(`${base}/?phone=1${phone.query}${autoOn ? "&automove=1" : ""}`);
     await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator || emulator ? 180_000 : 40_000);
     facts.device = await phone.run(() => {
       const gl = document.createElement("canvas").getContext("webgl2"),
@@ -445,6 +447,21 @@ try {
       phone.run(() => /USE/.test([...document.querySelectorAll("#capture, .hud-prompts, #health small")].map((e) => e.textContent).join()));
     if (!(await asked())) must(!(await seen("interact")), "Use is gone while there is nothing to use");
     let was = await state();
+    if (autoOn) {
+      must(
+        await phone.run(() => document.querySelector("[data-auto]").getAttribute("aria-pressed") === "true"),
+        "Auto move is on from the start",
+      );
+      await until("the sign that he goes by himself", () => document.querySelector(".touch-auto-on").checkVisibility(), 15_000);
+      await until(
+        "him to walk by himself",
+        () => Math.hypot(window.__battle().game.localPlayer.vx, window.__battle().game.localPlayer.vz) > 1,
+        30_000,
+      );
+      must(true, "he walks by himself, and the sign says so");
+      await phone.shot("5-auto-on");
+      break play;
+    }
     if (process.argv.includes("--auto")) {
       const signed = () => phone.run(() => document.querySelector(".touch-auto-on").checkVisibility());
       await delay(1500);
