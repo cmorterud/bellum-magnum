@@ -9,7 +9,11 @@ export const slowWatchRules = {
   belowFps: 8,
   /** A longer frame than this is a page put aside, not a slow one. */
   asideMs: 1500,
+  /** So many slow spells in a row. */
+  spells: 1,
 };
+/** A phone this slow is drawn more plainly from its next battle on (src/basic-computer.ts). */
+export const slowPhoneRules: typeof slowWatchRules = { ...slowWatchRules, belowFps: 32, spells: 2 };
 
 /** The pause page's part of it, once there is something to say. */
 export const slowBattle = { html: "" };
@@ -18,18 +22,22 @@ export class SlowWatch {
   private settled = 0;
   private spell = 0;
   private frames = 0;
+  private slow = 0;
   private told = false;
+  constructor(private rules = slowWatchRules) {}
   /** One frame of a battle being played. True once, when it has been that slow. */
   frame(ms: number) {
-    if (this.told || !(ms > 0) || ms > slowWatchRules.asideMs) return false;
-    if (this.settled < slowWatchRules.settleMs) {
+    const { rules } = this;
+    if (this.told || !(ms > 0) || ms > rules.asideMs) return false;
+    if (this.settled < rules.settleMs) {
       this.settled += ms;
       return false;
     }
     this.spell += ms;
     this.frames++;
-    if (this.spell < slowWatchRules.spellMs) return false;
-    this.told = (1000 * this.frames) / this.spell < slowWatchRules.belowFps;
+    if (this.spell < rules.spellMs) return false;
+    this.slow = (1000 * this.frames) / this.spell < rules.belowFps ? this.slow + 1 : 0;
+    this.told = this.slow >= rules.spells;
     this.spell = this.frames = 0;
     return this.told;
   }

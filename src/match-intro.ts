@@ -42,7 +42,7 @@ export interface IntroStop extends Vec {
 }
 /** Each battlefield's own moment in its intro. */
 export interface IntroSignature {
-  /** A star shell over no man's land as the camera crosses it (night). */
+  /** Star shells over the camera's way (night). */
   flare?: boolean;
   /** The fort's plan inks itself in over the title card. */
   plan?: boolean;
@@ -742,19 +742,19 @@ export class MatchIntro {
   }
 
   /**
-   * Night: where and when a star shell bursts over no man's land, as the
-   * camera crosses between the enemy's objectives and the player's.
+   * Night: where and when star shells burst along the camera's way. The first is
+   * up with the title and one bursts before every other objective, so none is
+   * named in the dark.
    */
-  flare(home: IntroHome): { t: number; x: number; z: number } | null {
+  flares(home: IntroHome): { t: number; x: number; z: number }[] {
     const stops = this.plan.stops.filter((s) => !s.note);
-    if (!this.plan.signature.flare || stops.length < 2) return null;
-    const near = stops.findIndex((s) => s.side === "ours"),
-      k = near > 0 ? near - 1 : Math.floor((stops.length - 1) / 2);
-    const a = stops[k],
-      b = stops[k + 1] ?? home.eye;
-    const t = this.reaches(this.plan.stops.indexOf(a), home);
-    // Up as the camera reaches the last enemy objective: it bursts as it crosses.
-    return t === null ? null : { t: Math.max(introRules.title, t - 1.5), x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    if (!this.plan.signature.flare || stops.length < 2) return [];
+    return stops.flatMap((a, i) => {
+      if (i % 2) return [];
+      const b = stops[i + 1] ?? home.eye,
+        t = i ? this.reaches(this.plan.stops.indexOf(a), home) : 0;
+      return t === null ? [] : [{ t: Math.max(0, t - 1.5), x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }];
+    });
   }
 
   /** The point in the world a named objective's label sits on. */

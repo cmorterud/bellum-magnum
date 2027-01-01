@@ -7,6 +7,7 @@ import type { fieldById, fieldPreview, lightSize, missionPicture, modeOf } from 
 import type { lightBattle } from "../light-battle";
 import type { ChoiceStore } from "../site/choices";
 import { type SettingTools, settingsBox } from "./settings";
+import { flashWarningHTML } from "../flash-warning";
 import { takeWholeScreen } from "./whole-screen";
 import "./start.css";
 
@@ -49,7 +50,7 @@ const thumbs = [
 
 const aboard = thumbs.slice(0, 3);
 const inThePlane = [
-  ["Right thumb", "Steer. The plane goes where you look"],
+  ["Right thumb", "Look where you want to fly"],
   ["Left thumb", "Up is faster, down is slower"],
   ["Fire, Bomb", "Buttons on the right"],
   ["Swap", "Fly, or use the rear gun"],
@@ -148,6 +149,7 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
   page.innerHTML = `<div class="phone-start-body"><div>
       <p class="phone-eyebrow">Phone version · early test</p>
       <h1>Bellum Magnum</h1>
+      ${flashWarningHTML}
       <div class="phone-computer" role="note">
         <strong>Play this on a desktop or laptop</strong>
         <p>The game is made for a mouse and keyboard. Touch controls are clumsy, and this is only a small taste of it. For the real thing, open bellummagnum.com on a computer.</p>

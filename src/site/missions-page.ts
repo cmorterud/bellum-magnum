@@ -4,6 +4,7 @@
 //
 // A mission shows up by itself once a battlefield lists it (src/site/catalogue.ts)
 // and its picture is in public/previews/ (tools/map-previews.mjs).
+import { flashWarningHTML } from "../flash-warning";
 import { difficultyNames, newSquadRoom, pickSquad } from "../coop/squads";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "../missions/brief";
 import type { MissionId } from "../missions/types";
@@ -112,7 +113,7 @@ export function missionsPage(site: Site): Page {
   const element = html(`<div class="s-page missions">
     <section class="s-section missions-head" aria-labelledby="missions-page-title">
       <div><div class="eyebrow">Co-op missions · 1 to 4 players</div><h1 id="missions-page-title">Pick a mission</h1>
-      <p class="hero-pitch">Short missions for 1 to 4 players.</p></div>
+      <p class="hero-pitch">Short missions for 1 to 4 players.</p>${flashWarningHTML}</div>
       <div class="missions-setup"></div>
     </section>
     <section class="s-section mission-cards" aria-label="Missions"></section>

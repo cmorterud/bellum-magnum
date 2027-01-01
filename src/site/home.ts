@@ -3,6 +3,7 @@
 import wordmarkURL from "../../docs/brand/wordmark-light.svg?url";
 import { armiesHTML, armyFor, startArmies } from "../armies";
 import { takeAboutGame } from "../about-game";
+import { flashWarningHTML } from "../flash-warning";
 import { recordCard } from "../career-ui";
 import { warDate, warDayFor } from "../great-war-calendar";
 import { toggleKit } from "../kit-unlocks";
@@ -37,6 +38,7 @@ function hero(site: Site, stops: Stops) {
       <p class="hero-pitch">${pitch}</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="hero-deploy"><b></b><small></small></button>
         <a class="s-text" href="${base}?map=training">${trained ? "Training" : "New? Learn to play in 8 minutes"}</a></div>
+      ${flashWarningHTML}
       <p class="hero-online" role="status" hidden><span></span> <a data-page="pvp" href="${sitePath("pvp", base)}">Join them</a></p>
       ${latestChange()}
     </div>

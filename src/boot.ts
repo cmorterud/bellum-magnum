@@ -72,7 +72,7 @@ if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
   history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
 phoneVisit.on = phoneAsked(params);
 touchVisit.notice = !phoneVisit.on && needsDesktopNotice(readInputSupport(), params);
-if (!touchVisit.notice && !phoneVisit.on) findBasicComputer(params);
+if (!touchVisit.notice) findBasicComputer(params);
 // The phone version has a page of its own, for a battle's address too. Any other
 // phone sent a battle's address looks around the website instead: it can't
 // play, and building a battlefield can exhaust its memory.

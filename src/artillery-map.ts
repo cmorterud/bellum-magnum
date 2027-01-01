@@ -1,5 +1,7 @@
 import { artillerySector, artillerySectors } from "./artillery-sectors";
 import { artilleryRules, artilleryTargetReason, sidePosts } from "./artillery";
+import { flagPosition } from "./ctf";
+import { flagStatus } from "./offensive";
 import { agoText, reportAge, shownFlags } from "./flag-reports";
 import { flareRules, flareTargetReason } from "./flares";
 import { gasAgent, gasMap, gasStrikeReason, gasStrikeRules } from "./gas";
@@ -70,9 +72,10 @@ export class ArtilleryMap {
   private buttons: HTMLButtonElement[] = [];
   private exerciseMarker?: SVGGElement;
   private exerciseIntro = false;
-  private flagMarkers: { id: string; dot: Element; age?: Element }[] = [];
   /** Online: the squad's marks (src/coop/squad-marks.ts), and pointing at the cursor for it with this key. */
   squad?: { marks: () => readonly { at: Vec; hostile: boolean; text: string }[]; key: () => string };
+  /** What the pilot is after, for a mission in the air (src/flight/hud.ts, which only such a mission fetches). */
+  aloft?: () => readonly { at: Vec; label: string }[];
   // Drawn over the map after each update, such as the gas front.
   decorate?: (grid: HTMLElement) => void;
   constructor(
@@ -149,18 +152,19 @@ export class ArtilleryMap {
     const modes = this.modes();
     this.pick((modes.indexOf(this.mode) + 1) % modes.length);
   }
+  /** What a click does, or how long until it does something: with the guns still loading this is a map to read. */
+  private title(wait: number) {
+    const { map } = this.game(),
+      call = this.mode === "flare" ? "FLARE" : this.mode === "shell" || wait ? "ARTILLERY" : mapCallName(map, this.mode),
+      title = !callsMade(map) ? "MAP" : wait ? `MAP · ${call} READY IN ${wait}S` : `${call} · PICK A SQUARE`;
+    if (this.heading.textContent !== title) this.heading.textContent = title;
+  }
   private describe() {
     const g = this.game(),
       artillery = callsMade(g.map),
       flare = this.mode === "flare",
       gas = this.mode === "gas";
-    this.heading.textContent = !artillery
-      ? "MAP"
-      : flare
-        ? "FLARE · PICK A SQUARE"
-        : this.mode !== "shell"
-          ? `${mapCallName(g.map, this.mode)} · PICK A SQUARE`
-          : "ARTILLERY · PICK A SQUARE";
+    this.title(0);
     this.exerciseIntro = false;
     this.intro.textContent = !artillery
       ? "The battle goes on while you look."
@@ -221,49 +225,6 @@ export class ArtilleryMap {
       return b;
     });
     const svg = createTacticalRoutes(g.map, viewerOf(g));
-    this.flagMarkers = [];
-    if (g.scoring === "domination")
-      for (const s of g.sectors) {
-        const dot = document.createElementNS(svg.namespaceURI, "circle");
-        dot.setAttribute("cx", String(s.x + playArea(g.map).width / 2));
-        dot.setAttribute("cy", String(s.z + playArea(g.map).depth / 2));
-        dot.setAttribute("r", "2.2");
-        dot.setAttribute("stroke", "#172324");
-        dot.setAttribute("stroke-width", "0.4");
-        const label = document.createElementNS(svg.namespaceURI, "text");
-        label.setAttribute("x", String(s.x + playArea(g.map).width / 2));
-        label.setAttribute("y", String(s.z + playArea(g.map).depth / 2 + 1));
-        label.setAttribute("text-anchor", "middle");
-        label.setAttribute("font-size", "3");
-        label.setAttribute("fill", "#172324");
-        label.textContent = s.id;
-        svg.append(dot, label);
-        if (s.name) {
-          const name = document.createElementNS(svg.namespaceURI, "text");
-          name.setAttribute("x", String(s.x + playArea(g.map).width / 2));
-          name.setAttribute("y", String(s.z + playArea(g.map).depth / 2 + 4.3));
-          name.setAttribute("text-anchor", "middle");
-          name.setAttribute("font-size", "1.65");
-          name.setAttribute("fill", "#172324");
-          name.textContent = s.name;
-          svg.append(name);
-        }
-        // How old your side's last report of it is (src/flag-reports.ts).
-        let age: Element | undefined;
-        if (g.reports) {
-          age = document.createElementNS(svg.namespaceURI, "text");
-          for (const [k, v] of Object.entries({
-            x: s.x + playArea(g.map).width / 2,
-            y: s.z + playArea(g.map).depth / 2 - 3.2,
-            "text-anchor": "middle",
-            "font-size": 1.9,
-            fill: "#172324",
-          }))
-            age.setAttribute(k, String(v));
-          svg.append(age);
-        }
-        this.flagMarkers.push({ id: s.id, dot, age });
-      }
     if (mapTraits(g.map).practice) {
       const mark = (this.exerciseMarker = document.createElementNS("http://www.w3.org/2000/svg", "g"));
       const ring = document.createElementNS(svg.namespaceURI, "circle");
@@ -418,11 +379,13 @@ export class ArtilleryMap {
         gas = this.mode === "gas",
         reason = this.reason({ ...selected, area: true });
       const ready = Math.max(0, Math.ceil(((flare ? g.flares.readyAt[p.team] : g.artillery.readyAt[p.team]) - g.tick) / 30));
+      this.title(ready);
+      this.keys.hidden = ready > 0 && !this.squad;
       this.status.textContent = flare
-        ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO SEND A FLARE`} · light in ${flareRules.flightTicks / 30}s`
+        ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO SEND A FLARE · light in ${flareRules.flightTicks / 30}s`}`
         : gas
-          ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
-          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE${this.mode === "smoke" ? " SMOKE" : ""}`} · first shell in ${artilleryRules.warning / 30}s`;
+          ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE ${gasAgent(g.map).shells} · cloud in ${gasStrikeRules.flightTicks / 30}s`}`
+          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE${this.mode === "smoke" ? " SMOKE" : ""} · first shell in ${artilleryRules.warning / 30}s`}`;
       this.status.classList.toggle("can-fire", !reason);
       // The circle the shells (or the gas, or the flare's light) will cover.
       const area = playArea(g.map);
@@ -454,18 +417,98 @@ export class ArtilleryMap {
       this.death.style.left = `${edge(death.x / playArea(g.map).width)}%`;
       this.death.style.top = `${edge(death.z / playArea(g.map).depth)}%`;
     }
-    for (const marker of this.flagMarkers) {
-      const s = shownFlags(g).find((s) => s.id === marker.id)!,
-        age = reportAge(g, s);
-      marker.dot.setAttribute("opacity", age === undefined ? "1" : "0.45");
-      if (marker.age) marker.age.textContent = age === undefined ? "" : `seen ${agoText(age)}`;
-      marker.dot.setAttribute("fill", s.contested ? "#efd07b" : s.owner ? (hue(g, s.owner) === "blue" ? "#64bdd6" : "#e38e77") : "#d0c7a3");
-    }
     this.drawAllies(g);
     this.decorate?.(this.grid);
   }
+  /** The flags, as large on a long field as on a short one: those to fight for now ringed, the locked ones small and faint. */
+  private drawFlags(g: Game, ctx: CanvasRenderingContext2D) {
+    if (g.scoring !== "domination" && g.scoring !== "ctf") return;
+    const { width, height } = this.alliesSize,
+      area = playArea(g.map),
+      roomy = width / area.width > 3,
+      names: { x: number; y: number; half: number }[] = [];
+    shownFlags(g).forEach((s, i) => {
+      const f = g.ctf?.flags[i],
+        spot = (f && flagPosition(g, f)) ?? s,
+        x = (spot.x / area.width + 0.5) * width,
+        y = (spot.z / area.depth + 0.5) * height,
+        open = flagStatus(g, i) === "open",
+        active = open && !!(g.offensive || g.orders),
+        age = reportAge(g, s),
+        r = open ? 9 : 6.5,
+        holder = f ? f.team : s.owner;
+      ctx.globalAlpha = open ? (age === undefined ? 1 : 0.55) : 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.fillStyle = s.contested ? "#efd07b" : holder ? (hue(g, holder) === "blue" ? "#64bdd6" : "#e38e77") : "#d0c7a3";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.stroke();
+      if (active) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + 2, 0, 2 * Math.PI);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#f4f1e6";
+        ctx.stroke();
+      }
+      ctx.font = `800 ${open ? 12 : 9}px system-ui, sans-serif`;
+      ctx.fillStyle = "#132222";
+      ctx.fillText(s.id, x, y + (open ? 4.3 : 3.2));
+      const said = [roomy && !f ? s.name : "", age === undefined ? "" : `seen ${agoText(age)}`].filter(Boolean).join(" · ");
+      if (said) {
+        ctx.font = "600 10px system-ui, sans-serif";
+        // Under its flag, or over it where a neighbour's name is in the way.
+        const half = ctx.measureText(said).width / 2 + 3,
+          line = [y + r + 13, y - r - 6].find((v) => !names.some((n) => Math.abs(n.x - x) < n.half + half && Math.abs(n.y - v) < 12));
+        if (line === undefined) return;
+        names.push({ x, y: line, half });
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#0d1a1c";
+        ctx.strokeText(said, x, line);
+        ctx.fillStyle = "#f4f1e6";
+        ctx.fillText(said, x, line);
+      }
+    });
+    ctx.globalAlpha = 1;
+    ctx.font = "700 10px system-ui, sans-serif";
+  }
   // Your side's soldiers as blue dots, people in a co-op squad as green dots
   // with their "P2"-style tag.
+  /** A mission's jobs that can be worked on now, by the numbers their marks on the screen carry; in the air, what the pilot is after. */
+  private drawGoals(g: Game, ctx: CanvasRenderingContext2D) {
+    const m = g.mission;
+    if (!m || m.result) return;
+    const { width, height } = this.alliesSize,
+      area = playArea(g.map);
+    const jobs = m.air
+      ? (this.aloft?.() ?? []).map((q) => ({ ...q, pin: "" }))
+      : m.goals
+          .map((q, i) => ({ at: q, pin: String(i + 1), label: q.label, q }))
+          .filter(({ q }) => (q.open && !q.done && q.near === undefined) || q.until !== undefined);
+    for (const { at: spot, pin, label } of jobs) {
+      // One past the map's edge stands on it, on the side it lies.
+      const x = Math.max(12, Math.min(width - 12, (spot.x / area.width + 0.5) * width)),
+        y = Math.max(12, Math.min(height - 26, (spot.z / area.depth + 0.5) * height));
+      ctx.beginPath();
+      ctx.arc(x, y, pin ? 9 : 6, 0, 2 * Math.PI);
+      ctx.fillStyle = "#efd07b";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.stroke();
+      ctx.font = "800 12px system-ui, sans-serif";
+      ctx.fillStyle = "#132222";
+      ctx.fillText(pin, x, y + 4.3);
+      ctx.font = "700 10px system-ui, sans-serif";
+      const half = ctx.measureText(label).width / 2 + 3,
+        middle = Math.max(half, Math.min(width - half, x));
+      ctx.lineWidth = 3;
+      ctx.strokeText(label, middle, y + 21);
+      ctx.fillStyle = "#f4f1e6";
+      ctx.fillText(label, middle, y + 21);
+    }
+  }
   private drawAllies(g: Game) {
     const { width, height } = this.alliesSize,
       ctx = fitCanvas(this.allies, width, height);
@@ -506,6 +549,8 @@ export class ArtilleryMap {
         ctx.fillText(`P${a.id + 1}`, x, y - 7);
       }
     }
+    this.drawFlags(g, ctx);
+    this.drawGoals(g, ctx);
     for (const { at: spot, hostile, text } of this.squad?.marks() ?? []) {
       const x = at(spot.x, area.width, width),
         y = at(spot.z, area.depth, height);

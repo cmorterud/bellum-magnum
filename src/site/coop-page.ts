@@ -1,5 +1,6 @@
 // The co-op page: raise a squad or join one, on a page of its own. The four
 // places of a squad lead it, the way the muster shows them before a battle.
+import { flashWarningHTML } from "../flash-warning";
 import { publicAsset } from "../public-assets";
 import { isSquadRoom, listedCount, newSquadRoom, squadCode } from "../coop/squads";
 import { squadInvite } from "../visit";
@@ -46,6 +47,7 @@ function hero(site: Site, stops: Stops, invite: string | undefined) {
       <h1>${invite ? "Your friend is waiting" : "Play with friends"}</h1>
       <p class="hero-pitch">${invite ? "Press Join." : "Play with up to 3 friends. Make a squad, send the link, play."}</p>
       <div class="hero-go">${invite ? `<button type="button" class="s-button deploy gold" id="join-invite"><b>Join</b><small data-invite>Squad ${escapeHTML(squadCode(invite) ?? "")}</small></button><a class="s-text" href="#raise">Make your own squad instead</a>` : `<a class="s-button deploy gold" href="#raise"><b>Make a squad</b><small>get a link to send</small></a><a class="s-text" href="#missions">Co-op missions</a><a class="s-text" href="#squads" data-count>See open squads</a>`}</div>
+      ${flashWarningHTML}
     </div>
     <ol class="muster-places" aria-label="The four places in a squad">
       ${["You", "Friend", "Friend", "Friend"].map((who, i) => `<li class="${i ? "open" : "held"}"><i aria-hidden="true">${["I", "II", "III", "IV"][i]}</i><b>${who}</b><small ${i ? "" : "data-own-kit"}>${i ? "Waiting for your link" : ""}</small></li>`).join("")}

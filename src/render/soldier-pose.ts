@@ -8,13 +8,13 @@ import { clubSwing } from "../club-swing";
 import { poseKickingLeg } from "./boot";
 import { inTheAir, poseJumper } from "./jumper-pose";
 import { poseClub, workPump } from "./club";
-import { gunnersPlan, poseGunReload, seatMagazine } from "./reload-body";
+import { poseLeftReload, poseReload, seatMagazine, swapPlan } from "./reload-body";
 import { poseThrow } from "./throw-pose";
 import { swingCover } from "./view-reload";
 import { coverAt, viewReloadPlan } from "../view-reload";
 import { bladeChest, standingFeet, standingSink, takeStance } from "./stance-pose";
 import type { RenderScene } from "./scene";
-import { handlingPath, handlingWrist } from "../handling-pose";
+import { handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
 import type { CloseGesture } from "../battle-close";
 import { raiseHands, raiseRifle } from "./close-pose";
@@ -27,7 +27,7 @@ import { combatReactionPose } from "../combat-reaction";
 import { rearFigures, rearPose, rearVisible } from "../rear-figures";
 import { idleFidget, idleRules, wallBeside } from "../idle-life";
 import { gripShift, type GripShift } from "../grip-shift";
-import { mantleKind, mantlePose } from "../mantle-pose";
+import { mantleKind, mantlePose, vaultLands } from "../mantle-pose";
 import { type Flinch, woundedPosture } from "../hit-reaction";
 import { struckMen } from "../struck-men";
 import { easeShape, flatShape, gaitShape, groundGait, groundGaitRules } from "../ground-gait";
@@ -309,7 +309,7 @@ export function poseMantle(self: Renderer, rig: SoldierRig, m: Mantle, tick: num
   );
   rig.body.setLocalRotation(mix(rig.body.getLocalRotation(), pose.pitch, pose.yaw, pose.roll));
   rig.upper.setLocalRotation(mix(rig.upper.getLocalRotation(), pose.upper, 0, 0));
-  rig.hips.setLocalEulerAngles(0, 0, 0);
+  rig.hips.setLocalEulerAngles(0, 0, pose.swing * w);
   for (let i = 0; i < 2; i++) {
     const leg = pose.legs[i];
     rig.legs[i].hip.setLocalRotation(mix(rig.legs[i].hip.getLocalRotation(), leg.hip, 0, 0));
@@ -331,6 +331,15 @@ export function poseMantle(self: Renderer, rig: SoldierRig, m: Mantle, tick: num
   const carriedAt = rig.rifle.getLocalPosition().clone();
   carriedAt.lerp(carriedAt, carry, w);
   rig.rifle.setLocalPosition(carriedAt.lerp(carriedAt, laidAt, pose.left));
+  // Off the edge, his right hand is at the grip of the rifle the left carries.
+  self.poseArm(
+    rig,
+    1,
+    rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(...(rig.design?.trigger ?? ([0, -0.03, 0.14] as const)))),
+    armLengths.upper,
+    armLengths.forearm,
+    w,
+  );
   if (pose.right > 0) {
     const hand = toUpper.transformPoint(new pc.Vec3(m.edge.x, m.edge.y + 0.04, m.edge.z).add(right.mulScalar(0.3)));
     self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm, pose.right);
@@ -732,7 +741,7 @@ export function animateSoldier(
   const longGun = p.weapon === "serviceRifle" || p.weapon === "rifle" || p.weapon === "shotgun" || p.weapon === "smg";
   const carry = advanceCarry(
     (rig.carry ??= { low: 0, port: 0 }),
-    ready || tick - p.lastShotAt < 45 || !!p.melee || p.mountedGun !== undefined || !rig.alive,
+    (ready && !p.reloadAt) || tick - p.lastShotAt < 45 || !!p.melee || p.mountedGun !== undefined || !rig.alive,
     rig.motion,
     rig.sprint,
     longGun,
@@ -762,7 +771,10 @@ export function animateSoldier(
   );
   if (carry.low + carry.port > 0.001)
     rig.rifle.setLocalRotation(carryTurn.copy(rig.rifle.getLocalRotation()).mul(carryRotation(held, carryStep)));
-  const landing = Math.max(0, Math.min(1, 1 - (tick - p.landedAt) / 7));
+  // Over a wall, his knees give as his feet meet the ground, a moment before the vault is over.
+  if (p.mantle?.vault) rig.vaultedAt = p.mantle.startTick + (p.mantle.endTick - p.mantle.startTick) * vaultLands;
+  const since = tick - (rig.vaultedAt !== undefined && p.landedAt - rig.vaultedAt < 4 ? rig.vaultedAt : p.landedAt),
+    landing = since < 0 ? 0 : clamp01(1 - since / 7);
   if (p.hop || p.fall || landing > 0) {
     const flight = p.hop ? Math.max(0, Math.min(1, (tick - p.hop.startTick) / ((30 * 2 * hopSpeed) / hopGravity))) : 0;
     const tuck = p.hop ? Math.sin(flight * Math.PI) : p.fall ? Math.min(0.45, -p.fall.velocity / 16) : Math.sin(landing * Math.PI) * 0.55;
@@ -784,79 +796,10 @@ export function animateSoldier(
     self.poseArm(rig, 1, trigger, armLengths.upper, armLengths.forearm);
   }
   const loading = reloadMotion(p, tick),
-    gunner = loading && !p.mantle && p.throwUntil <= tick ? gunnersPlan(design) : undefined;
+    gunner = loading && !p.mantle && p.throwUntil <= tick ? swapPlan(design) : undefined;
   if (!gunner) seatMagazine(rig);
   if (loading && !p.mantle && p.throwUntil <= tick) {
-    const { progress: t, lower } = loading;
-    rig.rifle.setLocalPosition(
-      weaponMount.x - 0.05 * lower,
-      0.36 - 0.14 * lower + rifleHeight(self.map) - 1.45,
-      weaponMount.z + 0.15 * lower,
-    );
-    rig.rifle.setLocalEulerAngles(-24 * lower - lean, 10 * lower, -28 * lower);
-    const trigger = rig.rifle
-      .getLocalTransform()
-      .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
-    const service = p.weapon === "serviceRifle";
-    const feed = design?.feed ? new pc.Vec3(...design.feed) : null;
-    if (feed && design?.reload === "revolver") {
-      const pivot = new pc.Vec3(...design.actionOrigin);
-      feed.sub(pivot);
-      new pc.Quat().setFromEulerAngles(webleyBreak * loading.lower, 0, 0).transformVector(feed, feed);
-      feed.add(pivot);
-    }
-    const well = rig.rifle
-      .getLocalTransform()
-      .transformPoint(feed ?? (service ? new pc.Vec3(0.025, 0.16, 0.06) : new pc.Vec3(0.025, -0.23, 0.14)));
-    const belt = new pc.Vec3(0.23, 0.02, -0.27);
-    const bolt = rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(0.1, 0.08, 0.22));
-    const anchor = { trigger, bolt, belt, feed: well };
-    const keys = loading.plan
-      ? loading.plan.keys.map((k) => ({
-          t: k.t,
-          contact: k.contact,
-          p:
-            k.offset && (k.at === "feed" || k.at === "bolt")
-              ? rig.rifle
-                  .getLocalTransform()
-                  .transformPoint((k.at === "feed" ? feed! : new pc.Vec3(0.1, 0.08, 0.22)).clone().add(new pc.Vec3(...k.offset)))
-              : k.offset
-                ? anchor[k.at].clone().add(new pc.Vec3(...k.offset))
-                : anchor[k.at],
-        }))
-      : design?.reload === "shells"
-        ? [
-            { t: 0, p: belt },
-            { t: 0.52, p: well, contact: true },
-            { t: 0.7, p: well.clone().add(new pc.Vec3(0, 0.03, -0.05)), contact: true },
-            { t: 1, p: belt },
-          ]
-        : service
-          ? [
-              { t: 0, p: trigger },
-              { t: 0.14, p: bolt, contact: true },
-              { t: 0.32, p: belt },
-              { t: 0.48, p: well, contact: true },
-              { t: 0.65, p: well.clone().add(new pc.Vec3(0, -0.09, 0)), contact: true },
-              { t: 0.84, p: bolt, contact: true },
-              { t: 1, p: trigger },
-            ]
-          : [
-              { t: 0, p: trigger },
-              { t: 0.18, p: well },
-              { t: 0.4, p: belt },
-              { t: 0.64, p: well, contact: true },
-              { t: 0.79, p: bolt },
-              { t: 1, p: trigger },
-            ];
-    const sampled = handlingPath(keys, t),
-      hand = new pc.Vec3(sampled.x, sampled.y, sampled.z);
-    if (design?.reload === "tube" && t > 0.2 && t < 0.78) {
-      const stroke = (((t - 0.2) / 0.58) * 5) % 1;
-      hand.lerp(belt, well, smooth(Math.min(1, stroke * 2)) * (1 - smooth(Math.max(0, (stroke - 0.8) * 5))));
-    }
-    if (gunner) poseGunReload(self, rig, design!, gunner, t, p);
-    else self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
+    poseReload(self, rig, p, loading, gunner, lean);
     magazineVisible = !loading.removed || !!gunner;
     carryingMagazine = loading.carrying && !gunner;
   }
@@ -1107,6 +1050,7 @@ export function animateSoldier(
   self.plantFeet(p, rig, dt, tick, distance >= 2);
   bladeChest(self, rig, stand.chest);
   self.attachSupportArm(rig);
+  if (gunner) poseLeftReload(self, rig);
   if (raisedBy > 0.01)
     self.poseArm(
       rig,

@@ -381,6 +381,6 @@ export function missionReturn(g: Game) {
     from,
     title: won ? "Mission complete" : "Mission failed",
     subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.before && won ? ` · go ${m.before.goes + 1}` : ""}${m.reason ? ` · ${escape(m.reason)}` : ""}`,
-    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${ghost}${won ? ` ${brief.won}` : ""}</p>${numbers}</section>`,
+    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${ghost} ${won ? brief.won : brief.lost}</p>${numbers}</section>`,
   };
 }

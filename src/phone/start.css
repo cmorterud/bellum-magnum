@@ -12,6 +12,8 @@
 .phone-computer strong { font-size: 21px; line-height: 1.2; }
 .phone-start .phone-computer p { font-size: 16px; }
 .phone-start .phone-lost { padding: 10px 14px; border-left: 3px solid #e7a46b; background: #4a2a1c; font-size: 15px; }
+.phone-start .flash-warning { font-size: 15px; }
+.phone-start .flash-warning b { color: #f3d49a; }
 .phone-start .phone-turn { font-size: 15px; color: #c3cdc6; }
 .phone-start .phone-go { display: block; width: 100%; margin: 6px 0; text-align: center; min-height: 56px; border: 0; background: #edf0e7; color: #142323; font: 700 20px/1 Inter, Arial, sans-serif; touch-action: manipulation; }
 .phone-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }

@@ -91,8 +91,8 @@ export function battleOrders(g: Game): string {
   if (g.offensive) {
     const phases = g.offensive.phases.length,
       phase = Math.min(g.offensive.phase + 1, phases),
-      open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
-    const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
+      open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.id);
+    const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${open.length > 1 ? "flags" : "flag"} ${list(open)}.`;
     return g.offensive.lanes
       ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${flagJobLine(g)} ${jobLine(g)}`.replace(/ +/g, " ").trim()
       : `Part ${phase} of ${phases}: ${job}`;

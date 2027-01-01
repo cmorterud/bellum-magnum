@@ -4,6 +4,7 @@
 // to make there. `?shadowless=1` shows it, `?shadowless=0` forbids it.
 import * as pc from "playcanvas";
 import { basicComputer } from "../basic-computer";
+import { phoneVisit } from "../phone-visit";
 import { cornerSphere, shadowCascadeCovers, shadowCascadeDue, shadowCascadeEvery, shadowCascadeReuse } from "./shared";
 import { profileOf } from "../graphics-quality";
 import type { Renderer } from "../rendering";
@@ -59,7 +60,7 @@ export function scheduleShadowCascades(self: Renderer) {
   const camera = self.camera?.camera?.camera;
   if (light?.castShadows && leaveOutShadows(self, light)) return;
   // One cascade alone is drawn every frame, but on a basic computer.
-  const alone = light?.numCascades === 1 ? profileOf(self.quality, self.eased, basicComputer.on).shadowEvery : undefined;
+  const alone = light?.numCascades === 1 ? profileOf(self.quality, self.eased, basicComputer.on, phoneVisit.on).shadowEvery : undefined;
   if (!light?.castShadows || (light.numCascades < 2 && !alone) || !self.camera || !camera) {
     if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
     self.cascadeViews.length = 0;

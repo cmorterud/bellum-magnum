@@ -1,11 +1,11 @@
 {
   "fort-vaux": {
-    "triangles": 1580000,
-    "draws": 410
+    "triangles": 1470000,
+    "draws": 350
   },
   "zeppelin": {
-    "triangles": 940000,
-    "draws": 260
+    "triangles": 910000,
+    "draws": 195
   },
   "training": {
     "triangles": 1600000,
@@ -40,7 +40,7 @@
     "draws": 425
   },
   "railhead": {
-    "triangles": 1230000,
+    "triangles": 1010000,
     "draws": 200
   },
   "flanders-sky": {

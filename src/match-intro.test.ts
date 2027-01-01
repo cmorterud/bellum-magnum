@@ -24,6 +24,8 @@ import {
 import { villageMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { nightRaidMap } from "./night-map";
+import { stEloiMap } from "./st-eloi-map";
+import { flareRules } from "./flares";
 import { sawmillMap } from "./sawmill-map";
 
 function setUp(map: MapDefinition, humanTeam: "blue" | "red" = "blue", short = false) {
@@ -211,13 +213,19 @@ it("gives a battlefield fought often a short intro: title card, push in, drop", 
   expect(setUp(springOffensiveMap, "blue", true).plan.short).toBe(false);
 });
 
-it("sends a star shell up over no man's land on the night raid as the camera crosses it", () => {
-  const { intro, home, plan } = setUp(nightRaidMap);
-  const flare = intro.flare(home)!;
-  expect(flare).not.toBeNull();
-  expect(flare.t).toBeGreaterThanOrEqual(introRules.title);
-  expect(flare.t).toBeLessThan(plan.dropAt);
-  expect(setUp(trenchMap).intro.flare(setUp(trenchMap).home)).toBeNull();
+it("lights the camera's way by night from the title on, and leaves a day battle alone", () => {
+  for (const map of [nightRaidMap, stEloiMap]) {
+    const { intro, home, plan } = setUp(map),
+      shells = intro.flares(home);
+    expect(shells[0].t).toBe(0);
+    for (const s of shells) expect(s.t).toBeLessThan(plan.dropAt);
+    // No objective is named in the dark.
+    for (const s of plan.stops.filter((s) => !s.note)) {
+      const near = Math.min(...shells.map((f) => Math.hypot(f.x - s.x, f.z - s.z)));
+      expect(near).toBeLessThan(flareRules.radius);
+    }
+  }
+  expect(setUp(trenchMap).intro.flares(setUp(trenchMap).home)).toEqual([]);
 });
 
 it("inks Fort Vaux's plan with its rooms and flags in your side's colours", () => {

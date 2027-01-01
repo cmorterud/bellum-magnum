@@ -18,6 +18,7 @@ import { hearRide } from "./airship-ride-sound";
 import { chuteOpens, drawParachute } from "./parachute";
 import { modelled } from "../airship-models";
 import { airshipParts, fitOne, fitShip, fittedInside, pieceMesh } from "./airship-fittings";
+import { paintedSquares } from "./painted-show";
 import type { BattleAudio } from "../battle-audio";
 import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
@@ -307,20 +308,11 @@ export function* buildZeppelin(self: Renderer): Work {
       },
     ],
   ] as const) {
-    const mesh = new pc.Mesh(device);
-    mesh.setPositions(m.positions);
-    mesh.setNormals(m.normals);
-    mesh.setColors(m.colors);
-    mesh.setIndices(m.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
     const e = self.joint(name, parent),
-      instance = new pc.MeshInstance(
-        mesh,
-        burns && name === "airship gas cells and bombs" ? cells(self) : burns ? girders(self) : self.paintedMaterial(),
-        e,
-      );
+      material = burns && name === "airship gas cells and bombs" ? cells(self) : burns ? girders(self) : self.paintedMaterial(),
+      instances = paintedSquares(self, m, material, e);
     // The sun is left out under the skin, so nothing in here throws a shadow.
-    e.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
+    e.addComponent("render", { meshInstances: instances, castShadows: false, receiveShadows: true });
   }
   yield "zeppelin";
   self.zeppelinExhausts = [];

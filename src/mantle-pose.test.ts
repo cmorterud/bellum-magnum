@@ -31,3 +31,15 @@ test("a vault swings both legs over to one side; climbing down holds the lip, th
     for (let t = 0; t <= 1; t += 0.05)
       for (const v of Object.values(mantlePose(kind, t))) if (typeof v === "number") expect(Number.isFinite(v)).toBe(true);
 });
+
+test("he gathers himself on bent knees, springs off a straight leg and never hangs in the air with both legs straight", () => {
+  for (const kind of ["up", "vault"] as const) {
+    const gathered = mantlePose(kind, 0.12),
+      sprung = mantlePose(kind, 0.3);
+    expect(gathered.drop).toBeGreaterThan(0.1);
+    expect(gathered.legs[0].knee).toBeLessThan(-40);
+    expect(sprung.legs[kind === "up" ? 0 : 1].knee).toBeGreaterThan(-45);
+    expect(sprung.pitch).toBeLessThan(-20);
+  }
+  for (let t = 0.3; t <= 0.94; t += 0.02) expect(Math.min(...mantlePose("vault", t).legs.map((l) => l.knee))).toBeLessThan(-30);
+});

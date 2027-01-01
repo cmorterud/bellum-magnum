@@ -14,6 +14,8 @@ export interface MissionBrief {
   veteran: string;
   players: string;
   won: string;
+  /** What to do better, after a failed try. */
+  lost: string;
 }
 export const missionBriefs: Record<MissionId, MissionBrief> = {
   airship: {
@@ -26,6 +28,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     veteran: "On Hard, the fire runs almost as fast as you do. Shots inside the airship let gas out, and the fire starts nearer.",
     players: "1 to 4 players",
     won: "Every parachute was seen from the ground.",
+    lost: "Shoot the crew from cover before you start on a job.",
   },
   "lights-out": {
     name: "Lights Out",
@@ -37,6 +40,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     veteran: "On Hard, they burn the plans one minute after the gong sounds.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",
+    lost: "Crouch on the way over, and stand still while a flare burns.",
   },
   "eye-in-the-sky": {
     name: "Eye in the Sky",
@@ -48,6 +52,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     veteran: "On Hard, up to three machine guns fire at your plane, the guards need only a minute, and two tanks come.",
     players: "1 to 4 players",
     won: "Both were back in the air by the summer.",
+    lost: "Keep looking at the enemy from the plane, so your friends see him too.",
   },
   "dawn-patrol": {
     name: "Dawn Patrol",
@@ -59,6 +64,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",
     players: "1 to 4 players",
     won: "The balloons were not up again for a week.",
+    lost: "Aim ahead of a moving plane, and turn back for one that is on your tail.",
   },
   charge: {
     name: "The Last Charge",
@@ -70,6 +76,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     veteran: "On Hard there are more machine guns, and less time to save the wells.",
     players: "1 to 4 players",
     won: "The horses drank for the first time in two days.",
+    lost: "Stay with the line: our own shells land ahead of it.",
   },
 };
 
