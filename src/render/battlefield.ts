@@ -80,6 +80,8 @@ import { awaitHeldModels } from "./held-models";
 import { askForVehicles, fetchAeroplanes, fetchVehicle } from "./vehicle-models";
 import { logsIn } from "../log-pile";
 import { drawDuckboard } from "./trench-panels";
+import { SnowView } from "../snow-view";
+import { snowOn, snowOnBoughs, snowTint, snowy } from "../snow";
 import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 import { vertexTangents } from "../engine/render/mesh-math";
@@ -217,6 +219,14 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "boundary";
     yield* self.buildBoundaryWire();
     yield "boundary";
+  }
+  if (snowy(map)) {
+    self.snowView = new SnowView(self.app, self.mapRoot, map, self.quality, self.wind, {
+      painted: self.paintedMaterial(),
+      leaves: foliageMaterial(self),
+      glow: (hex) => self.glowMaterial(hex),
+    });
+    yield "snow";
   }
   if (map.backdrop) {
     yield* self.buildBackdrop();
@@ -484,7 +494,10 @@ export function setMap(self: Renderer, map: MapDefinition) {
   if (map !== self.map) self.terrainGeometryCache = undefined;
   self.map = map;
   // The scenery stands as built; the rain's water has this match's ground to follow.
-  if (!restore) return self.rainView?.follow(map);
+  if (!restore) {
+    self.snowView?.follow(map);
+    return self.rainView?.follow(map);
+  }
   self.clearEnvironmentEffects();
   self.visualWork.clear();
   // buildMap below rebuilds every patch.
@@ -522,6 +535,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.boardVisuals = [];
   self.rainView?.destroy();
   self.rainView = undefined;
+  self.snowView?.destroy();
+  self.snowView = undefined;
   self.fortDust?.destroy();
   self.fortDust = undefined;
   self.fortLamps = [];
@@ -568,6 +583,7 @@ export function* buildBackdrop(self: Renderer): Work {
   land.setUvs(0, ground.uvs!);
   yield "backdrop";
   land.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
+  if (snowy(self.map)) snowOn(ground.colors, ground.normals);
   land.setColors(ground.colors);
   land.setIndices(ground.indices);
   yield "backdrop";
@@ -614,6 +630,7 @@ export function* buildBackdrop(self: Renderer): Work {
     leaves.setPositions(crowns.positions);
     leaves.setNormals(crowns.normals);
     leaves.setUvs(0, crowns.uvs);
+    if (snowy(self.map)) snowOnBoughs(crowns.colors);
     leaves.setColors(crowns.colors);
     leaves.update(pc.PRIMITIVE_TRIANGLES);
     yield "backdrop";
@@ -945,7 +962,8 @@ export function buildFieldDressing(self: Renderer) {
     self.batchGroup = self.worldBatch(self.boardBatch, p.x, p.z, 64);
     const root = self.joint("undergrowth", self.mapRoot, p.x, p.y, p.z);
     root.setLocalEulerAngles(0, p.yaw, 0);
-    self.forestPart("undergrowth", p.shape, i % 4, 0, 0, 0, ...p.size, p.tint, root).render!.castShadows = false;
+    self.forestPart("undergrowth", p.shape, i % 4, 0, 0, 0, ...p.size, snowy(self.map) ? snowTint(p.tint) : p.tint, root)
+      .render!.castShadows = false;
     self.groundDecor.push({ root, x: p.x, z: p.z, radius: 0.5, batched: true });
   }
   self.batchGroup = previous;

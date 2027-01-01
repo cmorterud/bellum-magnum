@@ -734,6 +734,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   if (self.backdrop) self.backdrop.life.enabled = quality !== "low" && !self.eased;
   if (self.atmosphere) self.atmosphere.root.enabled = quality !== "low" && !self.eased;
   self.rainView?.setQuality(quality);
+  self.snowView?.setQuality(quality);
   self.heatView?.setQuality(quality);
   const profile = profileOf(quality, self.eased, basicComputer.on),
     light = self.sun.light!,
