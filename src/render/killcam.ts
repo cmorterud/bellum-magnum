@@ -9,7 +9,7 @@ import { blastKind } from "../battle-fx";
 import { eyeHeightOf } from "../crouch";
 import type { V3 } from "../engine/vec";
 import type { KillcamShow } from "../killcam";
-import { phoneFov } from "../phone-visit";
+import { phoneFov, phoneVisit } from "../phone-visit";
 import { weaponAim } from "../recoil";
 import type { Renderer } from "../rendering";
 import { wakeId } from "../round-wakes";
@@ -32,6 +32,8 @@ export const killcamView = {
   furthest: 8,
   // Half the height of the picture at the killer, at the least: his head and shoulders are in it.
   shoulders: 0.7,
+  // On a phone held sideways the death card takes the left half, so the picture's middle moves over by this much of its half width.
+  aside: 0.26,
   // Ticks before the blow in which it turns from where he looks to whom he hits, and closes in.
   turn: [52, 20],
   zoom: [40, 6],
@@ -190,14 +192,18 @@ export function killcamShot(self: Renderer, dt: number) {
   // In at once where something is in the way, and out again slowly.
   stage.room = Number.isNaN(stage.room) || clear < stage.room ? clear : stage.room + (clear - stage.room) * (1 - Math.exp(-4 * dt));
   const back = Math.min(lens.back, stage.room);
+  const { aspectRatio } = self.camera.camera!,
+    fov = phoneFov(killcamFov(lens.fov, back), aspectRatio),
+    over = phoneVisit.on && aspectRatio > 1 ? Math.atan(v.aside * aspectRatio * Math.tan((fov * degrees) / 2)) : 0,
+    middle = stage.yaw - over;
   stage.shot = {
     x: from.x - look.x * back,
     y: from.y - look.y * back,
     z: from.z - look.z * back,
-    tx: from.x + look.x * 20,
-    ty: from.y + look.y * 20,
-    tz: from.z + look.z * 20,
-    fov: phoneFov(killcamFov(lens.fov, back), self.camera.camera!.aspectRatio),
+    tx: from.x - look.x * back + Math.sin(middle) * level * 20,
+    ty: from.y - look.y * back + look.y * 20,
+    tz: from.z - look.z * back - Math.cos(middle) * level * 20,
+    fov,
   };
   return stage.shot;
 }
