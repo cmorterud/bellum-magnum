@@ -4,7 +4,7 @@
 import { ahead, tooSlowAhead } from "../ahead";
 import { buildNote } from "../loading-steps";
 import type { Renderer } from "../rendering";
-import { lighterAddress } from "../slow-build";
+import { builtFast, foundSlowProcessor, lighterAddress } from "../slow-build";
 import { WorkCancelled } from "../engine/sliced-work";
 import { coveredBuild, showPreparing } from "./loading";
 import { map } from "./page-map";
@@ -31,10 +31,12 @@ export async function buildBattlefield(building: Renderer, behindCover: boolean)
     });
   } catch (error) {
     if (!lighter || !(error instanceof WorkCancelled)) throw error;
+    foundSlowProcessor();
     // Behind the website, that picks the lighter map, and this page goes. Otherwise the whole page moves on.
     if (ahead.waiting) tooSlowAhead();
     else location.replace(`${import.meta.env.BASE_URL}?${lighter}`);
     await new Promise(() => {});
   }
+  if (timed) builtFast(map.id, workMs, navigator.userAgent);
   buildNote.text = `build work ${(workMs / 1000).toFixed(1)}${params.get("given") === "slow" ? ", moved here" : ""}`;
 }
