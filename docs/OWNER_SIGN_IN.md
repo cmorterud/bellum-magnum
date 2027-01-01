@@ -7,9 +7,9 @@ Two pages are for the owner alone: [the game's health](HEALTH.md) at `/health` a
 
 Players' pages post to `/playing-now`, `/visit` and `/survey`. Access must never cover those, which is why both pages sit under `/health`. `/playing` sends on to the new address.
 
-## Switching it on
+## Setting it up
 
-Once, in the [Cloudflare dashboard](https://dash.cloudflare.com). It is free for up to 50 people.
+Done on 31 December 2026. To do it again, in the [Cloudflare dashboard](https://dash.cloudflare.com). It is free for up to 50 people.
 
 1. Open **Zero Trust**. The first time, it asks for a team name (any name, such as `bellum-magnum`) and a plan: pick **Free**. It wants a payment method, and charges nothing.
 2. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**. Choose the domain `bellummagnum.com`, leave the subdomain empty and set the path to `health`.

@@ -15,10 +15,13 @@ export interface SignIn {
 }
 
 /**
- * Who signs the owner in; null until it is switched on in Cloudflare. Neither
- * part is a secret: anybody sent to the sign-in page has both in its address.
+ * Who signs the owner in. Neither part is a secret: anybody sent to the
+ * sign-in page has both in its address.
  */
-export const ownerSignIn: SignIn | null = null;
+export const ownerSignIn: SignIn = {
+  team: "https://dry-bush-403d.cloudflareaccess.com",
+  audience: "20ffd25ae79509c7dfe958f66bf042cc21a483c9ef032a5f4681d219904410d4",
+};
 
 // The private link's address ends in ?key=, 24 random bytes that only the
 // owner has. Only the key's SHA-256 is written here, and nobody can work back
@@ -42,7 +45,7 @@ const keysOf = ({ team }: SignIn) => (teamKeys ??= createRemoteJWKSet(new URL("/
 /** Whether Access let it through for this application. */
 export async function signedIn(request: Request, by = ownerSignIn, keys: (by: SignIn) => JWTVerifyGetKey = keysOf): Promise<boolean> {
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!by || !token) return false;
+  if (!token) return false;
   try {
     await jwtVerify(token, keys(by), { issuer: by.team, audience: by.audience, algorithms: ["RS256"], requiredClaims: ["exp"] });
     return true;
