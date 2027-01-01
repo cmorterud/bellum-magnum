@@ -1,3 +1,4 @@
+import { fittingOn, type FittedGun, type FittingRules } from "./gun-fittings";
 import { gameMuzzleVelocity, infantryMuzzleVelocity, reloadDuration, shotInterval, weaponStats, type WeaponStats } from "./weapon-stats";
 
 export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "flamethrower" | "shotgun" | "smg" | "club";
@@ -115,14 +116,38 @@ const factionProfiles = new Map(
   }),
 );
 
-type EquippedWeapon = { weapon: WeaponKind; weaponId?: string };
+type EquippedWeapon = { weapon: WeaponKind; weaponId?: string } & FittedGun;
 function factionProfile({ weapon, weaponId }: EquippedWeapon) {
   const faction = weaponId ? factionProfiles.get(weaponId === "P08" ? "P08 Luger" : weaponId) : undefined;
   return faction?.kind === weapon ? faction : undefined;
 }
-export function weaponProfile(p: EquippedWeapon) {
-  return factionProfile(p)?.profile ?? weaponProfiles[p.weapon];
+type Profile = (typeof weaponProfiles)[WeaponKind];
+// Asked for many times a tick: each fitted gun's numbers are worked out once.
+const fittedProfiles = new Map<Profile, Map<FittingRules, Profile>>();
+function fittedProfile(plain: Profile, rules: FittingRules): Profile {
+  let fitted = fittedProfiles.get(plain);
+  if (!fitted) fittedProfiles.set(plain, (fitted = new Map()));
+  let profile = fitted.get(rules);
+  if (!profile)
+    fitted.set(
+      rules,
+      (profile = {
+        ...plain,
+        magazine: Math.round(plain.magazine * (rules.magazine ?? 1)),
+        reloadTicks: Math.round(plain.reloadTicks * (rules.reload ?? 1)),
+      }),
+    );
+  return profile;
 }
+/** A weapon's numbers; given the soldier who holds it, with what is fitted to it. */
+export function weaponProfile(p: EquippedWeapon): Profile {
+  const gun = factionProfile(p);
+  if (!gun) return weaponProfiles[p.weapon];
+  const rules = p.fitting && fittingOn(p, gun.stats);
+  return rules ? fittedProfile(gun.profile, rules) : gun.profile;
+}
+/** What is fitted to the gun in his hands does, if anything. */
+export const heldFitting = (p: EquippedWeapon): FittingRules | undefined => (p.fitting ? fittingOn(p, equippedStats(p)) : undefined);
 export function equippedStats(p: EquippedWeapon): WeaponStats | undefined {
   return factionProfile(p)?.stats;
 }

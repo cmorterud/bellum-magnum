@@ -34,7 +34,8 @@ import type { TankEvent } from "./tanks";
 import type { VillagePlan } from "./village-tactics";
 import type { BarrelHeat } from "./weapon-heat";
 import type { HitZone } from "./weapon-stats";
-import type { MasteryId } from "./class-mastery";
+import type { MasteryId, PlayerPick } from "./class-mastery";
+import type { FittingId } from "./gun-fittings";
 import type { WeaponKind } from "./weapons";
 
 export type Team = "blue" | "red";
@@ -46,9 +47,11 @@ export interface SoldierIdentity {
   faction?: FactionId;
   loadout?: Loadout;
   pendingLoadout?: Loadout;
-  // What his player has picked for each class, and the one this life carries (src/class-mastery.ts).
-  masteries?: MasteryId[];
+  // What his player has picked for each class and each type of gun, and what this life
+  // carries of it (src/class-mastery.ts, src/gun-fittings.ts).
+  masteries?: PlayerPick[];
   mastery?: MasteryId;
+  fitting?: FittingId;
   // Unarmed model for the scripted Training Grounds instructor.
   unarmed?: boolean;
   // A Training Grounds straw sack on its frame (src/training.ts): drawn as a

@@ -1,8 +1,9 @@
 import { beginWeaponChange, switchRules } from "./weapon-handling";
+import { fittingFor } from "./gun-fittings";
 import { gunOf, masteryFor, reserveCarried } from "./class-mastery";
 import type { Soldier } from "./sim-types";
 import { carriesPistol } from "./soldier-classes";
-import { gunnerSlots, weaponProfile, type WeaponKind } from "./weapons";
+import { equippedStats, gunnerSlots, weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
@@ -163,6 +164,7 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
   p.loadout = loadout;
   p.pendingLoadout = loadout;
   p.mastery = masteryFor(p.masteries, loadout);
+  p.fitting = undefined;
   p.equippedSlot = "primary";
   p.scavenged = false;
   p.club = p.slung = undefined;
@@ -194,6 +196,10 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service",
     ...((everyPistol || carriesPistol(loadout)) && { sidearm: make("pistol", f.pistol) }),
   };
   p.inventory.primary.reserve = reserveCarried(p, p.inventory.primary.reserve);
+  // A player's own gun in a battle, and none that is not his kit's from the start (a spy's, or a packed gun's rifle).
+  const main = { weapon: p.inventory.primary.kind, weaponId: p.inventory.primary.id };
+  if (!everyPistol && !pistolOnly(p)) p.fitting = fittingFor(p.masteries, equippedStats(main));
+  p.inventory.primary.ammo = weaponProfile({ ...main, fitting: p.fitting }).magazine;
   // The set-up kits leave only the pistol in hand, and a spy has no rifle but the one he takes.
   if (pistolOnly(p)) p.equippedSlot = "sidearm";
   const primary = p.inventory[p.equippedSlot]!;

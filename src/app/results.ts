@@ -22,6 +22,7 @@ import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
 import { masteryReport } from "./mastery-view";
+import { fittingReport } from "./fitting-view";
 import { missionReturn } from "./mission-view";
 import { offerNext } from "./next-battle-view";
 import { page } from "./page";
@@ -93,6 +94,7 @@ export function showResults(winner: Game["winner"]) {
       keepSection() +
       serviceEntry(result, ending?.honour) +
       masteryReport() +
+      fittingReport() +
       otherMaps() +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),

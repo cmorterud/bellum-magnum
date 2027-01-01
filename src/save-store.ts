@@ -55,6 +55,8 @@ export const saveKeys = {
   section: "bellum-magnum.section",
   // Class choices: deeds done, and which are picked (src/mastery-record.ts).
   mastery: "bellum-magnum.mastery",
+  // Kills with each type of gun, and what is fitted to it (src/fitting-record.ts).
+  fittings: "bellum-magnum.fittings",
   // Set once the server was asked for the safety copy of progress (src/safe-copy.ts).
   safeCopy: "bellum-magnum.safe-copy",
   careerOpen: "sector-control-career-open",

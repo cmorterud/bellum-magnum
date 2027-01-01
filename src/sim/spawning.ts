@@ -22,14 +22,15 @@ import {
   reserveCarried,
   rifleGrenadesCarried,
   supply,
-  type MasteryId,
+  type PlayerPick,
 } from "../class-mastery";
 import { villageSpawn, usesVillageTactics } from "../village-tactics";
 import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
 import { spiesFull } from "../spy";
 import { groundHeight, supportHeight } from "../map";
-import { weaponProfile } from "../weapons";
+import { equippedStats, weaponProfile } from "../weapons";
+import { fittingFor } from "../gun-fittings";
 import { armAttacker } from "../hold-waves";
 import { holdSpawn } from "../hold-line";
 import { teamSpawn } from "../offensive";
@@ -56,6 +57,10 @@ export function issue(g: Game, p: Soldier, loadout: Loadout) {
   supply(p);
 }
 
+/** The gun his kit brought him. */
+const primaryStats = ({ inventory }: Soldier) =>
+  inventory && equippedStats({ weapon: inventory.primary.kind, weaponId: inventory.primary.id });
+
 /** Nothing fired or thrown this life. */
 const untouched = (p: Soldier) =>
   p.hp > 0 &&
@@ -65,15 +70,15 @@ const untouched = (p: Soldier) =>
   (p.rifleGrenades ?? 0) === rifleGrenadesCarried(p);
 
 /**
- * What his player has picked for each class (src/class-mastery.ts): it comes with the next life, as a
+ * What his player has picked for each class and gun (src/class-mastery.ts): it comes with the next life, as a
  * kit does. Online the room hears it just after he is seated: then a life not begun has it at once.
  */
-export function selectMasteries(g: Game, p: Soldier, picked: readonly MasteryId[]) {
+export function selectMasteries(g: Game, p: Soldier, picked: readonly PlayerPick[]) {
   const first = p.masteries === undefined;
   p.masteries = masteryOffered(g.map) ? [...picked] : [];
   if (g.tick > 0 && !(first && untouched(p) && p.weapon === p.inventory?.primary.kind)) return;
   const loadout = p.loadout ?? "rifleman";
-  if (p.mastery === masteryFor(p.masteries, loadout)) return;
+  if (p.mastery === masteryFor(p.masteries, loadout) && p.fitting === fittingFor(p.masteries, primaryStats(p))) return;
   const next = p.pendingLoadout;
   issue(g, p, loadout);
   p.pendingLoadout = next;

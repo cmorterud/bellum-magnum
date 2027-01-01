@@ -1,8 +1,8 @@
 // Kit, difficulty and battlefield as picked on the briefing or in the pause menu.
 import { saveKeys, saveStore } from "../save-store";
 import { type Loadout, equipLoadout, loadoutIds, factionFor, factions, kitFor } from "../loadouts";
-import { type MasteryId, masteryOffered } from "../class-mastery";
-import { readMastery } from "../mastery-record";
+import { type PlayerPick, masteryOffered } from "../class-mastery";
+import { allPicks } from "../fitting-record";
 import { LoadoutPicker } from "../loadout-picker";
 import { type Difficulty, difficulties, type Soldier } from "../sim-types";
 import { askForGuns } from "../render/held-models";
@@ -28,8 +28,8 @@ export const loadoutStorageKey = saveKeys.loadout;
 const storedLoadout = saveStore.get(loadoutStorageKey);
 export let chosenLoadout: Loadout = (loadoutIds as string[]).includes(storedLoadout ?? "") ? (storedLoadout as Loadout) : "rifleman";
 export const setChosenLoadout = (value: typeof chosenLoadout) => (chosenLoadout = value);
-/** What he has picked for each class (src/class-mastery.ts). */
-export let chosenMasteries: MasteryId[] = readMastery().picked;
+/** What he has picked for each class and type of gun (src/class-mastery.ts, src/gun-fittings.ts). */
+export let chosenMasteries: PlayerPick[] = allPicks();
 export let loadoutPicker: LoadoutPicker | undefined;
 export const setLoadoutPicker = (value: typeof loadoutPicker) => (loadoutPicker = value);
 const storedDifficulty = saveStore.get(saveKeys.difficulty);
@@ -81,7 +81,7 @@ export function addLoadoutChoice(chosen: Loadout, caption: string) {
   else el("controls-settings").before(picker.element);
   picker.element.addEventListener("kitchange", updateDeploySummary);
   picker.element.addEventListener("masterychange", () => {
-    chosenMasteries = readMastery().picked;
+    chosenMasteries = allPicks();
     sendMasteries();
   });
   updateDeploySummary();

@@ -50,6 +50,7 @@ import { activeQuality } from "./graphics-choice";
 import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
 import { playerSide, pageVersus, serviceEntry, holdRunReport, keepSection, lives, table } from "./soldier";
 import { masteryReport } from "./mastery-view";
+import { fittingReport } from "./fitting-view";
 import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
 import { bindClip, clipHTML } from "./clip-view";
 import { page } from "./page";
@@ -163,6 +164,7 @@ export function showCoopDebrief() {
       keepSection() +
       entry +
       masteryReport() +
+      fittingReport() +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
   );

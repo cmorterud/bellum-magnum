@@ -38,6 +38,7 @@ import { spyNotices, spyPrompt } from "./spy-view";
 import { equipmentNames } from "../soldier-classes";
 import { masteryFor, masteryOffered } from "../class-mastery";
 import { masteryWords } from "../mastery-words";
+import { fittingNear } from "../fitting-near";
 import { ClassHints } from "../class-hint";
 import { phoneVisit } from "../phone-visit";
 import { keyLabel, type ControlAction } from "../controls";
@@ -898,7 +899,10 @@ export function watchLine(g: Game, q: Soldier) {
 // What he comes back for (src/death-next.ts).
 const deathNexts = new DeathNext();
 function comeBackFor(host: HudHost, plain: boolean) {
-  const line = host.training || host.drill || outOfReinforcements(host.game, host.game.localPlayer) ? "" : deathNexts.of(host.game, !plain);
+  const line =
+    host.training || host.drill || outOfReinforcements(host.game, host.game.localPlayer)
+      ? ""
+      : deathNexts.of(host.game, !plain) || fittingNear(host.game.map, host.game.localPlayer);
   return line ? `<p class="come-back">${line}</p>` : "";
 }
 

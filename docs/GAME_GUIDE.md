@@ -91,6 +91,14 @@ With it or without it he has two jobs. **A bomb under an enemy gun** (once a lif
 | Medic | Bandage bag | A bag you put down with **B**, once a life. Hurt friends within 4 m of it slowly heal once nobody has hit them for 3 seconds, until it has given 200 health | Healing yourself whenever you like: once a life, as other classes do, and the bag does nothing for you | Healing 5 hurt friends |
 | Engineer | Big charge | One charge that opens walls and wire far wider | One of your 2 charges | Breaking walls with charges 5 times |
 
+**Gun fittings** (`src/gun-fittings.ts`) are earned by kills with a type of gun: bolt-action rifle, semi-automatic rifle, scoped rifle or light machine gun. The type counts, not the gun, so changing sides loses nothing. One at a time goes on each type of gun, picked under the class cards. Like a class choice it swaps one thing for another, comes with your next life, and counts in solo, co-op and public battles. Missions, training and bots have the plain guns, and so does a gun taken from the ground. Pistols, the trench gun, the periscope rifle and the anti-tank rifle have none.
+
+| Fitting | Kills | You get | You give up |
+| --- | --- | --- | --- |
+| Sling | 10 | 7% faster at a run | A tenth of a second more to aim |
+| Big magazine | 25 | Twice the rounds in a bolt-action or scoped rifle, half again as many in the others. No more spare rounds | Reloading takes as much longer |
+| Magnifying sight (bolt-action and semi-automatic rifles) | 50 | The target half again as big down the sights | A tenth of a second more to aim, and you see less round it |
+
 **Engineers build** (`src/engineer-works.ts`). An engineer comes back with 4 supplies. **B** opens building, **1** and **2** choose, click places it and right click stops; he stands still for two or three seconds while it goes up, and moving or firing breaks it off. A friend's ammo box gives one more supply every 15 seconds.
 
 He also **repairs broken sandbag walls** (`src/repair.ts`), the map's own and those an engineer built. Broken ones near him are outlined where they stood. Beside one he holds **Interact** for three seconds, for one supply. Where shells have dug the ground away from under it by more than a metre, or left it too uneven, it can't stand again.

@@ -1,7 +1,7 @@
 import type { ShellKind } from "./shell-kinds";
 import type { Vec } from "./engine/vec";
 import type { Veteran } from "./section-roster";
-import type { MasteryId } from "./class-mastery";
+import type { PlayerPick } from "./class-mastery";
 import type { WeaponSlot, Loadout } from "./loadouts";
 
 export interface Command {
@@ -32,8 +32,8 @@ export interface Command {
   planning?: boolean;
   equip?: WeaponSlot;
   loadout?: Loadout;
-  /** What he has picked for each class, until the room has it (src/class-mastery.ts). */
-  masteries?: MasteryId[];
+  /** What he has picked for each class and gun, until the room has it (src/class-mastery.ts). */
+  masteries?: PlayerPick[];
   interact?: boolean;
   deployGun?: boolean;
   packGun?: boolean;

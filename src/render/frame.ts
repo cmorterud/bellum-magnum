@@ -65,7 +65,7 @@ import { throwSpentCases } from "./spent-cases";
 import { poseSlung } from "./club";
 import { fleetKit, fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
-import { firstPersonView, sighted, scopeFov } from "../player-view";
+import { firstPersonView, sighted, scopeFov, sightFov } from "../player-view";
 import { angleDelta } from "../awareness";
 import { glassesFov } from "../field-glasses";
 import { flagStatus } from "../offensive";
@@ -634,7 +634,7 @@ export function draw(
     : p.hp <= 0
       ? 70 - 15 * (deathView?.zoom ?? 0)
       : 70 +
-        ((!gun && scoped(p) ? scopeFov(p) : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
+        ((!gun && scoped(p) ? scopeFov(p) : !gun && periscopeRaised(p) ? periscopeRules.fov : sightFov(p)) - 70) *
           (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
   const eyeFov = phoneFov(bareFov, self.camera.camera!.aspectRatio);
   // Field glasses follow their own raise, so the zoom arrives with the lenses.

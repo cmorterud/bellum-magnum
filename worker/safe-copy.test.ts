@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { freshRecord, loadRecord, saveRecord } from "../src/career";
+import { addKill, pickFitting, readFittings } from "../src/fitting-record";
 import { addDeeds, pickMastery, readMastery } from "../src/mastery-record";
 import { bringBack, copyOf, keepCopy, takeCopy } from "../src/safe-copy";
 import { maxCopyBytes } from "../src/safe-copy-rules";
@@ -40,6 +41,8 @@ describe("the safety copy of progress", () => {
     saveRecord(record, before);
     addDeeds("bigCharge", 5, before);
     pickMastery("sapper", "bigCharge", before);
+    for (let i = 0; i < 12; i++) addKill("boltAction", before);
+    pickFitting("boltAction", "sling", before);
     expect(await bringBack(before, url, net)).toBe(false);
     await keepCopy(before, url, net);
     const after = storage();
@@ -47,6 +50,7 @@ describe("the safety copy of progress", () => {
     expect(await bringBack(after, url, net)).toBe(true);
     expect(loadRecord(after)).toEqual(record);
     expect(readMastery(after)).toEqual({ done: { bigCharge: 5 }, picked: ["bigCharge"] });
+    expect(readFittings(after)).toEqual({ kills: { boltAction: 12 }, picked: ["boltAction:sling"] });
     // Asked once: the next visit doesn't add it a second time.
     expect(await bringBack(after, url, net)).toBe(false);
   });
@@ -87,6 +91,10 @@ describe("the safety copy of progress", () => {
     const text = copyOf(
       { ...veteran(), log, ribbons: Array(30).fill("a-ribbon-with-a-name"), bars: Array(14).fill("spring-offensive") },
       { done: {}, picked: [] },
+      {
+        kills: { boltAction: 99999, selfLoader: 99999, scopedRifle: 99999, lightGun: 99999 },
+        picked: ["boltAction:bigMagazine", "selfLoader:bigMagazine", "scopedRifle:bigMagazine", "lightGun:bigMagazine"],
+      },
     );
     expect(text.length).toBeLessThanOrEqual(maxCopyBytes);
     const reply = await safeCopyRequest(new Request(url, { method: "POST", body: text, headers: { Origin: site } }), env);

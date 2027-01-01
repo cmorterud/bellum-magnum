@@ -26,6 +26,7 @@ import { deathFrame, deathLandings, deathSide, type EyeStyle } from "../death-se
 import { gripShift } from "../grip-shift";
 import { woundedPosture } from "../hit-reaction";
 import { switchPose, aimBlend } from "../weapon-handling";
+import { fitOwnGun } from "./fitted";
 import { fitBlenderGun, turnOnAxis } from "./blender-gun";
 import { bayonetMount, weaponDesign } from "../weapon-design";
 import { holdsLoad, loadGrip } from "../flag-load-view";
@@ -269,6 +270,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     ),
   );
   const own = fitBlenderGun(self, { root, rifle, keep: keepView, source, faction });
+  fitOwnGun(self, player, rifle, own);
   if (bombsMade && hands) closeOnBombs(self, hands[1], bomb.shape);
   if (own && hands)
     closeOnGun(self, hands, own.file, [

@@ -24,6 +24,7 @@ const readAtStart = [
   "career",
   "missions",
   "mastery",
+  "fittings",
 ] as const;
 /** Everything the battle at `query` is made from. */
 export const madeFrom = (query: URLSearchParams, store: Pick<SaveStore, "get"> = saveStore) =>

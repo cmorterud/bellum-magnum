@@ -1,4 +1,4 @@
-import { readMasteries } from "../class-mastery";
+import { readPicks } from "../class-mastery";
 import { basicTeamSize } from "../basic-rules";
 import type { DrillState } from "./drill-view";
 import { holdOffered } from "../hold-offered";
@@ -99,8 +99,8 @@ import { readParty, type Party } from "./party-id";
 // 137: the doors to Zeppelin's gun towers are open (src/zeppelin-map.ts): boxes both ends walk past.
 // 138: the longer Spring Offensive (src/maps/spring-offensive/layout.ts) and its gun cars (src/gun-cars.ts).
 // 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events. 140: the longer Ypres (src/ypres-layout.ts). 141: two class choices taken out (src/class-mastery.ts). 142: three slots a kit, no pistol for some and no steel shield (src/soldier-classes.ts). 143: engineers repair sandbag walls (src/repair.ts), Soldier.mending. 144: the spy (src/spy.ts): Soldier.coat, .spying and .wary, Grenade.gun, Snapshot.linesCut and "spy" events. 145: the trench gun as a class choice (src/class-mastery.ts). 146: the bandage bag as another (src/bandage-bag.ts), Soldier.bandageBag.
-// 147: a squad's room can have walls that break in ways made ahead (src/wall-presets.ts), on trial: CoopSetup.presetWalls. 148: Mons's row houses among them (src/row-presets.ts). 149: Railhead's powder vans (src/railhead-map.ts): Snapshot.moment and two wagons gone from their rakes. 150: a lintel on Verdun's powder magazine (src/verdun-landmarks.ts). 151: battles of 8 to 10 minutes (src/battle-length.ts): points and captures to win, attack clocks and where the sides come back. 152: the same for Changing Orders, its clocks and its fuse (src/orders.ts).
-export const coopProtocol = 152;
+// 147: a squad's room can have walls that break in ways made ahead (src/wall-presets.ts), on trial: CoopSetup.presetWalls. 148: Mons's row houses among them (src/row-presets.ts). 149: Railhead's powder vans (src/railhead-map.ts): Snapshot.moment and two wagons gone from their rakes. 150: a lintel on Verdun's powder magazine (src/verdun-landmarks.ts). 151: battles of 8 to 10 minutes (src/battle-length.ts): points and captures to win, attack clocks and where the sides come back. 152: the same for Changing Orders, its clocks and its fuse (src/orders.ts). 153: gun fittings (src/gun-fittings.ts), Soldier.fitting.
+export const coopProtocol = 153;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -469,6 +469,7 @@ export const cardKeys = [
   "faction",
   "loadout",
   "mastery",
+  "fitting",
   "unarmed",
   "weapon",
   "weaponId",
@@ -990,7 +991,7 @@ export function readClientMessage(
   }
   if (source.equip === "primary" || source.equip === "sidearm") command.equip = source.equip;
   if (typeof source.loadout === "string" && loadoutIds.includes(source.loadout as Loadout)) command.loadout = source.loadout as Loadout;
-  if (source.masteries !== undefined) command.masteries = readMasteries(source.masteries);
+  if (source.masteries !== undefined) command.masteries = readPicks(source.masteries);
   // Fire missions, flares and gas shells called on the tactical map.
   for (const key of ["artillery", "flare", "gasStrike"] as const) {
     const target = source[key];

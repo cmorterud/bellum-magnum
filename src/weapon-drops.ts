@@ -19,7 +19,7 @@ import { pistolOnly, type Loadout, type WeaponState, type FactionId } from "./lo
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { V3 } from "./engine/vec";
-import type { WeaponKind } from "./weapons";
+import { weaponProfile, type WeaponKind } from "./weapons";
 
 export const weaponDropRules = {
   // Live dropped weapons per match; past it the oldest one is cleared away.
@@ -176,7 +176,10 @@ interface Toss {
 }
 // Place a weapon in the world: as held at the hip or chest, turned to the
 // soldier's facing, then thrown by the killing hit with a little spin.
-function spawn(g: Game, p: Soldier, weapon: WeaponState, toss: Toss, gentle: boolean) {
+function spawn(g: Game, p: Soldier, held: WeaponState, toss: Toss, gentle: boolean) {
+  // It falls as the plain gun (src/gun-fittings.ts): what a plain magazine can't hold goes with the spare rounds.
+  const over = Math.max(0, held.ammo - weaponProfile({ weapon: held.kind, weaponId: held.id }).magazine),
+    weapon = over ? { ...held, ammo: held.ammo - over, reserve: held.reserve + over } : held;
   const state = g.weaponDrops;
   const local = dropShape(weapon.kind, weapon.id);
   const seed = p.id * 7919 + g.tick * 104729 + state.sequence;
@@ -465,6 +468,7 @@ export function armWith(g: Game, p: Soldier, weapon: WeaponState) {
   const old: WeaponState = inHand
     ? { kind: p.weapon, id: p.weaponId ?? p.weapon, ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt }
     : { ...p.inventory.primary };
+  p.fitting = undefined;
   if (old.kind !== "pistol" && old.kind !== "flamethrower" && !pistolOnly(p)) {
     const laid = spawn(g, p, old, {}, true);
     laid.team = p.team;

@@ -8,7 +8,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { launchChrome } from "./chrome-launch.mjs";
 import { CDP } from "./cdp.mjs";
 
-// name, army, kit, slot, aimed, metres to the man, his health, where the sights lie (m above his feet)
+// name, army, kit, slot, aimed, metres to the man, his health, where the sights lie (m above his feet), what is fitted to the gun
 export const films = [
   ["smle", "british", "rifleman", "primary", true, 25, 100, 1.25],
   ["smle-hip", "british", "rifleman", "primary", false, 8, 100, 1.25],
@@ -31,6 +31,23 @@ export const films = [
   ["mondragon", "german", "assault", "primary", true, 25, 100, 1.25],
   ["winchester", "french", "assault", "primary", true, 25, 100, 1.25],
   ["tankgewehr", "german", "antiTank", "primary", true, 25, 100, 1.25],
+  // With something fitted to the gun (src/gun-fittings.ts).
+  ["smle-sling", "british", "rifleman", "primary", false, 25, 100, 1.25, "sling"],
+  ["smle-magazine", "british", "rifleman", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["smle-lens", "british", "rifleman", "primary", true, 25, 100, 1.25, "closeSight"],
+  ["gewehr-magazine", "german", "rifleman", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["gewehr-lens", "german", "rifleman", "primary", true, 25, 100, 1.25, "closeSight"],
+  ["berthier-lens", "french", "rifleman", "primary", true, 25, 100, 1.25, "closeSight"],
+  ["farquhar-magazine", "british", "assault", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["mondragon-magazine", "german", "assault", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["winchester-magazine", "french", "assault", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["winchester-lens", "french", "assault", "primary", true, 25, 100, 1.25, "closeSight"],
+  ["lewis-magazine", "british", "support", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["lewis-aimed", "british", "support", "primary", true, 25, 100, 1.25, "bigMagazine"],
+  ["mg08-15-magazine", "german", "support", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["chauchat-magazine", "french", "support", "primary", false, 25, 100, 1.25, "bigMagazine"],
+  ["lewis-sling", "british", "support", "primary", false, 25, 100, 1.25, "sling"],
+  ["scoped-sling", "british", "marksman", "primary", false, 25, 100, 1.25, "sling"],
 ];
 const [dist = "dist", out = "playtest-artifacts/gun-film", only = ""] = process.argv.slice(2);
 const frames = Number(process.env.FILM_FRAMES ?? 12),
@@ -99,13 +116,15 @@ try {
   await client.evaluate(`document.querySelector('#primary').click()`);
   await until(`window.sectorRenderReview?.state().frames >= 2`, Number(process.env.FILM_WAIT ?? 180_000));
   if (process.env.FILM_AT) await client.evaluate(`sectorRenderReview.stand(${process.env.FILM_AT})`);
-  for (const [name, faction, loadout, slot, aimed, distance, hp, aimAt] of films.filter((f) => !only || only.split(",").includes(f[0]))) {
+  for (const [name, faction, loadout, slot, aimed, distance, hp, aimAt, fitting] of films.filter(
+    (f) => !only || only.split(",").includes(f[0]),
+  )) {
     const started = Date.now();
     let armed, shots;
     // The start of the shot, the last picture before it strikes, and what follows. An automatic may need another try.
     for (let tries = 0; tries < (process.env.FILM_HOLD ? 1 : 4) && !shots?.struck; tries++) {
       armed = await client.evaluate(
-        `sectorRenderReview.range.stand(${JSON.stringify(faction)},${JSON.stringify(loadout)},${JSON.stringify(slot)},${aimed},{distance:${distance},hp:${hp},height:${aimAt}})`,
+        `sectorRenderReview.range.stand(${JSON.stringify(faction)},${JSON.stringify(loadout)},${JSON.stringify(slot)},${aimed},{distance:${distance},hp:${hp},height:${aimAt},fitting:${JSON.stringify(fitting)}})`,
       );
       // Drawing a frame takes seconds here: the page's own clock is held to the film's.
       await client.evaluate(`window.filmClock ??= performance.now(); performance.now = () => window.filmClock`);
