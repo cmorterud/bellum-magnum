@@ -442,6 +442,9 @@ describe("capture the flag presentation", () => {
     expect(labels).toContain("TAKE <b>⚑ D</b>");
     expect(labels).toContain("GUARD <b>⚑ A</b>");
     expect(labels).toContain("BRING FLAG HERE");
+    // Nobody of the enemy's carries one: he isn't told where to bring it.
+    const theirs = ctfLabels(g, (v) => ({ x: v.x, y: v.z, z: 1 }), g.players.find((q) => q.team === "red")!).join("");
+    expect(theirs).not.toContain("BRING FLAG HERE");
     const drop = g.ctf!.drops.blue;
     place(g, 1, drop.x, drop.z);
     for (const v of run(g, 1)) announcer.event(g, v);

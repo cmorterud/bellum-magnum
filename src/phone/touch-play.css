@@ -23,7 +23,6 @@
 .touch-main [data-press="melee"] { --x: 226px; --y: 208px; --d: 50px; }
 .touch-main [data-press="grenade"] { --x: 290px; --y: 92px; --d: 50px; }
 .touch-main [data-press="interact"] { --x: 292px; --y: 150px; --d: 52px; font-size: 13px; }
-.touch-main [data-press="interact"]:not(.lit) { opacity: .45; }
 
 .touch-top { position: absolute; top: var(--in-top); right: var(--in-right); display: flex; flex-flow: row-reverse wrap; justify-content: flex-start; gap: 6px; width: 140px; }
 .touch-top .touch-button { width: 66px; height: 44px; border-radius: 8px; font-size: 12px; }
@@ -35,6 +34,8 @@
 .touch-auto-on i { box-sizing: border-box; width: 72px; height: 72px; margin-bottom: 5px; border: 2px dashed #f3d49a; border-radius: 50%; background: radial-gradient(#f3d49acc 0 15px, #1422224d 16px); }
 .touch-auto-on b { color: #f3d49a; font-size: 13px; }
 .touch-rate { flex-basis: 100%; color: #edf0e7; font: 600 11px/1.2 Inter, Arial, sans-serif; text-align: right; text-shadow: 0 1px 2px #000; }
+/* The frame rate is for whoever looks for it. */
+.touch-top:has([data-more][aria-expanded="false"]) .touch-rate { display: none; }
 .touch-more { position: absolute; top: calc(var(--in-top) + 50px); right: var(--in-right); display: grid; grid-template-columns: repeat(3, 92px); gap: 6px; padding: 8px; background: #142222e6; }
 .touch-more .touch-button { width: 92px; height: 48px; border-radius: 8px; font-size: 12px; }
 
@@ -64,7 +65,19 @@
 .phone-play .match :is(b#blue, b#red) { font-size: 20px; }
 .phone-play #clock { font-size: 14px; }
 .phone-play .battle-sidebar { top: var(--in-top); right: auto; left: var(--in-left); width: 150px; justify-items: start; }
-.phone-play #minimap { width: 96px; }
+/* What the battle is about was on the way in, and the first line on screen says what to do: here only the flags, small. */
+.phone-play #sectors { gap: 4px; margin-top: 4px; }
+.phone-play #sectors :is(.ctf-mode, .domination-mode) { display: none; }
+.phone-play #sectors .sector { padding: 3px 8px; font-size: 11px; }
+.phone-play #sectors .ctf-flag { display: flex; gap: 4px; align-items: center; }
+.phone-play #sectors .ctf-flag small { margin: 0; }
+.phone-play #sectors { align-items: center; }
+.phone-play #sectors .offensive-tag { display: flex; gap: 8px; align-items: center; padding: 3px 8px; }
+.phone-play #sectors .offensive-tag :is(.objective-order, small) { margin: 0; font-size: 11px; line-height: 1.3; }
+.phone-play #sectors .offensive-tag small ~ small { display: none; }
+.phone-play #kill-feed > :nth-child(n + 2) { display: none; }
+.phone-play #ammo .class-line { display: none; }
+.phone-play #minimap { width: 88px; }
 .phone-play #hud > footer { bottom: 6px; left: 50%; right: auto; width: max-content; transform: translateX(-60%); align-items: flex-end; gap: 22px; }
 .phone-play :is(#health, #health > .bar) { width: 110px; min-width: 0; }
 .phone-play .hud-foot, .phone-play #health > small, .phone-play #health > .section-roster, .phone-play #health > .valour-bar { display: none; }
