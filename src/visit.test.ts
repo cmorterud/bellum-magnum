@@ -17,6 +17,7 @@ describe("what a visit opens", () => {
       "coop=sq-abcdefghjkmn&coopReview=smoke",
       "autoplay&playtest",
       "map=railhead&bots=0",
+      "map=verdun&pausetest=1",
     ])
       expect(isGameVisit(at(search)), search).toBe(true);
   });
