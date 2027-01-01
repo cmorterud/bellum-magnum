@@ -39,6 +39,7 @@ export class BattleNotebook {
   private glasses = false;
   private took = 0;
   private told = "";
+  private page: NonNullable<BattleNotes["page"]> = "open";
 
   /** `send` takes the text and the numbers of src/visit-events.ts battleNumbers. */
   constructor(
@@ -47,7 +48,9 @@ export class BattleNotebook {
   ) {}
 
   begin(g: Game) {
-    this.tell();
+    // Another battle on the same page: he went on from the last one.
+    this.tell(false, "closed");
+    this.page = "open";
     const p = g.localPlayer;
     this.game = g;
     // Short enough for the Worker's largest number, and its own for 115 days.
@@ -125,8 +128,12 @@ export class BattleNotebook {
     this.glasses = glasses;
   }
 
-  /** What there is so far. Told again and again, so that a page that is closed or crashes leaves its last word; the reader takes the latest. */
-  tell(over = false, page: NonNullable<BattleNotes["page"]> = "open") {
+  /**
+   * What there is so far. Told again and again, so that a page that is closed or crashes leaves its last word; the reader takes the latest.
+   * `page` holds until it is said anew: the database keeps whole seconds, so a minute told beside the goodbye must say the same.
+   */
+  tell(over = false, page = this.page) {
+    this.page = page;
     const g = this.game;
     if (!g) return;
     const p = g.localPlayer,
