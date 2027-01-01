@@ -1,5 +1,6 @@
 import type * as pc from "playcanvas";
 import { cornersOf } from "./buffer-pages";
+import { type Element, numbersOf, pack, packable } from "./packed-corners";
 
 // When one piece of scenery changes, the batcher makes every batch of its 32 m
 // cell again, vertex by vertex. In shelled battles 60% of that time went into
@@ -106,18 +107,26 @@ function trim({ batch, parts }: Record, shown: pc.MeshInstance[]) {
   (batch as TrimmedBatch).trimmed?.(kept);
 }
 
-type Stream = { name: string; offset: number; stride: number; size: number };
-const colours = (buffer: pc.VertexBuffer) => (buffer.format.elements as unknown as Stream[]).find((e) => e.name === "COLOR");
+const colours = (buffer: pc.VertexBuffer) => (buffer.format.elements as unknown as Element[]).find((e) => e.name === "COLOR");
 // Copies a part's vertex colours to where its corners lie in the batch's buffer.
 function recolour({ batch, parts }: Record, mi: pc.MeshInstance) {
   const own = mi.mesh!.vertexBuffer,
     mesh = batch.meshInstance!.mesh!,
     from = colours(own),
     to = colours(mesh.vertexBuffer);
-  if (!from || !to || from.size !== to.size || from.stride !== from.size || to.stride !== to.size) return false;
-  const bytes = own.numVertices * from.size,
-    at = to.offset + (cornersOf(mesh).from + parts.get(mi)!.corner) * to.size;
-  new Uint8Array(mesh.vertexBuffer.lock() as ArrayBuffer).set(new Uint8Array(own.lock() as ArrayBuffer, from.offset, bytes), at);
+  if (!from || !to || from.stride !== from.size || to.stride !== to.size) return false;
+  const bytes = own.numVertices * to.size,
+    at = to.offset + (cornersOf(mesh).from + parts.get(mi)!.corner) * to.size,
+    memory = mesh.vertexBuffer.lock() as ArrayBuffer;
+  if (from.dataType === to.dataType && from.size === to.size)
+    new Uint8Array(memory).set(new Uint8Array(own.lock() as ArrayBuffer, from.offset, bytes), at);
+  else {
+    // 6 is TYPE_FLOAT32, 1 TYPE_UINT8.
+    if (from.dataType !== 6 || to.dataType !== 1) return false;
+    const numbers = numbersOf(own, from);
+    if (!packable(from.name, numbers)) return false;
+    pack(from.name, numbers, from.numComponents, memory, at);
+  }
   mesh.vertexBuffer.unlock(at, bytes);
   return true;
 }
