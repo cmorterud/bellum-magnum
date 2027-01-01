@@ -34,7 +34,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     z: number;
     age: number;
     ragdoll: Ragdoll;
-    skin: pc.SkinInstance;
+    skins: pc.SkinInstance[];
     bones: pc.Entity[];
   };
   type Harness = {
@@ -159,17 +159,13 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(points.every(Number.isFinite)).toBe(true);
   const palette: number[] = [];
   first.mesh.getColors(palette);
-  expect(new Set(palette.map((v) => v.toFixed(3))).size).toBeGreaterThan(8);
-  const pouch = new pc.Color().fromString("#817152");
-  expect(
-    palette.some(
-      (v, i) =>
-        i % 4 === 0 &&
-        Math.abs(v - pouch.r ** 2.2) < 0.0001 &&
-        Math.abs(palette[i + 1] - pouch.g ** 2.2) < 0.0001 &&
-        Math.abs(palette[i + 2] - pouch.b ** 2.2) < 0.0001,
-    ),
-  ).toBe(true);
+  expect(new Set(palette).size).toBeGreaterThan(8);
+  // Kept in one byte each, 255 for 1.
+  const pouch = new pc.Color().fromString("#817152"),
+    same = (kept: number, colour: number) => Math.abs(kept - colour ** 2.2 * 255) <= 0.5;
+  expect(palette.some((v, i) => i % 4 === 0 && same(v, pouch.r) && same(palette[i + 1], pouch.g) && same(palette[i + 2], pouch.b))).toBe(
+    true,
+  );
   // What he holds is a mesh of its own, on the same bones.
   expect(first.entity.render!.meshInstances).toHaveLength(2);
   const held = first.entity.render!.meshInstances[1];
@@ -184,7 +180,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(r.visualWork.flush()).toBe(1);
   expect(first.entity.render!.meshInstances[0].castShadow).toBe(false);
   expect(world.shadowCasters).toHaveLength(1);
-  expect(world.shadowCasters[0].skinInstance).toBe(first.skin);
+  expect(world.shadowCasters[0].skinInstance).toBe(first.skins[0]);
   expect(world.shadowCasters[0].mesh!.primitive[0].count).toBeLessThanOrEqual(first.mesh.primitive[0].count);
   expect(first.entity.collision).toBeUndefined();
   expect(first.entity.rigidbody).toBeUndefined();
@@ -192,8 +188,8 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(first.ragdoll.joints).toHaveLength(13);
   expect(first.mesh.skin!.boneNames).toHaveLength(13);
   expect(r.terrainPhysics.ray({ x: -2, y: 1.25, z: 0 }, { x: 2, y: 1.25, z: 0 })).toBe(1);
-  first.skin.updateMatrixPalette(first.entity, 1);
-  for (const matrix of first.skin.matrices as pc.Mat4[])
+  first.skins[0].updateMatrixPalette(first.entity, 1);
+  for (const matrix of first.skins[0].matrices as pc.Mat4[])
     expect([...matrix.data].every((value, i) => Math.abs(value - (i % 5 === 0 ? 1 : 0)) < 0.00001)).toBe(true);
   r.drawCasualties(0);
   expect(first.age).toBe(0);
@@ -205,9 +201,9 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(applyPose).not.toHaveBeenCalled();
   const settled = first.ragdoll.positions[0].clone();
   expect(first.ragdoll.positions[1].y).toBeLessThan(0.8);
-  first.skin.updateMatrixPalette(first.entity, 2);
-  expect([...first.skin.matrixPalette].every(Number.isFinite)).toBe(true);
-  expect((first.skin.matrices[1] as pc.Mat4).isIdentity()).toBe(false);
+  first.skins[0].updateMatrixPalette(first.entity, 2);
+  expect([...first.skins[0].matrixPalette].every(Number.isFinite)).toBe(true);
+  expect((first.skins[0].matrices[1] as pc.Mat4).isIdentity()).toBe(false);
   g.explode({ x: settled.x, y: 0.025, z: settled.z }, 0, "blue", { ...grenadeExplosionProfile, damage: 0 });
   for (const key of patchKeys) r.terrainPhysics.setPatch(key, terrainGeometry(g.map, key), root);
   for (let i = 0; i < 180; i++) r.drawCasualties(1 / 60);
@@ -217,6 +213,9 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(r.casualties).toHaveLength(casualtyRules.max);
   expect(release).not.toHaveBeenCalled();
   expect(r.casualties.every((c) => c.mesh === first.mesh)).toBe(true);
+  // His bones left the graphics card with him.
+  expect(first.skins.map((skin) => skin.boneTexture)).toEqual([null, null]);
+  expect(r.casualties[0].skins[0].boneTexture).toBeTruthy();
   expect(r.soldierStats.peakRemnants).toBe(casualtyRules.max);
   expect(r.ragdollPhysics!.ragdolls.size).toBe(casualtyRules.max);
   // The evicted first body had no stand-in kit to settle into: it left a
@@ -287,9 +286,9 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   r.retainCasualty(p);
   const moved = r.casualties[0];
   expect(moved.mesh).toBe(first.mesh);
-  moved.skin.updateMatrixPalette(moved.entity, 500);
+  moved.skins[0].updateMatrixPalette(moved.entity, 500);
   const vertex = new pc.Vec3(points[0], points[1], points[2]);
-  const transformed = (moved.skin.matrices[0] as pc.Mat4).transformPoint(vertex);
+  const transformed = (moved.skins[0].matrices[0] as pc.Mat4).transformPoint(vertex);
   expect(transformed.x - vertex.x).toBeCloseTo(4, 4);
   expect(transformed.z - vertex.z).toBeCloseTo(3, 4);
   r.drawCasualties(30);

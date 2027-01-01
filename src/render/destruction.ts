@@ -238,11 +238,26 @@ export function settleProps(self: Renderer, patches: string[]) {
   }
 }
 
+// Shaped patches the page keeps to paint again, where no worker does it: up to a third of a megabyte each.
+// Every one of them, and a long battle on Spring Offensive came to keep 240 MB (January 2027). One let go
+// is shaped anew if a crater throws earth on it.
+const keptShapes = 32;
+function keepShape({ terrainPatches }: Renderer, key: string, data: TerrainGeometry | undefined) {
+  const patch = terrainPatches.get(key);
+  if (!patch) return;
+  patch.data = data;
+  if (!data) return;
+  // The latest lie last.
+  terrainPatches.delete(key);
+  terrainPatches.set(key, patch);
+  const kept = [...terrainPatches.values()].filter((p) => p.data);
+  for (const old of kept.slice(0, -keptShapes)) old.data = undefined;
+}
+
 export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeometry) {
   const start = battlePerformance.begin();
   const shaped = lightGround(self.map, data, self.craterMarks?.near(key), craterSoil(groundMaterial(self.map)));
-  const patch = self.terrainPatches.get(key);
-  if (patch) patch.data = self.groundWorker?.live ? undefined : data;
+  keepShape(self, key, self.groundWorker?.live ? undefined : data);
   groundBlocks(self).set(key, shaped, true);
   battlePerformance.end("terrainMesh", start);
 }

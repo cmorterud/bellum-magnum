@@ -179,6 +179,23 @@ it("sends all the cuts again when the worker's copy missed some", () => {
   close();
 });
 
+it("keeps the worker when the page itself stood still, as on a laptop that slept", () => {
+  const { map, r, worker, port, shell, drawn, settle, wait, close } = scene();
+  r.startGroundWorker();
+  port.answer();
+  shell(8, 8);
+  settle();
+  const change = shell(10, 10);
+  r.flushTerrainWork();
+  wait(8 * 3600_000);
+  // The first frame after it, before the answers are read.
+  r.flushTerrainWork();
+  expect(worker.lost).toBe(false);
+  settle();
+  for (const key of change.patches) expect(drawn(key)).toEqual(now(map, key));
+  close();
+});
+
 it("goes back to shaping the ground on the page when the worker dies or goes quiet", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   for (const how of ["dies", "goes quiet"]) {
@@ -190,7 +207,12 @@ it("goes back to shaping the ground on the page when the worker dies or goes qui
     const change = shell(10, 10);
     r.flushTerrainWork();
     if (how === "dies") port.onerror!({ message: "out of memory" } as ErrorEvent);
-    else wait(groundQuietMs + 1);
+    else
+      for (let quiet = 0; quiet <= groundQuietMs; quiet += 500) {
+        expect(worker.lost).toBe(false);
+        wait(500);
+        r.flushTerrainWork();
+      }
     for (let i = 0; i < 60 && (r.terrainWork.size || r.visualWork.size); i++) {
       r.flushTerrainWork();
       r.visualWork.flush();

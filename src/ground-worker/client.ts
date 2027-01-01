@@ -16,6 +16,8 @@ import type { GroundAnswer, GroundRequest } from "./protocol";
 export const groundInFlight = 2;
 /** A patch takes milliseconds; a worker silent this long has died without saying so. */
 export const groundQuietMs = 10_000;
+/** The most that counts as its silence between two looks at it, ms. */
+const longestLookMs = 1000;
 
 type GroundPort = Pick<Worker, "onmessage" | "onerror" | "terminate"> & { postMessage(message: GroundRequest): void };
 const startWorker = (): GroundPort => new Worker(new URL("./ground.worker.ts", import.meta.url), { type: "module" });
@@ -27,6 +29,8 @@ export class GroundWorker {
   private tickets = 0;
   private asked = new Map<string, { ticket: number; at: number }>();
   private done: GroundPatch[] = [];
+  /** When the page last looked whether the worker is well. */
+  private lookedAt: number;
   /** The terrainRevision the worker's copy has reached. */
   private revision = 0;
   /** Patches whose shape stands but that a new crater has thrown earth over. */
@@ -35,6 +39,7 @@ export class GroundWorker {
     start: () => GroundPort = startWorker,
     private now = () => performance.now(),
   ) {
+    this.lookedAt = now();
     try {
       const port = (this.port = start());
       port.onmessage = (e: MessageEvent<GroundAnswer>) => this.hear(e.data);
@@ -92,7 +97,16 @@ export class GroundWorker {
   }
   /** Gives up on a worker that has stopped answering. */
   check() {
-    for (const { at } of this.asked.values()) if (this.now() - at > groundQuietMs) return this.lose("the worker went quiet");
+    const now = this.now(),
+      // While the page itself stood still (a laptop that slept) the answers wait unread, and its next frame
+      // can come before them: that says nothing about the worker. Given up on without need, it left the page
+      // to shape the ground for the rest of the battle, and to keep 100 to 240 MB for it (January 2027).
+      unseen = Math.max(0, now - this.lookedAt - longestLookMs);
+    this.lookedAt = now;
+    for (const asked of this.asked.values()) {
+      asked.at = Math.min(now, asked.at + unseen);
+      if (now - asked.at > groundQuietMs) return this.lose("the worker went quiet");
+    }
   }
   private hear(answer: GroundAnswer) {
     if (answer.type === "ready") {

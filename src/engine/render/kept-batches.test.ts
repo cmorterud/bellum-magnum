@@ -26,7 +26,7 @@ function world(keep: boolean, share = false) {
     app = { graphicsDevice: device, scene } as unknown as pc.AppBase;
   installBatchMemory(batcher);
   const pages = share
-    ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, joins: 4, spare: 1 / 16 }))
+    ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, first: 200, joins: 4, spare: 1 / 16 }))
     : undefined;
   installShadowProxies(app, batcher, { minBatches: 2, budgetMs: 1000 }, new StillCasters(app, { vertices: 3000, indices: 6000 }));
   installCascadeMerge(device, batcher);

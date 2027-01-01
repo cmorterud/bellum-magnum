@@ -1,0 +1,1 @@
+Long battles take up less memory, so your browser is less likely to run out on the big maps.

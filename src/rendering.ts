@@ -553,7 +553,7 @@ export class Renderer {
   casualties: {
     entity: pc.Entity;
     mesh: pc.Mesh;
-    skin: pc.SkinInstance;
+    skins: pc.SkinInstance[]; // his own first, then that of what he holds
     ragdoll: Ragdoll;
     poseVersion?: number;
     bones: pc.Entity[];
