@@ -1,1 +1,0 @@
-On a Mac in Safari, the picture should no longer freeze for seconds after you pause or resume.
