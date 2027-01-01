@@ -31,6 +31,8 @@ const misty: Partial<Record<MapDefinition["id"], LightShafts>> = {
   verdun: { density: 0.005, heightFalloff: 0.08, anisotropy: 0.55, intensity: 0.8, maxDistance: 130, steps: 20, scale: 0.5 },
 };
 
+misty.souville = misty.verdun;
+
 export function lightShaftsFor(map: Pick<MapDefinition, "id" | "night" | "hold">, enabled: boolean): LightShafts | undefined {
   if (!enabled || nightField(map)) return undefined;
   return misty[map.id];

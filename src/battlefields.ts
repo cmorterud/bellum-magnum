@@ -8,6 +8,7 @@ import { mapCards, type OfferedMapId } from "./maps/cards";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { stEloiMap } from "./st-eloi-map";
+import { souvilleOffensiveMap } from "./souville-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { trainingMap } from "./training-map";
 import { ypresMap } from "./ypres-map";
@@ -30,6 +31,7 @@ const byId: Record<OfferedMapId, MapDefinition> = {
   "st-eloi": stEloiMap,
   "flanders-sky": flandersSkyMap,
   beersheba: beershebaMap,
+  souville: souvilleOffensiveMap,
 };
 // Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes (src/battle-modes.ts) lists for it.

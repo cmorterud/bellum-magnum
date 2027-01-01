@@ -16,6 +16,7 @@ const loaders: Partial<Record<CoopMapId, () => Promise<MapDefinition>>> = {
   village: async () => (await import("../village-map")).villageOffensiveMap,
   verdun: async () => (await import("../verdun-map")).verdunOffensiveMap,
   "spring-offensive": async () => (await import("../spring-offensive-map")).springOffensiveMap,
+  souville: async () => (await import("../souville-map")).souvilleOffensiveMap,
   gallipoli: async () => (await import("../gallipoli-map")).gallipoliMap,
   railhead: async () => (await import("../railhead-map")).railheadMap,
   "st-eloi": async () => (await import("../st-eloi-map")).stEloiMap,

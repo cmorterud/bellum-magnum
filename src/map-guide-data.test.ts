@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { groundStamp, guideMarks, guideModes, layoutStamp } from "./map-guide-data";
 import { overheadFrame } from "./map-overhead";
+import { mapCard } from "./maps/cards";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
@@ -14,7 +15,7 @@ type Overheads = { images: { file: string; ground: string; modes: string[] }[] }
 describe("map guide", () => {
   // Every battlefield needs a picture for the guide: render one with
   // tools/map-overheads.mjs. A night map without one is drawn as a plan.
-  it.each(battlefields.filter((m) => !m.night).map((m) => m.id))("has an overhead picture of %s", (id) => {
+  it.each(battlefields.filter((m) => !m.night && !mapCard(m.id)?.phone).map((m) => m.id))("has an overhead picture of %s", (id) => {
     const manifest = publicFile(`map-guide/overheads/${id}.json`);
     expect(existsSync(manifest), `Render it: node tools/map-overheads.mjs dist public/map-guide/overheads ${id}`).toBe(true);
     const { images } = JSON.parse(readFileSync(manifest, "utf8")) as Overheads;

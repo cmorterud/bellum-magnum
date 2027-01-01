@@ -20,3 +20,8 @@ export function listedIds(source) {
 }
 /** What players are offered, in the briefing's order. */
 export const offeredMapIds = listedIds(readFileSync(new URL("../src/maps/cards.ts", import.meta.url), "utf8"));
+
+const cardOf = (id) => readFileSync(new URL(`../src/maps/${id}/card.ts`, import.meta.url), "utf8");
+const phoneOnly = new Set(offeredMapIds.filter((id) => /^\s*phone: true\b/m.test(cardOf(id))));
+/** What the briefing's picker shows on a computer while `map` is open: one made for phones only shows there itself. */
+export const pickerMapIds = (map) => offeredMapIds.filter((id) => id === map || !phoneOnly.has(id));

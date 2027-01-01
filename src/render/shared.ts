@@ -419,10 +419,21 @@ export type EmplacementMesh = {
   together?: Together;
   // The one made in Blender, burst (blender-field-gun.ts).
   burst?: pc.Entity;
+  // How far up its tube a mortar's mouth is, and the spare bomb its man picks up.
+  bomb?: { mouth: number; spare?: pc.Entity };
   // A machine gun's belt or strip, cover, crank and grips.
   mounted?: MountedParts;
   // A field gun's breech door and the round going in; `mouth` is the chamber's z.
-  loading?: { door: pc.Entity; round: pc.Entity; shell: pc.Entity; shellScale: pc.Vec3; mouth: number; working?: boolean };
+  loading?: {
+    door: pc.Entity;
+    round: pc.Entity;
+    shell: pc.Entity;
+    shellScale: pc.Vec3;
+    mouth: number;
+    working?: boolean;
+    /** 0..1 through the loading under way. */
+    progress?: number;
+  };
 };
 // The vertex stream that carries each vertex's wind sway (src/wind.ts).
 export const windSemantic = pc.SEMANTIC_ATTR12;

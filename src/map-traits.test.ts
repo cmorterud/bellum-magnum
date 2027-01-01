@@ -13,18 +13,18 @@ describe("map traits", () => {
     expect(sorted(mapsWith((t) => t.rain))).toEqual(["trenches"]);
     expect(sorted(mapsWith((t) => t.mortars === false))).toEqual(sorted(["test-yard", "training", "sawmill", "st-eloi"]));
     expect(sorted(mapsWith((t) => t.front))).toEqual(
-      sorted(["trenches", "night-raid", "st-eloi", "village", "verdun", "spring-offensive", "gallipoli"]),
+      sorted(["trenches", "night-raid", "st-eloi", "village", "verdun", "souville", "spring-offensive", "gallipoli"]),
     );
-    expect(sorted(mapsWith((t) => t.trenchSpawns))).toEqual(sorted(["trenches", "night-raid", "st-eloi", "verdun"]));
+    expect(sorted(mapsWith((t) => t.trenchSpawns))).toEqual(sorted(["trenches", "night-raid", "st-eloi", "verdun", "souville"]));
     expect(sorted(mapsWith((t) => t.coverPosts))).toEqual(
-      sorted(["village", "verdun", "spring-offensive", "gallipoli", "sawmill", "fort-vaux", "zeppelin"]),
+      sorted(["village", "verdun", "souville", "spring-offensive", "gallipoli", "sawmill", "fort-vaux", "zeppelin"]),
     );
     expect(sorted(mapsWith((t) => t.brick))).toEqual(sorted(["spring-offensive", "trenches", "night-raid", "st-eloi", "railhead"]));
     expect(sorted(mapsWith((t) => t.landmark))).toEqual(sorted(["village", "test-yard", "spring-offensive", "sawmill", "st-eloi"]));
     expect(mapsWith((t) => t.ctfOnly)).toEqual(["sawmill"]);
     expect(mapsWith((t) => t.scopedPerches)).toEqual(["sawmill"]);
-    expect(mapsWith((t) => t.phosgene)).toEqual(["verdun"]);
-    expect(mapsWith((t) => t.gasPools)).toEqual(["verdun"]);
+    expect(sorted(mapsWith((t) => t.phosgene))).toEqual(["souville", "verdun"]);
+    expect(sorted(mapsWith((t) => t.gasPools))).toEqual(["souville", "verdun"]);
     expect(mapsWith((t) => t.practice)).toEqual(["training"]);
     expect(mapsWith((t) => t.testRange)).toEqual(["test-yard"]);
   });
@@ -41,7 +41,7 @@ describe("map traits", () => {
             : "trainingRed"
           : team === "red"
             ? "german"
-            : ["verdun", "sawmill", "fort-vaux", "zeppelin"].includes(id)
+            : ["verdun", "souville", "sawmill", "fort-vaux", "zeppelin"].includes(id)
               ? "french"
               : "british";
     for (const map of battlefields)

@@ -1,3 +1,4 @@
+import { mapCard } from "../maps/cards";
 import { describe, expect, it } from "vitest";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
@@ -65,8 +66,9 @@ function world(game: Game) {
 }
 
 it("offers every battlefield but training, under its own name", () => {
-  expect(coopMapIds).toEqual(everyField.filter((map) => map.id !== "training").map((map) => map.id));
-  for (const map of everyField) if (map.id !== "training") expect(coopMapNames[map.id as keyof typeof coopMapNames]).toBe(map.name);
+  const online = everyField.filter((map) => map.id !== "training" && !mapCard(map.id)?.phone);
+  expect(coopMapIds).toEqual(online.map((map) => map.id));
+  for (const map of online) expect(coopMapNames[map.id as keyof typeof coopMapNames]).toBe(map.name);
 });
 
 describe.each(coopMapIds)("co-op on %s", (id) => {

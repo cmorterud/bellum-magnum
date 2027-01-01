@@ -136,7 +136,7 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 // defend where it plans one, else domination; Basic training on the Training
 // Grounds). Names only: src/coop/maps.ts loads the maps themselves.
 export type CoopMapId = OfferedMapId;
-const coopCards = mapCards.filter((card) => !card.traits.practice);
+const coopCards = mapCards.filter((card) => !card.traits.practice && !card.phone);
 export const coopMapNames = Object.fromEntries(mapCards.map((card) => [card.id, card.name])) as Record<CoopMapId, string>;
 /** The battlefields: where a battle, a vote or a tour of the maps can go. */
 export const coopMapIds: readonly CoopMapId[] = coopCards.map((card) => card.id);

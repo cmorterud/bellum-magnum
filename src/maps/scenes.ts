@@ -10,6 +10,7 @@ import { season } from "../season";
 import { sawmillChristmasScene } from "./sawmill/christmas";
 import { sawmillScene } from "./sawmill/scene";
 import { stEloiScene } from "./st-eloi/scene";
+import { souvilleScene } from "./souville/scene";
 import { springOffensiveScene } from "./spring-offensive/scene";
 import { testYardScene } from "./test-yard/scene";
 import { trainingScene } from "./training/scene";
@@ -34,5 +35,6 @@ export const mapScenes: Record<MapId, MapScene> = {
   beersheba: beershebaScene,
   "flanders-sky": flandersSkyScene,
   "st-eloi": stEloiScene,
+  souville: souvilleScene,
   "test-yard": testYardScene,
 };

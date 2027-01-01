@@ -14,7 +14,7 @@ A battlefield is its ground plus one folder, `src/maps/<id>/`:
 2. Write the three files, and add them to `src/maps/traits.ts`, `cards.ts` and `scenes.ts`.
 3. The compiler now asks for the ground in `src/battlefields.ts` and in the co-op server's loader, `src/coop/maps.ts`.
 4. Run `npx vitest run src/maps`. It names every file still missing.
-5. Shared code never compares the new id. What the battlefield turns on is a trait (`src/map-traits.ts`). A place drawn as one painted mesh, like a goods yard, is a kit in `src/render/yard-kits.ts`. A field with nothing but a mission on it says so with `missionOnly`, and needs no layout file or render.
+5. Shared code never compares the new id. What the battlefield turns on is a trait (`src/map-traits.ts`). A place drawn as one painted mesh, like a goods yard, is a kit in `src/render/yard-kits.ts`. A field with nothing but a mission on it says so with `missionOnly`, and needs no layout file or render. One for phones alone says so with `phone` on its card: no page for computers, co-op or public battle lists it, and it needs no name in index.html and no place ([the last fort](../src/souville-map.ts), a piece cut out of Verdun by `src/map-cut.ts`).
 6. Label the pull request `render-maps` to get its pictures, and see the map guide (`map-guide/` on the site) for how good ground is designed.
 
 The website, the briefing, co-op, public battles, the service record, the bot

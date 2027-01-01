@@ -599,16 +599,17 @@ export const crankAt = (plan: MountedReloadPlan, t: number) =>
   Math.max(0, ...plan.crank.map(([a, b]) => (t > a && t < b ? Math.sin((Math.PI * (t - a)) / (b - a)) : 0)));
 
 // A field gun: the breech swings open, the hot case slides out and drops, and
-// the next round is brought up behind it and rammed. Offsets are from the
+// the next round is brought up behind it, from the stack beside the layer, and
+// rammed. Offsets are from the
 // chamber's mouth, on the recoiling barrel.
 const fieldGunRound: PoseKey[] = [
   { t: 0, at: [0, 0, -0.14] },
   { t: 0.1, at: [0, 0, -0.14] },
   { t: 0.2, at: [0, -0.02, 0.42], turn: [-6, 0, 0] },
   { t: 0.3, at: [0.04, -1.1, 0.8], turn: [-80, 20, 0] },
-  { t: 0.301, at: [0.5, -0.8, 0.9], turn: [30, 40, 0] },
-  { t: 0.4, at: [0.5, -0.8, 0.9], turn: [30, 40, 0] },
-  { t: 0.6, at: [0.02, 0.01, 0.36], turn: [2, 4, 0] },
+  { t: 0.301, at: [-0.5, -0.72, 0.72], turn: [30, -40, 0] },
+  { t: 0.4, at: [-0.5, -0.72, 0.72], turn: [30, -40, 0] },
+  { t: 0.6, at: [-0.02, 0.01, 0.36], turn: [2, -4, 0] },
   { t: 0.66, at: [0, 0, 0.24] },
   { t: 0.74, at: [0, 0, -0.16] },
   { t: 1, at: [0, 0, -0.16] },

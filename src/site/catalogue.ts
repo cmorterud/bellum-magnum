@@ -88,10 +88,13 @@ const modesOn = (card: OfferedCard): FieldMode[] =>
 
 // In the order the map of the fronts and the thumbnails show them: the big
 // battles first, the small ones after.
+const asField = (card: OfferedCard): Field => ({ ...card, sizes: card.sizes ?? [card.size], modes: modesOn(card) });
 export const fields: readonly Field[] = mapCards
   .filter((card) => card.place)
   .sort((a, b) => a.place! - b.place!)
-  .map((card) => ({ ...card, sizes: card.sizes ?? [card.size], modes: modesOn(card) }));
+  .map(asField);
+/** Those made for phones, which nothing but the phone's page lists (src/phone-visit.ts). */
+export const phoneFields: readonly Field[] = mapCards.filter((card) => card.phone).map(asField);
 
 /** Every co-op mission, with the battlefield it is laid over: what the missions page shows. */
 export type Mission = { id: MissionId; field: Field; mode: FieldMode & { mission: NonNullable<FieldMode["mission"]> } };
@@ -104,7 +107,7 @@ export const coverPicture = (id: string) => publicAsset(`covers/${id}.webp`);
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitField = "spring-offensive";
-export const fieldById = (id: string | null | undefined) => fields.find((f) => f.id === id);
+export const fieldById = (id: string | null | undefined) => fields.find((f) => f.id === id) ?? phoneFields.find((f) => f.id === id);
 export const fieldInfo = (field: Pick<Field, "id">) => mapCard(field.id)!;
 export const fieldPreview = (field: Pick<Field, "id">) => publicAsset(`previews/${field.id}.jpg`);
 export const armyOf = (field: Pick<Field, "id">, side: Side): FactionId => factionFor(field, side);

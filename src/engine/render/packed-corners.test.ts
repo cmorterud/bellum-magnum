@@ -23,21 +23,24 @@ const held = ({ vertexBuffer }: pc.Mesh) =>
   );
 
 it("keeps directions and colours in a byte or two a number, and places as they are", () => {
-  const mesh = corner([0, -1, 0.5]);
+  const mesh = corner([0, -0.8, 0.5]);
   packMesh(mesh);
   const { POSITION, NORMAL, TEXCOORD0, TANGENT, COLOR } = held(mesh);
   expect(POSITION).toEqual([1, 2, 300]);
   expect(TEXCOORD0).toEqual([Math.fround(0.3), 7]);
-  expect(NORMAL).toEqual([0, -32767, 16384, 0]);
+  expect(NORMAL).toEqual([0, -26214, 16384, 0]);
   expect(TANGENT).toEqual([127, 0, 0, -127]);
   expect(COLOR).toEqual([0, 255, 51, fineFacePacked]);
   // It was 64.
   expect(mesh.vertexBuffer.numBytes).toBeLessThanOrEqual(40);
 });
 
-it("leaves numbers as they are that are no direction", () => {
+it("packs a direction the batcher left longer than one, and leaves what is none", () => {
   const mesh = corner([0, 83, 0]);
   packMesh(mesh);
-  expect(held(mesh).NORMAL).toEqual([0, 83, 0]);
-  expect(held(mesh).COLOR[1]).toBe(255);
+  expect(held(mesh).NORMAL).toEqual([0, 32767, 0, 0]);
+  const broken = corner([0, Number.NaN, 0]);
+  packMesh(broken);
+  expect(held(broken).NORMAL).toEqual([0, Number.NaN, 0]);
+  expect(held(broken).COLOR[1]).toBe(255);
 });

@@ -15,6 +15,7 @@ import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
 import { makeWay } from "./make-way";
 import { canopySince, drawParachute } from "./parachute";
+import { poseCrew, poseRider } from "./crew-pose";
 import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
@@ -361,7 +362,8 @@ export function draw(
       if (visible.downed) jolt(rig, struckMen.jolt(p.id, tick));
       showRifle(rig, p.mountedGun === undefined && !grounded && !(gesture?.kind === "surrender" && gesture.lift > 0.15));
       if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig, p.id);
-      else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
+      else if (p.sidecar !== undefined) poseRider(self, g, p, rig);
+      else if (p.mountedGun !== undefined) poseCrew(self, g, p, rig, tick);
       else if (visible.slung && !grounded && !visible.tending && !visible.mantle && proneAmount(visible, tick) === 0)
         poseSlung(self, rig, visible, tick);
       if (rig.carFrame) self.poseCarStep(rig, rig.carFrame);

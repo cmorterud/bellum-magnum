@@ -2,7 +2,7 @@ import { backdropHeight, backdropRules, continuingFront, standFor, type Backdrop
 import type { BeyondPiece } from "./beyond-models";
 import { polePieces, shelledStreet, trunkPiece } from "./beyond-places";
 import { beyondPlayArea, playArea, type Box, type MapDefinition } from "./map";
-import { souvilleGate } from "./maps/verdun/gate";
+import { gateOn } from "./maps/verdun/gate";
 import { monumentClear } from "./monuments";
 import { woodlandDensity } from "./verdun-forest";
 
@@ -55,7 +55,8 @@ export function verdunDeadZoneTrees(map: MapDefinition): DeadZoneTree[] {
     hz = map.depth / 2,
     clear = map.boundary.wireDepth + 1.4,
     cell = 2.7;
-  const trees: DeadZoneTree[] = [];
+  const trees: DeadZoneTree[] = [],
+    gate = gateOn(map);
   let n = 0;
   for (let gx = -hx; gx < hx; gx += cell)
     for (let gz = -hz; gz < hz; gz += cell) {
@@ -63,7 +64,7 @@ export function verdunDeadZoneTrees(map: MapDefinition): DeadZoneTree[] {
       const x = gx + cell / 2 + (hash(k) - 0.5) * cell * 0.8,
         z = gz + cell / 2 + (hash(k * 1.9) - 0.5) * cell * 0.8;
       if (beyondPlayArea(x, z, map) < clear || Math.abs(x) > hx - 0.8 || Math.abs(z) > hz - 0.8) continue;
-      if (monumentClear(souvilleGate, x, z)) continue;
+      if (monumentClear(gate, x, z)) continue;
       const carried = carriedDensity(map, x, z);
       if (hash(k * 3.7) > 0.07 + 0.4 * carried) continue;
       const style = treeStyle(hash(k * 5.3), carried);
@@ -109,6 +110,8 @@ export const verdunLandmarks = {
   fort: { x: 270, z: -46 },
   road: 7,
 };
+/** The village stands this far behind the edge on a piece of the field too; the fort is on the horizon of either. */
+const villageOn = (map: MapDefinition) => ({ x: verdunLandmarks.village.x + 168 - map.width / 2, z: verdunLandmarks.village.z });
 
 export function verdunBackdropScenery(map: MapDefinition): FieldScenery {
   const boxes: BackdropBox[] = [],
@@ -117,7 +120,9 @@ export function verdunBackdropScenery(map: MapDefinition): FieldScenery {
   const ground = (x: number, z: number) => backdropHeight(map, x, z);
   const hx = map.width / 2,
     hz = map.depth / 2,
-    { village, fort, road } = verdunLandmarks;
+    { fort, road } = verdunLandmarks,
+    village = villageOn(map),
+    gate = gateOn(map);
   const beyond = (x: number, z: number) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
   // The front runs on north and south as low parapets and a wire belt.
   continuingFront(
@@ -147,7 +152,7 @@ export function verdunBackdropScenery(map: MapDefinition): FieldScenery {
         z = gz + (hash(k * 1.3) - 0.5) * cell * 0.9,
         d = beyond(x, z);
       if (d < 2) continue;
-      if (monumentClear(souvilleGate, x, z)) continue;
+      if (monumentClear(gate, x, z)) continue;
       if (Math.hypot(x - village.x, z - village.z) < 34 || Math.hypot(x - fort.x, (z - fort.z) * 1.4) < 48) continue;
       if (Math.abs(x) > hx && Math.abs(Math.abs(z) - road) < 4) continue;
       const front = Math.abs(z) > hz ? Math.min(...verdunFrontEnds(map).map((e) => Math.abs(x - e.x))) : Infinity;
@@ -264,8 +269,8 @@ export function verdunBackdropScenery(map: MapDefinition): FieldScenery {
   // guns: sunk out of sight.
   boxes.push({
     x: -hx - 5,
-    y: ground(souvilleGate.x, souvilleGate.z) - 2,
-    z: souvilleGate.z,
+    y: ground(gate.x, gate.z) - 2,
+    z: gate.z,
     w: 10,
     h: 1,
     d: 60,
