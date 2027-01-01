@@ -36,6 +36,20 @@ const phones = (window: "day" | "week") =>
     )
     .join(", ");
 
+const eventColumns =
+  "index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, blob12 AS area, blob13 AS server, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played";
+
+/** The longest stretch that /health/events gives at once, and the most events of it. */
+export const mostEventHours = 24;
+export const mostPastEvents = 5000;
+/** Every event between two times in seconds, for reading whole visits from before the page's own last hours. */
+export function pastEvents(from: number, to: number): Ask {
+  return {
+    query: `SELECT ${eventColumns}, double2 AS before, double3 AS load, blob11 AS link FROM ${visits} WHERE timestamp >= $from AND timestamp < $to AND ${released} ORDER BY timestamp DESC LIMIT ${mostPastEvents}`,
+    params: { from: iso(from), to: iso(to) },
+  };
+}
+
 /** `now` and `midnight` in seconds; midnight is the reader's. `build`: the release that is live. */
 export function healthQueries(now: number, midnight: number, build = "") {
   const live = /^[0-9a-f]{7}/.exec(build)?.[0],
@@ -61,7 +75,7 @@ export function healthQueries(now: number, midnight: number, build = "") {
       params: { from: iso((Math.floor(now / 3600) - 23) * 3600) },
     },
     events: {
-      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, blob12 AS area, blob13 AS server, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
+      query: `SELECT ${eventColumns} FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
       params: { from: iso(now - recentHours * 3600) },
     },
     loads: {
@@ -91,6 +105,16 @@ export function healthQueries(now: number, midnight: number, build = "") {
     // The latest note of each battle (src/battle-notes.ts), which holds all of it. Sorted by a total: the database refuses to sort by `battle`, a plain column under another name.
     battles: {
       query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, argMax(blob4, timestamp) AS map, argMax(blob7, timestamp) AS os, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
+      params: { from: iso(since.week) },
+    },
+    // How long clicks waited (src/click-waits.ts), a line a visit. Its last word is the one that says how it ended.
+    clicks: {
+      query: `SELECT index1 AS visit, SUM(double5) AS site, SUM(double6) AS siteSlow, SUM(double7) AS siteVerySlow, SUM(double8) AS menu, SUM(double9) AS menuSlow, SUM(double10) AS menuVerySlow, argMax(double12, timestamp) AS ended, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' GROUP BY visit ORDER BY told DESC LIMIT ${mostLoadRows}`,
+      params: { from: iso(since.week) },
+    },
+    // What kept people waiting longest in those.
+    slowClicks: {
+      query: `SELECT blob8 AS what, COUNT(*) AS times, APPROX_MAX(double11) AS worst FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' AND double11 > 0 AND blob8 != '' GROUP BY what ORDER BY times DESC LIMIT 10`,
       params: { from: iso(since.week) },
     },
     // Errors, crashed pages, server errors: one line a message.

@@ -9,6 +9,7 @@ import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
 import { fieldById, fields, firstVisitField, lightSize, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
 import { trialKeys } from "../trial-keys";
+import { givenKey } from "../slow-build";
 
 export interface Choices {
   field: Field;
@@ -76,6 +77,18 @@ export class ChoiceStore {
   /** This is a basic computer: smaller battles, and the lightest battlefield for somebody's first. */
   lighten() {
     this.set({ light: true, ...(this.untouched && { field: lightBattle.map }) });
+  }
+
+  /** Building the battle showed a processor too slow for the map he was given (src/slow-build.ts). */
+  lighterField() {
+    if (this.untouched) this.set({ field: lightBattle.map });
+  }
+
+  /** The address Play opens. It says when the map is the game's own choice. */
+  query(extra?: URLSearchParams) {
+    const query = deployQuery(this.now, extra);
+    if (this.untouched && query.has("play")) query.set(givenKey, "1");
+    return query;
   }
 
   /** Hears every change until the returned function is called. */

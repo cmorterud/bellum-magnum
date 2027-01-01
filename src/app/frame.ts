@@ -96,7 +96,7 @@ import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from 
 import { drill, training } from "./page-map";
 import { foundTooSlow } from "../basic-computer";
 import { watchSlowBattle } from "./slow-battle";
-import { qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
+import { activeQuality, qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
 import {
   paused,
   renderer,
@@ -148,6 +148,8 @@ import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held, padPlay } from 
 import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
 import { effectSeconds } from "./battle-goes-on";
+import { StillPicture } from "./still-picture";
+import { pausePageOpen } from "./pause-page";
 import {
   placeRecruit,
   shootHousePage,
@@ -595,23 +597,50 @@ addEventListener("pagehide", (event) => {
   gone = !event.persisted;
 });
 const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
+const stillPicture = new StillPicture();
+// Out of sight a browser may let go of the picture, so it is drawn again on the way back.
+let sights = 0;
+document.addEventListener("visibilitychange", () => sights++);
+/** All that changes the picture from the pause page, or clears it. Sound isn't among it, so its sliders stay quick. */
+const looks = () => {
+  const { posterLook, hud, hudScale, teamShapes, firstPerson } = settings,
+    { width, height } = renderer.canvas;
+  return [
+    innerWidth,
+    innerHeight,
+    devicePixelRatio,
+    width,
+    height,
+    activeQuality(),
+    sights,
+    calm,
+    posterLook,
+    hud,
+    hudScale,
+    teamShapes,
+    firstPerson,
+  ].join();
+};
+// The pause test (pause-test.ts) measures the menu with the battle drawn behind it.
+const mayStandStill = !coopMode && !renderReview && !params.has("pausetest");
 export function frame(now: number) {
   if (gone) return;
   requestAnimationFrame(frame);
   if (reviewHeld) return;
   pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
   if (!pacer.due(now)) return;
-  const begun = performance.now();
-  renderer?.frameBegin();
+  const begun = performance.now(),
+    still = stillPicture.holds(now, mayStandStill && started && paused && !!renderer && pausePageOpen(), looks);
+  if (!still) renderer?.frameBegin();
   try {
-    runFrame(now);
+    runFrame(now, still);
   } catch (error) {
     if (frameErrors++ < 5) console.error("Frame failed", error);
     fieldReports.error(error, "frame");
     setLast(Math.max(last, now));
   }
   const ran = performance.now();
-  renderer?.drawFrame(now);
+  if (!still) renderer?.drawFrame(now);
   const battle = started && !paused,
     work = performance.now() - begun;
   spent.work = ran - begun;
@@ -621,7 +650,7 @@ export function frame(now: number) {
   battlePerformance.time("beforePage", Math.max(0, begun - now));
   pacer.ran(now, work, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
 }
-function runFrame(now: number) {
+function runFrame(now: number, still = false) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
   setRawFrameMs(now - last);
   pads.poll(now);
@@ -646,6 +675,7 @@ function runFrame(now: number) {
   }
   const dt = frameSeconds(now, last);
   setLast(Math.max(last, now));
+  if (still) return;
   if (started) {
     // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
     shellShockView ??= new ShellShockView(el("hud"), (tone) => viewFilter(renderer.app).set("shock", tone));

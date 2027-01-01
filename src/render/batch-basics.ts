@@ -13,6 +13,9 @@ export function installBatchBasics(app: pc.AppBase) {
   shareLayerListeners(app);
   installOneProgram();
   writeAlikeOnEveryCard(app.graphicsDevice);
+  // No lamp, flare or muzzle flash casts a shadow, only the sun, which this leaves alone. The code for it was a third of
+  // the driver's work on every lit program: 10 s of them in Firefox became 6.4 (Zeppelin, Windows, 2027-01-01).
+  app.scene.lighting.shadowsEnabled = false;
   installShaderVersions((app as unknown as { renderer: object }).renderer, app.scene);
   installVertexArrays(app.graphicsDevice);
   installDroppedMaterials();

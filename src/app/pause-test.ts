@@ -1,14 +1,21 @@
 // ?pausetest: finds what makes a browser stand still as a battle is stopped and
 // taken up again (Cody, 2027-01-01: Safari on a Mac lags, Chrome doesn't). The
-// player stops and resumes ten times as told. Each round leaves out one thing
-// that stopping does, and the longest wait of each is shown at the end, to copy.
+// player stops and resumes eight times as told, with the page keeping its size
+// under Safari's bar (held-view.ts) and without, and the longest waits are shown
+// at the end, to copy.
 // Nothing is sent or kept. Fetched only when the address asks for it.
 import { buildVersionLabel } from "../build-version";
-import { unpause } from "./battle-flow";
-import { audio, paused, renderer, setMouseCaptureNeeded, setMouseCapturePending, started } from "./battle-state";
-import { longest, report, rounds, watchMs, type Round, type Waits, type Way } from "./pause-test-report";
+import { audio, paused, renderer, setMouseCaptureNeeded, started } from "./battle-state";
+import { keepView } from "./held-view";
+import { longest, report, rounds, watchMs, type Round, type Waits } from "./pause-test-report";
 
-export function beginPauseTest() {
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const until = async (ready: () => unknown) => {
+  while (!ready()) await wait(20);
+};
+
+export async function beginPauseTest() {
+  await until(() => renderer);
   const pictures: number[] = [],
     beats: number[] = [],
     drawn: [at: number, ms: number][] = [],
@@ -40,9 +47,7 @@ export function beginPauseTest() {
   ] as [EventTarget, string, () => string][])
     on.addEventListener(name, () => seen.push([performance.now(), say()]));
 
-  let way: Way = rounds[0];
-  const without = (what: Way) => way === what || way === "all";
-  // Each of the browser's own calls that stopping makes is timed, and left out in its rounds.
+  // The browser's own calls that stopping makes are timed.
   const timed = <T>(call: () => T): T => {
     const at = performance.now();
     const answer = call();
@@ -56,22 +61,14 @@ export function beginPauseTest() {
     wrapped.add(context);
     const suspend = context.suspend.bind(context),
       resume = context.resume.bind(context);
-    context.suspend = () => (without("sound") ? Promise.resolve() : timed(suspend));
-    context.resume = () => (without("sound") && context.state === "running" ? Promise.resolve() : timed(resume));
+    context.suspend = () => timed(suspend);
+    context.resume = () => timed(resume);
   };
   const canvas = renderer.canvas,
     take = canvas.requestPointerLock.bind(canvas),
     free = document.exitPointerLock.bind(document);
   document.exitPointerLock = () => timed(free);
-  canvas.requestPointerLock = (options) => {
-    if (!without("mouse") || !paused) return timed(() => take(options));
-    setMouseCapturePending(false);
-    setMouseCaptureNeeded(false);
-    unpause();
-    return Promise.resolve();
-  };
-  const style = document.createElement("style");
-  document.head.append(style);
+  canvas.requestPointerLock = (options) => timed(() => take(options));
 
   const box = document.createElement("div");
   box.id = "pause-test";
@@ -80,10 +77,6 @@ export function beginPauseTest() {
   document.body.append(box);
   const say = (text: string) => {
     if (box.textContent !== text) box.textContent = text;
-  };
-  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-  const until = async (ready: () => boolean) => {
-    while (!ready()) await wait(20);
   };
   // The press itself, by the browser's clock: a page that stands still hears of it late.
   let pressed = 0;
@@ -98,8 +91,8 @@ export function beginPauseTest() {
   const most = (list: readonly [number, number][], from: number) =>
     Math.round(Math.max(0, ...list.filter(([at]) => at > from).map(([, ms]) => ms)));
   const waits = (from: number): Waits => ({
-    picture: longest(pictures, from),
-    page: longest(beats, from),
+    picture: longest(pictures, from, performance.now()),
+    page: longest(beats, from, performance.now()),
     drawing: most(drawn, from),
     call: most(calls, from),
     pictures: pictures.filter((at) => at > from).length,
@@ -110,13 +103,13 @@ export function beginPauseTest() {
     await until(() => started && !paused);
     const list: Round[] = [];
     for (const next of rounds) {
+      // Before the mouse is taken: the bar comes with it.
+      keepView.on = next === "kept";
       const title = `Pause test, ${list.length + 1} of ${rounds.length}. `;
       if (!document.pointerLockElement) say(`${title}Click the battlefield.`);
       setMouseCaptureNeeded(!document.pointerLockElement);
       await until(() => !paused && !!document.pointerLockElement);
-      way = next;
       wrapSound();
-      style.textContent = without("blur") ? "#menu.overlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}" : "";
       say(`${title}Wait…`);
       // The mouse being taken has its own wait; it must be over before the next is measured.
       await wait(watchMs);
@@ -138,8 +131,7 @@ export function beginPauseTest() {
       const go = waits(went);
       list.push({ way: next, held, before, stop, go, seen: seen.splice(0).map(([at, what]) => `${what}@${Math.round(at - stopped)}`) });
     }
-    way = "usual";
-    style.textContent = "";
+    keepView.on = true;
     document.exitPointerLock();
     const text = report(list, `${buildVersionLabel()}, ${innerWidth}x${innerHeight}, ${navigator.userAgent}`);
     say(`Done, thank you. Copy this and send it to Claude:\n\n${text}\n\n`);

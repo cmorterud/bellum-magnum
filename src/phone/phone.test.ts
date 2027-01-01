@@ -45,7 +45,7 @@ it("starts the small battle, and lets the address ask for another", () => {
 
 it("offers the battles a phone has the memory for, the lightest first, and never a bigger one", () => {
   expect(phoneMaps[0]).toBe(lightBattle.map);
-  expect(phoneMaps).toHaveLength(6);
+  expect(phoneMaps).toHaveLength(7);
   // Measured (2027-01-01): more than the heaviest of these, at the start or after some minutes.
   for (const id of ["verdun", "trenches", "village", "spring-offensive"]) expect(phoneMaps).not.toContain(id);
 });
@@ -158,6 +158,7 @@ it("offers a phone only classes that both armies issue, and no battle larger tha
   }
   expect(phoneSizes(fieldById("sawmill")!)).toEqual([8]);
   expect(phoneSizes(fieldById("gallipoli")!)).toEqual([16]);
+  expect(phoneSizes(fieldById("souville")!)).toEqual([8]);
   expect(phoneSizes(fieldById("st-eloi")!)).toEqual([8, 12, 16]);
   expect(phoneSizes(fieldById("railhead")!)).toEqual([6, 10]);
 });

@@ -18,6 +18,7 @@ The owner's private page at `https://bellummagnum.com/health`, opened in the sam
 | `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). With them, what it asked of the machine (`src/visit-machine.ts`), as "work 30.4 (draw 22.1), picture 70%, chip 141.3, battle 46%, memory 380+170 MB, 2 cores, 4 GB": the page's own milliseconds in a frame, and how many of them went into drawing, where the page also waits for a graphics chip that can't keep up (some 2 is usual); the canvas's width as a share of the page's; the graphics chip's milliseconds in a picture, where the browser can tell; how much of the time the battle's worker was busy; the page's own objects and what it has given the graphics card; and the processor's cores and the memory, as roughly as the browser says them. A minute with a freeze of a second or more begins with the longest: "froze 3.1 s at 4 s: game 0.0 s, page 0.1 s" is 3.1 seconds, after 4 seconds of battle (pauses left out), of which the game's own frame took none and everything the page did 0.1 (`src/page-tasks.ts`; Chrome and Edge only). What is left was the browser, the graphics driver or the computer |
 | `end` | The battle's result, kills and deaths |
 | `notes` | What the player did in the battle so far (`src/battle-notes.ts`): with each `minute`, when the battle ends and when the page closes. Each holds all of the battle, so the latest is the one to read, and one who quits or crashes leaves it behind |
+| `clicks` | How the website and the menus answered clicks and keys since the last one (`src/click-waits.ts`): how many there were, how many took over 0.2 and over 0.5 seconds to the next picture, and the slowest one's name in our code. Sent when the loading cover goes up, when the page goes out of sight and when it closes; then it also says whether the last press was slow, if it was in the last 30 seconds. Presses in the battle itself are left out, and typed keys are never named |
 | `error` | A script error |
 | `left` | The page was closed, and how far into a loading |
 
@@ -36,6 +37,12 @@ Frames a second, for a visit and for a map, are over all the time played: each `
 
 Each visit says roughly where the player is and, online, where the battle's server ran. Its ping, unevenness and server are those of the latest online battle. Once he has left that battle they stand on a line of their own, "Earlier online battle": a battle played alone has no server and no ping.
 
+## How fast clicks are answered
+
+Cody, 1 January 2027: a user interface that lags makes people leave. The browser times each press itself (Event Timing: Chrome and Edge, Firefox from 144, Safari from 26.2); an older one sends no `clicks`, so it is missing here and not counted as fast. Over 0.2 seconds is slow and over 0.5 very slow, as in [Google's measure](https://web.dev/articles/inp).
+
+To see whether slow clicks drive people away, hold two shares against each other: how often the last click before leaving was slow, and how often any click was. Both alike means that they don't matter; the first well above the second, over some hundred visits, means that they do. A page closed while it hung counts as a slow last click. What can't be seen: with the mouse held by the game the browser keeps Escape to itself, so opening the menu that way isn't timed.
+
 ## Which link brought them
 
 A link posted with a clip carries a name: `https://bellummagnum.com/?from=ig-40-soldiers`. Any name of small letters, digits and dashes works, up to 40 long, on every page of the site, and nothing has to be set up first. Use one for each clip and each site, such as `ig-40-soldiers` and `yt-40-soldiers`. `src/came-from.ts` keeps the name with the tab, every event of the visit carries it, and the link a phone sends to its owner's computer takes it along. The page shows the visits, how many were on a phone, how many played and for how long over the last 30 days. Someone who comes back later by typing the address is not counted to the link. Every link a player sends with **Invite a friend** (`src/friend-invite.ts`) carries the name `friend`, shown as "A friend's invite", so don't give that name to a link of your own.
@@ -51,6 +58,8 @@ The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX
 About one event in twenty never arrives, and nobody is told. So a battle's `minute`, `notes`, `end` and `left` name the loading they came from, and any of them says that it opened. "Went silent" is what is left: no word for two and a half minutes, not even that the page closed or went out of sight. The page may have crashed or hung, the phone may have lost its connection, or the last words got lost. A page that crashed in sight is also reported by the next visit from that browser, under Errors: the time there is when the report came, and the version is the one that crashed. Such reports from before release 2dd24665 (30 December 2026) may be false (`src/left-marks.ts`).
 
 A Play press that opens another page ends one loading and begins the next. The two count as one.
+
+The page shows single visits of the last six hours only. To compare whole visits over days, ask `/health/events?from=<seconds>&to=<seconds>`, behind the same sign-in, for every event of at most 24 hours (5,000 at most, the latest first; `before` is when the browser last played, 0 for never). It asks the database once, so ask a few times and put the rows together. Keep what it gives out of the repository and out of every workflow.
 
 Events show up to a minute or more after they happen, so a loading counts as long only once the page has said so itself, after 60 seconds. On 29 December 2026 an iPhone's battle that opened after 17 seconds stood there as "72 s so far", because only its word at 10 seconds had arrived.
 

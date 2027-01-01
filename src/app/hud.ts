@@ -18,6 +18,7 @@ import { mortarRules } from "../mortar-stats";
 import { ventSeconds, type BarrelHeat } from "../weapon-heat";
 import type { CombatFeedback } from "../combat-feedback";
 import { deathAdvice } from "../death-advice";
+import { DeathNext } from "../death-next";
 import type { FirstBattle } from "../first-battle";
 import { type FirstBattleView, firstStepHTML } from "./first-battle-view";
 import { enemyAhead, hue, ownThenEnemy } from "../team-colors";
@@ -323,7 +324,7 @@ export function hud(host: HudHost, now: number) {
         host.game,
         host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
         p.hp <= 0 && !host.game.mission
-          ? (classHintLine(host, p) || nextTime(host, p)) + deploymentChoice(host, p) + nextKitLine(host, p)
+          ? comeBackFor(host, plain) + (classHintLine(host, p) || nextTime(host, p)) + deploymentChoice(host, p) + nextKitLine(host, p)
           : "",
         p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!) : "",
         // His advice takes the place of the score with his killer.
@@ -892,6 +893,13 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
 export function watchLine(g: Game, q: Soldier) {
   const tally = `${q.kills} ${q.kills === 1 ? "KILL" : "KILLS"}${q.captures && g.scoring !== "eliminations" ? ` · ${q.captures} ${q.captures === 1 ? "CAPTURE" : "CAPTURES"}` : ""}`;
   return `<b>WATCHING ${shownName(g, q).toUpperCase()}</b><span>${q.loadout ? `${kitName(q.loadout).toUpperCase()} · ` : ""}${Math.ceil(q.hp)} HEALTH · ${tally}</span><small>${fireName()} NEXT · ${aimName()} BACK</small>`;
+}
+
+// What he comes back for (src/death-next.ts).
+const deathNexts = new DeathNext();
+function comeBackFor(host: HudHost, plain: boolean) {
+  const line = host.training || host.drill || outOfReinforcements(host.game, host.game.localPlayer) ? "" : deathNexts.of(host.game, !plain);
+  return line ? `<p class="come-back">${line}</p>` : "";
 }
 
 // What to do about it next time, for someone in his first battles.

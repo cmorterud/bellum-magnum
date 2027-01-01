@@ -32,6 +32,8 @@ const servesMs: Record<HealthQuestion, number> = {
   hours: 5 * minute,
   battles: 5 * minute,
   links: 5 * minute,
+  clicks: 5 * minute,
+  slowClicks: 5 * minute,
   errors: 5 * minute,
   places: 5 * minute,
   pageErrors: 5 * minute,

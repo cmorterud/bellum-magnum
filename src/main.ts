@@ -1,4 +1,5 @@
 import "./carry-over-start";
+import "./app/held-view-start";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
 import "./style.css";
@@ -93,6 +94,7 @@ import {
 } from "./app/battle-state";
 import { battlefield } from "./app/sounds";
 import { trained } from "./app/controls";
+import { buildBattlefield } from "./app/slow-start";
 import { careerCounts, career, ownName, recordSeed, firstSoldier, playerSide } from "./app/soldier";
 import { supportsRain } from "./weather";
 import { battlefieldChoices, tanksOn, rainOn, chosenLoadout, fetchKitGuns } from "./app/kit-choice";
@@ -101,9 +103,7 @@ import { glasses, setGlasses } from "./app/glasses";
 import { start, makeBattleAhead } from "./app/battle-flow";
 import {
   phoneBriefing,
-  coveredBuild,
   coveredSliceMs,
-  showPreparing,
   beginOnBriefing,
   goOver,
   drawNothingCovered,
@@ -258,12 +258,7 @@ try {
   const builtQuality = activeQuality();
   if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) building.afterwards = new Afterwards();
   if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);
-  await building.buildGradually({
-    // Behind the cover nothing on the page needs quick answers, so it is laid faster.
-    ...(behindCover ? coveredBuild(map.id) : {}),
-    onSlice: (stage) => showPreparing(stage),
-    ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
-  });
+  await buildBattlefield(building, behindCover);
   performance.mark("load:built");
   setRenderer(building);
   // Render review frames must be whole: draws wait for their shaders in battle.
@@ -284,7 +279,6 @@ try {
     setInterval(() => {
       renderer!.app.renderNextFrame = true;
     }, 5000);
-  if (params.has("pausetest")) void import("./app/pause-test").then((test) => test.beginPauseTest());
   // ?standIns=0 draws every soldier in full; ?standIns=<metres> moves the switch.
   // ?profile: per-frame GPU and draw statistics for `npm run profile`.
   if (params.has("profile")) {

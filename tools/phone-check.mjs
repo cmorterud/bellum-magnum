@@ -15,7 +15,7 @@
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
 // --auto-on comes in with it on already, as from the results of a battle where it was.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
-// --link puts that battle in the address too, for one the page offers only to whoever has its link (souville).
+// --link puts that battle in the address too, for one the page offers only to whoever has its link.
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
 // --guns (with --map st-eloi) raises the field glasses, puts them away, and opens and closes the map.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).

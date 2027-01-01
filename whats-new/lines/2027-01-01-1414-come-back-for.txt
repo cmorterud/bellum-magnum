@@ -1,0 +1,1 @@
+When you fall, the screen now says what to come back for, such as a flag that is nearly yours.

@@ -39,6 +39,7 @@ import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzz
 import { heatRules } from "../weapon-heat";
 import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
 import { dustShare } from "../shell-dust";
+import { keepsCase } from "../spent-case";
 import { hangingClouds, smokeOpaque, smokeShape } from "../smoke";
 import { smokeVeilOf } from "../engine/render/smoke-veil";
 import { artilleryRules } from "../artillery";
@@ -771,6 +772,7 @@ export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>
     seed: e.projectile * 7.13 + e.actor * 0.37,
     near,
   });
+  if (keepsCase(e.weapon, mounted)) self.fx().chambered.set(e.actor, { weapon: e.weapon, weaponId: e.weaponId });
   // Low muzzles scour the ground; every shot adds a little to the haze.
   if (!crewed) self.battle().core.muzzleDust(e.from, dir, e.projectile * 3.1 + e.actor, mounted || e.weapon === "machineGun" ? 1 : 0.5);
 }

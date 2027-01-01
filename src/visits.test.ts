@@ -41,6 +41,20 @@ describe("visits", () => {
     expect(sent).toMatchObject([{ step: "here", ago: 12, text: "/", kind: "site" }]);
   });
 
+  it("says how clicks were answered as he goes, before its goodbye", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.clicks.press(0, "hero-deploy");
+    visits.clicks.timed({ startTime: 0, duration: 640, interactionId: 1 });
+    wait(1000);
+    visits.sight(true);
+    visits.sight(true);
+    visits.leave();
+    expect(steps(sent)).toEqual(["clicks", "clicks", "left"]);
+    expect(sent[0]).toMatchObject({ text: "site: hero-deploy", n: [1, 1, 1, 0, 0, 0, 640, -1] });
+    expect(sent[1].n).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+  });
+
   it("tells of a loading that never ends", () => {
     const { visits, sent, wait } = visit();
     visits.touch();

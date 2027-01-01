@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { clickNumbers } from "../src/click-waits";
 import { minuteNumbers, type VisitEvent } from "../src/visit-events";
 import { healthReport, healthRequest, type HealthEnv } from "./health";
 import { likeliest, type Kept, type Shelf } from "./health-kept";
@@ -6,6 +7,7 @@ import { playerArea, serverName } from "./health-places";
 import { healthQueries } from "./health-queries";
 import {
   healthChecks,
+  clickSummary,
   loadIsBad,
   loadList,
   loadSummary,
@@ -87,6 +89,11 @@ describe("/visit", () => {
     expect(maps.query).toContain(`THEN ${double("unevenPct")} ELSE 0.0 END) AS uneven`);
     expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
     expect(events.query).toContain("double5 AS n0");
+    const { clicks, slowClicks } = healthQueries(now, now - 3600),
+      click = (name: (typeof clickNumbers)[number]) => `double${5 + clickNumbers.indexOf(name)}`;
+    for (const name of clickNumbers.slice(0, 6)) expect(clicks.query).toContain(`SUM(${click(name)}) AS ${name}`);
+    expect(clicks.query).toContain(`argMax(${click("last")}, timestamp) AS ended`);
+    expect(slowClicks.query).toContain(`APPROX_MAX(${click("worstMs")}) AS worst`);
   });
   it("keeps which link brought him, and still takes an open page that doesn't say", async () => {
     expect(visitPoint(event({ from: "ig-40-soldiers" }), "chrome", "android", now * 1000).blobs![10]).toBe("ig-40-soldiers");
@@ -223,6 +230,29 @@ it("tells each visit's story in order and whether it is still going", () => {
   expect(visits[2].events.at(-1)!.step).toBe("left");
 });
 
+it("holds slow clicks before leaving against slow clicks at all", () => {
+  const of = (menu: number, menuSlow: number, ended: number) => ({
+    site: 10,
+    siteSlow: 0,
+    siteVerySlow: 0,
+    menu,
+    menuSlow,
+    menuVerySlow: 0,
+    ended,
+  });
+  expect(clickSummary([of(20, 2, 1), of(5, 0, 0), of(5, 0, -1)])).toMatchObject({
+    visits: 3,
+    slowVisits: 1,
+    site: { all: 30, slow: 0 },
+    menu: { all: 30, slow: 2 },
+    left: 2,
+    leftSlow: 1,
+  });
+  // They come after the battle's last word, and don't bring back somebody who left.
+  const [visit] = visitList([row("left", -5), row("clicks", -5), row("minute", -5)], now);
+  expect([visit.state, ...visit.events.map((e) => e.step)]).toEqual(["gone", "minute", "clicks", "left"]);
+});
+
 it("says where a player and his server are, and when a ping is from an earlier battle", () => {
   const online = { kind: "public", map: "trenches", area: "US east", server: "ord06 US" },
     minutes = [row("minute", -300, { ...online, n5: 130, n6: 2 }), row("minute", -240, { ...online, n5: 140, n6: 4 })];
@@ -294,7 +324,8 @@ describe("the page", () => {
   const ask = (path: string, env: Partial<HealthEnv>, allowed = true) =>
     healthRequest(new Request(`https://bellummagnum.com${path}`), env as HealthEnv, async () => allowed);
   it("is private", async () => {
-    for (const path of ["/health", "/health/", "/health/data"]) expect((await ask(path, {}, false))!.status).toBe(403);
+    for (const path of ["/health", "/health/", "/health/data", "/health/events?from=1&to=2"])
+      expect((await ask(path, {}, false))!.status).toBe(403);
     expect((await healthRequest(new Request("https://bellummagnum.com/health?key=guess"), {} as HealthEnv))!.status).toBe(403);
     expect(await ask("/healthy", {})).toBeNull();
     const page = (await ask("/health", {}))!;
@@ -302,6 +333,22 @@ describe("the page", () => {
     // The script runs: a mistake in its string shows only in a browser otherwise.
     const script = (await page.text()).match(/<script nonce="[^"]+">([\s\S]*)<\/script>/)![1];
     expect(() => new Function(script)).not.toThrow();
+  });
+  it("gives older events a day at a time", async () => {
+    const query = vi.fn(async (_: { query: string; params?: Record<string, unknown> }) => ({
+      data: [{ visit: "a" }],
+      rows: 1,
+      statistics: {},
+    }));
+    const env = { ANALYTICS_SQL: { query } } as unknown as HealthEnv;
+    for (const bad of ["", "?from=5&to=5", `?from=${now}&to=${now + 90_000}`, "?from=x&to=9"])
+      expect((await ask(`/health/events${bad}`, env))!.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+    const reply = (await ask(`/health/events?from=${now}&to=${now + 86_400}`, env))!;
+    expect(await reply.json()).toEqual([{ visit: "a" }]);
+    expect(reply.headers.get("Cache-Control")).toBe("no-store");
+    expect(query.mock.calls[0][0].params).toEqual({ from: "2027-01-15T08:00:00.000Z", to: "2027-01-16T08:00:00.000Z" });
+    expect((await ask("/health/events?from=1&to=2", {}))!.status).toBe(503);
   });
   it("never calls it fine when the records can't be read", async () => {
     const reply = await healthReport({} as HealthEnv, now * 1000, now - 3600);
@@ -384,9 +431,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 16 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 48);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 48);
+      // Three tries of each of the 18 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 54);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 54);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),
