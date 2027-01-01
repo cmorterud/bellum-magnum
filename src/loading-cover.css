@@ -50,6 +50,10 @@
 @media (max-width: 700px) { .cover-foot { grid-template-columns: 1fr; } .cover-back { grid-column: 1; } .cover-go { width: 100%; } }
 /* A phone on its side: no room for the picture, and the warning must not fall off the bottom. */
 @media (max-height: 420px) { .loading-cover .flash-warning { order: -1; } .cover-frame, .cover-mouse { display: none; } .cover-name { margin: 2px 0 4px; font-size: 28px; } .cover-foot { gap: 10px 32px; margin-top: 10px; } }
+/* In Firefox (src/loading-cover.ts): each new picture of it holds the shaders up. */
+.loading-cover.still:not(.lifting), .still .cover-picture, .still .cover-note.fresh { animation: none; }
+.still .cover-bar::after { display: none; }
+.still:not(.lifting) .cover-picture::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .loading-cover, .cover-picture, .cover-note.fresh, .cover-bar::after { animation: none; } .loading-cover.lifting, .cover-picture::after { transition: none; } }
 /* What the battle's text and panels are drawn with, shown once before it (src/hud-sample.ts): over the cover, or it is not painted. */
 .hud-sample { position: fixed; inset: 0; z-index: 61; overflow: hidden; opacity: .01; pointer-events: none; color: #eee8d7; }
