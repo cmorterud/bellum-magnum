@@ -802,6 +802,8 @@ function* build() {
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
       // even with its men coming back 10 m farther off for the second and third flags of a
       // lane. So it has less time than it had, 510 s and 360 (2026-12-29).
+      // For a battle of some ten minutes (src/battle-length.ts) it has less again, comes up
+      // 6 to 8 m nearer, and a flag falls in 8 s: it won 3 of 6 so (2027-01-01).
       formUp: layout.formUp,
       phases: (["GHI", "DEF", "ABC"] as const).map((flags, i) => {
         const { blue, red } = layout.phaseSpawns[i];
@@ -814,6 +816,7 @@ function* build() {
       ],
       pool: { perSoldier: 5.5, perPhase: 3 },
       clock: layout.clock,
+      captureTicks: 8 * 30,
       // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
@@ -1738,7 +1741,11 @@ function* build() {
   // Britain and Germany start about as far from the six flags between them. A
   // half metre here decides who takes the first ones: that much further west,
   // Germany won four bot matches in four; that much further east, Britain did.
-  even = { ...ground, sectors: domination, spawn: { blue: { x: layout.evenSpawns[0], z: 0 }, red: { x: layout.evenSpawns[1], z: 0 } } };
+  even = {
+    ...ground,
+    sectors: domination,
+    spawn: { blue: { x: layout.evenSpawns[0], z: 0 }, red: { x: layout.evenSpawns[1], z: 0 } },
+  };
   // The attack has Germany's howitzer too, for a co-op squad to raid
   // (src/squad-job.ts); the other modes are laid out without it above.
   const heavy = map.ordersLayout.siegeGuns;

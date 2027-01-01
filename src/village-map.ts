@@ -419,8 +419,8 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       lull: true,
       phases: [
         { flags: ["A", "B", "C"], spawn: { red: { x: 123, z: 0 }, blue: { x: -4, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { red: { x: 74, z: 0 }, blue: { x: -80, z: 0 } } },
-        { flags: ["G", "H"], spawn: { red: { x: -12, z: 0 }, blue: { x: -120, z: 0 } } },
+        { flags: ["D", "E", "F"], spawn: { red: { x: 68, z: 0 }, blue: { x: -80, z: 0 } } },
+        { flags: ["G", "H"], spawn: { red: { x: -22, z: 0 }, blue: { x: -120, z: 0 } } },
       ],
       // Each crossing opens the town behind it (src/offensive-lanes.ts).
       lanes: [
@@ -435,7 +435,11 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       // Germany won 10 of 16 bot matches at 40 a side with these, and 13 of 16
       // with 8.25 and 2.25 (2026-12-27).
       pool: { perSoldier: 7, perPhase: 2 },
-      clock: { start: 510, perPhase: 375 },
+      // For a battle of some ten minutes (src/battle-length.ts) the clock is far shorter
+      // than the 510 and 375 it had, a flag falls in 7 s and the Germans come up 6 to 10 m
+      // nearer: they won 3 of 6 so, and 1 of 4 on the clock alone (2027-01-01).
+      clock: { start: 450, perPhase: 45 },
+      captureTicks: 7 * 30,
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
       // the bombardment opens.

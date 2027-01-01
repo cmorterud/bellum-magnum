@@ -41,7 +41,8 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
   if (supportsHold(map)) modes.push(["hold", "Hold the Line", "Survive ten waves"]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);
   if (supportsOrders(map)) modes.push(["orders", "Changing Orders", "Hold, raid, defend. Win three orders of five"]);
-  if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Steal their flag. First to ${ctfRules.captureLimit}`]);
+  if (supportsCtf(map))
+    modes.push(["ctf", "Capture the flag", `Steal their flag. First to ${map.ctfCaptureLimit ?? ctfRules.captureLimit}`]);
   const mission = missionOf(map);
   if (mission && !modes.length) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);
   if (mission) modes.push(["mission", `Mission: ${missionBriefs[mission].name}`, missionBriefs[mission].players]);

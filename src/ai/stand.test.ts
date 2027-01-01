@@ -1,14 +1,15 @@
 import { expect, test } from "vitest";
 import { botCommand } from "../bot-brain";
 import { WorldCollision } from "../collision-world";
-import { dist } from "../map";
+import { dist, type MapDefinition } from "../map";
 import { Game } from "../simulation";
 import { verdunOffensiveMap } from "../verdun-map";
 import { commandHive } from "./commander";
 import { heldFire, observeStands, type Stand, standingTo, standPlace, standRules } from "./stand";
 
-// Verdun's defence, 40 a side, every man of it already near his flag.
-function defence(map = verdunOffensiveMap) {
+// Verdun's defence, 40 a side, every man of it already near his flag, with a full line where its own is four men.
+const fullLines = () => ({ ...verdunOffensiveMap, offensive: { ...verdunOffensiveMap.offensive!, stand: true as const } });
+function defence(map: MapDefinition = fullLines()) {
   const g = new Game(
     new WorldCollision(map),
     true,

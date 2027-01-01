@@ -40,7 +40,7 @@ it("places four neutral flags in the front trenches and captures one in fifteen 
   const g = scene(),
     { p, s } = atFlag(g);
   expect(g.scoring).toBe("domination");
-  expect(g.scoreLimit).toBe(300);
+  expect(g.scoreLimit).toBe(450);
   expect(g.sectors).toHaveLength(4);
   expect(g.sectors.filter((s) => s.home === "blue")).toHaveLength(2);
   expect(g.sectors.filter((s) => s.home === "red")).toHaveLength(2);
@@ -160,10 +160,10 @@ it("does not award team points for kills and ends at the score limit or timeout"
   game.players[0].respawnAt = 1e9;
   game.sectors[0].owner = "blue";
   game.sectors[0].control = 1;
-  game.scores.blue = 299;
+  game.scores.blue = 449;
   game.tick = 89;
   game.step(idle());
-  expect(game.scores.blue).toBe(300);
+  expect(game.scores.blue).toBe(450);
   expect(game.phase).toBe("ended");
   expect(game.winner).toBe("blue");
   const timed = scene();

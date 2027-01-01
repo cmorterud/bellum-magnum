@@ -1187,7 +1187,11 @@ export class Game {
         s,
         crowd(occupants, "blue"),
         crowd(occupants, "red"),
-        this.hold ? holdRules.captureTicks : this.scoring === "domination" ? (this.map.captureTicks ?? dominationRules.captureTicks) : 300,
+        this.hold
+          ? holdRules.captureTicks
+          : this.scoring === "domination"
+            ? (this.map.offensive?.captureTicks ?? this.map.captureTicks ?? dominationRules.captureTicks)
+            : 300,
       );
       if (this.scoring === "domination" && owner && !s.owner)
         this.emit({

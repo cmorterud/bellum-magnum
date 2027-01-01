@@ -467,21 +467,25 @@ const gallipoli = onceWork(function* () {
       // south and centre, then north, then up.
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 48, z: 0 } } },
-        { flags: ["C", "D"], spawn: { blue: { x: -24, z: 0 }, red: { x: 90, z: 0 } } },
+        { flags: ["C", "D"], spawn: { blue: { x: -16, z: 0 }, red: { x: 90, z: 0 } } },
         // One hill at a time, with ANZAC coming up behind it.
-        { flags: ["E"], spawn: { blue: { x: -16, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
-        { flags: ["F"], spawn: { blue: { x: -6, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
+        { flags: ["E"], spawn: { blue: { x: -6, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
+        { flags: ["F"], spawn: { blue: { x: 6, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
         // Scrubby Knoll alone, then the summit alone: the whole battle ends on
         // Chunuk Bair, with the Dardanelles in sight beyond it.
-        { flags: ["H"], spawn: { blue: { x: 22, z: 38, half: 22 }, red: { x: 96, z: 0 } } },
-        { flags: ["G"], spawn: { blue: { x: 22, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
+        { flags: ["H"], spawn: { blue: { x: 32, z: 38, half: 22 }, red: { x: 96, z: 0 } } },
+        { flags: ["G"], spawn: { blue: { x: 32, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
       ],
       waves: true,
-      stand: true,
+      // Four men in a line, ANZAC coming up 8 to 12 m nearer and a flag falling in 9 s,
+      // since the whole attack has about nine minutes (src/battle-length.ts): it won 6 of 8
+      // bot battles so, 2 of 8 with six men and 15 s, and none as it was (2027-01-01).
+      stand: 4,
       // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
       // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).
       pool: { perSoldier: 3.5, perPhase: 1.25 },
-      clock: { start: 450, perPhase: 240 },
+      clock: { start: 450, perPhase: 15 },
+      captureTicks: 9 * 30,
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
       // creeping barrage yet; whoever crossed did it in the open.

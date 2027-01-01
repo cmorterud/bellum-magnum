@@ -36,7 +36,7 @@ const browserName = process.env.PLAY_BROWSER ?? "chromium";
 const [width, height] = (process.env.FIRST_BATTLE_WINDOW ?? "1280x720").split("x").map(Number);
 const origin = `http://127.0.0.1:${port}/`;
 const loadLimitMs = 180_000;
-// Seconds of battle each part may take. All of it fits in the battle's eight minutes.
+// Seconds of battle each part may take. All of it fits in the battle's nine minutes.
 const limits = { walk: 30, fight: 90, guns: 200, die: 60, comeBack: 12 };
 /** How far the view turns for a pixel of mouse travel (src/app/input.ts). */
 const turnPerPixel = { eyes: 0.002, sights: 0.0013, glasses: 0.0008 };
@@ -344,7 +344,7 @@ async function play() {
   });
   await step("Pick a class", async () => {
     await page.click(".solo-door");
-    // The battle a stranger is offered, by its shorter rules: at most eight minutes, artillery included.
+    // The battle a stranger is offered, by its shorter rules: at most nine minutes, artillery included.
     await page.click('.mode-tiles .tile[data-value="domination"]');
     await page.click('.size-tiles .tile[data-value="16"]');
     await page.click('.class-card[data-class="assault"]', { timeout: loadLimitMs });
