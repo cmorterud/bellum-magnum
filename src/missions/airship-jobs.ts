@@ -9,7 +9,8 @@ import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { undersideLevel } from "../zeppelin-underside";
-import { zeppelinLevels } from "../zeppelin-map";
+import { wayTo } from "../stairways";
+import { zeppelinLevels, zeppelinMap } from "../zeppelin-map";
 import { blast, dropAway, kill } from "./airship-fire";
 import type { Deal } from "./airship-deal";
 import { atWheel, heldUp, inCar, rake, raking, troubleOver, turning, wheelOf, wheelRules, wheelTied } from "./airship-wheel";
@@ -169,8 +170,8 @@ export function workJobs(g: Game, m: MissionState): boolean {
 /** Nobody goes hunting for the players while the wheel is what matters. */
 export const wheelTurning = (m: MissionState) => !!wheelOf(m)?.done;
 
-/** The next step of the way to a job on another deck. */
-export function wayToJob(q: MissionGoal, p: V3): V3 | undefined {
+/** The next step of the way to a job on another deck: everybody comes down on top of her, with every job below. */
+export function wayToJob(q: MissionGoal, p: V3): (V3 & { up?: boolean }) | undefined {
   if (q.id === "wheel") {
     if (p.y < keel - 0.6) return undefined;
     if (p.y < 3) return { x: 41.4, y: keel, z: -1.1 };
@@ -179,7 +180,7 @@ export function wayToJob(q: MissionGoal, p: V3): V3 | undefined {
   if (q.urgent && p.y < keel - 0.6) return q.z > 5 ? { x: 44.6, y: undersideLevel, z: 9.1 } : { x: 48, y: undersideLevel, z: -1.1 };
   // Down the hatch at the stern.
   if (q.id === "radio" && p.y > keel - 0.6 && p.y < 3) return { x: -41.4, y: keel, z: 1.1 };
-  return undefined;
+  return wayTo(zeppelinMap, p, q).stair;
 }
 
 export const jobView: Pick<MissionView, "prompt"> = {
