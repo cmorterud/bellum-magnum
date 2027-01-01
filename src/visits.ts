@@ -1,4 +1,5 @@
 import { beaconSender, fieldReportsAllowed, scrub } from "./field-reports";
+import { browserScriptError } from "./browser-script-error";
 import { cameFrom } from "./came-from";
 import { isBattleRoom } from "./coop/squads";
 import { watchCover, type CoverNews } from "./loading-cover";
@@ -256,7 +257,7 @@ export class Visits {
     page.addEventListener("pagehide", () => this.leave());
     page.document?.addEventListener("visibilitychange", () => this.sight(page.document.hidden));
     page.addEventListener("error", (e) => {
-      if (!this.gameReports && e.message) this.step("error", e.message, onPage);
+      if (!this.gameReports && e.message && !browserScriptError(e)) this.step("error", e.message, onPage);
     });
     page.addEventListener("unhandledrejection", (e) => {
       if (!this.gameReports) this.step("error", String(e.reason), onPage);

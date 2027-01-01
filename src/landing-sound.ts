@@ -358,7 +358,8 @@ export class LandingSoundscape {
     this.master.gain.setTargetAtTime(audible ? landingMix.master * this.level : 0, t, audible ? landingMix.fadeIn : landingMix.fadeOut);
     window.clearInterval(this.timer);
     if (audible) {
-      void c.resume();
+      // An iPhone refuses while a call or another app has the sound: ask again at the next touch.
+      c.resume().catch(() => document.addEventListener("pointerup", () => this.apply(), { once: true }));
       this.scheduler ??= new SoundscapeScheduler(Math.random, c.currentTime);
       this.timer = window.setInterval(() => this.tick(), 250);
       this.tick();
