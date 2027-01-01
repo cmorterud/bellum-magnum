@@ -60,9 +60,9 @@ function barAt(ms: number) {
   return to + Math.max(0, barRules.creepTo - to) * Math.min(1, (ms - barRules.arriveMs) / barRules.creepMs);
 }
 /**
- * Firefox makes the battle's shaders and every new picture of the page in turn, on one thread: a cover that moves took a
- * quarter of the whole loading (Verdun 20 s in place of 27, Windows, 2027-01-01). So there it holds still, and the bar
- * goes on a percent at a time.
+ * Firefox makes the battle's shaders and every new picture of the page in turn, on one thread, so a cover that moves
+ * holds the battle up: by about 3 s in 17 on Mons (Windows without a graphics card, 2027-01-01). So there it holds still,
+ * and the bar goes on a percent at a time.
  */
 const holdsStill = () => /firefox/i.test(navigator.userAgent);
 const barNow = () => barAt(performance.now() - since);

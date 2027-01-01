@@ -1,0 +1,1 @@
+Battles load a few seconds faster in Firefox.
