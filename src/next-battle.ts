@@ -24,6 +24,8 @@ export function nextBattles(o: {
   log: readonly Pick<LogEntry, "map">[];
   /** On a weak computer (src/basic-computer.ts): only the light battlefields, and one of them first after a heavy one. */
   basic?: boolean;
+  /** The battle just fought is too much for this phone (src/phone-visit.ts), so it isn't offered again. */
+  tooMuch?: boolean;
 }): NextBattle[] {
   const { field, mode, log } = o;
   // Never fought counts as longest ago; between equals, the bigger battle.
@@ -40,6 +42,7 @@ export function nextBattles(o: {
   // A mode that only this map has is made up with other ways of fighting.
   const away = [...same.slice(0, 2), ...different].slice(0, 3),
     again = { field, mode };
+  if (o.tooMuch) return away;
   return o.won || (o.basic && field.weight === "heavy") ? [...away, again] : [again, ...away];
 }
 

@@ -5,7 +5,7 @@ import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
 import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
-import { autoMoveKey, phoneMaps, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
+import { autoMoveKey, phoneMapsFor, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, phoneFields, missionPicture, modeOf } from "../site/catalogue";
 import { trialKeys } from "../trial-keys";
@@ -23,7 +23,8 @@ const picture = ({ field, mode }: NextBattle) => (mode.mission ? missionPicture(
 export function offerNext(won: boolean, result: string, again = "Play again") {
   const here = fieldById(map.id);
   if (training || !here) return { html: "", label: again, go: () => start(), bind() {} };
-  const fought = modeOf(here, pageCoopMode),
+  const phoneMaps = phoneMapsFor(basicComputer.weakPhone),
+    fought = modeOf(here, pageCoopMode),
     offers = nextBattles({
       fields: phoneVisit.on ? [...fields, ...phoneFields].filter((f) => phoneMaps.includes(f.id) || phoneMissions.includes(f.id)) : fields,
       field: here,
@@ -31,6 +32,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
       won,
       log: career.log,
       basic: basicComputer.on,
+      tooMuch: phoneVisit.on && basicComputer.weakPhone && !phoneMaps.includes(here.id) && !phoneMissions.includes(here.id),
     });
   let pick = offers[0];
   /** How good the bots are in the battle picked; a phone's stay easy. */

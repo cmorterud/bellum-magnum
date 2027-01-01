@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { phoneAsked, phoneFov, phoneMaps, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
+import { phoneAsked, phoneFov, phoneMaps, phoneMapsFor, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
 import { difficultyNames } from "../coop/squads";
 import { issuedKits } from "../issued-kits";
 import { lightMachineGuns } from "../loadouts";
@@ -48,6 +48,19 @@ it("offers the battles a phone has the memory for, the lightest first, and never
   expect(phoneMaps).toHaveLength(6);
   // Measured (2027-01-01): more than the heaviest of these, at the start or after some minutes.
   for (const id of ["verdun", "trenches", "village", "spring-offensive"]) expect(phoneMaps).not.toContain(id);
+});
+
+it("offers a weak phone only the lighter battles, and after a heavy one never that one again", () => {
+  expect(phoneMapsFor(false)).toBe(phoneMaps);
+  const light = phoneMapsFor(true);
+  expect(light).toEqual(["railhead", "zeppelin", "fort-vaux", "st-eloi"]);
+  const fields = [...new Set([...light, ...phoneMissions])].map((id) => fieldById(id)!),
+    field = fieldById("gallipoli")!;
+  for (const won of [true, false]) {
+    const offers = nextBattles({ fields, field, mode: field.modes[0], won, log: [{ map: field.id }], basic: true, tooMuch: true });
+    expect(offers).toHaveLength(3);
+    for (const offer of offers) expect(fields).toContain(offer.field);
+  }
 });
 
 it("offers the phone's other battles after each of them", () => {

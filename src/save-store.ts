@@ -36,6 +36,8 @@ export const saveKeys = {
   squadOpen: "bellum-magnum.squad-open",
   // Whether the graphics chip is a basic one, "basic" or "able" (src/basic-computer.ts).
   chip: "bellum-magnum.chip",
+  // Whether a phone is offered only the lighter battles, "weak" or "able" (src/basic-computer.ts).
+  phone: "bellum-magnum.phone",
   // Told that online battles may run slowly here, he went all the same (src/site/light-offer.ts).
   onlineAnyway: "bellum-magnum.online-anyway",
   // Told that a big map may run slowly here, he played it all the same (src/site/heavy-warning.ts).

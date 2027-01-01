@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { basicComputer, findBasicComputer, foundTooSlow } from "./basic-computer";
+import { basicComputer, findBasicComputer, foundTooSlow, foundWeakPhone } from "./basic-computer";
 import { isBasicChip } from "./graphics-chips";
 import { AutoQuality } from "./graphics-quality";
 import { lightBattle } from "./light-battle";
@@ -115,6 +115,39 @@ describe("a basic computer", () => {
     expect(basicComputer.on).toBe(false);
     findBasicComputer(new URLSearchParams("chip=basic"), true, store);
     expect(basicComputer.on).toBe(true);
+  });
+
+  it("is a weak phone by its chip or a far too slow battle, and not because its picture was made plainer", async () => {
+    const started: { onmessage?: (e: { data: boolean }) => void }[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          started.push(this);
+        }
+      },
+    );
+    const ask = async (store: SaveStore, chip?: boolean) => {
+      findBasicComputer(none(), false, store, true);
+      if (chip !== undefined) started.at(-1)!.onmessage!({ data: chip });
+      await basicComputer.known;
+      return { on: basicComputer.on, weakPhone: basicComputer.weakPhone };
+    };
+    const slow = browser();
+    expect(await ask(slow, true)).toEqual({ on: true, weakPhone: true });
+    expect(await ask(slow)).toEqual({ on: true, weakPhone: true });
+    // An iPhone held to 30 frames a second: its chip is asked about once more, and is a good one.
+    const held = browser({ [saveKeys.chip]: "basic" });
+    expect(await ask(held, false)).toEqual({ on: true, weakPhone: false });
+    expect(held.get(saveKeys.chip)).toBe("basic");
+    expect(await ask(held)).toEqual({ on: true, weakPhone: false });
+    expect(started).toHaveLength(2);
+    foundWeakPhone(held);
+    expect(basicComputer.weakPhone).toBe(true);
+    expect(await ask(held)).toEqual({ on: true, weakPhone: true });
+    // A computer is never one.
+    findBasicComputer(none(), false, slow, false);
+    expect(basicComputer).toMatchObject({ on: true, weakPhone: false });
   });
 
   it("holds nobody up when no answer comes", async () => {

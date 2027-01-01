@@ -21,7 +21,10 @@ export interface PhoneTools {
   modeOf: typeof modeOf;
   lightBattle: typeof lightBattle;
   missionPicture: typeof missionPicture;
+  /** The battles this phone is offered, the lightest first. */
   phoneMaps: readonly string[];
+  /** It is offered only the lighter ones, and told so. */
+  weakPhone: boolean;
   phoneMissions: readonly string[];
   straightOn: string;
   /** The notes of pages the browser closed (src/open-pages.ts crashedPages). */
@@ -162,6 +165,7 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
           return `<button type="button" data-offer="${i}" data-map="${f.id}${m ? "-mission" : ""}"><img src="${picture}" alt="" width="320" height="180"><strong>${name}</strong><small>${kind}</small></button>`;
         })
         .join("")}</div>
+      ${tools.weakPhone && !linked.length ? `<p class="phone-lighter">These are the lighter battles, which run better on this phone.</p>` : ""}
       <button type="button" class="phone-go">Try it here</button>
       <p class="phone-turn">Turn your phone sideways to see more.</p>
     </div></div>`;

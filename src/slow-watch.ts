@@ -15,6 +15,9 @@ export const slowWatchRules = {
 /** A phone this slow is drawn more plainly from its next battle on (src/basic-computer.ts). */
 export const slowPhoneRules: typeof slowWatchRules = { ...slowWatchRules, belowFps: 32, spells: 2 };
 
+/** And one this slow is offered only the lighter battles. Well under 30, which a good phone is held to while it saves its battery. */
+export const weakPhoneRules: typeof slowWatchRules = { ...slowPhoneRules, belowFps: 24 };
+
 /** The pause page's part of it, once there is something to say. */
 export const slowBattle = { html: "" };
 
