@@ -294,8 +294,19 @@ for (const key in blank) {
   if (value && typeof value === "object") ownDefaults.push([key, () => cloneJson(value)]);
 }
 
-export function decodeSoldier(pose: SoldierSnapshot, local?: LocalSoldierSnapshot): Soldier {
-  const soldier: Record<string, unknown> = { ...blank };
+const written = new WeakSet<object>();
+/**
+ * A soldier as the page keeps him. `over`, if this made it, is a record of him
+ * from an earlier tick, written over in place of a new one. A record is some 9
+ * KB, and new ones for 80 men 30 times a second were a third of all the page
+ * threw away. In Firefox they spread what is kept over memory it never gave
+ * back, 500 MB in the first minutes of Verdun (January 2027).
+ */
+export function decodeSoldier(pose: SoldierSnapshot, local?: LocalSoldierSnapshot, over?: Soldier): Soldier {
+  const again = !!over && written.has(over),
+    soldier: Record<string, unknown> = again ? (over as unknown as Record<string, unknown>) : { ...blank };
+  if (again) for (const key in soldier) soldier[key] = blank[key];
+  else written.add(soldier);
   // Only what was sent is looked at: going through every field a soldier can
   // have took nearly twice as long, 128 times a tick in a full battle.
   for (const sent of [pose, local] as (Record<string, unknown> | undefined)[])

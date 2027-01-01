@@ -113,7 +113,7 @@ export function applyHalfTick(
       kept = !own && held.has(pose.id) ? game.players[pose.id] : undefined;
     // Nothing new of him but where he stands.
     if (kept) Object.assign(kept, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
-    const p = kept ?? decodeSoldier(pose as SoldierSnapshot, own ? local : undefined);
+    const p = kept ?? decoded(game, pose as SoldierSnapshot, local);
     const ride = p.tank !== undefined ? tanks.get(p.tank) : p.sidecar !== undefined ? bikes.get(p.sidecar) : undefined;
     if (ride && p.hp > 0) {
       p.x += ride.x;
@@ -123,6 +123,10 @@ export function applyHalfTick(
     return p;
   });
 }
+
+// The player himself is made anew: what he was a tick ago is compared with what he is now.
+const decoded = (game: Game, pose: SoldierSnapshot, local: LocalSoldierSnapshot) =>
+  pose.id === game.localPlayerId ? decodeSoldier(pose, local) : decodeSoldier(pose, undefined, game.players[pose.id]);
 
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
   if (!Number.isInteger(snapshot.tick)) return applySnapshotHalf(game, snapshot, local);
@@ -185,7 +189,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   Object.assign(game.artillery, artillery);
   // The opening shelling is the server's: its shells arrive like any others.
   delete game.artillery.opening;
-  game.players = players.map((pose) => decodeSoldier(pose, pose.id === game.localPlayerId ? local : undefined));
+  game.players = players.map((pose) => decoded(game, pose, local));
   game.emplacements = new Map(emplacements);
 }
 
