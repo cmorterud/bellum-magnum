@@ -38,6 +38,8 @@ export const saveKeys = {
   chip: "bellum-magnum.chip",
   // Whether a phone is offered only the lighter battles, "weak" or "able" (src/basic-computer.ts).
   phone: "bellum-magnum.phone",
+  // "slow" where building a big map showed a slow processor, "able" once it did not (src/slow-build.ts).
+  processor: "bellum-magnum.processor",
   // Told that online battles may run slowly here, he went all the same (src/site/light-offer.ts).
   onlineAnyway: "bellum-magnum.online-anyway",
   // Told that a big map may run slowly here, he played it all the same (src/site/heavy-warning.ts).

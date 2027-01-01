@@ -8,6 +8,7 @@ import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
 import { autoMoveKey, phoneMapsFor, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, phoneFields, missionPicture, modeOf } from "../site/catalogue";
+import { slowProcessor } from "../slow-build";
 import { trialKeys } from "../trial-keys";
 import { start } from "./battle-flow";
 import { padPlay } from "./controls";
@@ -31,7 +32,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
       mode: fought,
       won,
       log: career.log,
-      basic: basicComputer.on,
+      basic: basicComputer.on || slowProcessor(),
       tooMuch: phoneVisit.on && basicComputer.weakPhone && !phoneMaps.includes(here.id) && !phoneMissions.includes(here.id),
     });
   let pick = offers[0];

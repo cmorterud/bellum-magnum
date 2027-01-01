@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { fields } from "./site/catalogue";
-import { lighterAddress, slowBuildMs } from "./slow-build";
+import { builtFast, foundSlowProcessor, lighterAddress, slowBuildMs, slowProcessor } from "./slow-build";
 
 const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
   firefox = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0",
@@ -23,4 +23,20 @@ it("does not go by Firefox's time", () => {
 
 it("names real battlefields", () => {
   for (const id of Object.keys(slowBuildMs)) expect(fields.map((f) => f.id)).toContain(id);
+});
+
+it("remembers a slow processor until a big map is built fast", () => {
+  const kept = new Map<string, string>(),
+    store = { get: (key: string) => kept.get(key) ?? null, set: (key: string, value: string) => (kept.set(key, value), true) };
+  expect(slowProcessor(store)).toBe(false);
+  builtFast("spring-offensive", 100, chrome, store);
+  expect(kept.size).toBe(0);
+  foundSlowProcessor(store);
+  // Neither a small map, nor a slow build, nor Firefox's time says otherwise.
+  builtFast("railhead", 100, chrome, store);
+  builtFast("spring-offensive", limit, chrome, store);
+  builtFast("spring-offensive", 100, firefox, store);
+  expect(slowProcessor(store)).toBe(true);
+  builtFast("spring-offensive", limit - 1, chrome, store);
+  expect(slowProcessor(store)).toBe(false);
 });

@@ -22,7 +22,7 @@ export function nextBattles(o: {
   won: boolean;
   /** Newest first, the battle just fought included. */
   log: readonly Pick<LogEntry, "map">[];
-  /** On a weak computer (src/basic-computer.ts): only the light battlefields, and one of them first after a heavy one. */
+  /** On a weak computer (src/basic-computer.ts, src/slow-build.ts): only the light battlefields, and one of them first after a heavy one. */
   basic?: boolean;
   /** The battle just fought is too much for this phone (src/phone-visit.ts), so it isn't offered again. */
   tooMuch?: boolean;
