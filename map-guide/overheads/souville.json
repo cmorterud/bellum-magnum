@@ -1,0 +1,18 @@
+{
+ "map": "souville",
+ "commit": "13eebf5",
+ "rendered": "2027-01-01",
+ "images": [
+  {
+   "file": "souville.jpg",
+   "ground": "ornx",
+   "modes": [
+    "default",
+    "domination",
+    "ctf"
+   ],
+   "width": 1216,
+   "height": 900
+  }
+ ]
+}
