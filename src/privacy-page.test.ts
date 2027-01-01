@@ -19,6 +19,7 @@ const described: Record<string, readonly string[]> = {
     "landingSound",
     "squadOpen",
     "chip",
+    "phone",
     "onlineAnyway",
     "heavyAnyway",
     "uncounted",
