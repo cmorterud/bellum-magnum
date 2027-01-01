@@ -57,7 +57,7 @@ async function record(map, quality) {
   const page = new CDP(socket);
   await page.send("Page.enable");
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: programWatcher + ";" + drawNothing });
-  await page.send("Page.navigate", { url: `${base}?map=${map}&play=1&quality=${quality}` });
+  await page.send("Page.navigate", { url: `${base}?map=${map}&play=1&quality=${quality}&earlyprograms=0` });
   const until = Date.now() + 180_000;
   while (!(await page.evaluate("!!document.querySelector('.cover-go:not([hidden])')").catch(() => false))) {
     if (Date.now() > until) throw Error(`${map}: the start button never came`);

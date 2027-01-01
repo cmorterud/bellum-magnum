@@ -1,4 +1,5 @@
 // While the battlefield is built: the stages shown, the phone notice and the way in.
+import type * as pc from "playcanvas";
 import { ahead } from "../ahead";
 import { coverProgress, coverReady } from "../loading-cover";
 import { paintHudSample } from "../hud-sample";
@@ -6,13 +7,14 @@ import { comicLook } from "../art-look";
 import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
 import { pads } from "../pads";
-import { makeProgramsAhead } from "../programs-ahead";
+import { beginOwnPrograms, madeForOneOnly, makeProgramsAhead } from "../programs-ahead";
 import { coopState } from "./coop-state";
 import { battleSidebar, el, minimap } from "./page-shell";
 import { coopMode, autoJoin, drawingOff, renderReview } from "./params";
 import { game, renderer, started, setLeavingForMap } from "./battle-state";
 import { activeQuality } from "./graphics-choice";
 import { runSliced, WorkCancelled } from "../engine/sliced-work";
+import { onUnlessOff } from "../visual-switches";
 import { training } from "./page-map";
 import { start } from "./battle-flow";
 
@@ -94,12 +96,18 @@ const warmUpMs = () => (renderer.quiet?.tells === false ? slowlyMs : coveredWarm
 /** Longest the training briefing's button waits for the same. */
 const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
-export function coveredBuild(map: string) {
-  // (The list holds what the poster look is drawn with.) Not at Low: a computer that needs it has no processor to
-  // spare beside the build, and its button came 0.4 to 1.0 s later for it.
-  // Behind the website they are being made already (src/site/draw-ahead.ts).
+export function coveredBuild(map: string, device: pc.GraphicsDevice) {
   const quality = activeQuality();
-  if (!drawingOff && !renderReview && quality !== "low" && !comicLook() && !ahead.waiting) makeProgramsAhead(map, quality);
+  // (The list holds what the poster look is drawn with.)
+  if (!drawingOff && !renderReview && !comicLook()) {
+    // ?earlyprograms=0 leaves them to the engine: `npm run programs` records what it asks for.
+    if (madeForOneOnly(device)) {
+      if (onUnlessOff("earlyprograms")) void beginOwnPrograms(device, map, quality);
+    }
+    // Not at Low: a computer that needs it has no processor to spare beside the build, and its button came 0.4 to
+    // 1.0 s later for it. Behind the website they are being made already (src/site/draw-ahead.ts).
+    else if (quality !== "low" && !ahead.waiting) makeProgramsAhead(map, quality);
+  }
   return { budgetMs: coveredSliceMs };
 }
 // The player waits from here on: the rest of the machine joins in.
