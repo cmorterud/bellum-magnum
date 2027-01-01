@@ -1,0 +1,1 @@
+The Back button after a battle no longer leaves you on a loading screen that never ends.

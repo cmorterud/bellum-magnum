@@ -130,6 +130,9 @@ export function leaveFor(query: URLSearchParams, eyebrow: string, replace = fals
   if (field) raiseCover(coverCard(eyebrow, field));
   // Or the next page would tell him once more that he needs a computer.
   if (params.has(playsAnyway)) query.set(playsAnyway, "1");
+  // The browser may keep this page for the Back button, as it is now: under a cover that nothing will lift.
+  // One player went back through four of them (Android, 2026-12-31). Opened afresh, it is its own battle again.
+  addEventListener("pageshow", (event) => event.persisted && location.reload());
   const go = () => (replace ? location.replace(`?${query}`) : location.assign(`?${query}`));
   requestAnimationFrame(() => setTimeout(go));
 }
