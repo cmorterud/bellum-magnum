@@ -79,7 +79,11 @@ export interface VisitPlace {
   build: string;
   gpu: string;
   quality: string;
+  /** Online, where the battle's server runs, as the room said (serverPattern). */
+  server?: string;
 }
+/** A data centre and its country: "ord06 US". */
+export const serverPattern = /^[a-z]{3}[0-9]{0,3}( [A-Z]{2})?$/;
 export interface VisitEvent extends VisitPlace {
   v: 1;
   visit: string;
@@ -123,6 +127,7 @@ export function visitProblem(e: unknown): string | null {
   ] as const)
     if (typeof x[key] !== "string" || x[key].length > most) return `Bad ${key}`;
   if (x.from !== undefined && (typeof x.from !== "string" || !fromPattern.test(x.from))) return "Bad from";
+  if (x.server !== undefined && (typeof x.server !== "string" || !serverPattern.test(x.server))) return "Bad server";
   if (x.played !== undefined && !num(x.played, 0, 3600)) return "Bad played";
   if (!num(x.ago, 0, 3600)) return "Bad ago";
   if (!num(x.since, -1, 1e9)) return "Bad since";

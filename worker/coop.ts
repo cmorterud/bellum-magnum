@@ -107,6 +107,8 @@ export interface Env
   // per-minute and round-end stats, kept three months (Workers Logs keeps
   // them only days). Read with tools/coop-rooms.mjs.
   COOP_STATS?: AnalyticsEngineDataset;
+  // Where this room's own server runs (worker/battles/inside.ts); missing in the live Worker.
+  SERVER_PLACE?: string;
 }
 // A player gone this long from a round has a bot fight for them until they are
 // back; their seat stays theirs the whole minute (reconnectMs).
@@ -501,7 +503,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       ...(current.runner ? { runner: current.runner } : {}),
     } satisfies Claim;
     socket.serializeAttachment(player);
-    this.send(socket, { type: "waiting", seat, token: player.token, ack: 0 });
+    this.send(socket, { type: "waiting", seat, token: player.token, ack: 0, server: this.env.SERVER_PLACE });
     // Theirs again, or given away because there was no other place.
     if (heldSeats.some((h) => h.seat === seat))
       await this.ctx.storage.put(
@@ -700,7 +702,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     room.markActive(seat, now);
     socket.serializeAttachment(session.claim);
     if (previous?.readyState === WebSocket.OPEN) this.reject(previous, "You rejoined this seat in another connection.");
-    this.send(socket, { type: "waiting", seat, token, ack: room.ack(seat) });
+    this.send(socket, { type: "waiting", seat, token, ack: room.ack(seat), server: this.env.SERVER_PLACE });
     if (room.game.phase === "ended") {
       session.history = false;
       // The squad moved: this page has built the next battlefield, not the last one.
@@ -764,7 +766,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     room.join(seat, message.kit, claim.look);
     room.markActive(seat, now);
     this.totals.joins++;
-    this.send(socket, { type: "waiting", seat, token: claim.token, ack: room.ack(seat) });
+    this.send(socket, { type: "waiting", seat, token: claim.token, ack: room.ack(seat), server: this.env.SERVER_PLACE });
     if (room.game.phase === "ended") {
       session.history = false;
       const snapshot = room.snapshot();

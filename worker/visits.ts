@@ -1,5 +1,6 @@
 import { chipName } from "./chip-name";
 import { browserFamily, osFamily } from "./field-reports";
+import { playerArea } from "./health-places";
 import { callerAddress, overLimit } from "./limits";
 import { type ErrorWatchEnv, type Later, tellRelease } from "./trouble";
 import { originAllowed, requestOrigin } from "./origins";
@@ -9,8 +10,9 @@ import { RateLimit } from "../src/war-tally";
 
 // POST /visit: one thing that happened in a visit (src/visits.ts), kept three
 // months as one Analytics Engine data point. The owner's page reads them back
-// (worker/health.ts). No address and no country is stored, and nothing that
-// links one visit to the next.
+// (worker/health.ts). The player's country is stored with it, in the
+// United States and Canada also west, middle or east (worker/health-places.ts),
+// but no address, and nothing that links one visit to the next.
 export interface VisitsEnv extends ErrorWatchEnv {
   VISITS?: AnalyticsEngineDataset;
   // Cloudflare's rate limiter (wrangler.jsonc "ratelimits"); missing in unit tests.
@@ -22,11 +24,11 @@ const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", 
 const perAddress = new RateLimit(60, 60_000);
 
 /** The row for a checked event. worker/health-queries.ts reads these by position. */
-export function visitPoint(e: VisitEvent, browser: string, os: string, nowMs: number): AnalyticsEngineDataPoint {
+export function visitPoint(e: VisitEvent, browser: string, os: string, nowMs: number, area = ""): AnalyticsEngineDataPoint {
   const at = Math.round(nowMs / 1000 - e.ago);
   return {
     indexes: [e.visit],
-    blobs: [e.step, e.build, e.kind, e.map, e.mode, browser, os, e.text, chipName(e.gpu), e.quality, e.from ?? ""],
+    blobs: [e.step, e.build, e.kind, e.map, e.mode, browser, os, e.text, chipName(e.gpu), e.quality, e.from ?? "", area, e.server ?? ""],
     // When it happened; when this browser last did it, 0 for never. The last: seconds a "minute" covers, 0 for not said.
     doubles: [at, e.since < 0 ? 0 : at - e.since, e.load, e.ago, ...minuteNumbers.map((_, i) => e.n[i] ?? 0), e.played ?? 0],
   };
@@ -59,7 +61,9 @@ export async function visitRequest(request: Request, env: VisitsEnv, later: Late
   if (isTestRun(ua, (event as VisitEvent).build)) return new Response(null, { status: 204, headers });
   tellRelease(env, later);
   try {
-    env.VISITS?.writeDataPoint(visitPoint(event as VisitEvent, browserFamily(ua), osFamily(ua), Date.now()));
+    env.VISITS?.writeDataPoint(
+      visitPoint(event as VisitEvent, browserFamily(ua), osFamily(ua), Date.now(), playerArea((request as { cf?: unknown }).cf)),
+    );
   } catch {
     return new Response("Not kept", { status: 503, headers });
   }

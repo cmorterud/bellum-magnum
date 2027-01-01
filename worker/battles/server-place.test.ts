@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { entryHeader, playerEntry } from "../battle-place";
 import { serverPlaces } from "../health-report";
-import { cameIn, looked, serverPlace, whereaboutsPoint, type Whereabouts } from "./server-place";
+import { cameIn, looked, serverLine, serverPlace, whereaboutsPoint, type Whereabouts } from "./server-place";
 
 const server = serverPlace({ CLOUDFLARE_LOCATION: "ord", CLOUDFLARE_REGION: "ENAM", CLOUDFLARE_COUNTRY_A2: "US" });
 
@@ -15,6 +15,13 @@ it("remembers where the server ran, who it was started for and the last round tr
   expect(point.indexes).toEqual(["0123456789abcdef"]);
   expect(point.blobs?.slice(0, 2)).toEqual(["server", "trenches"]);
   expect(JSON.parse(point.blobs?.[3] as string)).toEqual({ server, entries: ["DTW", "EWR"], pings: [31, 44] });
+});
+
+it("tells the players' pages where the server runs, when it knows", () => {
+  expect(serverLine({ CLOUDFLARE_LOCATION: "ord06", CLOUDFLARE_COUNTRY_A2: "US" })).toBe("ord06 US");
+  expect(serverLine({ CLOUDFLARE_LOCATION: "ord06" })).toBe("ord06");
+  for (const none of [{}, { CLOUDFLARE_LOCATION: "", CLOUDFLARE_COUNTRY_A2: "US" }, { CLOUDFLARE_LOCATION: "local test" }])
+    expect(serverLine(none)).toBeUndefined();
 });
 
 it("shows the owner where each battle ran", () => {

@@ -27,7 +27,7 @@
           browser storage: src/save-store.ts (saveKeys, savedPictures), src/left-marks.ts, src/kept-pictures.ts, src/coop/client.ts (reconnect token), src/came-from.ts, src/war-tally.ts (backoff)
           play counts: src/analytics.ts, docs/ANALYTICS.md
           field reports: src/field-reports.ts, src/open-pages.ts, worker/field-reports.ts, worker/server-faults.ts
-          visits: src/visits.ts, src/visit-events.ts, src/battle-notes.ts, worker/visits.ts
+          visits: src/visits.ts, src/visit-events.ts, src/battle-notes.ts, worker/visits.ts, worker/health-places.ts
           blocked content: worker/csp-reports.ts, worker/_headers
           kept errors: worker/error-watch.ts
           public copies on GitHub: .github/workflows/error-alerts.yml, tools/error-alerts.mjs
@@ -41,7 +41,7 @@
       -->
       <article id="privacy">
         <h1>Privacy and contact</h1>
-        <p class="byline">Last updated 30 December 2026</p>
+        <p class="byline">Last updated 1 January 2027</p>
 
         <p class="lede">{{site.name}} is a free game you play in your browser. You don't need an account, and the game never asks for your name or email address.</p>
 
@@ -91,6 +91,7 @@
           <li><b>How your battle went:</b> your class, shots, kills, deaths, flags, distance moved, the equipment you used, the result, and the last few things that happened.</li>
           <li><b>How well the game ran:</b> loading time, whether you switched to another tab or app while it loaded or in a battle, smoothness, freezes, memory use, connection quality and error messages.</li>
           <li><b>Your device:</b> graphics settings, graphics card model, number of processor cores, rough memory size, and the type of browser and system, such as Firefox on Windows.</li>
+          <li><b>Roughly where you are:</b> your country. In the United States and Canada, also whether you are in the west, the middle or the east. In an online battle, also the city the game's server is in. This shows why a connection is slow. Your town and address are never saved.</li>
           <li><b>How you got here:</b> the name in the link you followed, if it had one. For example, <code>?from=ig-40-soldiers</code> says which video the link was posted with.</li>
           <li><b>How long since your last visit:</b> a rough time, to tell new players from returning ones.</li>
         </ul>
@@ -143,7 +144,7 @@
         <p>If you post a time to the Training board, the server keeps your made-up soldier name, your times, the date and your browser's random ID. The best times are shown to everyone, but the ID is not. There is no set date for deleting them. To have yours removed, email us the soldier name and the time.</p>
 
         <h2 id="address">Your IP address</h2>
-        <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the error and performance reports, and your continent. When you press Play online, the game uses your continent to find a battle near you. It keeps the continent of whoever started a battle until that battle ends.</p>
+        <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the reports about your visit, errors and performance. In the United States and Canada, it also works out which part of the country you are in. And it works out your continent. When you press Play online, the game uses your continent to find a battle near you. It keeps the continent of whoever started a battle until that battle ends.</p>
         <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a code made from it with a secret key. Without that key, the code can't be turned back into your address:</p>
         <ul>
           <li><b>Online battles:</b> while you are connected and the battle runs, to limit how many battles one connection can start. It is deleted within a few minutes of the battle ending and you leaving.</li>
