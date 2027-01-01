@@ -27,7 +27,7 @@ import { combatReactionPose } from "../combat-reaction";
 import { rearFigures, rearPose, rearVisible } from "../rear-figures";
 import { idleFidget, idleRules, wallBeside } from "../idle-life";
 import { gripShift, type GripShift } from "../grip-shift";
-import { mantleKind, mantlePose } from "../mantle-pose";
+import { mantleKind, mantlePose, vaultLands } from "../mantle-pose";
 import { type Flinch, woundedPosture } from "../hit-reaction";
 import { struckMen } from "../struck-men";
 import { easeShape, flatShape, gaitShape, groundGait, groundGaitRules } from "../ground-gait";
@@ -309,7 +309,7 @@ export function poseMantle(self: Renderer, rig: SoldierRig, m: Mantle, tick: num
   );
   rig.body.setLocalRotation(mix(rig.body.getLocalRotation(), pose.pitch, pose.yaw, pose.roll));
   rig.upper.setLocalRotation(mix(rig.upper.getLocalRotation(), pose.upper, 0, 0));
-  rig.hips.setLocalEulerAngles(0, 0, 0);
+  rig.hips.setLocalEulerAngles(0, 0, pose.swing * w);
   for (let i = 0; i < 2; i++) {
     const leg = pose.legs[i];
     rig.legs[i].hip.setLocalRotation(mix(rig.legs[i].hip.getLocalRotation(), leg.hip, 0, 0));
@@ -331,6 +331,15 @@ export function poseMantle(self: Renderer, rig: SoldierRig, m: Mantle, tick: num
   const carriedAt = rig.rifle.getLocalPosition().clone();
   carriedAt.lerp(carriedAt, carry, w);
   rig.rifle.setLocalPosition(carriedAt.lerp(carriedAt, laidAt, pose.left));
+  // Off the edge, his right hand is at the grip of the rifle the left carries.
+  self.poseArm(
+    rig,
+    1,
+    rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(...(rig.design?.trigger ?? ([0, -0.03, 0.14] as const)))),
+    armLengths.upper,
+    armLengths.forearm,
+    w,
+  );
   if (pose.right > 0) {
     const hand = toUpper.transformPoint(new pc.Vec3(m.edge.x, m.edge.y + 0.04, m.edge.z).add(right.mulScalar(0.3)));
     self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm, pose.right);
@@ -762,7 +771,10 @@ export function animateSoldier(
   );
   if (carry.low + carry.port > 0.001)
     rig.rifle.setLocalRotation(carryTurn.copy(rig.rifle.getLocalRotation()).mul(carryRotation(held, carryStep)));
-  const landing = Math.max(0, Math.min(1, 1 - (tick - p.landedAt) / 7));
+  // Over a wall, his knees give as his feet meet the ground, a moment before the vault is over.
+  if (p.mantle?.vault) rig.vaultedAt = p.mantle.startTick + (p.mantle.endTick - p.mantle.startTick) * vaultLands;
+  const since = tick - (rig.vaultedAt !== undefined && p.landedAt - rig.vaultedAt < 4 ? rig.vaultedAt : p.landedAt),
+    landing = since < 0 ? 0 : clamp01(1 - since / 7);
   if (p.hop || p.fall || landing > 0) {
     const flight = p.hop ? Math.max(0, Math.min(1, (tick - p.hop.startTick) / ((30 * 2 * hopSpeed) / hopGravity))) : 0;
     const tuck = p.hop ? Math.sin(flight * Math.PI) : p.fall ? Math.min(0.45, -p.fall.velocity / 16) : Math.sin(landing * Math.PI) * 0.55;

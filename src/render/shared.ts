@@ -1,3 +1,4 @@
+import type { Climb } from "../climb-view";
 import type { OwnGun } from "./blender-gun";
 import type { MountedParts } from "./mounted-gun";
 import type { ReloadView } from "./view-reload";
@@ -305,6 +306,8 @@ export type SoldierRig = {
   deathFrom?: JointPose;
   /** Metres a man killed at a run may still go on (src/render/casualties.ts). */
   runRoom?: number;
+  /** When his feet met the ground after the last wall he vaulted. */
+  vaultedAt?: number;
   // How he lay when last drawn alive, if he was on the ground.
   lowPose?: LowPose;
   // How this soldier goes down (src/death-style.ts), picked at death.
@@ -360,6 +363,8 @@ export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" |
   seatedClip?: ClipParts & { root: pc.Entity; at: pc.Vec3 };
   weight?: ViewWeight;
   supportRest?: { at: pc.Vec3; rotation: pc.Quat };
+  /** The last climb, for bringing his gun up again after it (src/climb-view.ts). */
+  climb?: Climb;
   // Holding a flag staff this frame, and its sway (src/flag-carry.ts).
   flagStaff?: boolean;
   flagBob?: [number, number];

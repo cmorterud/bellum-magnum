@@ -45,6 +45,7 @@ import { actionRock, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
 import { supportHeight } from "../map";
+import { climbLower, climbView, handsOnEdge } from "../climb-view";
 import { mantleProgress } from "../movement";
 import type { Soldier } from "../sim-types";
 import { smooth } from "../engine/vec";
@@ -342,9 +343,12 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     return;
   }
   if (p.mantle) {
-    self.drawMantleHands(rig, p, tick);
-    return;
-  }
+    rig.climb = p.mantle;
+    if (handsOnEdge(p.mantle, tick)) {
+      self.drawMantleHands(rig, p, tick);
+      return;
+    }
+  } else if (rig.climb && (tick < rig.climb.endTick - 1 || tick > rig.climb.endTick + climbView.settle)) rig.climb = undefined;
   // On an aeroplane's wing he holds on, his gun away until he wants it (src/render/wing-hands.ts).
   const wing = self.wingHands?.(rig, p, tick, holdFree);
   if (wing?.on) return;
@@ -358,7 +362,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const lift = gesture?.lift ?? 0;
   rig.ads = aimBlend(p, tick) * (1 - lift);
   const change = switchPose(p, tick);
-  if (wing) change.lower = Math.max(change.lower, wing.lower);
+  change.lower = Math.max(change.lower, climbLower(rig.climb, tick), wing?.lower ?? 0);
   const charge = chargePresentation(p, tick, source.phase, source.motion);
   const throwing = throwPresentation(p, tick);
   const loading = reloadMotion(p, tick);
@@ -871,7 +875,7 @@ export function drawMantleHands(self: Renderer, rig: FirstPersonRig, p: Soldier,
   rig.pullback = 0;
   // Out of view, not scaled away (keeps the meshes in their batches).
   rig.rifle.setLocalPosition(0, -4, 0);
-  const reach = up ? smooth(t / 0.16) : smooth((t - 0.3) / 0.14);
+  const reach = up ? smooth((t - 0.17) / 0.13) : smooth((t - 0.3) / 0.14);
   const release = up ? smooth((t - 0.62) / 0.16) : smooth((t - 0.74) / 0.14);
   const plant = reach * (1 - release);
   const toRoot = rig.root.getWorldTransform().clone().invert();
