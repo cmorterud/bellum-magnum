@@ -12,6 +12,7 @@ import { groundHeight, type Box, type MapDefinition } from "./map";
 // is in the way. Each site lists spots to try, nearest first, and the whole
 // group moves to the first spot where every piece of it fits.
 
+// A `baseY` is metres above the ground there.
 type Piece = [id: string, dx: number, dz: number, w: number, d: number, h: number, kind: Box["kind"], extra?: Partial<Box>];
 interface Landmark {
   site: string;
@@ -83,8 +84,8 @@ const landmarks: Landmark[] = [
   },
   {
     // The Poudrière: the concrete front of an earth-covered powder magazine,
-    // its door blown in, the mound of earth over the vault behind it. It can
-    // be blown up (src/moments.ts).
+    // a lintel over the way in, and the bank of earth over the vault behind it
+    // with its iron doors (src/earth-roof.ts). It can be blown up (src/moments.ts).
     site: "I",
     spots: [
       [0, 9],
@@ -94,6 +95,16 @@ const landmarks: Landmark[] = [
     pieces: [
       ["magazine-front-w", -2.7, 0, 3.6, 0.9, 3, "concrete"],
       ["magazine-front-e", 2.7, 0, 3.6, 0.9, 3, "concrete"],
+      [
+        "magazine-lintel",
+        0,
+        0,
+        1.8,
+        0.9,
+        0.7,
+        "concrete",
+        { baseY: 2.3, supports: ["verdun-landmark-magazine-front-w", "verdun-landmark-magazine-front-e"] },
+      ],
       ["magazine-earth", 0, 3.4, 9.4, 5.2, 2.6, "rubble"],
     ],
   },
@@ -252,7 +263,7 @@ export function buildVerdunLandmarks(
     for (const { id, x, z, w, d, h, kind, extra } of pieces) {
       // Sit on the lowest corner so nothing floats on uneven ground.
       const baseY = Math.min(...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => groundHeight(x + (sx * w) / 2, z + (sz * d) / 2, map)))) - 0.05;
-      placed.push({ id: `verdun-landmark-${id}`, x, z, w, d, h, kind, landmark: lm.site, baseY, ...extra });
+      placed.push({ id: `verdun-landmark-${id}`, x, z, w, d, h, kind, landmark: lm.site, ...extra, baseY: baseY + (extra?.baseY ?? 0) });
     }
   }
   return { boxes: placed, missing };
