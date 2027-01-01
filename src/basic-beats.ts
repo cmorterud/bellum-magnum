@@ -677,12 +677,15 @@ export const basicBeats: readonly BasicBeat[] = [
     rest: 60,
     line(b, g) {
       const flag = g.sectors[0];
-      if (flag.owner === "blue") return "That's our flag! We've done it!";
+      // The section can have it before he is there, and the exercise waits for him.
+      if (flag.owner === "blue")
+        return flagOccupant(g, b.me(g), flag) ? "That's our flag! We've done it!" : "The flag's ours! Come on, join us!";
       if (!inTrench(b, g) && flagOccupant(g, b.me(g), flag))
         return redsLeft(g) ? "Hold it! They want it back." : "Hold it. It's nearly ours.";
       return b.age(g) < 120 ? "Don't bunch up! Make for the flag!" : "Take that flag!";
     },
-    label: (b, g) => (flagOccupant(g, b.me(g), g.sectors[0]) ? "Stay by the flag" : "Take the flag"),
+    label: (b, g) =>
+      flagOccupant(g, b.me(g), g.sectors[0]) ? "Stay by the flag" : g.sectors[0].owner === "blue" ? "Run to the flag" : "Take the flag",
     keys: (b, g) =>
       flagOccupant(g, b.me(g), g.sectors[0]) ? [key("aim", true), key("fire")] : [key("sprint", true), key("forward", true), key("fire")],
     hint: "Get to the flag and stand near it. More of your side on it takes it faster.",
