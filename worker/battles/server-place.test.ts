@@ -18,14 +18,16 @@ it("remembers where the server ran, who it was started for and the last round tr
 });
 
 it("shows the owner where each battle ran", () => {
-  const line = whereaboutsPoint("r", { ...looked({ entries: ["DTW"] }, { map: "trenches", pings: [31], server }), object: "ORD" })
-    .blobs![3] as string;
+  const line = whereaboutsPoint("r", {
+    ...looked({ entries: ["DTW"], tried: ["ord 9+1 ms"] }, { map: "trenches", pings: [31], server }),
+    object: "ORD",
+  }).blobs![3] as string;
   expect(
     serverPlaces([
       { at: 1, map: "trenches", line },
       { at: 2, map: "trenches", line: "cut sho" },
     ]),
-  ).toEqual([{ at: 1, map: "trenches", server: "ord", object: "ORD", entries: ["DTW"], pings: [31] }]);
+  ).toEqual([{ at: 1, map: "trenches", server: "ord", object: "ORD", entries: ["DTW"], pings: [31], tried: ["ord 9+1 ms"] }]);
 });
 
 it("keeps no more than a full battle's arrivals", () => {
