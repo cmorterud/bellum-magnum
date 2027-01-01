@@ -1,4 +1,5 @@
 // A solo battle run in a worker, with this page's copy fed from it.
+import { battleSeconds } from "../battle-length";
 import { blenderShown } from "../model-files";
 import { resumeFor } from "./mission-resume";
 import { isCoopMap } from "../coop/protocol";
@@ -82,7 +83,7 @@ export function startSimWorker() {
       mode: pageCoopMode,
       allJobs,
       bots,
-      durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+      durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : battleSeconds(map)) * 30),
       seed: battleSeed,
       botSettings: { difficulty },
       teamSize,

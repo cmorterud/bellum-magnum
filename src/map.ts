@@ -296,6 +296,8 @@ export interface OffensivePlan {
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
+  // Ticks one man needs to swing a flag in the attack, when not the battlefield's own.
+  captureTicks?: number;
   // Seconds on the clock at the start, and added as each phase falls.
   clock: { start: number; perPhase: number };
   // False where only the attack has tanks (Ypres: Germany had none in 1917).

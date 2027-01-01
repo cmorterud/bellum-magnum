@@ -12,7 +12,7 @@ export const reinforcementRules = {
   finalTicks: 120 * 30,
   finalShare: 0.25,
   // ...or as soon as either side is within reach of the score limit (in
-  // capture the flag, 4 of the 5 captures).
+  // capture the flag, 8 of the 10 captures).
   scoreShare: 0.8,
   // Respawns per soldier. Measured bot battles lose about one to three
   // soldiers per man in two minutes, so one each runs the harder-pressed side

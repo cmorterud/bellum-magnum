@@ -2,6 +2,7 @@
 import { blenderShown } from "../model-files";
 import { fetchPresetShapes } from "./preset-shapes";
 import { closeRules } from "../battle-close";
+import { battleSeconds } from "../battle-length";
 import { hitFeel } from "./hit-feel";
 import type { ArtilleryBanner } from "../artillery-prompt";
 import { buttons } from "./buttons";
@@ -282,7 +283,7 @@ function newBattle() {
   const battle = new Game(
     new ListenedCollision(map, [renderer]),
     training ? true : bots,
-    Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+    Math.round((Number.isFinite(duration) && duration > 0 ? duration : battleSeconds(map)) * 30),
     drawBattleSeed(),
     battleLevel(),
     { map, ...battleChoices() },

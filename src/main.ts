@@ -220,7 +220,7 @@ try {
         : map.mission
           ? `${missionBriefs[map.mission.id].line} ${missionBriefs[map.mission.id].players}, three stars.`
           : ctfMode && !ctfOnly(map)
-            ? `Steal their flag. Bring it home. ${teamSize} soldiers a side. First to ${ctfRules.captureLimit} wins.${map.night ? " It's dark: you can't see far." : ""}`
+            ? `Steal their flag. Bring it home. ${teamSize} soldiers a side. First to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} wins.${map.night ? " It's dark: you can't see far." : ""}`
             : mapBriefing(map, teamSize)),
     coopMode ? "Join squad" : training ? "Start training" : "Play",
     start,

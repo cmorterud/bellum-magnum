@@ -87,6 +87,10 @@ describe("the safety copy of progress", () => {
     const text = copyOf(
       { ...veteran(), log, ribbons: Array(30).fill("a-ribbon-with-a-name"), bars: Array(14).fill("spring-offensive") },
       { done: {}, picked: [] },
+      {
+        kills: { boltAction: 99999, selfLoader: 99999, scopedRifle: 99999, lightGun: 99999 },
+        picked: ["boltAction:bigMagazine", "selfLoader:bigMagazine", "scopedRifle:bigMagazine", "lightGun:bigMagazine"],
+      },
     );
     expect(text.length).toBeLessThanOrEqual(maxCopyBytes);
     const reply = await safeCopyRequest(new Request(url, { method: "POST", body: text, headers: { Origin: site } }), env);

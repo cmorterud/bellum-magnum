@@ -106,8 +106,8 @@ export const springLayout: SpringLayout = {
   along: stretched,
   phaseSpawns: [
     { blue: -36, red: 124 },
-    { blue: -82, red: 62 },
-    { blue: -160, red: -58 },
+    { blue: -82, red: 54 },
+    { blue: -160, red: -64 },
   ],
   // The support trench, at the back of Germany's first line (Cody, 2026-12-30): its men go up through
   // the trenches while the guns fire.
@@ -119,7 +119,7 @@ export const springLayout: SpringLayout = {
     { team: "red", x: 144, z: -28, yaw: -Math.PI / 2 },
     { team: "red", x: 140, z: 38, yaw: -Math.PI / 2 },
   ],
-  clock: { start: 360, perPhase: 260 },
+  clock: { start: 420, perPhase: 60 },
   evenSpawns: [-86.5, 121.5],
   scraps: [-26, 34, -84],
   scars: { count: 84, near: 45, far: 92 },

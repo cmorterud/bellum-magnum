@@ -44,11 +44,11 @@ export interface OrdersLayout {
 
 export const ordersRules = {
   // Between one order and the next: time to read it and run there.
-  pauseTicks: 20 * 30,
+  pauseTicks: 15 * 30,
   // How long each kind lasts at most.
-  seconds: { hold: 210, raid: 180, defend: 150 },
+  seconds: { hold: 150, raid: 130, defend: 110 },
   // A flag held this long in all wins a "hold".
-  holdTicks: 75 * 30,
+  holdTicks: 55 * 30,
   // Level when the time is up, the next to pull ahead wins; this long at most.
   overtimeTicks: 60 * 30,
   // One man at the gun: to lay the charge, and to pull it out again.

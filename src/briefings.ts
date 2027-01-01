@@ -59,7 +59,7 @@ export function orderLines(map: MapDefinition, ctf: boolean): string {
                   ? `<b>Win</b> Get to ${dominationScoreLimit(map.sectors.length)} points first. Every flag your side holds scores points.`
                   : `<b>Win</b> Hold flags ${first} to ${last}. They score points.`,
                 "<b>First</b> Stand on a flag to take it. It goes faster with friends.",
-                "<b>Lose</b> The enemy gets there first, or has more points after eight minutes.",
+                "<b>Lose</b> The enemy gets there first, or has more points after nine minutes.",
               ];
   return `<ul class="order-lines">${lines.map((line) => `<li>${line}</li>`).join("")}</ul>`;
 }

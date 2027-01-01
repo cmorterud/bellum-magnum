@@ -55,7 +55,8 @@ export const perfAlwaysOn = battlePerformance.enabled;
 // ?factions=anzac,ottoman (or =gallipoli) dresses both sides of any map in other armies.
 if (!coopMode) Object.assign(factionOverride, parseFactionOverride(params.get("factions")));
 export const renderReview = autoplay && params.has("playtest") && params.has("renderReview");
-export const duration = Number(params.get("duration") ?? 480);
+/** Seconds asked for in the address; NaN leaves it to the mode (src/battle-length.ts). */
+export const duration = Number(params.get("duration") ?? NaN);
 // The battlefield you last deployed to opens the next visit (main.ts start()).
 const lastMap = saveStore.get(saveKeys.lastMap);
 export const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);
