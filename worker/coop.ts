@@ -420,6 +420,11 @@ export class FortVauxRoom extends DurableObject<Env> {
       socket.close(1008, "Room policy");
       return;
     }
+    // Read before anything is looked at: from here to the seat nothing may wait.
+    // Until 2027-01-01 it was read in between. Two who joined at once got the same
+    // seat, or the battle began meanwhile, and one of them heard nothing more.
+    const heldSeats = await this.heldSeats(now);
+    if (socket.readyState !== WebSocket.OPEN) return;
     // Everyone in a room fights on the battlefield and side its first player chose.
     // In a public battle the side is the seat's, so a page's own choice doesn't matter.
     const roomSetup = this.currentSetup();
@@ -443,11 +448,11 @@ export class FortVauxRoom extends DurableObject<Env> {
       await this.scheduleLobbyAlarm(now);
       return;
     }
-    const fight = () => {
+    if (this.room) {
       this.dropIn(socket, message, current.lobbyUntil, now);
-      return this.scheduleLobbyAlarm(now);
-    };
-    if (this.room) return fight();
+      await this.scheduleLobbyAlarm(now);
+      return;
+    }
     const lobby = this.lobbySockets(now);
     let players = lobby.flatMap(({ socket, state }) => ("seat" in state ? [{ socket, claim: state }] : []));
     // A page that reloaded can arrive before the room hears its old socket
@@ -465,7 +470,6 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     // A player coming back from a reload takes the seat held for them; a
     // newcomer takes the first seat nobody holds.
-    const heldSeats = await this.heldSeats(now);
     const mine = stale
       ? holdSeat(stale.claim.token, stale.claim.seat, stale.claim.kit, false, now)
       : heldSeats.find((h) => h.token === message.resume && !players.some((p) => p.claim.seat === h.seat));
@@ -480,17 +484,6 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.reject(socket, "This squad is full.");
       return;
     }
-    // Theirs again, or given away because there was no other place.
-    if (heldSeats.some((h) => h.seat === seat))
-      await this.ctx.storage.put(
-        "held",
-        heldSeats.filter((h) => h.seat !== seat),
-      );
-    if (socket.readyState !== WebSocket.OPEN) return;
-    // The battle can have begun while the held seats were read. He had no seat
-    // yet when it let latecomers in, and one in the lobby is of no use by now:
-    // until 2027-01-01 he heard nothing more.
-    if (this.room) return fight();
     // The first player in decides the listing; one coming back keeps the squad's.
     const lead = [...players].sort((a, b) => a.claim.seat - b.claim.seat)[0]?.claim;
     const listing = lead
@@ -509,6 +502,12 @@ export class FortVauxRoom extends DurableObject<Env> {
     } satisfies Claim;
     socket.serializeAttachment(player);
     this.send(socket, { type: "waiting", seat, token: player.token, ack: 0 });
+    // Theirs again, or given away because there was no other place.
+    if (heldSeats.some((h) => h.seat === seat))
+      await this.ctx.storage.put(
+        "held",
+        heldSeats.filter((h) => h.seat !== seat),
+      );
     this.totals.joins++;
     players.push({ socket, claim: player });
     await this.musterChanged(now);
