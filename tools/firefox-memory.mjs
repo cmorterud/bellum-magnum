@@ -1,0 +1,154 @@
+// What a battle asks of Firefox's memory: plays the build in dist/ in the
+// installed Firefox through geckodriver, and prints about:memory's own account
+// of each process, which no page can read.
+//
+//   node tools/firefox-memory.mjs [dist folder's project]
+//   MEMORY_MAP=spring-offensive MEMORY_QUALITY=medium MEMORY_SECONDS=60 MEMORY_AHEAD=1
+//   FIREFOX=path GECKODRIVER=path; Windows' runners have both.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { gunzipSync } from "node:zlib";
+
+const project = resolve(process.argv[2] ?? "."),
+  env = process.env,
+  map = env.MEMORY_MAP ?? "spring-offensive",
+  quality = env.MEMORY_QUALITY ?? "medium",
+  seconds = Number(env.MEMORY_SECONDS ?? 60),
+  ahead = env.MEMORY_AHEAD !== "0",
+  windows = process.platform === "win32",
+  mb = (bytes) => Math.round(bytes / 2 ** 20),
+  out = mkdtempSync(join(tmpdir(), "memory-")),
+  port = 4190,
+  driverPort = 4444;
+const preview = spawn(
+  process.execPath,
+  [join(project, "node_modules/vite/bin/vite.js"), "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", "/"],
+  { cwd: project, stdio: "ignore" },
+);
+const driverPath = env.GECKODRIVER ?? (env.GECKOWEBDRIVER ? join(env.GECKOWEBDRIVER, windows ? "geckodriver.exe" : "geckodriver") : "geckodriver");
+const driver = spawn(driverPath, ["--port", String(driverPort), "--allow-system-access"], { stdio: ["ignore", "ignore", "inherit"] });
+
+async function call(method, path, body) {
+  const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, { method, body: body && JSON.stringify(body) });
+  const { value } = await answer.json();
+  if (value?.error) throw Error(`${path}: ${value.message}`);
+  return value;
+}
+const until = async (what, limitMs, ask) => {
+  for (const by = Date.now() + limitMs; Date.now() < by; await delay(1000)) {
+    const answer = await ask().catch(() => undefined);
+    if (answer) return answer;
+  }
+  throw Error(`Waited in vain for ${what}`);
+};
+
+/** about:memory of every process: what is at least `least` MB, as a tree. */
+function tell(file, least = 12) {
+  const { reports } = JSON.parse(gunzipSync(readFileSync(file)));
+  for (const process of new Set(reports.map((r) => r.process))) {
+    const own = reports.filter((r) => r.process === process),
+      other = Object.fromEntries(own.filter((r) => !r.path.startsWith("explicit/") && r.units === 0).map((r) => [r.path, r.amount])),
+      sums = new Map();
+    if ((other.private ?? other["resident-unique"] ?? 0) < 80 * 2 ** 20) continue;
+    let heap = 0;
+    for (const r of own.filter((r) => r.path.startsWith("explicit/") && r.units === 0)) {
+      if (r.kind === 1) heap += r.amount;
+      const parts = r.path.split("/");
+      for (let n = 1; n <= Math.min(parts.length, 9); n++) {
+        const path = parts.slice(0, n).join("/");
+        sums.set(path, (sums.get(path) ?? 0) + r.amount);
+      }
+    }
+    console.log(`  == ${process.replace(/\(.*?pid/, "(pid")}`);
+    for (const [path, amount] of Object.entries(other))
+      if (mb(amount) >= least && !/^(decommitted|vsize|address-space|window-objects|js-main)/.test(path)) console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
+    console.log(`     ${mb((other["heap-allocated"] ?? 0) - heap)} MB heap nobody claims`);
+    for (const [path, amount] of [...sums].sort(([a], [b]) => (a < b ? -1 : 1)))
+      if (mb(amount) >= least) console.log(`     ${"  ".repeat(path.split("/").length - 1)}${mb(amount)} ${path.split("/").pop().slice(0, 110)}`);
+  }
+}
+/** Each Firefox process's private memory, and what Windows has promised in all. */
+function processes() {
+  if (!windows) return "";
+  return execFileSync("powershell", [
+    "-NoProfile",
+    "-Command",
+    `$p = Get-CimInstance Win32_Process -Filter "name='firefox.exe'" | Sort-Object PrivatePageCount -Descending | Select-Object -First 5 | ForEach-Object { "$(($_.CommandLine -split ' ')[-1]) $([math]::Round($_.PrivatePageCount/1MB))" }; $o = Get-CimInstance Win32_OperatingSystem; "$($p -join ', ') | promised $([math]::Round(($o.TotalVirtualMemorySize-$o.FreeVirtualMemory)/1KB)) of $([math]::Round($o.TotalVirtualMemorySize/1KB)) MB"`,
+  ])
+    .toString()
+    .trim();
+}
+
+let session;
+try {
+  await until("the preview", 60_000, async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
+  await until("geckodriver", 30_000, async () => (await call("GET", "/status")).ready);
+  const prefs = {
+    "webgl.force-enabled": true,
+    "media.autoplay.default": 0,
+    "dom.max_script_run_time": 0,
+    "security.sandbox.content.level": 0,
+  };
+  const firefoxOptions = { prefs, ...(env.FIREFOX ? { binary: env.FIREFOX } : {}), args: ["--remote-allow-system-access", "--width=800", "--height=600"] };
+  const made = await call("POST", "/session", { capabilities: { alwaysMatch: { "moz:firefoxOptions": firefoxOptions } } });
+  session = `/session/${made.sessionId}`;
+  await call("POST", `${session}/timeouts`, { script: 120_000, pageLoad: 120_000 });
+  const run = (script, ...args) => call("POST", `${session}/execute/sync`, { script, args });
+  let taken = 0;
+  const report = async (when) => {
+    const file = join(out, `${taken++}.json.gz`);
+    await call("POST", `${session}/moz/context`, { context: "chrome" });
+    await call("POST", `${session}/execute/async`, {
+      script: `const [file, done] = arguments; Cc["@mozilla.org/memory-info-dumper;1"].getService(Ci.nsIMemoryInfoDumper).dumpMemoryReportsToNamedFile(file, () => done(1), null, false, false);`,
+      args: [file],
+    });
+    await call("POST", `${session}/moz/context`, { context: "content" });
+    console.log(`\n### ${when}`);
+    tell(file);
+  };
+  const began = Date.now(),
+    at = () => `${Math.round((Date.now() - began) / 1000)} s`;
+  const query = new URLSearchParams({ map, quality, ...(ahead ? { ahead: "1" } : {}) });
+  console.log(`Firefox ${made.capabilities.browserVersion}, ${map}, ${quality}`);
+  await call("POST", `${session}/url`, { url: `http://127.0.0.1:${port}/?${query}` });
+  const click = async (css, inFrame) => {
+    if (inFrame) await call("POST", `${session}/frame`, { id: await call("POST", `${session}/element`, { using: "css selector", value: "iframe.battle-ahead" }) });
+    try {
+      const element = await call("POST", `${session}/element`, { using: "css selector", value: css });
+      await call("POST", `${session}/element/${Object.values(element)[0]}/click`, {});
+    } finally {
+      if (inFrame) await call("POST", `${session}/frame`, { id: null });
+    }
+  };
+  await until("Play", 60_000, () => run(`dispatchEvent(new PointerEvent("pointermove")); return !!document.querySelector("#hero-deploy:not([disabled])")`));
+  await delay(5000);
+  await click("#hero-deploy");
+  const state = () =>
+    run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window, d = w.document;
+      const go = d.querySelector(".cover-go:not([hidden])");
+      return { framed: !!f, go: !!go, ...w.__matchState?.(), errors: (w.__errors ??= (w.addEventListener("error", (e) => w.__errors.push(String(e.message))), [])) }`).catch((e) => ({ failed: e.message }));
+  let now,
+    lines = 0;
+  for (const by = Date.now() + 400_000; Date.now() < by; await delay(2000)) {
+    now = await state();
+    if (lines++ % 5 === 0) console.log(at(), processes());
+    if (now.started) break;
+    if (now.go) await click(".cover-go", now.framed).catch((e) => console.log(e.message));
+  }
+  console.log(at(), JSON.stringify(now));
+  await report(`the battle open, ${at()}`);
+  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(8000)) console.log(at(), processes());
+  now = await state();
+  console.log(at(), JSON.stringify(now));
+  await report(`after ${seconds} s more, ${at()}`);
+} catch (error) {
+  console.log(`FAILED ${error.stack}`, processes());
+  process.exitCode = 1;
+} finally {
+  if (session) await call("DELETE", session).catch(() => {});
+  driver.kill();
+  preview.kill();
+}
