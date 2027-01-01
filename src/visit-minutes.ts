@@ -35,12 +35,13 @@ export class VisitMinutes {
   private due = firstMs;
   private link = { ms: 0, late: 0, gap: 0, ping: -1 };
   private workMs = 0;
+  private drawMs = 0;
   /** Played since the battle began, before this minute, ms. */
   private before = 0;
   private worstEnd = 0;
   constructor(
-    /** `workMs`: what the page itself spent on a frame, on average. The rest of a slow one is the graphics chip's. `seconds`: how long was played. */
-    private send: (n: number[], workMs: number, seconds: number, freeze?: Freeze) => void,
+    /** `workMs`: what the page itself spent on a frame, on average. `drawMs`: as much of that as went into drawing. `seconds`: how long was played. */
+    private send: (n: number[], workMs: number, seconds: number, freeze?: Freeze, drawMs?: number) => void,
     /** Whether anybody has touched the controls since then: a battle left running is nobody's. */
     private touchedSince: (at: number) => boolean,
     private pageTasks?: { between(from: number, to: number): number | undefined },
@@ -52,12 +53,13 @@ export class VisitMinutes {
     this.before = 0;
   }
 
-  frame(ms: number, playing: boolean, now: number, link?: Link, workMs = 0) {
+  frame(ms: number, playing: boolean, now: number, link?: Link, workMs = 0, drawMs = 0) {
     if (!playing) return;
     const { worstMs } = this.meter;
     this.meter.add(ms, { work: workMs, draw: 0 });
     if (this.meter.worstMs > worstMs) this.worstEnd = now;
     this.workMs += workMs;
+    this.drawMs += drawMs;
     // A page that stood still says nothing about the connection.
     if (link && !link.pageHeld && ms < 250) {
       this.link.ms += ms;
@@ -99,7 +101,7 @@ export class VisitMinutes {
             pageMs: this.pageTasks?.between(this.worstEnd - meter.worstMs, this.worstEnd),
           }
         : undefined;
-      this.send(numbers, this.workMs / meter.frames, meter.playedMs / 1000, freeze);
+      this.send(numbers, this.workMs / meter.frames, meter.playedMs / 1000, freeze, this.drawMs / meter.frames);
     }
     this.reset(now);
   }
@@ -107,7 +109,7 @@ export class VisitMinutes {
   private reset(now: number) {
     this.before += this.meter.playedMs;
     this.meter = new HitchMeter();
-    this.workMs = 0;
+    this.workMs = this.drawMs = 0;
     this.link = { ms: 0, late: 0, gap: 0, ping: -1 };
     this.from = now;
   }

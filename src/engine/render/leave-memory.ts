@@ -17,8 +17,24 @@ type Held = {
   on(name: "destroy", run: () => void): void;
 };
 
-/** Gives back what a graphics device holds when its page is left for good. */
+// A page the browser keeps for the Back button gives nothing back, and a phone
+// may keep every battle of an evening. So a battle that begins puts the
+// earlier ones away: a page kept so that is sent a message is dropped. One
+// open in another tab hears it too, and minds nothing.
+let battles: BroadcastChannel | undefined;
+export function dropKeptBattles(Channel: typeof BroadcastChannel | undefined = globalThis.BroadcastChannel) {
+  if (battles || !Channel) return;
+  try {
+    battles = new Channel("bellum-magnum.battles");
+    battles.postMessage("begins");
+  } catch {
+    /* a browser that shares nothing between pages */
+  }
+}
+
+/** Gives back what a graphics device holds when its page is left for good, and has earlier ones given back now. */
 export function giveBackOnLeaving(device: pc.GraphicsDevice, page: EventTarget = window) {
+  dropKeptBattles();
   const leave = (event: Event) => {
     // Kept whole for the Back button.
     if (!(event as PageTransitionEvent).persisted) empty(device as unknown as Held);

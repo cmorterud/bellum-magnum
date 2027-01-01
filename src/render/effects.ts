@@ -5,6 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { basicComputer } from "../basic-computer";
+import { phoneVisit } from "../phone-visit";
 import { PuffSheet } from "../engine/render/puff-sheet";
 import { nightField } from "../night";
 import type { RenderScene } from "./scene";
@@ -72,7 +73,7 @@ export function drawContactBlobs(self: Renderer, g: RenderScene) {
   casters.length = 0;
   // Full soldiers cast real shadows in the near cascades up to the stand-in
   // switch; the blob grows in over the few metres before it.
-  const shadows = shadowless(self) ? 0 : profileOf(self.quality, self.eased, basicComputer.on).shadowDistance,
+  const shadows = shadowless(self) ? 0 : profileOf(self.quality, self.eased, basicComputer.on, phoneVisit.on).shadowDistance,
     to = Math.min(self.standInDistance, shadows),
     from = to - 5;
   for (const p of g.players) {

@@ -1,4 +1,8 @@
 import type { Renderer } from "../rendering";
+import { basicComputer } from "../basic-computer";
+import { modelDetailRules } from "../detail-budget";
+import { farShapeRules } from "../engine/render/far-shapes";
+import { phoneVisit } from "../phone-visit";
 import { installMovingCasters, type Plainer } from "../engine/render/moving-casters";
 import { installPlainCylinders } from "../engine/render/plain-cylinders";
 import { installSceneWalk } from "../engine/render/scene-walk";
@@ -10,8 +14,20 @@ import { onUnlessOff } from "../visual-switches";
 import { soldiersInSight } from "./in-sight";
 import { farModel } from "./shared";
 
+/**
+ * Phones and basic computers go over to the plainer shapes at about half the distance: a crowded Railhead was half a
+ * million triangles a picture there, more than its pixels, and a phone's graphics chip works out every one of them.
+ */
+function plainerSooner(self: Renderer) {
+  farShapeRules.from = 11;
+  modelDetailRules.enter = 11;
+  modelDetailRules.leave = 9;
+  self.standInDistance = 24;
+}
+
 /** What the engine does every frame or keeps for every mesh, done for less. */
 export function installLeanPasses(self: Renderer) {
+  if (phoneVisit.on || basicComputer.on) plainerSooner(self);
   const { app } = self,
     // Soldiers and their weapons.
     soldiers = [...self.actorBatches, ...self.weaponBatches, ...self.takenBatches],

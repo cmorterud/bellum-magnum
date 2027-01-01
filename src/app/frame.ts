@@ -632,7 +632,7 @@ function runFrame(now: number) {
   playingBeacon.frame(inBattle, now);
   if (inBattle) battleNotes?.look(game, glasses);
   watchSlowBattle(rawFrameMs, inBattle);
-  visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now), spent.work + spent.draw);
+  visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now), spent.work + spent.draw, spent.draw);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {
