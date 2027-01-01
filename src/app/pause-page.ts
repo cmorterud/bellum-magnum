@@ -352,6 +352,9 @@ export function closePause() {
   openTab = undefined;
 }
 
+/** Whether the battle is behind this page now. */
+export const pausePageOpen = () => !!current?.page.isConnected;
+
 export function pausePage(host: PauseHost) {
   const { briefing, kind, game: g } = host;
   const online = kind === "squad" || kind === "battle",

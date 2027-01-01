@@ -1,0 +1,1 @@
+In a solo battle, the pause menu answers clicks faster, above all on slow computers.
