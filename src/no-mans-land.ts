@@ -280,7 +280,7 @@ export function noMansLandDebris(map: MapDefinition): BackdropBox[] {
   const width = map.noMansLand?.width ?? 32,
     count = Math.round((70 * width) / 32);
   for (let i = 0; out.length < count && i < count * 6; i++) {
-    const x = (hash(i * 1.3) - 0.5) * width,
+    const x = (hash(i * 1.3) - 0.5) * width + (map.noMansLand?.x ?? 0),
       z = (hash(i * 2.1) - 0.5) * 118;
     if (wet.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 0.4)) continue;
     if (belts.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)) continue;

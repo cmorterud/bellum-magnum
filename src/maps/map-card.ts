@@ -57,6 +57,8 @@ export interface MapCard {
   era?: 1914;
   fort?: true;
   sky?: true;
+  /** Offered on phones alone (src/phone-visit.ts): no page for computers lists it, and no co-op or public battle is fought there. */
+  phone?: true;
   /** Where it stands among the website's battlefields and on the map of the fronts, from 1. */
   place?: number;
   /** Where public battles reach it in their round of the fronts, from 1; left out, they never do. */

@@ -85,8 +85,10 @@ export type BackdropRelief = {
   // larger cells.
   country?: { x0: number; x1: number; z0: number; z1: number; cell: number; out: number };
 };
+const verdunCountry: BackdropRelief = { roll: 3.4, rise: 15, riseFrom: 70, hills: [{ x: 270, z: -46, radius: 75, height: 9 }] };
 const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
-  verdun: { roll: 3.4, rise: 15, riseFrom: 70, hills: [{ x: 270, z: -46, radius: 75, height: 9 }] },
+  verdun: verdunCountry,
+  souville: verdunCountry,
   // The Sari Bair range climbing on north-east toward Koja Chemen Tepe.
   gallipoli: {
     roll: 2.2,

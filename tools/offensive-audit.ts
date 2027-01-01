@@ -15,6 +15,7 @@ import { springOffensiveMap } from "../src/spring-offensive-map";
 import { gallipoliMap } from "../src/gallipoli-map";
 import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
+import { souvilleOffensiveMap } from "../src/souville-map";
 import { ypresMap } from "../src/ypres-map";
 import { villageOffensiveMap } from "../src/village-map";
 import { withGunCars } from "../src/gun-cars";
@@ -23,6 +24,7 @@ const maps = {
   "spring-offensive": springOffensiveMap,
   gallipoli: gallipoliMap,
   verdun: verdunOffensiveMap,
+  souville: souvilleOffensiveMap,
   trenches: ypresMap,
   village: villageOffensiveMap,
 };

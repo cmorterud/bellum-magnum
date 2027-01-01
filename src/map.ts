@@ -469,10 +469,12 @@ export interface MapDefinition {
   // No-man's land dressing beyond the trench maps (src/no-mans-land.ts): how
   // wide a band across x its debris covers, and whether water stands in its
   // shell scars as well as its authored craters.
-  noMansLand?: { width: number; scarPonds?: boolean };
+  noMansLand?: { width: number; /** Where the band's middle lies, when not at 0. */ x?: number; scarPonds?: boolean };
   // Draw distant land, the continuing front and its life past the terrain edge
   // (src/backdrop.ts) instead of a perimeter wall.
   backdrop?: boolean;
+  // A piece of a bigger battlefield (src/map-cut.ts): how far along that one's x this one's middle lies.
+  cutAt?: number;
   // Ypres: how far its trench lines stand out from the coordinates the layout
   // was authored in (src/ypres-layout.ts).
   layoutWiden?: number;

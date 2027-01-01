@@ -12,6 +12,7 @@ export const mudLooks: Partial<Record<MapDefinition["id"], { seconds: number; co
   "st-eloi": { seconds: 190, color: "#54432f" },
   "night-raid": { seconds: 200, color: "#54432f" },
   verdun: { seconds: 260, color: "#5b4a36" },
+  souville: { seconds: 260, color: "#5b4a36" },
   // Chalk: grey-white paste.
   "spring-offensive": { seconds: 280, color: "#8a8474" },
   // Dust off the scrub.

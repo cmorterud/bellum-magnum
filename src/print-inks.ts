@@ -41,6 +41,8 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   sawmill: { land: "#41604f", light: "#c2bb88", sky: "#a9cdbd", warm: "#a8603c", disc: "#f8d47c", lift: 0.95 },
   // Verdun, June 1916: moss and a flushed dawn.
   verdun: { land: "#5a5a40", light: "#d9a273", sky: "#eba583", warm: "#a9533a", disc: "#fff0c4", lift: 0.9 },
+  // Its west, for phones.
+  souville: { land: "#5a5a40", light: "#d9a273", sky: "#eba583", warm: "#a9533a", disc: "#fff0c4", lift: 0.9 },
   // Fort Vaux, June 1916: lamplight on stone.
   "fort-vaux": { land: "#5a4c3c", light: "#d2944a", sky: "#9a9a86", warm: "#9d5236", disc: "#f3dfa0", lift: 0.68, own: 0.7 },
   // Ypres, August 1917: slime under a sulphur sky.

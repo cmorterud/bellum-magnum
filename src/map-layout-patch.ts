@@ -26,6 +26,7 @@ import trenches from "./layouts/trenches.json";
 import stEloi from "./layouts/st-eloi.json";
 import village from "./layouts/village.json";
 import verdun from "./layouts/verdun.json";
+import souville from "./layouts/souville.json";
 import springOffensive from "./layouts/spring-offensive.json";
 import gallipoli from "./layouts/gallipoli.json";
 import sawmill from "./layouts/sawmill.json";
@@ -130,7 +131,7 @@ const flagId = /^[A-Z][A-Z0-9]{0,2}$/;
 // empty), so the editor's upload only ever replaces one. A new battlefield's
 // file is imported here too (map-layout-patch.test.ts checks).
 export const layoutPatches: Partial<Record<MapDefinition["id"], LayoutPatch>> = Object.fromEntries(
-  [fortVaux, zeppelin, training, trenches, stEloi, village, verdun, springOffensive, gallipoli, sawmill, railhead].map((file) => [
+  [fortVaux, zeppelin, training, trenches, stEloi, village, verdun, souville, springOffensive, gallipoli, sawmill, railhead].map((file) => [
     file.map,
     file as LayoutPatch,
   ]),

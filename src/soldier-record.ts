@@ -247,6 +247,7 @@ const settings: Record<string, Setting> = {
     },
   },
 };
+settings.souville = settings.verdun;
 // A side whose army the map does not field (the ?factions= override) takes its
 // army's usual unit list.
 const fallback: Record<FactionId, () => Side> = {

@@ -52,6 +52,7 @@ export const setRainOn = (value: typeof rainOn) => (rainOn = value);
 export function battlefieldChoices() {
   const choices = everyField.map((battlefield) => {
     if (battlefield.id === map.id) return battlefieldCard(battlefield);
+    if (mapCard(battlefield.id)?.phone) return "";
     const query = new URLSearchParams({ map: battlefield.id, view: preferredFirstPerson ? "first" : "third" });
     if (params.has("style")) query.set("style", params.get("style")!);
     // A co-op room's briefing offers every battlefield co-op plays, in the same room.

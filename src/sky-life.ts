@@ -126,6 +126,7 @@ export const mapAircraft: Partial<Record<MapId, { types: AircraftType[]; every: 
   "spring-offensive": { types: [re8, halberstadt, halberstadt, albatros], every: 65, first: 150 },
   // Verdun, June 1916: Nieuport scouts and the Fokker monoplane.
   verdun: { types: [nieuport, eindecker, nieuport], every: 85, first: 30 },
+  souville: { types: [nieuport, eindecker, nieuport], every: 85, first: 30 },
   // Anzac, August 1915: the RNAS flew B.E.2c from Imbros.
   gallipoli: { types: [be2c], every: 120, first: 40 },
   village: { types: [re8, albatros], every: 95, first: 35 },
