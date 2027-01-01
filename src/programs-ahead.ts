@@ -27,7 +27,7 @@ export const madeForOneOnly = (device: pc.GraphicsDevice) => !(device as { extPa
 /** There the page begins on them itself, while it builds the map. Settles once the driver has been given all of them. */
 export async function beginOwnPrograms(device: pc.GraphicsDevice, map: string, quality: string) {
   const { gl } = device as unknown as { gl: WebGL2RenderingContext },
-    early = new EarlyPrograms(device as unknown as ConstructorParameters<typeof EarlyPrograms>[0]);
+    early = new EarlyPrograms(device as unknown as ConstructorParameters<typeof EarlyPrograms>[0], undefined, { atOnce: Number(new URLSearchParams(location.search).get("atonce") ?? 2), atOnceBehind: 1, pauseBehindMs: 60 });
   try {
     const list = (await (await fetch(listURL)).json()) as ProgramList,
       chip = chipOf(gl, navigator.userAgent);

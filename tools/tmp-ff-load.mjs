@@ -49,6 +49,8 @@ for (const map of maps.split(","))
       const browser = await launchBrowser(name, { headless: false, firefoxUserPrefs: { "webgl.force-enabled": true, "media.autoplay.default": 0 } });
       const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
       page.on("pageerror", (e) => console.log("   page error", e.message));
+      const style = /cover=noblur/.test(extra) ? ".cover-picture::before{filter:none!important}" : /cover=still/.test(extra) ? "*,*::before,*::after{animation:none!important;transition:none!important}.cover-picture::before{filter:none!important}" : "";
+      if (style) await page.addInitScript(`{const on=()=>{const s=document.createElement("style");s.textContent=${JSON.stringify(style)};document.documentElement.append(s)};document.documentElement?on():addEventListener("DOMContentLoaded",on);${/still/.test(extra) ? "Element.prototype.animate=()=>({cancel(){}});" : ""}}`);
       await page.addInitScript(probe + ";" + programWatcher + ";" + noDraws);
       await page.goto(`${servers.get(dir).base}?map=${map}&play=1&quality=${quality}&${extra}`, { timeout: 120000 });
       const went = await page.waitForFunction(() => performance.getEntriesByName("load:ready").length, null, { timeout: 240000 }).then(() => "ready", (e) => e.message);

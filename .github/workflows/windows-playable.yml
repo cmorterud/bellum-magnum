@@ -11,8 +11,7 @@ jobs:
       matrix:
         include:
           - { map: verdun, hogs: 0 }
-          - { map: verdun, hogs: 12 }
-          - { map: village, hogs: 12 }
+          - { map: village, hogs: 0 }
     runs-on: windows-latest
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
@@ -23,8 +22,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: "26", cache: npm }
       - run: npm ci && npx playwright-core install firefox
-      - if: matrix.hogs == 0
-        run: node tools/tmp-ff-shaders.mjs
       - run: npx vite build --outDir after 2>&1 | tail -2
-      - run: node tools/tmp-ff-load.mjs firefox ${{ matrix.map }} medium 1 after "after?earlyprograms=0"
+      - run: node tools/tmp-ff-load.mjs firefox ${{ matrix.map }} medium 2 after "after?cover=noblur" "after?cover=still" "after?atonce=6" "after?cover=still&atonce=6"
         env: { HOGS: "${{ matrix.hogs }}" }
