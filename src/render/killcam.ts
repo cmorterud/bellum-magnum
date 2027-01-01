@@ -192,17 +192,20 @@ export function killcamShot(self: Renderer, dt: number) {
   // In at once where something is in the way, and out again slowly.
   stage.room = Number.isNaN(stage.room) || clear < stage.room ? clear : stage.room + (clear - stage.room) * (1 - Math.exp(-4 * dt));
   const back = Math.min(lens.back, stage.room);
-  const { aspectRatio } = self.camera.camera!,
+  const at = { x: from.x - look.x * back, y: from.y - look.y * back, z: from.z - look.z * back },
+    { aspectRatio } = self.camera.camera!,
     fov = phoneFov(killcamFov(lens.fov, back), aspectRatio),
     over = phoneVisit.on && aspectRatio > 1 ? Math.atan(v.aside * aspectRatio * Math.tan((fov * degrees) / 2)) : 0,
-    middle = stage.yaw - over;
+    // From beside the killer the other man is a little round to the right: he ends up in the middle all the same.
+    gap = Math.hypot(to.x - at.x, to.z - at.z),
+    exact = gap > 1 ? k : 0,
+    middle = stage.yaw + angleDelta(stage.yaw, Math.atan2(to.x - at.x, at.z - to.z)) * exact - over,
+    tilt = stage.pitch + (Math.atan2(to.y - at.y, Math.max(gap, 1)) - stage.pitch) * exact;
   stage.shot = {
-    x: from.x - look.x * back,
-    y: from.y - look.y * back,
-    z: from.z - look.z * back,
-    tx: from.x - look.x * back + Math.sin(middle) * level * 20,
-    ty: from.y - look.y * back + look.y * 20,
-    tz: from.z - look.z * back - Math.cos(middle) * level * 20,
+    ...at,
+    tx: at.x + Math.sin(middle) * Math.cos(tilt) * 20,
+    ty: at.y + Math.sin(tilt) * 20,
+    tz: at.z - Math.cos(middle) * Math.cos(tilt) * 20,
     fov,
   };
   return stage.shot;

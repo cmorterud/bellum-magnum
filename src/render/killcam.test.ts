@@ -62,6 +62,8 @@ it("stands behind the killer and looks at the man he hits", () => {
   expect(shot.z).toBeGreaterThan(killcamView.back);
   expect(Math.abs(shot.x)).toBeLessThan(1);
   expect(shot.tz).toBeLessThan(0);
+  // He whom it is about is in the middle of it.
+  expect(Math.atan2(shot.tx - shot.x, shot.z - shot.tz)).toBeCloseTo(Math.atan2(0 - shot.x, shot.z + 60), 3);
   // Against a wall the camera is never behind it.
   const close = renderer(0.1);
   stageKillcam(close, show);
