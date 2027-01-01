@@ -32,6 +32,32 @@ const driverPath =
   env.GECKODRIVER ?? (env.GECKOWEBDRIVER ? join(env.GECKOWEBDRIVER, windows ? "geckodriver.exe" : "geckodriver") : "geckodriver");
 const driver = spawn(driverPath, ["--port", String(driverPort), "--allow-system-access"], { stdio: ["ignore", "ignore", "inherit"] });
 
+// A computer short of memory: Windows then refuses the browser, all its processes together, more than so many MB.
+if (env.MEMORY_MOST)
+  execFileSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Jobs {
+  [StructLayout(LayoutKind.Sequential)] struct Limits { public long a, b; public uint flags; public UIntPtr c, d; public uint e; public UIntPtr f; public uint g, h; public ulong i, j, k, l, m, n; public UIntPtr process, job, peakProcess, peakJob; }
+  [DllImport("kernel32.dll")] static extern IntPtr CreateJobObject(IntPtr a, string name);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int kind, ref Limits limits, int size);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+  public static string Hold(IntPtr process, long bytes) {
+    var job = CreateJobObject(IntPtr.Zero, null);
+    var limits = new Limits { flags = 0x200, job = (UIntPtr)bytes };
+    return SetInformationJobObject(job, 9, ref limits, Marshal.SizeOf(limits)) && AssignProcessToJobObject(job, process) ? "held" : "failed " + Marshal.GetLastWin32Error();
+  }
+}
+"@
+[Jobs]::Hold((Get-Process -Id ${driver.pid}).Handle, ${Number(env.MEMORY_MOST)} * 1MB)`,
+    ],
+    { stdio: "inherit" },
+  );
+
 async function call(method, path, body) {
   const answer = await fetch(`http://127.0.0.1:${driverPort}${path}`, {
     method,
@@ -77,9 +103,7 @@ function tell(file, least = 12) {
         console.log(`     ${"  ".repeat(path.split("/").length - 1)}${mb(amount)} ${path.split("/").pop().slice(0, 110)}`);
   }
 }
-let session,
-  hog,
-  most = 0;
+let session;
 /** Each Firefox process's private memory, and what Windows has promised in all. */
 function processes() {
   if (!windows) return "";
@@ -97,10 +121,6 @@ function measured() {
   ])
     .toString()
     .trim();
-  // Windows makes its page file larger as it fills: the other program takes that too.
-  const limit = Number(/of (\d+) MB/.exec(said)?.[1]);
-  if (hog && limit > most) hog.stdin.write(`${limit - most} `);
-  most = Math.max(most, limit);
   return said;
 }
 
@@ -135,28 +155,6 @@ try {
   const query = new URLSearchParams({ map, quality, ...(ahead ? { ahead: "1" } : {}) });
   console.log(`Firefox ${made.capabilities.browserVersion}, ${map}, ${quality}`);
   await call("POST", `${session}/url`, { url: `http://127.0.0.1:${port}/?${query}` });
-  // A computer short of memory: another program takes all but so much of what Windows can promise.
-  if (env.MEMORY_LEFT) {
-    const free = Number(
-      execFileSync("powershell", [
-        "-NoProfile",
-        "-Command",
-        "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1KB)",
-      ]).toString(),
-    );
-    hog = spawn(
-      process.execPath,
-      // It asks again when refused: Windows says no while it makes the page file larger.
-      [
-        "-e",
-        `const kept = []; let owed = 0; const take = () => { try { for (; owed > 0; owed -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); } catch {} }; setInterval(take, 200); process.stdin.on("data", (said) => { for (const mb of String(said).split(" ")) owed += Number(mb); take(); });`,
-      ],
-      { stdio: ["pipe", "inherit", "inherit"] },
-    );
-    hog.stdin.write(`${free - Number(env.MEMORY_LEFT)} `);
-    await delay(3000);
-    console.log(`${env.MEMORY_LEFT} MB left for the battle`, processes());
-  }
   const click = async (css, inFrame) => {
     if (inFrame)
       await call("POST", `${session}/frame`, {
@@ -210,7 +208,6 @@ try {
   process.exitCode = 1;
 } finally {
   if (session) await call("DELETE", session).catch(() => {});
-  hog?.kill();
   driver.kill();
   preview.kill();
 }

@@ -5,17 +5,17 @@ permissions:
   contents: read
 jobs:
   memory:
-    name: Memory (${{ matrix.ref }} ${{ matrix.quality }} ${{ matrix.left }})
+    name: Memory (${{ matrix.ref }} ${{ matrix.quality }} ${{ matrix.most }})
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { ref: "", quality: medium, seconds: 60 }
-          - { ref: "5830849", quality: medium, seconds: 60 }
-          - { ref: "", quality: medium, seconds: 60, left: 3400 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3400 }
+          - { ref: "", quality: medium, seconds: 60, most: 3600 }
+          - { ref: "5830849", quality: medium, seconds: 60, most: 3600 }
+          - { ref: "", quality: medium, seconds: 60, most: 4000 }
+          - { ref: "5830849", quality: medium, seconds: 60, most: 4000 }
     defaults:
       run:
         shell: bash
@@ -36,4 +36,4 @@ jobs:
         env:
           MEMORY_QUALITY: ${{ matrix.quality }}
           MEMORY_SECONDS: ${{ matrix.seconds }}
-          MEMORY_LEFT: ${{ matrix.left }}
+          MEMORY_MOST: ${{ matrix.most }}
