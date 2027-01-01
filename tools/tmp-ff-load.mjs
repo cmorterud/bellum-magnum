@@ -4,10 +4,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { launchBrowser } from "./browser-launch.mjs";
 import { programWatcher } from "./program-watcher.mjs";
 const [name, maps, quality, runs, ...variants] = process.argv.slice(2);
-let port = 4187;
+let port = 5180;
 const servers = new Map();
 for (const dir of new Set(variants.map((v) => v.split("?")[0]))) {
-  const p = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--outDir", dir, "--host", "127.0.0.1", "--port", String(++port), "--strictPort", "--base", "/"], { stdio: "ignore" });
+  const p = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--outDir", dir, "--host", "127.0.0.1", "--port", String((port += 10)), "--strictPort", "--base", "/"], { stdio: ["ignore", "ignore", "inherit"] });
   servers.set(dir, { p, base: `http://127.0.0.1:${port}/` });
   for (let i = 0; i < 60; i++) { if (await fetch(servers.get(dir).base).then((r) => r.ok, () => false)) break; await delay(500); }
 }
