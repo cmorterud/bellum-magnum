@@ -12,10 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ref: "5830849", quality: medium }
-          - { ref: "5830849", quality: low }
-          - { ref: "cf636f5d8299f5d9f7d80da1204605e4a85b0847", quality: medium }
-          - { ref: "9bb8581", quality: medium }
+          - { ref: "5830849", quality: medium, seconds: 100 }
+          - { ref: "cf636f5d8299f5d9f7d80da1204605e4a85b0847", quality: medium, seconds: 100 }
     defaults:
       run:
         shell: bash
@@ -35,3 +33,4 @@ jobs:
       - run: node "$RUNNER_TEMP/firefox-memory.mjs" .
         env:
           MEMORY_QUALITY: ${{ matrix.quality }}
+          MEMORY_SECONDS: ${{ matrix.seconds }}

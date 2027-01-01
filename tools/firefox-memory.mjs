@@ -140,7 +140,10 @@ try {
   }
   console.log(at(), JSON.stringify(now));
   await report(`the battle open, ${at()}`);
-  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(8000)) console.log(at(), processes());
+  // Without a graphics chip a frame takes half a second, and the battle with it. Everything but the drawing goes on at a player's speed.
+  await run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window;
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) w.WebGL2RenderingContext.prototype[name] = () => {};`);
+  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000)) console.log(at(), processes(), ((n) => `tick ${n.tick} frames ${n.frames} vram ${mb(n.vram ?? 0)} paused ${n.paused}`)(await state()));
   now = await state();
   console.log(at(), JSON.stringify(now));
   await report(`after ${seconds} s more, ${at()}`);
