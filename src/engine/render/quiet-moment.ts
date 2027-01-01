@@ -21,6 +21,9 @@ export const quietRules = {
   patience: 20,
   // Shader programs finished in one frame while waiting ones remain, ms.
   shaderBudgetMs: 3,
+  // The same once the graphics card was away: every program is made again, and
+  // nothing is seen until the last passes have theirs.
+  hurriedBudgetMs: 30,
 };
 
 type Impl = {
@@ -40,6 +43,9 @@ export class QuietMoment {
   /** Programs wait for `settle`, however long: behind a loading cover, where the
    * queue is full of uploads and each question holds the page up. */
   holding = false;
+  private hurried = false;
+  /** Whether programs have come since `hurry`. */
+  private seen = false;
   constructor(
     private device: { isContextLost?(): boolean },
     private makeFence: () => Fence | undefined,
@@ -55,6 +61,14 @@ export class QuietMoment {
   get programs() {
     return this.shaders.size;
   }
+  /** The graphics card is back: what waits is finished as fast as the driver has it, quiet or not, until nothing waits. */
+  hurry() {
+    // Fences from before went with the card.
+    this.fence = undefined;
+    this.behind.clear();
+    this.hurried = true;
+    this.seen = false;
+  }
   // Runs once, at the next quiet moment; a newer resize replaces an older one.
   later(resize: () => void) {
     this.resize = resize;
@@ -64,6 +78,7 @@ export class QuietMoment {
   watch(shader: PendingShader) {
     if (shader.ready || shader.failed || this.shaders.has(shader)) return;
     this.shaders.add(shader);
+    this.seen = true;
     const fence = this.tells ? undefined : this.makeFence();
     if (fence) this.behind.set(shader, fence);
     // The engine would finish a linked program in the middle of the draw.
@@ -76,11 +91,12 @@ export class QuietMoment {
   // The start of a frame, before anything is queued.
   frameStart() {
     if (!this.waiting) {
+      if (this.seen) this.hurried = false;
       this.dropFence();
       return;
     }
     if (this.holding && !this.resize) return;
-    const forced = ++this.waited > this.rules.patience;
+    const forced = ++this.waited > this.rules.patience || this.hurried;
     // Without a fence (none could be made yet) only patience decides.
     if (!forced && !this.fence?.passed()) return;
     this.dropFence();
@@ -89,8 +105,9 @@ export class QuietMoment {
     this.resize = undefined;
     resize?.();
     if (this.holding) return;
-    const start = this.now();
-    for (const shader of this.shaders) if (this.finish(shader) && this.now() - start > this.rules.shaderBudgetMs) break;
+    const start = this.now(),
+      budget = this.hurried ? this.rules.hurriedBudgetMs : this.rules.shaderBudgetMs;
+    for (const shader of this.shaders) if (this.finish(shader) && this.now() - start > budget) break;
   }
   // Every program still waiting, or the next `most`, one a step, while nothing is being drawn (behind the loading cover).
   *settle(most = Infinity): Work {
