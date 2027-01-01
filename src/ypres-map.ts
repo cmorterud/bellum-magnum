@@ -110,7 +110,7 @@ function* attackField(): Work<MapDefinition> {
     // Under the German post at the culvert, which is the first thing the
     // British have to take. Only they can fire it, and they do as the whistles
     // go (it opens before zero hour), a player's side a little later so that he can.
-    ...ypresMine(ground, hinge, "attacker", { opens: -20, prompt: { alone: 2, player: 40 } }),
+    ...ypresMine(ground, hinge, "attacker", { opens: -20, prompt: { alone: 2, player: 20 } }),
     // A machine gun behind the embrasure of every pillbox still in German hands.
     nests: ground.pillboxes!.map((b) => pillboxNest(b, b.id, b.facing, "red")),
     sectors: [

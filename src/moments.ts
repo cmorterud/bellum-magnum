@@ -22,6 +22,7 @@ import { layPieces } from "./lay-pieces";
 import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
 import { momentGround, momentTiles } from "./moment-ground";
 import { setMine } from "./mine";
+import { flagStatus } from "./offensive";
 import type { MomentEvent, MomentPlan, MomentState } from "./moment-plan";
 import { concuss } from "./shell-shock";
 import type { Soldier, Team } from "./sim-types";
@@ -49,6 +50,8 @@ export const momentRules = {
   // With nobody pressing them they get round to it after this long.
   leisure: { alone: 150 * 30, player: 270 * 30 },
   pressed: { men: 3, within: 38, ours: 3 },
+  // A player this near the charge is left to it, for so long past his time.
+  turn: { near: 12, longer: 12 * 30 },
 };
 
 type Staged = Pick<Game, "map" | "moment">;
@@ -92,6 +95,18 @@ export function chargeFor(g: Pick<Game, "map" | "moment">, team: Team): Vec {
   const plan = g.map.moment!,
     whose = g.moment!.stage === "lit" ? g.moment!.team : team;
   return (whose === "red" && plan.redCharge) || plan.charge;
+}
+/**
+ * A mine under a flag the attackers have taken for good: fired now it would only kill their own men,
+ * so bots leave it alone and nothing on the screen sends a player to it.
+ */
+export function momentSpent(g: Pick<Game, "map" | "offensive" | "orders" | "sectors">, team: Team): boolean {
+  const plan = g.map.moment;
+  return (
+    plan?.fall.kind === "mine" &&
+    g.offensive?.attacker === team &&
+    g.sectors.some((s) => flagStatus(g, s) === "taken" && fromDanger(plan, s) < plan.danger.r)
+  );
 }
 export const momentSeconds = (plan: MomentPlan, work: MomentWork) => plan[work];
 
@@ -279,12 +294,13 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
     mine = dist(p, at);
   if (mine > momentRules.muster) return undefined;
   const work = momentWork(g, p.team);
-  if (!work) return undefined;
+  if (!work || (work === "light" && momentSpent(g, p.team))) return undefined;
   if (work === "light") {
     const { patience, leisure, pressed } = momentRules,
       whose = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team) ? "player" : "alone";
-    const prompt = plan.prompt && plan.prompt[whose] * 30;
-    if (g.tick < m.opens + (prompt ?? patience[whose])) return undefined;
+    const { prompt } = plan;
+    // Where it opens the way, they are at the charge before the attack runs off, and give a player the first go at it.
+    if (g.tick < m.opens + (plan.prompt ? plan.prompt.alone * 30 : patience[whose])) return undefined;
     let about = 0,
       ours = 0;
     for (const q of g.players) {
@@ -294,7 +310,7 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
       else if (away < plan.danger.r) ours++;
     }
     // Nor under more of his own than he can bear.
-    if ((about < pressed.men && !p.bagging && g.tick < m.opens + (prompt ?? leisure[whose])) || ours > pressed.ours) return undefined;
+    if ((about < pressed.men && !p.bagging && !prompt && g.tick < m.opens + leisure[whose]) || ours > pressed.ours) return undefined;
     // The fuse burns: only who can be there in time runs for it.
   } else if (mine > ((m.at - g.tick) / 30 - plan.cut) * 4) return undefined;
   let nearer = 0;
@@ -308,9 +324,18 @@ export const momentUnroutable = (g: Game, p: Soldier) => void noWay.set(p, g.tic
 // On his feet, with nothing else in his hands.
 const free = (p: Soldier) => p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && p.aloft === undefined;
 
+/** Whether bots leave the charge to a player of this side for now: until he has had the time to get there, and a while longer once he is close. */
+function playersTurn(g: Game, team: Team, at: Vec) {
+  const { prompt } = g.map.moment!,
+    since = g.tick - g.moment!.opens - (prompt?.player ?? 0) * 30,
+    { near, longer } = momentRules.turn;
+  const ours = g.humanPlayerIds.map((id) => g.players[id]).filter((q) => q?.team === team);
+  if (!prompt || g.moment!.stage !== "ready" || !ours.length || since >= longer) return false;
+  return since < 0 || ours.some((q) => free(q) && dist(q, at) < near);
+}
 /** A bot at the charge gets on with it. */
 export function momentDuty(g: Game, p: Soldier): boolean {
   const goal = g.moment && momentGoal(g, p);
-  return !!goal && dist(p, goal) <= momentRules.reach - 0.3 && !!momentAtHand(g, p);
+  return !!goal && dist(p, goal) <= momentRules.reach - 0.3 && !!momentAtHand(g, p) && !playersTurn(g, p.team, goal);
 }
 export const momentDown = (g: Staged) => g.moment?.stage === "down";
