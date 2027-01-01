@@ -50,13 +50,18 @@ for (const [what, name, setup] of [
     }
   }, 60_000);
 
-// Until 2027-01-01 the battle could begin while the room read the seats it
-// held, after it had looked whether there was a battle: he sat in a lobby
-// that was no more. Two of 20 timed battles on 30 December had one such player.
+// Until 2027-01-01 the room read the seats it held after it had looked who was
+// there. The battle could begin meanwhile, or another player take the same seat.
+// Friends whose server is only now up arrive in the same moment: in two of 20 timed
+// battles on 30 December one of two players got a seat and never heard more.
+const squadRoom = () => {
+  const lobby = { claimRun: async () => "ok", renewRun: async () => {}, endRun: async () => {}, report: async () => {} };
+  return testRoom("sq-efghjkmnpqrs", { SQUAD_LOBBY: { getByName: () => lobby } });
+};
+
 it("lets in a player whose held seats are still being read as the battle begins", async () => {
   const setup = coopSetup("railhead", true, false);
-  const lobby = { claimRun: async () => "ok", renewRun: async () => {}, endRun: async () => {}, report: async () => {} };
-  const room = await testRoom("sq-efghjkmnpqrs", { SQUAD_LOBBY: { getByName: () => lobby } });
+  const room = await squadRoom();
   try {
     const first = await room.join(setup);
     const { storage } = (room.inner as unknown as { ctx: { storage: { get(key: string): Promise<unknown> } } }).ctx,
@@ -82,6 +87,22 @@ it("lets in a player whose held seats are still being read as the battle begins"
     await vi.waitFor(() => expect(late.socket.last("state")).toBeDefined(), 5_000);
     expect(room.inner.room!.game.humanPlayerIds).toContain(late.seat);
     expect(late.seat).not.toBe(first.seat);
+  } finally {
+    room.stop();
+  }
+}, 60_000);
+
+it("gives friends who arrive in the same moment a seat each, and the battle to all", async () => {
+  const setup = coopSetup("railhead", true, false);
+  const room = await squadRoom();
+  try {
+    const friends = await Promise.all([room.join(setup), room.join(setup), room.join(setup)]);
+    expect(new Set(friends.map(({ seat }) => seat)).size).toBe(3);
+    await room.send(friends[2].socket, { type: "start" });
+    for (const { socket, seat } of friends) {
+      await vi.waitFor(() => expect(socket.last("state")).toBeDefined(), 5_000);
+      expect(room.inner.room!.game.humanPlayerIds).toContain(seat);
+    }
   } finally {
     room.stop();
   }
