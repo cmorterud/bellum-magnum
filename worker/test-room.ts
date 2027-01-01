@@ -50,7 +50,6 @@ type Inner = {
   webSocketMessage(socket: unknown, data: string): Promise<void>;
   webSocketClose(socket: unknown, code?: number): Promise<void>;
   alarm(): Promise<void>;
-  clearOldBans(): Promise<void>;
   roundEnded(room: CoopRoom): void;
   tryRematch(now: number): void;
 };

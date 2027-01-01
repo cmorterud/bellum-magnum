@@ -1445,11 +1445,6 @@ export class FortVauxRoom extends DurableObject<Env> {
     else await this.ctx.storage.delete("bans");
   }
 
-  /** Bans from before the codes had a key (worker/old-codes.ts): over long ago, and never deleted. */
-  async clearOldBans(): Promise<void> {
-    await this.ctx.storage.delete("removed");
-  }
-
   private notifyAll(message: string, except?: Seat) {
     for (const p of this.players()) if (p.socket && p.claim.seat !== except) this.send(p.socket, { type: "notice", message });
   }

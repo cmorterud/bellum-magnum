@@ -21,9 +21,6 @@ const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", 
 const perPlayerMs = 20_000;
 const perAddressPerHour = 30;
 const hour = 3_600_000;
-// Courses whose boards nobody opens any more. They hold codes made without a
-// key (worker/player-codes.ts), which this one has them clear once.
-const oldCourses = ["2026-12-05"];
 
 function cors(origin: string) {
   return {
@@ -65,31 +62,14 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     );
     ctx.storage.sql.exec(`CREATE INDEX IF NOT EXISTS runs_ticks ON runs (ticks)`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS posts (address TEXT NOT NULL, at INTEGER NOT NULL)`);
-    const { value, fresh } = ownSecret(ctx.storage.sql);
-    this.secret = value;
-    // The old boards this one has still to clear.
-    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS uncleared (course TEXT PRIMARY KEY)`);
-    if (fresh) {
-      ctx.storage.sql.exec(`DELETE FROM posts`);
-      for (const course of oldCourses) ctx.storage.sql.exec(`INSERT INTO uncleared (course) VALUES (?)`, course);
-      void ctx.storage.setAlarm(Date.now());
-    }
+    this.secret = ownSecret(ctx.storage.sql);
   }
 
   async alarm(): Promise<void> {
     await this.tidy(Date.now());
   }
-  /** Opening an old board makes its key, which clears its codes: nothing is left for its alarm to do. */
-  async cleared(): Promise<void> {
-    this.ctx.storage.sql.exec(`DELETE FROM uncleared`);
-    await this.ctx.storage.deleteAlarm();
-  }
   /** Deletes each address's code an hour after its post, when the limit no longer needs it. */
   async tidy(now: number): Promise<void> {
-    for (const { course } of this.ctx.storage.sql.exec<{ course: string }>(`SELECT course FROM uncleared`).toArray()) {
-      await this.env.TRAINING_BOARD.getByName(course).cleared();
-      this.ctx.storage.sql.exec(`DELETE FROM uncleared WHERE course = ?`, course);
-    }
     this.ctx.storage.sql.exec(`DELETE FROM posts WHERE at <= ?`, now - hour);
     const { at } = this.ctx.storage.sql.exec<{ at: number | null }>(`SELECT MIN(at) AS at FROM posts`).one();
     if (at !== null) await this.ctx.storage.setAlarm(at + hour);

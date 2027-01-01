@@ -1,7 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
 import { callerAddress, overLimit } from "./limits";
-import { clearOldCodes, oldCodeSweeps, type OldCodesEnv } from "./old-codes";
 import { ownSecret } from "./player-codes";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
 import { loadRoomBattle } from "../src/coop/room-battle";
@@ -24,7 +23,7 @@ import {
 // The quick-join list of open squads. One SQLite-backed object holds a row per
 // listed room; rooms report on change and once a minute, and visitors read a
 // 10 s copy kept in each Worker isolate, so the object sees few requests.
-export interface LobbyEnv extends OldCodesEnv {
+export interface LobbyEnv {
   SQUAD_LOBBY: DurableObjectNamespace<SquadLobby>;
   COOP_ORIGIN?: string;
   COOP_SQUADS?: string;
@@ -162,15 +161,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     }
     // Rooms running a round now (since 2026-12-20), for the cap on how many run at once.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS running (room TEXT PRIMARY KEY, runner TEXT NOT NULL, updated INTEGER NOT NULL)`);
-    // When to look for codes from before there was a key (worker/old-codes.ts), and how often still.
-    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS sweeps (due INTEGER NOT NULL, times INTEGER NOT NULL)`);
-    const { value, fresh } = ownSecret(ctx.storage.sql);
-    this.secret = value;
-    if (fresh) {
-      const due = Date.now() + oldCodeSweeps.afterMs;
-      ctx.storage.sql.exec(`INSERT INTO sweeps (due, times) VALUES (?, ?)`, due, oldCodeSweeps.times);
-      void ctx.storage.setAlarm(due);
-    }
+    this.secret = ownSecret(ctx.storage.sql);
   }
 
   /** The key for players' codes (worker/player-codes.ts). For the Worker itself: it never leaves our server. */
@@ -184,24 +175,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
   /** Forgets rooms that stopped without a word, and with them the code of whoever led them. */
   async tidy(now: number): Promise<void> {
     const { sql } = this.ctx.storage;
-    const [sweep] = sql.exec<{ due: number; times: number }>(`SELECT due, times FROM sweeps`).toArray();
-    if (sweep && sweep.due <= now) {
-      // Counted first, so that one that fails is tried again an hour later and not for ever.
-      if (sweep.times > 1) sql.exec(`UPDATE sweeps SET due = ?, times = ?`, now + oldCodeSweeps.everyMs, sweep.times - 1);
-      else sql.exec(`DELETE FROM sweeps`);
-      await clearOldCodes(this.env).catch((error) => console.warn("Old codes not cleared", error));
-    }
     sql.exec(`DELETE FROM running WHERE updated <= ?`, now - runExpiryMs);
     await this.wake();
   }
   private async wake() {
     const { sql } = this.ctx.storage;
-    const { at } = sql
-      .exec<{ at: number | null }>(
-        `SELECT MIN(at) AS at FROM (SELECT updated + ? AS at FROM running UNION ALL SELECT due FROM sweeps)`,
-        runExpiryMs,
-      )
-      .toArray()[0];
+    const { at } = sql.exec<{ at: number | null }>(`SELECT MIN(updated) + ? AS at FROM running`, runExpiryMs).toArray()[0];
     if (at !== null) await this.ctx.storage.setAlarm(at);
   }
 
