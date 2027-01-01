@@ -17,9 +17,9 @@ import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { gameMissing } from "./newer-page";
 import { crashedPages } from "./open-pages";
-import { phoneAsked, phoneMaps, phoneMissions, phoneSizes, phoneVisit, straightOn } from "./phone-visit";
+import { phoneAsked, phoneMapsFor, phoneMissions, phoneSizes, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
-import { findBasicComputer } from "./basic-computer";
+import { basicComputer, findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { lightMachineGuns } from "./loadouts";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
@@ -80,37 +80,39 @@ if (ahead.misplaced) {
   // The whole tab is on its way there.
 } else if (phoneVisit.on) {
   document.querySelector("#ui .boot-loading")?.remove();
-  void Promise.all([import("./phone/start"), crashedPages(saveStore.json(saveKeys.openPages))]).then(([{ openPhone }, openPages]) =>
-    openPhone(params, {
-      launch,
-      coverCard,
-      fieldById,
-      fieldPreview,
-      lightSize,
-      modeOf,
-      lightBattle,
-      phoneMaps,
-      phoneMissions,
-      missionPicture,
-      straightOn,
-      openPages,
-      ChoiceStore,
-      // Nobody meets better bots on a phone than he asked for.
-      levelPicked: saveStore.get(saveKeys.difficulty) !== null,
-      settings: {
-        difficultyNames,
-        mapTraits,
-        armyName,
-        armyOf,
-        lightMachineGuns,
-        onlySide,
-        roleOf,
-        byClass,
-        classOfLoadout,
-        classRules,
-        phoneSizes,
-      },
-    }),
+  void Promise.all([import("./phone/start"), crashedPages(saveStore.json(saveKeys.openPages)), basicComputer.known]).then(
+    ([{ openPhone }, openPages]) =>
+      openPhone(params, {
+        launch,
+        coverCard,
+        fieldById,
+        fieldPreview,
+        lightSize,
+        modeOf,
+        lightBattle,
+        phoneMaps: phoneMapsFor(basicComputer.weakPhone),
+        weakPhone: basicComputer.weakPhone,
+        phoneMissions,
+        missionPicture,
+        straightOn,
+        openPages,
+        ChoiceStore,
+        // Nobody meets better bots on a phone than he asked for.
+        levelPicked: saveStore.get(saveKeys.difficulty) !== null,
+        settings: {
+          difficultyNames,
+          mapTraits,
+          armyName,
+          armyOf,
+          lightMachineGuns,
+          onlySide,
+          roleOf,
+          byClass,
+          classOfLoadout,
+          classRules,
+          phoneSizes,
+        },
+      }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
   const field = fieldById(params.get("map"));

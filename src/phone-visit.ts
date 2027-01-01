@@ -5,6 +5,13 @@ export const phoneVisit = { on: false };
 
 /** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size until he picks another. Verdun, Ypres and Mons take far more. */
 export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "st-eloi", "sawmill", "gallipoli"];
+/**
+ * Too much for a weak phone (`weakPhone` in src/basic-computer.ts), which isn't offered them. Drawn as it draws,
+ * they cost the most of all a phone gets (2027-01-01); real weak phones ran Gallipoli at 8 to 28 frames a second.
+ * The small Verdun is among them for the day phones are offered it.
+ */
+const heavyForPhones: readonly string[] = ["sawmill", "gallipoli", "souville"];
+export const phoneMapsFor = (weak: boolean) => (weak ? phoneMaps.filter((id) => !heavyForPhones.includes(id)) : phoneMaps);
 /** The battlefields whose mission a phone is offered. The other missions take more memory than any battle a phone gets. */
 export const phoneMissions: readonly string[] = ["zeppelin", "flanders-sky"];
 /** The most a side a phone is offered, where the battlefield's own largest battle takes more memory than any other a phone gets. */
