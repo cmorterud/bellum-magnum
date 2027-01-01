@@ -71,13 +71,20 @@ function fillGaps() {
   doc.exitPointerLock ??= () => {};
 }
 
+/** The page never scrolls. Safari has moved it all the same, and then the picture and what a thumb touches lie beside the buttons drawn. */
+function stayPut() {
+  const back = () => {
+    if (scrollX || scrollY) scrollTo(0, 0);
+  };
+  back();
+  for (const type of ["resize", "scroll", "pageshow", "pointerup"]) addEventListener(type, back, { passive: true });
+}
+
 export function openPhone(params: URLSearchParams, tools: PhoneTools) {
   const { launch, coverCard, fieldById, fieldPreview, lightSize, modeOf, lightBattle, phoneMaps, straightOn, openPages } = tools,
     { phoneMissions, missionPicture } = tools;
   fillGaps();
-  document
-    .querySelector('meta[name="viewport"]')
-    ?.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
+  stayPut();
   document.documentElement.classList.add("phone-play");
   // Two fingers on the battle are two thumbs, never a zoom.
   for (const type of ["gesturestart", "dblclick"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
