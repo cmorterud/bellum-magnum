@@ -84,6 +84,14 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     this.ctx.storage.sql.exec(`DELETE FROM uncleared`);
     await this.ctx.storage.deleteAlarm();
   }
+  /** Old boards still to clear, and codes here that have outlived their hour (worker/old-codes.ts). */
+  oldCodes(): { boards: number; overdue: number } {
+    const count = (query: string, ...values: number[]) => this.ctx.storage.sql.exec<{ n: number }>(query, ...values).one().n;
+    return {
+      boards: count(`SELECT COUNT(*) AS n FROM uncleared`),
+      overdue: count(`SELECT COUNT(*) AS n FROM posts WHERE at <= ?`, Date.now() - 2 * hour),
+    };
+  }
   /** Deletes each address's code an hour after its post, when the limit no longer needs it. */
   async tidy(now: number): Promise<void> {
     for (const { course } of this.ctx.storage.sql.exec<{ course: string }>(`SELECT course FROM uncleared`).toArray()) {
