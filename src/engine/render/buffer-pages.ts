@@ -15,9 +15,12 @@ import { give, type Span, take } from "./spans";
 // wall comes down) go straight to where there is room.
 
 export const bufferPageRules = {
-  // Corners in one buffer, at most, and in one made during a battle.
+  // Corners in one buffer, at most, and in one made during a battle. The first
+  // of those for a vertex format is small, and each more twice the last: on
+  // Gallipoli five of full size held little (January 2027).
   most: 262144,
   later: 32768,
+  first: 8192,
   // Triangle corners to a corner in those: scenery made again has 3.5. With
   // two, buffers were full of triangles with a third of their corners free.
   joins: 4,
@@ -33,6 +36,8 @@ type Page = {
   freeVertices: Span[];
   freeIndices: Span[];
   used: number;
+  /** Made during a battle. */
+  later?: boolean;
 };
 type Slot = { page: Page; vertices: Span; indices: Span };
 /** How a mesh's corners are kept in a page: each element, and whether it is packed (packed-corners.ts). */
@@ -145,8 +150,7 @@ export class BufferPages {
     if (--page.used) return;
     // One is kept for the next batch of its format: in a shelled battle there
     // is one within seconds, and two buffers in three were made for nothing.
-    const later = (p: Page) => p.vertices.numVertices === this.rules.later;
-    if (later(page) && !this.pages.some((p) => p !== page && p.key === page.key && !p.used && later(p))) return;
+    if (page.later && !this.pages.some((p) => p !== page && p.key === page.key && !p.used && p.later)) return;
     this.pages.splice(this.pages.indexOf(page), 1);
     destroyBuffer(page.vertices);
     destroyBuffer(page.indices);
@@ -191,8 +195,11 @@ export class BufferPages {
       const slot = page.key === key && this.fit(page, vertices, indices);
       if (slot) return slot;
     }
-    const size = Math.max(vertices, this.rules.later);
-    return this.fit(this.page(layout, size, Math.max(indices, size * this.rules.joins)), vertices, indices)!;
+    const before = this.pages.filter((p) => p.later && p.key === key).length,
+      size = Math.max(vertices, Math.min(this.rules.later, this.rules.first * 2 ** before)),
+      page = this.page(layout, size, Math.max(indices, size * this.rules.joins));
+    page.later = true;
+    return this.fit(page, vertices, indices)!;
   }
 
   private fit(page: Page, vertices: number, indices: number): Slot | undefined {

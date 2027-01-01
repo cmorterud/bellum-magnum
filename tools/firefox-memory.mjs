@@ -98,8 +98,7 @@ function tell(file, least = 12) {
     }
     console.log(`  == ${process.replace(/\(.*?pid/, "(pid")}`);
     for (const [path, amount] of Object.entries(other))
-      if (mb(amount) >= least && !/^(address-space|window-objects)/.test(path))
-        console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
+      if (mb(amount) >= least && !/^(address-space|window-objects)/.test(path)) console.log(`     ${mb(amount)} MB ${path.slice(0, 120)}`);
     console.log(`     ${mb((other["heap-allocated"] ?? 0) - heap)} MB heap nobody claims`);
     for (const [path, amount] of [...sums].sort(([a], [b]) => (a < b ? -1 : 1)))
       if (mb(amount) >= least)
@@ -180,7 +179,11 @@ try {
     "dom.max_script_run_time": 0,
     "security.sandbox.content.level": 0,
   };
-  const firefoxOptions = { prefs, ...(env.FIREFOX ? { binary: env.FIREFOX } : {}), args: [...(process.platform === "linux" ? ["-headless"] : []), "--width=800", "--height=600"] };
+  const firefoxOptions = {
+    prefs,
+    ...(env.FIREFOX ? { binary: env.FIREFOX } : {}),
+    args: [...(process.platform === "linux" ? ["-headless"] : []), "--width=800", "--height=600"],
+  };
   const made = await call("POST", "/session", { capabilities: { alwaysMatch: { "moz:firefoxOptions": firefoxOptions } } });
   session = `/session/${made.sessionId}`;
   await call("POST", `${session}/timeouts`, { script: 120_000, pageLoad: 120_000 });
