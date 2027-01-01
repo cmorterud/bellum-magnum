@@ -1,0 +1,1 @@
+A bolt-action rifle now throws out its empty case as the bolt is pulled back, not as it fires.

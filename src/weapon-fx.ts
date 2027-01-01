@@ -21,6 +21,7 @@ import {
 import { impactStyles, type ImpactMaterial } from "./impact-surface";
 import type { Event } from "./sim-types";
 import type { V3 } from "./engine/vec";
+import { keepsCase } from "./spent-case";
 import type { WeaponKind } from "./weapons";
 
 export const weaponFxLimits = {
@@ -45,6 +46,8 @@ export interface ShotFx {
   // sight, so it is drawn smaller and smoke fades near the eye.
   near: boolean;
 }
+/** `seen`: the tick on screen when the shot was first drawn. */
+export type ChamberedCase = { weapon?: WeaponKind; weaponId?: string; seen?: number };
 export interface HeatFx {
   key: string;
   // The muzzle, the barrel direction (forward) and how far back it runs.
@@ -116,6 +119,8 @@ export class WeaponFx {
   private nextParticle = 0;
   private casings: Casing[] = [];
   private nextCasing = 0;
+  /** Cases still in the chamber, by soldier: fired, and the bolt not yet drawn back. */
+  readonly chambered = new Map<number, ChamberedCase>();
   private lights: { entity: pc.Entity; age: number; life: number; power: number }[] = [];
   private heatCarry = new Map<string, number>();
   private wasDrawing = true;
@@ -262,7 +267,7 @@ export class WeaponFx {
     });
     this.smoke(s, profile, dir);
     if (profile.dust) this.dust(s, profile, dir);
-    if (profile.brass) this.eject(s, profile, dir);
+    if (profile.brass && !keepsCase(s.weapon, s.mounted)) this.eject(this.breech(s, dir), dir, unit(s.right), profile.brass, s.mounted);
     this.light(s.at, profile);
   }
   // The gun in the player's own hands kicks as it fires. Its flash stays on
@@ -425,26 +430,30 @@ export class WeaponFx {
       });
     }
   }
-  private eject(s: ShotFx, profile: MuzzleProfile, dir: V3) {
-    // Thrown out of the action to the right and up, well back from the muzzle.
+  /** The case of a round fired earlier, thrown out as the bolt or the pump comes back (src/render/spent-cases.ts). */
+  throwCase(round: ChamberedCase, from: V3, dir: V3, right: V3) {
+    this.eject(from, unit(dir), unit(right), muzzleProfile(round.weapon, round.weaponId, false).brass, false);
+  }
+  /** Where a gun that loads itself throws its case out: well back from the muzzle. */
+  private breech(s: ShotFx, dir: V3): V3 {
     const back = s.mounted ? 0.85 : s.weapon === "pistol" ? 0.3 : s.weapon === "machineGun" ? 0.62 : 0.68;
-    const up = { x: 0, y: 1, z: 0 },
-      side = unit(s.right);
+    return { x: s.at.x - dir.x * back, y: s.at.y - dir.y * back - (s.mounted ? 0.08 : 0), z: s.at.z - dir.z * back };
+  }
+  // Out of the action to the right and up. Belt-fed mounted guns drop their
+  // empties straight down under the breech.
+  private eject(from: V3, dir: V3, side: V3, length: number, down: boolean) {
+    const up = { x: 0, y: 1, z: 0 };
     const throwSide = 1.3 + this.random() * 1.2,
       throwUp = 1.1 + this.random() * 1.1;
-    // Belt-fed mounted guns drop their empties straight down under the breech.
-    const down = s.mounted;
     const a = unit(cross(dir, up)),
       b = unit(cross(dir, a));
     const casing: Casing = {
-      x: s.at.x - dir.x * back,
-      y: s.at.y - dir.y * back - (down ? 0.08 : 0),
-      z: s.at.z - dir.z * back,
+      ...from,
       vx: down ? side.x * 0.3 : side.x * throwSide - dir.x * 0.4,
       vy: down ? -0.6 : throwUp,
       vz: down ? side.z * 0.3 : side.z * throwSide - dir.z * 0.4,
       age: 0,
-      length: profile.brass,
+      length,
       angle: this.random() * Math.PI,
       spin: 18 + this.random() * 16,
       a,
@@ -595,6 +604,7 @@ export class WeaponFx {
     this.flames.clear();
     this.particles = [];
     this.casings = [];
+    this.chambered.clear();
     this.nextParticle = this.nextCasing = 0;
     this.heatCarry.clear();
     for (const light of this.lights) {

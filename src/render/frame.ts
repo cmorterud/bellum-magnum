@@ -60,6 +60,7 @@ import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
 import { catchUpWithShells } from "./shell-work";
 import { spareRules } from "./spare-time";
+import { throwSpentCases } from "./spent-cases";
 import { poseSlung } from "./club";
 import { fleetKit, fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
@@ -782,6 +783,7 @@ export function draw(
     return false;
   });
   const effectStart = battlePerformance.begin();
+  throwSpentCases(self, g, self.drawTick(g, alpha));
   self.weaponFx?.draw(dt, self.camera.getPosition(), self.camera.right, self.camera.up);
   if (g.fires.list.length) {
     const wind = self.wind,
