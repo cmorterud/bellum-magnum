@@ -1,11 +1,11 @@
 {
  "map": "verdun",
- "commit": "65ca24f",
+ "commit": "edb9fd4",
  "rendered": "2027-01-01",
  "images": [
   {
    "file": "verdun.jpg",
-   "ground": "l8whxb",
+   "ground": "bdzszk",
    "modes": [
     "default",
     "domination",
