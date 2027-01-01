@@ -132,7 +132,7 @@ describe("attack and defend", () => {
     expect(teamSpawn(g, "blue")).toEqual({ ...plan.phases[1].spawn!.blue, x: c.x - attackerSpawnRules.minFlagDistance });
     expect(plan.phases[1].spawn!.blue!.x).toBeGreaterThan(c.x - attackerSpawnRules.minFlagDistance);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[1].spawn!.red);
-    expect(notices.text(0)).toBe("FLAGS TAKEN! · NOW ATTACK C AND D");
+    expect(notices.text(0)).toBe("FLAGS A AND B TAKEN! · NOW ATTACK FLAGS C AND D");
     // The taken flags stay ANZAC's even with the defenders on them.
     run(g, dominationRules.captureTicks * 2 + 30, () => red(g).forEach((p) => stand(g, p, "A")));
     expect(g.sectors[0].owner).toBe("blue");
@@ -208,7 +208,7 @@ describe("attack and defend", () => {
     expect(reinforcementTally(g)).toBe("");
     const [win, first, lose] = offensiveBrief(gallipoliMap);
     expect(win).toContain("ANZAC attacks and must take every flag, in 6 parts.");
-    expect(first).toContain("Table Top and Owen&#39;s Gully");
+    expect(first).toContain("glowing flags: A and B.");
     expect(lose).toContain("ANZAC loses if time or lives run out.");
   });
 

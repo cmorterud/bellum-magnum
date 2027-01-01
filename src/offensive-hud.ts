@@ -27,6 +27,8 @@ export const flagNames = (map: Pick<MapDefinition, "sectors">, ids: string[]) =>
   const names = ids.map((id) => map.sectors.find((s) => s.id === id)?.name ?? id);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 };
+/** Flags as a player looks for them: by letter. "FLAGS A AND B". */
+const flagCalls = (letters: string[]) => `${letters.length > 1 ? "FLAGS" : "FLAG"} ${ids(letters).toUpperCase()}`;
 const ids = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? ""));
 
 // A small padlock for locked flags, drawn in the text colour.
@@ -47,7 +49,7 @@ export function offensiveBrief(map: MapDefinition): string[] {
   const next = plan.lanes ? " Each flag you take opens the next one in its lane." : "";
   return [
     `<b>Win</b> ${attacker} attacks and must take every flag${split}. ${defender} must stop them.`,
-    `<b>First</b> Go to the glowing flags: ${escape(flagNames(map, first))}.${next}${plan.zeroHour ? " Stay in the trench until the shelling stops." : ""}`,
+    `<b>First</b> Go to the glowing flags: ${escape(ids(first))}.${next}${plan.zeroHour ? " Stay in the trench until the shelling stops." : ""}`,
     `<b>Lose</b> ${attacker} loses if time or lives run out. ${defender} loses if every flag falls.`,
   ];
 }
@@ -125,14 +127,14 @@ export class OffensiveNotices {
     const attacking = g.players[0].team === o.attacker;
     if (e.phase === "retaken") {
       this.notice = {
-        text: `${flagNames(g.map, [e.flag]).toUpperCase()} ${attacking ? "LOST AGAIN" : "TAKEN BACK"} · ${e.lane.toUpperCase()} LANE`,
+        text: `${flagCalls([e.flag])} ${attacking ? "LOST AGAIN" : "TAKEN BACK"} · ${e.lane.toUpperCase()} LANE`,
         until: now + 5000,
         urgent: attacking,
       };
       return;
     }
     if (e.phase === "counterattack") {
-      const place = flagNames(g.map, [e.flag]).toUpperCase();
+      const place = flagCalls([e.flag]);
       this.notice = {
         text: attacking ? `COUNTERATTACK AT ${place} · HOLD YOUR GROUND` : `COUNTERATTACK · DRIVE THEM OUT OF ${place}`,
         until: now + 5000,
@@ -141,8 +143,8 @@ export class OffensiveNotices {
       return;
     }
     if (e.phase === "taken" && e.lane) {
-      const place = flagNames(g.map, e.flags).toUpperCase(),
-        next = e.lane.opens && flagNames(g.map, [e.lane.opens]).toUpperCase();
+      const place = flagCalls(e.flags),
+        next = e.lane.opens && flagCalls([e.lane.opens]);
       this.notice = {
         text: !next
           ? `${place} ${attacking ? "TAKEN" : "LOST"} · ${e.lane.name.toUpperCase()} LANE ${attacking ? "CLEARED" : "GONE"}`
@@ -155,7 +157,7 @@ export class OffensiveNotices {
       return;
     }
     if (e.phase === "taken") {
-      const next = e.next === null ? "" : ids(o.phases[e.next].map((i) => g.sectors[i].id)).toUpperCase();
+      const next = e.next === null ? "" : flagCalls(o.phases[e.next].map((i) => g.sectors[i].id));
       this.notice = {
         text:
           e.next === null
@@ -163,7 +165,7 @@ export class OffensiveNotices {
               ? "ALL FLAGS TAKEN!"
               : "ALL FLAGS LOST"
             : attacking
-              ? `${e.flags.length > 1 ? "FLAGS" : "FLAG"} TAKEN! · NOW ATTACK ${next}`
+              ? `${flagCalls(e.flags)} TAKEN! · NOW ATTACK ${next}`
               : `FALL BACK · DEFEND ${next}`,
         until: now + 6000,
         urgent: !attacking,

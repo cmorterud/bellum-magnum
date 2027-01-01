@@ -1,0 +1,1 @@
+The big map (N) now shows every flag, and which ones to take next, in every kind of battle.

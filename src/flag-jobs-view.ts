@@ -269,7 +269,7 @@ export function flagJobNews(g: Game, e: Event): { text: string; ms: number; urge
   const p = g.localPlayer,
     attacks = p.team === g.offensive!.attacker,
     flag = g.sectors.findIndex((s) => s.id === e.flag),
-    place = (g.sectors[flag].name ?? `Flag ${e.flag}`).toUpperCase(),
+    place = `FLAG ${e.flag}`,
     left = Math.round(ordersRules.fuseTicks / 30);
   const news = (ours: string, theirs: string, bad = !attacks) => ({ text: attacks ? ours : theirs, ms: 5000, urgent: bad });
   if (e.phase === "begun") {
@@ -336,7 +336,7 @@ export const flagJobNext = (g: Game, flag: string): string | undefined => {
 export function flagJobLine(g: Game): string {
   const now = openJobs(g).map((j) => {
     const text = task(j, viewerOf(g) === g.offensive!.attacker);
-    return `At ${g.sectors[j.flag].name}: ${text.toLowerCase()}.`;
+    return `At flag ${g.sectors[j.flag].id}: ${text.toLowerCase()}.`;
   });
   return now.join(" ");
 }
