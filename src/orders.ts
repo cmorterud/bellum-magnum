@@ -36,6 +36,8 @@ export interface OrdersLayout {
   teamSize: number;
   sectors: MapDefinition["sectors"];
   orders: OrderPlan[];
+  // How long one man needs to take a flag here, when not as long as in other modes.
+  captureTicks?: number;
   // Great guns set up for this mode besides the battlefield's own, and which
   // of them all (its own first) each raid's flag stands beside.
   siegeGuns: SiegeGun[];
@@ -46,15 +48,15 @@ export const ordersRules = {
   // Between one order and the next: time to read it and run there.
   pauseTicks: 15 * 30,
   // How long each kind lasts at most.
-  seconds: { hold: 150, raid: 130, defend: 110 },
+  seconds: { hold: 160, raid: 130, defend: 110 },
   // A flag held this long in all wins a "hold".
-  holdTicks: 55 * 30,
+  holdTicks: 65 * 30,
   // Level when the time is up, the next to pull ahead wins; this long at most.
   overtimeTicks: 60 * 30,
   // One man at the gun: to lay the charge, and to pull it out again.
   layTicks: 4 * 30,
   pullTicks: 4 * 30,
-  fuseTicks: 25 * 30,
+  fuseTicks: 20 * 30,
   // He may let go this long without starting again.
   graceTicks: 12,
 };
@@ -118,6 +120,7 @@ export function ordersMap(even: MapDefinition): MapDefinition {
     orders: layout,
     defaultTeamSize: layout.teamSize,
     homesHeld: true,
+    captureTicks: layout.captureTicks ?? even.captureTicks,
     siegeGuns: [...(even.siegeGuns ?? []), ...layout.siegeGuns],
     boxes: [...even.boxes, ...siegeGunBoxes(layout.siegeGuns, even, even.siegeGuns?.length ?? 0)],
   };

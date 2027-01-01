@@ -270,7 +270,7 @@ export function flagJobNews(g: Game, e: Event): { text: string; ms: number; urge
     attacks = p.team === g.offensive!.attacker,
     flag = g.sectors.findIndex((s) => s.id === e.flag),
     place = `FLAG ${e.flag}`,
-    left = Math.round(ordersRules.fuseTicks / 30);
+    left = Math.round(flagJobRules.bombFuse / 30);
   const news = (ours: string, theirs: string, bad = !attacks) => ({ text: attacks ? ours : theirs, ms: 5000, urgent: bad });
   if (e.phase === "begun") {
     if (e.actor === p.id && e.kind !== "tank") return undefined;

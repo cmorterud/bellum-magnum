@@ -203,6 +203,9 @@ export interface AiWorld {
     readonly lanes?: readonly unknown[];
     readonly lull?: { readonly at: number; readonly until: number };
   };
+  // One objective after another for the whole side (Changing Orders): who
+  // attacks the one that stands now, in waves; null when both are after it.
+  readonly orders?: { readonly attacker: Side | null };
   // The game's squads, by soldier id.
   readonly tactics?: { readonly squadOf: Record<number, number> };
   readonly artillery: {

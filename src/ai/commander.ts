@@ -381,7 +381,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   planStorm(g, team, board, keep?.i ?? -1, keep?.foe ?? 0, units, missions);
   // Each squad's leader turns its mission into a drill (src/ai/section.ts).
   for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
-  if (attacker) planWave(g, team, board, main?.i ?? -1, squads);
+  if (attacker || g.orders) planWave(g, team, board, main?.i ?? -1, squads);
   else if (g.offensive) planStand(g, team, board, squads);
   board.missions = missions;
   board.plannedAt = g.tick;
