@@ -10,7 +10,7 @@ import { checkArmory, checkBriefing } from "./briefing-review.mjs";
 import { expectedCI, awaitPublishedManifest, newerPublication } from "./pages-preview.mjs";
 import { CDP } from "./cdp.mjs";
 import { reviewViews } from "./review-views.mjs";
-import { offeredMapIds } from "./map-ids.mjs";
+import { offeredMapIds, pickerMapIds } from "./map-ids.mjs";
 import { localPolicy } from "./site-headers.mjs";
 
 // A string spliced into evaluated page code: JSON quoting plus the characters
@@ -347,7 +347,9 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(offeredMapIds)},${!!published})`);
+      report.briefing = await client.evaluate(
+        `(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(pickerMapIds(map))},${!!published})`,
+      );
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
