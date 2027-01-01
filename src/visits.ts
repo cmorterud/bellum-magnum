@@ -1,6 +1,7 @@
 import { beaconSender, fieldReportsAllowed, scrub } from "./field-reports";
 import { browserScriptError } from "./browser-script-error";
 import { cameFrom } from "./came-from";
+import { ClickWaits } from "./click-waits";
 import { isBattleRoom } from "./coop/squads";
 import { watchCover, type CoverNews } from "./loading-cover";
 import { watchLoading } from "./loading-steps";
@@ -70,6 +71,8 @@ export class Visits {
   lastWord = () => {};
   /** What it says when he goes to another tab or app (true), and when he is back. */
   outOfSight: (hidden: boolean) => void = () => {};
+  /** How long clicks wait for an answer; the game says when he is in its battle. */
+  readonly clicks = new ClickWaits();
   /** The game reports its own errors from here on. */
   gameReports = false;
   /** When somebody last touched a key, the mouse or a controller. */
@@ -167,6 +170,7 @@ export class Visits {
     const now = this.clock.now();
     if (news.what === "up") {
       if (this.loading) return;
+      this.sayClicks();
       this.closing = false;
       this.loading = { id: Math.round(this.clock.date() / 1000), from: now, stage: "Fetching the game", steps: watchLoading() };
       this.step(now - this.touchedAt < 1000 ? "press" : "link");
@@ -224,13 +228,20 @@ export class Visits {
    */
   sight(hidden: boolean) {
     if (!this.closing) this.outOfSight(hidden);
+    if (hidden && !this.closing) this.sayClicks();
     if (this.loading && this.loading.readyMs === undefined && !this.closing) this.sayLoading(hidden);
+  }
+
+  private sayClicks(closing = false) {
+    const said = this.send && this.clicks.take(this.clock.now(), closing);
+    if (said) this.step("clicks", said.text, said.n);
   }
 
   /** The page is closing. */
   leave() {
     this.closing = true;
     this.lastWord();
+    this.sayClicks(true);
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
     // Kept for the Back button, the page would go on counting: a battle that opened at once stood as 55 minutes of loading (2026-12-31).
     clearTimeout(this.loading?.timer);
@@ -240,6 +251,7 @@ export class Visits {
 
   /** The battle in the website's frame (src/ahead.ts) speaks for this visit from here on. */
   hush() {
+    this.sayClicks();
     this.send = undefined;
   }
   /** In that frame, at the press of Play: the website said the rest. */
@@ -257,6 +269,8 @@ export class Visits {
     const touch = (e: globalThis.Event) => e.isTrusted && this.touch();
     for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"])
       page.addEventListener(type, touch, { passive: true, capture: true });
+    this.clicks.place = () => (placeOf(new URLSearchParams(page.location.search)).kind === "site" ? "site" : "menu");
+    this.clicks.watch(page as Window & typeof globalThis);
     watchCover((news) => this.cover(news));
     page.addEventListener("pagehide", () => this.leave());
     page.document?.addEventListener("visibilitychange", () => this.sight(page.document.hidden));
