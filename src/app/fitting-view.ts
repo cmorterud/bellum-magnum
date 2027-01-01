@@ -1,12 +1,12 @@
 // Gun fittings in battle (src/gun-fittings.ts): each kill with a gun is counted
-// as it happens, a line says when it earned something, the death card says when
-// the next one is near, and the results show how far he is.
+// as it happens, a line says when it earned something, and the results show how
+// far he is. The death card says when the next one is near (src/fitting-near.ts).
 import { masteryOffered } from "../class-mastery";
 import { addKill, hasEarned, killsWith, nextFitting, readFittings } from "../fitting-record";
 import { fittingNames, fittingWords, gunTypeWords } from "../fitting-words";
 import { fittingsFor, type FittingId, type GunType } from "../gun-fittings";
-import { gunKill, gunTypeNamed } from "../gun-kill";
-import type { Event, Soldier } from "../sim-types";
+import { gunKill } from "../gun-kill";
+import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 import { game, setResupplyNoticeText, setResupplyNoticeUntil } from "./battle-state";
 import { training } from "./page-map";
@@ -26,21 +26,6 @@ export function countGunKill(e: Event) {
   moved.earned.push([type, earned]);
   setResupplyNoticeUntil(performance.now() + 5000);
   setResupplyNoticeText(`${fittingNames[earned].toUpperCase()} EARNED · FIT IT WHERE YOU PICK YOUR CLASS`);
-}
-
-/** How near the next one must be for the death card to speak of it, in kills. */
-const near = 3;
-/** On the death card, where nothing in the battle is nearer. */
-export function fittingNear(p: Soldier): string {
-  if (!counts()) return "";
-  const type = gunTypeNamed(p.inventory?.primary.id),
-    record = readFittings(),
-    next = type && nextFitting(record, type);
-  if (!type || !next) return "";
-  const left = next.need - killsWith(record, type);
-  if (left > near) return "";
-  const { name } = gunTypeWords[type];
-  return `${left === 1 ? "One more kill" : `${left} more kills`} with a ${name.toLowerCase()} and you earn the ${fittingNames[next.id].toLowerCase()} for it.`;
 }
 
 /** On the results: each type of gun he got nearer with in this battle. */

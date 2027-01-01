@@ -38,7 +38,7 @@ import { spyNotices, spyPrompt } from "./spy-view";
 import { equipmentNames } from "../soldier-classes";
 import { masteryFor, masteryOffered } from "../class-mastery";
 import { masteryWords } from "../mastery-words";
-import { fittingNear } from "./fitting-view";
+import { fittingNear } from "../fitting-near";
 import { ClassHints } from "../class-hint";
 import { phoneVisit } from "../phone-visit";
 import { keyLabel, type ControlAction } from "../controls";
@@ -902,7 +902,7 @@ function comeBackFor(host: HudHost, plain: boolean) {
   const line =
     host.training || host.drill || outOfReinforcements(host.game, host.game.localPlayer)
       ? ""
-      : deathNexts.of(host.game, !plain) || fittingNear(host.game.localPlayer);
+      : deathNexts.of(host.game, !plain) || fittingNear(host.game.map, host.game.localPlayer);
   return line ? `<p class="come-back">${line}</p>` : "";
 }
 

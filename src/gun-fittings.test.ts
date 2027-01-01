@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { fittingNear } from "./fitting-near";
 import { gunKill } from "./gun-kill";
 import { battlefields } from "./battlefields";
 import { readPicks, type PlayerPick } from "./class-mastery";
@@ -153,4 +154,12 @@ it("says what each gives and takes", () => {
       expect(gain && cost, pickOf(type, id)).toBeTruthy();
     }
   expect(fittingWords("lightGun", "bigMagazine").cost).toContain("half again");
+});
+
+it("tells on the death card of one that is nearly earned", () => {
+  const { g, p } = battle("rifleman");
+  const said = (kills: number) => fittingNear(g.map, p, { kills: { boltAction: kills }, picked: [] });
+  expect([said(6), said(60)]).toEqual(["", ""]);
+  expect(said(9)).toBe("One more kill with a bolt-action rifle and you earn the sling for it.");
+  expect(said(22)).toBe("3 more kills with a bolt-action rifle and you earn the big magazine for it.");
 });
