@@ -159,17 +159,13 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(points.every(Number.isFinite)).toBe(true);
   const palette: number[] = [];
   first.mesh.getColors(palette);
-  expect(new Set(palette.map((v) => v.toFixed(3))).size).toBeGreaterThan(8);
-  const pouch = new pc.Color().fromString("#817152");
-  expect(
-    palette.some(
-      (v, i) =>
-        i % 4 === 0 &&
-        Math.abs(v - pouch.r ** 2.2) < 0.0001 &&
-        Math.abs(palette[i + 1] - pouch.g ** 2.2) < 0.0001 &&
-        Math.abs(palette[i + 2] - pouch.b ** 2.2) < 0.0001,
-    ),
-  ).toBe(true);
+  expect(new Set(palette).size).toBeGreaterThan(8);
+  // Kept in one byte each, 255 for 1.
+  const pouch = new pc.Color().fromString("#817152"),
+    same = (kept: number, colour: number) => Math.abs(kept - colour ** 2.2 * 255) <= 0.5;
+  expect(palette.some((v, i) => i % 4 === 0 && same(v, pouch.r) && same(palette[i + 1], pouch.g) && same(palette[i + 2], pouch.b))).toBe(
+    true,
+  );
   // What he holds is a mesh of its own, on the same bones.
   expect(first.entity.render!.meshInstances).toHaveLength(2);
   const held = first.entity.render!.meshInstances[1];

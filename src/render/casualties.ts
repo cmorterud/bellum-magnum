@@ -36,6 +36,7 @@ import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
 import { actorBody, farModel, rifleShown, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
+import { packMesh } from "../engine/render/packed-corners";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -908,6 +909,8 @@ function bodyMesh(self: Renderer, { key, pose, held, parts }: BodyParts) {
     bones.map((part) => part.name),
   );
   mesh.update(pc.PRIMITIVE_TRIANGLES);
+  // Ypres keeps 60 of these after a few minutes, on the page and on the card.
+  packMesh(mesh);
   // Retain a template reference so evicting its last corpse keeps buffers warm.
   mesh.incRefCount();
   self.casualtyTemplates.set(key, mesh);
