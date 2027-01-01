@@ -257,7 +257,7 @@ export class TouchPlay {
     const face = this.layer.querySelector<HTMLElement>("[data-auto]")!;
     face.setAttribute("aria-pressed", String(on));
     face.innerHTML = `<span>AUTO MOVE <b>${on ? "ON" : "OFF"}</b></span>`;
-    this.signAuto();
+    // Its sign by the left thumb follows with the next frame (walkItself): a battle that starts with it on sets it here before there is a battle to ask.
   }
   /** While he walks by himself, where the left thumb would be says so. */
   private signAuto() {

@@ -1,0 +1,1 @@
+On a phone, the buttons no longer go missing in the next battle when Auto move is on.
