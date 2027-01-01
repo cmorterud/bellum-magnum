@@ -1,0 +1,1 @@
+var e={head:`Flashing lights`,text:`This game may trigger seizures in people with photosensitive epilepsy.`},t=`<p class="flash-warning"><b>${e.head}:</b> ${e.text}</p>`;export{t};
