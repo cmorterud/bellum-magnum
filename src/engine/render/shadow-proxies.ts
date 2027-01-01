@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 import { cornersOf } from "./buffer-pages";
 import { fineFace } from "./fine-faces";
 import { indicesOf, keptBatchRules } from "./kept-batches";
+import { fineFacePacked } from "./packed-corners";
 import { StillCasters, type StillShape } from "./still-casters";
 
 // Static scenery is batched by material: one draw per material per 32 m cell
@@ -93,13 +94,17 @@ function trianglesOf(
 
 // Which corners belong to fine faces, if any do.
 function fineCorners(vb: pc.VertexBuffer, first: number, size: number): Uint8Array | undefined {
-  const colour = vb.format.elements.find((e) => e.name === pc.SEMANTIC_COLOR);
-  if (!colour || colour.dataType !== pc.TYPE_FLOAT32 || colour.numComponents !== 4) return undefined;
-  const stride = colour.stride / 4,
-    source = new Float32Array(vb.lock() as ArrayBuffer);
+  const colour = vb.format.elements.find((e) => e.name === pc.SEMANTIC_COLOR),
+    packed = colour?.dataType === pc.TYPE_UINT8;
+  if (!colour || (!packed && colour.dataType !== pc.TYPE_FLOAT32) || colour.numComponents !== 4) return undefined;
+  const memory = vb.lock() as ArrayBuffer,
+    source = packed ? new Uint8Array(memory) : new Float32Array(memory),
+    each = source.BYTES_PER_ELEMENT,
+    mark = packed ? fineFacePacked : fineFace,
+    stride = colour.stride / each;
   let fine: Uint8Array | undefined;
-  for (let i = 0, j = colour.offset / 4 + first * stride + 3; i < size; i++, j += stride)
-    if (source[j] === fineFace) (fine ??= new Uint8Array(size))[i] = 1;
+  for (let i = 0, j = colour.offset / each + first * stride + 3; i < size; i++, j += stride)
+    if (source[j] === mark) (fine ??= new Uint8Array(size))[i] = 1;
   return fine;
 }
 

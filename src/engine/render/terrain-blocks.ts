@@ -1,6 +1,7 @@
 import { leaveOnCard, sendPart } from "./card-only";
 import { DistantBlock, distantBlockRules } from "./distant-block";
 import { destroyBuffer, giveBack } from "./give-back";
+import { described, pack, packs } from "./packed-corners";
 import * as pc from "playcanvas";
 import { give, type Span, take } from "./spans";
 import type { StillCasters, StillShape } from "./still-casters";
@@ -65,6 +66,8 @@ const streams = [
   ["colors", pc.SEMANTIC_COLOR, 4],
 ] as const;
 
+const kept = (name: string, numComponents: number) =>
+  described({ name, numComponents, dataType: pc.TYPE_FLOAT32, normalize: false }, packs(name));
 const floats = (values: ArrayLike<number>) => (values instanceof Float32Array ? values : Float32Array.from(values));
 
 export function terrainBlockKey(patchKey: string) {
@@ -250,7 +253,7 @@ class TerrainBlock {
       indexRoom = again ? Math.max(this.joins(), Math.ceil(room * 1.5)) : this.joins();
     const format = new pc.VertexFormat(
         this.device,
-        this.streams().map(([, semantic, components]) => ({ semantic, components, type: pc.TYPE_FLOAT32 })),
+        this.streams().map(([, semantic, components]) => kept(semantic, components)),
         room,
       ),
       buffer = new pc.VertexBuffer(this.device, format, room),
@@ -325,11 +328,17 @@ class TerrainBlock {
     return streams.filter(([name]) => tangents || name !== "tangents");
   }
 
-  // Each of a patch's arrays, and the byte of the buffer it begins at.
-  private places(buffer: pc.VertexBuffer, patch: Patch, from: number) {
-    return buffer.format.elements.map(({ name, offset, stride }) => {
-      const [stream] = streams.find(([, semantic]) => semantic === name)!;
-      return { stream: patch[stream]!, at: offset + from * stride };
+  // Each of a patch's arrays as the buffer has it, and the byte it begins at.
+  private places(buffer: pc.VertexBuffer, patch: Patch, from: number, most = 1) {
+    return buffer.format.elements.map(({ name, offset, stride, dataType }) => {
+      const [stream, , components] = streams.find(([, semantic]) => semantic === name)!,
+        all = patch[stream]!,
+        numbers = most < 1 ? all.subarray(0, all.length * most) : all,
+        at = offset + from * stride;
+      if (dataType === pc.TYPE_FLOAT32) return { stream: numbers, at };
+      const packed = new Uint8Array((numbers.length / components) * stride);
+      pack(name, numbers, components, packed.buffer, 0);
+      return { stream: packed, at };
     });
   }
 
@@ -337,8 +346,8 @@ class TerrainBlock {
   private fill(buffer: pc.VertexBuffer, memory: ArrayBuffer, key: string, from: number, size?: number) {
     const patch = this.parts.get(key)!,
       most = size === undefined ? 1 : Math.min(1, size / corners(patch));
-    for (const { stream, at } of this.places(buffer, patch, from))
-      new Float32Array(memory, at).set(most < 1 ? stream.subarray(0, stream.length * most) : stream);
+    for (const { stream, at } of this.places(buffer, patch, from, most))
+      new Uint8Array(memory).set(new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength), at);
   }
 
   private joins() {
