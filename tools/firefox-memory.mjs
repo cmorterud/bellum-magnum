@@ -17,7 +17,10 @@ const project = resolve(process.argv[2] ?? "."),
   map = env.MEMORY_MAP ?? "spring-offensive",
   quality = env.MEMORY_QUALITY ?? "medium",
   seconds = Number(env.MEMORY_SECONDS ?? 60),
-  ahead = env.MEMORY_AHEAD !== "0",
+  // Battles in a row, the player's soldier led by the game's own bot, with a report every so many seconds.
+  every = Number(env.MEMORY_EVERY ?? 0),
+  long = every > 0,
+  ahead = !long && env.MEMORY_AHEAD !== "0",
   windows = process.platform === "win32",
   mb = (bytes) => Math.round(bytes / 2 ** 20),
   out = mkdtempSync(join(tmpdir(), "memory-")),
@@ -106,6 +109,11 @@ function tell(file, least = 12) {
 let session;
 /** Each Firefox process's private memory, and what Windows has promised in all. */
 function processes() {
+  if (process.platform === "linux")
+    return execFileSync("sh", [
+      "-c",
+      "for p in $(pgrep -f firefox); do awk -v n=$(cat /proc/$p/comm | tr ' ' _) '/^Private|^SwapPss/{s+=$2} END{if(s>102400) printf \"%s %d, \", n, s/1024}' /proc/$p/smaps_rollup; done 2>/dev/null; true",
+    ]).toString();
   if (!windows) return "";
   try {
     return measured();
@@ -192,7 +200,7 @@ try {
   };
   const began = Date.now(),
     at = () => `${Math.round((Date.now() - began) / 1000)} s`;
-  const query = new URLSearchParams({ map, quality, ...(ahead ? { ahead: "1" } : {}) });
+  const query = new URLSearchParams({ map, quality, ...(ahead ? { ahead: "1" } : {}), ...(long ? { autoplay: "1", play: "1" } : {}) });
   console.log(`Firefox ${made.capabilities.browserVersion}, ${map}, ${quality}`);
   await call("POST", `${session}/url`, { url: `http://127.0.0.1:${port}/?${query}` });
   const click = async (css, inFrame) => {
@@ -207,11 +215,13 @@ try {
       if (inFrame) await call("POST", `${session}/frame`, { id: null });
     }
   };
-  await until("Play", 60_000, () =>
-    run(`dispatchEvent(new PointerEvent("pointermove")); return !!document.querySelector("#hero-deploy:not([disabled])")`),
-  );
-  await delay(5000);
-  await click("#hero-deploy");
+  if (!long) {
+    await until("Play", 60_000, () =>
+      run(`dispatchEvent(new PointerEvent("pointermove")); return !!document.querySelector("#hero-deploy:not([disabled])")`),
+    );
+    await delay(5000);
+    await click("#hero-deploy");
+  }
   const state = () =>
     run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window, d = w.document;
       const go = d.querySelector(".cover-go:not([hidden])");
@@ -230,8 +240,28 @@ try {
   await report(`the battle open, ${at()}`);
   // Without a graphics chip a frame takes half a second, and the battle with it. Everything but the drawing goes on at a player's speed.
   await run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), w = f ? f.contentWindow : window;
-    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) w.WebGL2RenderingContext.prototype[name] = () => {};`);
-  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(3000))
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"${long ? ', "clear", "clearBufferfv", "blitFramebuffer", "generateMipmap", "bindBufferBase", "invalidateFramebuffer", "bindFramebuffer", "texSubImage2D"' : ""}]) w.WebGL2RenderingContext.prototype[name] = () => {};`);
+  let told = Date.now(),
+    battles = 1,
+    fought = 0,
+    was = (await state()).tick;
+  for (const by = Date.now() + seconds * 1000; Date.now() < by; await delay(long ? 15_000 : 3000)) {
+    const at15 = await state();
+    if (at15.tick > was) fought += (at15.tick - was) / 30;
+    was = at15.tick;
+    // On to the next battle where a player starts it: the closing page, with this battlefield picked.
+    if (at15.phase === "ended") {
+      await delay(5000);
+      await run(`const f = document.querySelector("iframe.battle-ahead:not([inert])"), d = f ? f.contentDocument : document;
+        d.querySelector('#next-battle [data-field="${map}"]')?.click(); d.querySelector("#primary").click();`);
+      battles++;
+      await delay(5000);
+      was = (await state()).tick;
+    }
+    if (long && Date.now() - told > every * 1000) {
+      told = Date.now();
+      await report(`battle ${battles}, ${Math.round(fought)} s fought, ${at()}`);
+    }
     console.log(
       at(),
       processes(),
@@ -240,6 +270,7 @@ try {
         await state(),
       ),
     );
+  }
   now = await state();
   console.log(at(), JSON.stringify(now));
   await report(`after ${seconds} s more, ${at()}`);

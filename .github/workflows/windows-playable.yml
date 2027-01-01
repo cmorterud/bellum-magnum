@@ -6,11 +6,15 @@ on:
       minutes: { default: "31" }
       snaps: { default: "4,16,30" }
       extra: { default: "" }
+      firefox: { default: "[]" }
+      fseconds: { default: "2100" }
+      fevery: { default: "420" }
 permissions:
   contents: read
 jobs:
   soak:
     name: Soak ${{ matrix.map }}
+    if: inputs.maps != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 110
     strategy:
@@ -47,3 +51,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "soak-${{ matrix.map }}", path: out/, retention-days: 7 }
+  firefox:
+    name: Firefox ${{ matrix.map }}
+    if: inputs.firefox != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        map: ${{ fromJson(inputs.firefox) }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: "26", cache: npm }
+      - run: npm ci && npx vite build 2>&1 | tail -3
+      - run: node tools/firefox-memory.mjs .
+        env:
+          MEMORY_MAP: ${{ matrix.map }}
+          MEMORY_SECONDS: ${{ inputs.fseconds }}
+          MEMORY_EVERY: ${{ inputs.fevery }}
