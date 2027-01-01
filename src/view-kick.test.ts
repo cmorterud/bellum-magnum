@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { actionRock, boltStroke, kickSprings, viewKick } from "./view-kick";
+import { actionRock, boltDip, boltStroke, kickSprings, viewKick } from "./view-kick";
 import { weaponProfile } from "./weapons";
 
 const shooter = (weapon: "serviceRifle" | "pistol" | "shotgun" | "machineGun" | "smg", shots = 1) => ({
@@ -70,4 +70,21 @@ it("runs an automatic's bolt once a round, home before the next", () => {
     expect(boltStroke(p, 100 + weaponProfile(p).shotTicks)).toBe(0);
   }
   expect(boltStroke(shooter("serviceRifle"), 101)).toBe(0);
+});
+
+it("sinks a rifle while its bolt is worked in the sights, and has it back before the next shot", () => {
+  const p = shooter("serviceRifle"),
+    cycle = weaponProfile(p).shotTicks,
+    dips = Array.from({ length: cycle * 4 + 1 }, (_, i) => boltDip(p, 100 + i / 4, 1));
+  const deepest = Math.max(...dips);
+  expect(deepest).toBeGreaterThan(0.045);
+  // The shot itself and the next one are fired from where the sights were.
+  expect([dips[0], dips[cycle * 4]]).toEqual([0, 0]);
+  // No jump: it takes at least a tick and a quarter each way.
+  for (let i = 1; i < dips.length; i++) expect(Math.abs(dips[i] - dips[i - 1])).toBeLessThan(deepest / 5);
+  expect(boltDip(p, 100 + cycle / 2, 0)).toBe(0);
+  expect(boltDip(shooter("shotgun"), 100 + cycle / 2, 1)).toBe(0);
+  // The Gewehr's straight bolt swings up where the SMLE's bent one stays low.
+  const middle = (weaponId: string) => boltDip({ ...p, weaponId }, 100 + weaponProfile({ ...p, weaponId }).shotTicks / 2, 1);
+  expect(middle("Gewehr 98")).toBeGreaterThan(middle("SMLE Mk III") + 0.03);
 });

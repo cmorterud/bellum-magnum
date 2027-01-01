@@ -1,0 +1,1 @@
+After an aimed rifle shot the rifle now dips while you work the bolt, so you can still see your target.
