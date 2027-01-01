@@ -1,19 +1,16 @@
 // What the pause test (pause-test.ts) tries, and how it tells what it found.
 const ways = {
-  usual: "as it is",
-  sound: "sound kept on",
-  blur: "no blur",
-  mouse: "mouse not taken",
-  all: "all three",
+  kept: "size kept under the bar",
+  follows: "size follows the bar",
 } as const;
 export type Way = keyof typeof ways;
-/** Twice each, the second time the other way round, so a battle that gets slower doesn't count against the last. */
-export const rounds: readonly Way[] = ["usual", "sound", "blur", "mouse", "all", "all", "mouse", "blur", "sound", "usual"];
+/** As it is now and as it was before, in turns. What a round's Resume does is still going on in the next one's pause. */
+export const rounds: readonly Way[] = ["kept", "kept", "follows", "follows", "kept", "kept", "follows", "follows"];
 export const watchMs = 3000;
 
-/** The longest wait between two moments that was still going on after `from`. */
-export function longest(times: readonly number[], from: number): number {
-  let most = 0;
+/** The longest wait between two moments that was still going on after `from`, one that isn't over by `until` too. */
+export function longest(times: readonly number[], from: number, until: number): number {
+  let most = until - Math.max(0, times.at(-1) ?? 0);
   for (let i = 1; i < times.length; i++) if (times[i] > from) most = Math.max(most, times[i] - times[i - 1]);
   return Math.round(most);
 }

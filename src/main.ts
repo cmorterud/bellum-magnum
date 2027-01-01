@@ -1,4 +1,5 @@
 import "./carry-over-start";
+import "./app/held-view-start";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
 import "./style.css";
@@ -284,7 +285,6 @@ try {
     setInterval(() => {
       renderer!.app.renderNextFrame = true;
     }, 5000);
-  if (params.has("pausetest")) void import("./app/pause-test").then((test) => test.beginPauseTest());
   // ?standIns=0 draws every soldier in full; ?standIns=<metres> moves the switch.
   // ?profile: per-frame GPU and draw statistics for `npm run profile`.
   if (params.has("profile")) {
