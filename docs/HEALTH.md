@@ -52,6 +52,8 @@ About one event in twenty never arrives, and nobody is told. So a battle's `minu
 
 A Play press that opens another page ends one loading and begins the next. The two count as one.
 
+The page shows single visits of the last six hours only. To compare whole visits over days, ask `/health/events?from=<seconds>&to=<seconds>`, behind the same sign-in, for every event of at most 24 hours (5,000 at most, the latest first; `before` is when the browser last played, 0 for never). It asks the database once, so ask a few times and put the rows together. Keep what it gives out of the repository and out of every workflow.
+
 Events show up to a minute or more after they happen, so a loading counts as long only once the page has said so itself, after 60 seconds. On 29 December 2026 an iPhone's battle that opened after 17 seconds stood there as "72 s so far", because only its word at 10 seconds had arrived.
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
