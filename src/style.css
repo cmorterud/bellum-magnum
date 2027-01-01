@@ -1503,6 +1503,12 @@ body.scores-on #hud :is(#sectors, .hud-news, .hud-under, #labels) { visibility: 
 .spectate-label { display: grid; justify-items: center; gap: 2px; padding: 8px 16px; text-align: center; }
 .spectate-label span { font-size: 11px; font-weight: 500; color: #d3d6ca; }
 .spectate-label small { font-size: 10px; color: #aabbb5; }
+/* The killcam (src/app/killcam-view.ts): who it was, and the player's own mark in it. */
+.killcam-label { border-bottom-color: #e39a80; }
+.killcam-label[hidden] { display: none; }
+.killcam-you span { border-bottom-color: #69c5ef; }
+.killcam-you i { border-top-color: #69c5ef; }
+#hud.killcam #reticle { visibility: hidden; }
 
 /* A picked map card shows at once while its page loads. */
 .map-choice.switching > :not(.loading) { opacity: .45; transition: opacity .12s; }

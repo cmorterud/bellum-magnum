@@ -2203,8 +2203,8 @@ export class Renderer {
   waterCooled(weaponId: string | undefined, mounted: boolean) {
     return mounted ? weaponId !== "Hotchkiss M1914" : weaponId === "MG 08/15";
   }
-  muzzleEffect(e: Extract<Event, { type: "fire" }>) {
-    return muzzleEffect(this, e);
+  muzzleEffect(e: Extract<Event, { type: "fire" }>, outside = false) {
+    return muzzleEffect(this, e, outside);
   }
   heatGlow(parent: pc.Entity, z: number, diameter: number, length: number) {
     return heatGlow(this, parent, z, diameter, length);

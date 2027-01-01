@@ -63,6 +63,7 @@ import {
   setResupplyNoticeText,
   setResupplyNoticeUntil,
 } from "./battle-state";
+import { skipKillcam } from "./killcam-view";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
 import { nameOnly } from "../soldier-name";
@@ -451,6 +452,8 @@ window.addEventListener("mousedown", (e) => {
     }
     return;
   }
+  // The killcam ends at a click, and the next one is for what follows.
+  if ((e.button === 0 || e.button === 2) && skipKillcam()) return;
   // Waiting to come back, the buttons choose which comrade you watch.
   if (!training && spectator.ready(game)) {
     if (e.button === 0 || e.button === 2) setSpectateStep(e.button === 0 ? 1 : -1);

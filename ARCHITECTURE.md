@@ -195,6 +195,7 @@ a method on one renderer (tests do) still catches every call:
 | `soldier-pose.ts` | per-frame soldier posing, feet, grips |
 | `stance-pose.ts`, `head.ts` | how he stands, kneels and braces (`src/stance.ts`) and where he looks (`src/head-turn.ts`; the head turns in the shader, as it is part of the torso mesh) |
 | `first-person.ts` | the first-person rig and death camera |
+| `killcam.ts` | the killcam: the soldiers as they were, and its camera (the record and its clock are `src/killcam.ts`) |
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
 | `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts`, each class's own in `src/class-dress.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |

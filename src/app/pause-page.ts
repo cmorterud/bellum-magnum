@@ -254,6 +254,7 @@ const switches = [
   ["invertY", phoneVisit.on ? "Swap up and down" : "Invert mouse up and down"],
   ["toggleSprint", "Press once to keep sprinting"],
   ["soundCues", "Show sounds on screen"],
+  ["killcam", "Show the killcam after a death"],
 ] as const;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const slider = ([key, label, min, max, step]: (typeof sliders)[number], settings: ControlSettings) =>
@@ -301,7 +302,8 @@ function settingsHTML(host: PauseHost) {
       ${comicLook() ? "" : slider(sliders[3], settings)}
       <label class="pause-select">HUD text size <select id="pause-hud-scale">${hudScales
         .map((s) => `<option value="${s}"${s === settings.hudScale ? " selected" : ""}>${s === 1 ? "Standard" : percent(s)}</option>`)
-        .join("")}</select></label></section>
+        .join("")}</select></label>
+      ${check(switches[4], settings)}</section>
     <section class="wide"><h2 class="pause-head">Keys <button type="button" class="secondary" id="controls-settings">Change keys and more settings</button></h2>
       ${keysHTML(settings, host.kind === "squad" || host.kind === "battle")}</section>
   </div>`;

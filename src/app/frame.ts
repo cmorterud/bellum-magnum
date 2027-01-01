@@ -1,6 +1,5 @@
 // The frame loop: ticks owed, the camera, then every view drawn over the battle.
 import { ShellShockView, type ShockFrame } from "./shell-shock-view";
-import { deathScreen } from "../death-sequence";
 import { viewFilter } from "../engine/render/view-filter";
 import { ClassView } from "./class-view";
 import { SpyView } from "./spy-view";
@@ -68,8 +67,6 @@ import { rankedName } from "../ranked-name";
 import { squadMarks } from "../coop/squad-marks";
 import { maxNetProfileMs } from "../coop/net-profile";
 import {
-  deathVeil,
-  combatOverlay,
   el,
   root,
   combatFeedback,
@@ -169,6 +166,8 @@ import { sceneCamera, sceneOverlay, sceneShown } from "./phase-scene";
 import { applySimWorker, navigationFrameMs, maxCatchUpTicks, simWorkerAhead } from "./solo-worker";
 import { coopHud, netProfile, saveNetProfile } from "./coop-page";
 import { start } from "./battle-flow";
+import { deathMuffle, updateDeathScreen } from "./death-screen";
+import { killcamShown, markKillcam, playKillcam, recordKillcam } from "./killcam-view";
 import { handle } from "./battle-events";
 import { hud } from "./hud-host";
 import { command } from "./input";
@@ -177,29 +176,6 @@ import { page } from "./page";
 // Shell shock as felt (src/app/shell-shock-view.ts), updated each frame.
 let shellShockView: ShellShockView | undefined;
 let shockFrame: ShockFrame = { muffle: 0, knock: 0, yaw: 0, pitch: 0, grit: 0 };
-let deathVeilStyle = "",
-  nextHeartbeat = 0;
-function updateDeathScreen(now: number) {
-  const frame = paused ? null : renderer.deathFrame,
-    screen = deathScreen(frame);
-  viewFilter(renderer.app).set("death", screen.tone);
-  const veil = [screen.veil, screen.red, frame ? frame.card : 1].map((v) => v.toFixed(3));
-  if (veil.join() !== deathVeilStyle) {
-    deathVeilStyle = veil.join();
-    deathVeil.style.setProperty("--death-dark", veil[0]);
-    deathVeil.style.setProperty("--death-red", veil[1]);
-    combatOverlay.style.setProperty("--death-card", veil[2]);
-  }
-  if (!frame) {
-    nextHeartbeat = 0;
-    return;
-  }
-  if (frame.landed) audio?.bodyFall();
-  if (frame.heart > 0 && now >= nextHeartbeat) {
-    audio?.heartbeat(0.22 + 0.12 * (1 - frame.heart / 120));
-    nextHeartbeat = now + 60000 / frame.heart;
-  } else if (frame.heart === 0) nextHeartbeat = Infinity;
-}
 const markHud = new MarkHud(el("hud"));
 const classView = new ClassView(el("hud")),
   spyView = new SpyView(el("hud"));
@@ -549,6 +525,7 @@ export function settleTick() {
     tallyReporter.tick(performance.now());
   }
   for (const e of game.events) handle(e);
+  recordKillcam();
   botDebug?.observe(game);
   battlePerformance.end("events", eventStart);
   const feedbackStart = battlePerformance.begin();
@@ -703,7 +680,7 @@ function runFrame(now: number, still = false) {
         setPitch(Math.max(-1.1, Math.min(1.1, pitch + shockFrame.pitch)));
       }
       if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
-      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
+      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, deathMuffle(), shockFrame.muffle));
       if (audio && scored()) audio.music.update(whistleIn(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
@@ -851,6 +828,7 @@ function runFrame(now: number, still = false) {
       crewed = coopState.client || (autoplay && !reviewManual) || own.hp <= 0 || own.downed ? undefined : mountedGun(game, own),
       layBack = crewed && layForDrawing(crewed, yaw, pitch, fieldGunLay, now);
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
+    playKillcam(drawTick);
     introCamera(drawTick);
     sceneCamera(drawTick);
     if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
@@ -880,7 +858,14 @@ function runFrame(now: number, still = false) {
     momentPin.draw(renderer, game, pins);
     jobPin.draw(renderer, game, pins);
     flagJobPin.draw(renderer, game, pins, keyLabel(settings.bindings.interact));
-    killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
+    killerPin.draw(
+      renderer,
+      game,
+      drawTick,
+      !paused && !held("scoreboard") && !tacticalMap.open && !killcamShown(),
+      spectator.current !== null,
+    );
+    markKillcam(pins);
     valourView.draw(game, now);
     drawHold();
     drawFlight(drawTick, dt);

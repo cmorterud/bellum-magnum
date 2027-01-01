@@ -58,6 +58,7 @@ const parts = [
   ".reinforcement-notice",
   ".job-notice",
   ".spectate-label",
+  ".killcam-label:not([hidden])",
   ".gas-warning",
   ".flame-warning",
   ".periscope-notice",
@@ -168,6 +169,11 @@ const stages = {
   "first-death": {
     query: "map=spring-offensive&teamSize=8",
     run: `r.newcomer(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 60, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
+      // And the killcam's line under a long name (src/app/killcam-view.ts).
+      const cam = document.querySelector(".killcam-label"), line = cam.cloneNode(true);
+      line.hidden = false; line.children[0].textContent = "KILLCAM · İBRAHIM OĞLU HÜSEYIN"; line.children[1].textContent = "CLICK TO SKIP"; cam.after(line);
+      // Gone again once it is read, before the next stage in the same battle.
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => line.remove())));
       if (!document.querySelector(".next-time")?.textContent) throw Error("No advice for a newcomer who died");`,
   },
   // Killed by a tank: the class that answers one, taken with one key.

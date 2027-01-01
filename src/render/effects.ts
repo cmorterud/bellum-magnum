@@ -51,6 +51,7 @@ import { projectileRange } from "../combat-rules";
 import type { Event } from "../sim-types";
 import type { Vec, V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
+import { killcamOn } from "./killcam";
 import { impactRules, color, showRifle } from "./shared";
 
 export function drawCampSmoke(self: Renderer, g: RenderScene, alpha: number) {
@@ -466,7 +467,8 @@ export function effect(self: Renderer, e: Event) {
     const p = self.activeGame.players[e.actor],
       rig = self.soldiers[e.actor],
       actor = self.people[e.actor];
-    if (p && rig && actor && !rig.remnantCreated) {
+    // Shown as he was a while ago (src/killcam.ts), he falls once that is over.
+    if (p && rig && actor && !rig.remnantCreated && !killcamOn(self)?.men.has(e.actor)) {
       showRifle(rig, !p.weaponDropped);
       rig.deathStyle = deathStyle(self.deathCauses?.get(e.actor), onFoot(p));
       if (rig.standIn) {
@@ -595,7 +597,8 @@ export function effect(self: Renderer, e: Event) {
     return;
   }
   if (e.type === "fire") {
-    self.muzzleEffect(e);
+    // His gun is in the hands he had then, and shows the shots of that time (src/killcam.ts).
+    if (!killcamOn(self)?.men.has(e.actor)) self.muzzleEffect(e);
     return;
   }
   // A field gun's round: a big flash, the blast lifting dust round the gun.
@@ -744,7 +747,8 @@ export function fx(self: Renderer) {
   return self.weaponFx;
 }
 
-export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>) {
+/** `outside`: seen by somebody else, the player's own too. */
+export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>, outside = false) {
   const g = self.activeGame,
     shooter = g?.players[e.actor];
   // A tank's machine guns fire from their mounts, seen from outside.
@@ -755,7 +759,7 @@ export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>
   const mounted = e.emplacement !== undefined || crewed;
   let at = e.from,
     dir = { x: e.to.x - e.from.x, y: e.to.y - e.from.y, z: e.to.z - e.from.z };
-  const near = e.actor === self.localPlayerId && !!shooter && !crewed && (mounted || firstPersonView(shooter, true));
+  const near = !outside && e.actor === self.localPlayerId && !!shooter && !crewed && (mounted || firstPersonView(shooter, true));
   // In first person the flash belongs on the weapon the player can see.
   if (near && !mounted && self.fpMuzzle) ({ at, dir } = self.fpMuzzle);
   const n = Math.hypot(dir.x, dir.y, dir.z) || 1;

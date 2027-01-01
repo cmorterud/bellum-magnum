@@ -105,6 +105,7 @@
 .phone-play .identity-notice, .phone-play .objective.active .verb { display: none; }
 .phone-play .objective.active .pin { width: 26px; height: 26px; }
 .phone-play .death-card { left: calc(var(--in-left) + 110px); bottom: var(--in-bottom); }
+.phone-play .killcam-label { position: absolute; top: calc(var(--in-top) + 86px); left: calc(var(--in-left) + 432px); padding: 5px 12px; white-space: nowrap; pointer-events: none; }
 
 /* Small phones held sideways: all of it closer in, and the lines in the middle clear of Bomb and Use. */
 @media (orientation: landscape) and (max-width: 790px) {
@@ -128,6 +129,7 @@
   .phone-play #kill-feed > :nth-child(n + 3) { display: none; }
   .phone-play .match { width: 100%; padding-top: 116px; }
   .phone-play .death-card { left: 16px; right: 16px; bottom: 40px; width: auto; }
+  .phone-play .killcam-label { top: calc(var(--in-top) + 262px); left: 50%; transform: translateX(-50%); }
   .touch-auto-on { left: 4px; width: 106px; }
   .touch-main [data-press="fire"] { --x: 189px; --y: 173px; }
   .touch-main [data-press="aim"] { --x: 111px; --y: 211px; }

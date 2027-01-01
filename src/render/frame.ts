@@ -14,6 +14,7 @@ import { applyDusk } from "./sky-light";
 import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
 import { makeWay } from "./make-way";
+import { asShown, killcamFire, killcamOn, killcamShot, layShownGuns } from "./killcam";
 import { canopySince, drawParachute } from "./parachute";
 import { poseCrew, poseRider } from "./crew-pose";
 import type { RenderScene } from "./scene";
@@ -112,6 +113,9 @@ export function draw(
   catchUpWithShells(self);
   self.frameDt = dt;
   self.drawEmplacements(g, alpha);
+  // The last seconds again, from his killer's side (src/killcam.ts).
+  const killcam = overview ? undefined : killcamOn(self);
+  if (killcam) layShownGuns(self, g, killcam);
   const batteryStart = battlePerformance.begin();
   batteries(self).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
   drawSetPieces(self, g, alpha);
@@ -149,12 +153,14 @@ export function draw(
   for (const j of g.flagJobs?.jobs ?? []) if (!j.done && j.load?.by !== undefined) carriers.add(j.load.by);
   self.gaitFlood = g.rain ? floodAt(self.drawTick(g, alpha) + 1 - g.rainSince) : undefined;
   for (const soldier of g.players) {
-    let p = soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier;
+    // As he was then, on a clock of its own, slower as the shot is fired.
+    const then = killcam?.men.get(soldier.id);
+    let p = then ?? (soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier);
     // A predicted soldier is drawn where it will be, climbing too.
     const blend = p === predicted ? 1 : alpha;
     // Co-op snapshots further apart or closer than a tick: other soldiers turn
     // and look between them too, instead of stepping round in jerks.
-    if (self.tickSpan !== 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
+    if (!then && self.tickSpan !== 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
     if (self.strawDummies.size || self.figureTargets.size) hidePracticeTargets(self, p);
     // A pop-up figure is drawn up or down: its stand-in is dead while it lies flat.
     if (p.figureTarget) {
@@ -177,7 +183,9 @@ export function draw(
       self.drawStrawDummy(p, self.drawTick(g, alpha));
       continue;
     }
-    const visible = visualWeapon(p, self.drawTick(g, alpha));
+    const tick = then ? killcam!.tick : self.drawTick(g, alpha),
+      seconds = then ? dt * killcam!.rate : dt;
+    const visible = visualWeapon(p, tick);
     // Back as another class: he is seen once he is dressed, a few frames on.
     if (refitSoldier(self, p, visible)) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);
@@ -196,7 +204,7 @@ export function draw(
     const handover = self.localHandover,
       fromDrawn = p === predicted && !!handover.source,
       e = self.people[p.id],
-      previous = self.previous[p.id] ?? p,
+      previous = then ?? self.previous[p.id] ?? p,
       teleported = fromDrawn
         ? Math.hypot(handover.last.x - p.x, handover.last.z - p.z) > 2
         : Math.hypot(previous.x - p.x, previous.z - p.z) > 2;
@@ -206,16 +214,17 @@ export function draw(
     // Co-op, next snapshot late: other soldiers carry on along their last
     // move for up to one snapshot gap instead of standing still
     // (CoopClient.lead); the late snapshot picks them up from there.
-    if (self.soldierLead > 0 && p.id !== g.localPlayerId && p.hp > 0 && !teleported) {
+    if (!then && self.soldierLead > 0 && p.id !== g.localPlayerId && p.hp > 0 && !teleported) {
       x += (p.x - previous.x) * self.soldierLead;
       z += (p.z - previous.z) * self.soldierLead;
       if (!p.fall && !p.hop) y += (p.y - previous.y) * self.soldierLead;
     }
-    if (p.id === g.localPlayerId)
+    if (then) {
+      // Just where the record has him.
+    } else if (p.id === g.localPlayerId)
       ({ x, y, z } = self.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
     else if (g.localPlayer && !overview && !self.filmCamera) ({ x, z } = makeWay(self, g, predicted ?? g.localPlayer, p, { x, z }, dt));
-    const rig = self.soldiers[p.id],
-      tick = self.drawTick(g, alpha);
+    const rig = self.soldiers[p.id];
     if (p.chute !== undefined || self.parachutes.has(p.id))
       drawParachute(
         self,
@@ -228,7 +237,7 @@ export function draw(
     const carFrame = self.carStep(g, p, rig, { x, y, z, yaw: gameYaw }, tick);
     if (carFrame) ({ x, y, z, yaw: gameYaw } = carFrame);
     const yaw = (-gameYaw * 180) / Math.PI;
-    const gesture = hands.seen(p, tick);
+    const gesture = then ? undefined : hands.seen(p, tick);
     rig.bounds?.center.set(x, y + 1, z);
     // Far enough away, a living soldier is drawn as a stand-in and its
     // jointed model is hidden and left alone (src/soldier-standins.ts).
@@ -238,6 +247,7 @@ export function draw(
       (!gesture || g.phase !== "playing") &&
       self.distantSoldiers &&
       p.id !== self.localPlayerId &&
+      p.id !== killcam?.killer &&
       p.hp > 0 &&
       rig.alive &&
       !p.unarmed &&
@@ -267,7 +277,7 @@ export function draw(
         e.setLocalScale(0, 0, 0);
         e.setPosition(x, -10000, z);
       }
-      const swing = advanceGait(rig.gait!, x, z, p.crouched, dt);
+      const swing = advanceGait(rig.gait!, x, z, p.crouched, seconds);
       self.distantSoldiers.add(standKey, x, y, z, yaw, swing, rig.gait!.crouch, crouchRules.drop);
       self.cloaks?.standIn(
         p.id,
@@ -296,14 +306,14 @@ export function draw(
     // see are posed one frame in four, and distant ones every other frame;
     // the time skipped is owed to the next pose, so nothing runs slow.
     const { every, inView } = soldierCadence(
-      p.id === self.localPlayerId || p.hp <= 0 || !rig.alive,
+      p.id === self.localPlayerId || p.id === killcam?.killer || p.hp <= 0 || !rig.alive,
       x - eye.x,
       y + 1 - eye.y,
       z - eye.z,
       look,
       zoomed,
     );
-    rig.owedSeconds = (rig.owedSeconds ?? 0) + dt;
+    rig.owedSeconds = (rig.owedSeconds ?? 0) + seconds;
     const pose = gesture || woke || struckMen.has(p.id) || every === 1 || (self.drawCount + p.id) % every === 0;
     // A soldier in view moves every frame, so a runner never judders. One
     // standing still keeps its transforms: moving the root would mark every
@@ -381,6 +391,8 @@ export function draw(
       rig.alive = false;
       // The weapon in hand fell on its own (src/weapon-drops.ts).
       showRifle(rig, !p.weaponDropped);
+      // Falling again, he leaves no second body.
+      if (then) rig.remnantCreated = rig.downAtRange = true;
       if (!rig.remnantCreated) {
         e.setLocalScale(pc.Vec3.ONE);
         self.queueCasualty(p);
@@ -547,8 +559,8 @@ export function draw(
   const list = lying && firstPerson && !watched ? -7 * downed : 0;
   if (list) self.camera.rotateLocal(battleFxSettings.shake ? -9 * Math.sin(downed * Math.PI * 2) * (1 - downed * 0.4) : 0, 0, list);
   // The player's own death, from the eye (src/death-sequence.ts).
-  const dying = !overview && !watched && !self.reviewCamera && !self.filmCamera ? self.deathCamera(g, p, visual, alpha) : false;
-  if (!dying) {
+  const dying = !overview && !watched && !self.reviewCamera && !self.filmCamera && !killcam ? self.deathCamera(g, p, visual, alpha) : false;
+  if (!dying && !killcam) {
     self.deathFrame = null;
     if (self.localCorpse && self.casualties.includes(self.localCorpse)) self.localCorpse.entity.enabled = true;
   }
@@ -650,7 +662,7 @@ export function draw(
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
   flagLoads(self).placeView(self.viewStaffFrame(), self.firstPersonRig?.flagBob);
-  const film = overview ? null : self.filmCamera;
+  const film = overview ? null : (self.filmCamera ?? killcamShot(self, dt));
   if (film) {
     self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
     self.camera.setPosition(film.x, film.y, film.z);
@@ -660,7 +672,7 @@ export function draw(
     if (self.firstPersonRig) self.firstPersonRig.root.enabled = false;
   }
   // His own body is there to see when the picture is of him.
-  if (firstPerson && !(film && sceneNow(g))) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
+  if (firstPerson && !killcam && !(film && sceneNow(g))) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
   if (flight) {
     for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     const drawn = self.drawTick(g, alpha);
@@ -712,7 +724,8 @@ export function draw(
       dt,
     });
   }
-  drawScopeGlints(self, g, alpha);
+  if (killcam) killcamFire(self, killcam);
+  else drawScopeGlints(self, g, alpha);
   self.drawGrenades(g, alpha);
   self.drawArtillery(g, alpha);
   self.drawSmoke(g, alpha);
@@ -771,7 +784,8 @@ export function draw(
   if (g.gas.clouds.length || self.gasView)
     (self.gasView ??= self.createGasView()).draw(g, self.timeAlpha(alpha), self.camera.getPosition(), self.quality);
   if (self.map.night || self.dusk) self.drawNight(g, alpha);
-  self.drawWeaponHeat(g, dt);
+  const stood = killcam ? asShown(g, killcam) : g;
+  self.drawWeaponHeat(stood, dt);
   for (const fx of self.effects) {
     fx.life -= dt;
     const size = fx.life * 0.7;
@@ -818,7 +832,7 @@ export function draw(
     );
   }
   battlePerformance.end("weaponEffects", effectStart);
-  if (!self.map.sky && self.blobsOn) self.drawContactBlobs(g);
+  if (!self.map.sky && self.blobsOn) self.drawContactBlobs(stood);
   const cloakStart = battlePerformance.begin();
   self.cloaks?.frame(dt);
   battlePerformance.end("cloaks", cloakStart);
