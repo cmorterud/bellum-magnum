@@ -18,10 +18,12 @@ jobs:
     env: { PAGES_BASE_PATH: /, MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH }
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: "26", cache: npm }
       - run: npm ci && npx playwright-core install firefox
-      - run: npx vite build --outDir after 2>&1 | tail -2
-      - run: node tools/tmp-ff-load.mjs firefox ${{ matrix.map }} medium 2 after "after?cover=noblur" "after?cover=still" "after?atonce=6" "after?cover=still&atonce=6"
+      - run: |
+          npx vite build --outDir after 2>&1 | tail -2
+          git checkout HEAD~1 -- src && npx vite build --outDir before 2>&1 | tail -2
+      - run: node tools/tmp-ff-load.mjs firefox ${{ matrix.map }} medium 3 before after
         env: { HOGS: "${{ matrix.hogs }}" }
