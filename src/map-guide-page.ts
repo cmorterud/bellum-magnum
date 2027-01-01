@@ -7,11 +7,12 @@
 // while that still matches. Otherwise it draws a plan from the map data.
 import "./map-guide.css";
 import { showBuildVersion } from "./build-version";
-import { battlefields } from "./battlefields";
+import { battlefields as everyBattlefield } from "./battlefields";
 import { battlefieldInfo, battlefieldTeamSize } from "./battlefield-info";
 import { ctfRules } from "./ctf";
 import { dominationRules } from "./domination";
 import { prepareMap } from "./lazy-map";
+import { mapCard } from "./maps/cards";
 import { playArea, type MapDefinition } from "./map";
 import { drawPlan } from "./map-plan";
 import {
@@ -53,6 +54,7 @@ type Heat = {
   >;
 };
 
+const battlefields = everyBattlefield.filter((m) => !mapCard(m.id)?.phone);
 // The heading and the battles' text are in map-guide/index.html, readable without scripts.
 const root = document.getElementById("mg-app")!;
 showBuildVersion();

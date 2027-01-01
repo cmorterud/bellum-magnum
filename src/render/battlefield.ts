@@ -29,6 +29,7 @@ import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { asOneProp, groupProps, propFooting } from "../prop-settle";
 import { dugoutBoxes, dugouts, paradosBags, scalingLadders, signboards, trenchProps, type RevetmentStyle } from "../trench-dressing";
+import { packMesh } from "../engine/render/packed-corners";
 import { backdropBoxMesh, backdropGround, backdropLife } from "../backdrop";
 import { verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
@@ -591,6 +592,7 @@ export function* buildBackdrop(self: Renderer): Work {
   land.setIndices(ground.indices);
   yield "backdrop";
   land.update(pc.PRIMITIVE_TRIANGLES);
+  packMesh(land);
   yield "backdrop";
   yield* prepareClouds(self);
   const soil = self.surfaceMaterial("mud", "#ffffff");
@@ -606,6 +608,7 @@ export function* buildBackdrop(self: Renderer): Work {
     shapes.setNormals(solids.normals);
     shapes.setColors(solids.colors);
     shapes.update(pc.PRIMITIVE_TRIANGLES);
+    packMesh(shapes);
   }
   yield "backdrop";
   const painted = self.paintedMaterial();
@@ -636,6 +639,7 @@ export function* buildBackdrop(self: Renderer): Work {
     if (snowy(self.map)) snowOnBoughs(crowns.colors);
     leaves.setColors(crowns.colors);
     leaves.update(pc.PRIMITIVE_TRIANGLES);
+    packMesh(leaves);
     yield "backdrop";
     instances.push(...cells(leaves, crowns, foliageMaterial(self)));
     yield "backdrop";

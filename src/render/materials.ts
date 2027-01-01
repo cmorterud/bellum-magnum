@@ -385,13 +385,18 @@ export function forestPart(
 ) {
   const entity = self.cube(name, x, y, z, w, h, d, tint, false, parent);
   const leaves = foliageShapes.has(shape);
+  const plain = self.quality === "low" && (shape === "limbs" || shape === "deadLimbs");
   // Leaves carry their colour in the mesh, so every crown shares one material.
-  const key = `forest-${shape}-${variant % 4}` + (leaves ? tint : "") + (shape === "pine" && snowy(self.map) ? "-snow" : "");
+  const key =
+    `forest-${shape}-${variant % 4}` +
+    (plain ? "-plain" : "") +
+    (leaves ? tint : "") +
+    (shape === "pine" && snowy(self.map) ? "-snow" : "");
   // Standing plants sway in the map's wind (src/wind.ts); ground litter does not.
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
     const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
-      data: ForestGeometry = leafy ?? modelledTree(shape as ForestShape, variant) ?? forestGeometry(shape as ForestShape, variant),
+      data: ForestGeometry = leafy ?? modelledTree(shape as ForestShape, variant) ?? forestGeometry(shape as ForestShape, variant, plain),
       mesh = new pc.Mesh(self.app.graphicsDevice);
     if (shape === "pine" && data.colors && snowy(self.map)) snowOnBoughs(data.colors);
     mesh.setPositions(data.positions);

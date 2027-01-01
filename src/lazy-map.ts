@@ -59,6 +59,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   wireBelts: 0,
   noMansLand: 0,
   backdrop: 0,
+  cutAt: 0,
   layoutWiden: 0,
   layoutRear: 0,
   layoutBend: 0,

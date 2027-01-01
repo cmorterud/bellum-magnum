@@ -9,6 +9,12 @@ export const previewShots = {
   training: { view: "third", ticks: 60, survey: true },
   // At the wood's edge, looking into the sun: following the soldier put the camera in among the trees.
   verdun: { view: "third", ticks: 60, survey: true },
+  // The gate of Fort Souville, as the garrison comes out of it.
+  souville: {
+    view: "third",
+    ticks: 40,
+    stage: () => window.sectorRenderReview.aerial({ x: -62, y: 7.2, z: 8 }, { x: -88, y: 6.6, z: -3 }),
+  },
   // Late enough that the morning fog has mostly lifted off the field. The
   // survey viewpoint stands behind a British trench looking into the ruined
   // village; following the autoplay soldier left the camera against a wall.

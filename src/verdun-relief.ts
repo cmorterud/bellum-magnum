@@ -1,4 +1,4 @@
-import { groundHeight, dist, type MapDefinition, type TerrainElevation } from "./map";
+import { groundHeight, dist, playArea, type MapDefinition, type TerrainElevation } from "./map";
 import type { Vec } from "./engine/vec";
 import type { BackdropBox } from "./backdrop";
 import type { TrackSegment } from "./ypres-dressing";
@@ -190,7 +190,10 @@ export function verdunCorduroy(map: MapDefinition): TrackSegment[] {
   const out: TrackSegment[] = [],
     top = map.terrain?.bankHeight ?? 0,
     half = verdunRelief.corduroyWidth / 2;
-  verdunRelief.corduroy.forEach((route, n) => {
+  const edge = playArea(map).width / 2;
+  verdunRelief.corduroy.forEach((whole, n) => {
+    // On a piece of the field, the road that is there.
+    const route = map.cutAt ? whole.map((p) => ({ x: p.x - map.cutAt!, z: p.z })).filter((p) => Math.abs(p.x) <= edge) : whole;
     for (let i = 1; i < route.length; i++) {
       const a = route[i - 1],
         b = route[i],

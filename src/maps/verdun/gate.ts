@@ -20,6 +20,9 @@ const front: [number, number, number, number][] = [
   [14.2, 20.4, 0.7, 1.9],
 ];
 
+/** Where it stands on this map: Verdun, or a piece cut out of it (src/map-cut.ts). */
+export const gateOn = (map: { cutAt?: number }) => ({ x: souvilleGate.x - (map.cutAt ?? 0), z: souvilleGate.z });
+
 /** The ground the wall and its ditch take up, kept clear of trees. */
 export const gateGround = { x: souvilleGate.x + 7, z: souvilleGate.z, w: 14, d: 64 };
 

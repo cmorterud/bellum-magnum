@@ -8,6 +8,7 @@ import { nightRaid } from "./night-raid/card";
 import { railhead } from "./railhead/card";
 import { sawmill } from "./sawmill/card";
 import { stEloi } from "./st-eloi/card";
+import { souville } from "./souville/card";
 import { springOffensive } from "./spring-offensive/card";
 import { training } from "./training/card";
 import { trenches } from "./trenches/card";
@@ -31,6 +32,7 @@ const list = [
   flandersSky,
   beersheba,
   nightRaid,
+  souville,
 ] as const;
 
 /** A battlefield offered to players. */

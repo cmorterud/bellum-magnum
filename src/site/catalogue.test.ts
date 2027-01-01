@@ -12,6 +12,7 @@ import { battlefieldModeNames } from "../fronts-map";
 import { missionBriefs } from "../missions/brief";
 import { missionOf } from "../missions/scripts";
 import { mapTraits } from "../map-traits";
+import { mapCard } from "../maps/cards";
 import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { kitDetail } from "../loadout-picker";
@@ -36,7 +37,7 @@ describe("the website's battlefields", () => {
   it("offers every battlefield but the training camp, each under its own name", () => {
     expect(fields.map((f) => f.id).sort()).toEqual(
       everyField
-        .filter((m) => !mapTraits(m).practice)
+        .filter((m) => !mapTraits(m).practice && !mapCard(m.id)?.phone)
         .map((m) => m.id)
         .sort(),
     );

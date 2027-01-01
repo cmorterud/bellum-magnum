@@ -393,7 +393,7 @@ export function fieldDressing(map: MapDefinition, share = 1): FieldDressingPlan 
     if (scatterHash(i, 20, 3, 1) > wood || !clear(x, z, 0.5)) continue;
     const y = level(x, z, 0.5);
     if (y === undefined) continue;
-    const living = !map.noMansLand || woodZone(x) === "living";
+    const living = !map.noMansLand || woodZone(x + (map.cutAt ?? 0)) === "living";
     plan.plants.push(
       living && roll < 0.86
         ? { shape: "fern", x, y: y - 0.02, z, yaw, size: [1.25 * size, 0.62 * size, 1.25 * size], tint: roll < 0.7 ? "#5f7440" : "#77793f" }

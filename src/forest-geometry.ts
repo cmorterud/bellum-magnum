@@ -39,7 +39,8 @@ export const barkShade = (y: number, around: number, seed: number): Point => {
 export const barkShapes: ReadonlySet<string> = new Set<ForestShape>(["trunk", "snag", "spar", "limbs", "deadLimbs", "branch", "root"]);
 export const heartwood: Point = [3.1, 3, 2.7];
 
-export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry {
+/** `plain` limbs, for Low quality: without the twigs, and four sides to a limb in place of seven. */
+export function forestGeometry(shape: ForestShape, variant = 0, plain = false): ForestGeometry {
   const seed = (variant % 4) + 17,
     positions: number[] = [],
     normals: number[] = [],
@@ -73,24 +74,25 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     forward.forEach((v, i) => (forward[i] = v / fl));
     const ring = (p: Point, r: number, i: number): Point =>
       p.map((v, k) => v + r * (right[k] * Math.cos((i / sides) * Math.PI * 2) + forward[k] * Math.sin((i / sides) * Math.PI * 2))) as Point;
-    const start = positions.length / 3;
-    for (let i = 0; i < sides; i++) {
-      const p = ring(a, r0, i),
-        q = ring(a, r0, i + 1),
-        r = ring(b, r1, i),
-        s = ring(b, r1, i + 1);
-      tri(p, r, q);
-      tri(q, r, s);
-    }
-    // Four sides or three cast as good a shadow. A side's first two corners lie on its two rings.
-    (sides > 5 ? [0, 2, 4, 5] : [0, 2, 3]).forEach((i, k, kept) => {
-      const p = start + i * 6,
-        q = start + kept[(k + 1) % kept.length] * 6;
-      shadow.push(p, p + 1, q, q, p + 1, q + 1);
+    // Round, not faceted, so that its sides share their corners: a wood's limbs were most of what its map held in memory.
+    const start = positions.length / 3,
+      far = start + sides + 1;
+    for (const [p, r, v] of [
+      [a, r0, 0],
+      [b, r1, 1],
+    ] as const)
+      for (let i = 0; i <= sides; i++) {
+        positions.push(...ring(p, r, i));
+        normals.push(...ring([0, 0, 0], 1, i));
+        uvs.push((i / sides) * 2, v);
+      }
+    for (let i = 0; i < sides; i++) indices.push(start + i, far + i, start + i + 1, start + i + 1, far + i, far + i + 1);
+    for (let i = 1; i < sides - 1; i++) indices.push(far, far + i + 1, far + i);
+    // Four sides or three cast as good a shadow.
+    (sides > 5 ? [0, 2, 4, 5] : sides > 3 ? [0, 2, 3] : [0, 1, 2]).forEach((i, k, kept) => {
+      const next = kept[(k + 1) % kept.length];
+      shadow.push(start + i, far + i, start + next, start + next, far + i, far + next);
     });
-    for (let i = 1; i < sides - 1; i++) {
-      tri(ring(b, r1, 0), ring(b, r1, i + 1), ring(b, r1, i));
-    }
   };
   // Every other side of a trunk, between a few of its rows, closed at the top.
   const castTrunk = (rows: number[], sides = 12) => {
@@ -229,9 +231,10 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
       const a: Point = [0, y, 0],
         b: Point = [Math.cos(angle) * reach * 0.55, y + 0.015, Math.sin(angle) * reach * 0.55];
       const c: Point = [Math.cos(angle) * reach, y + 0.035 + (sample(seed, i + 30) - 0.5) * 0.08, Math.sin(angle) * reach];
-      tube(a, b, 0.012 * (1 - y * 0.5), 0.006);
-      tube(b, c, 0.006, 0.0018, 5);
-      if (i % 2 === 0) tube(b, [c[0] + Math.cos(angle + 0.8) * 0.04, c[1] + 0.035, c[2] + Math.sin(angle + 0.8) * 0.04], 0.004, 0.001, 5);
+      tube(a, b, 0.012 * (1 - y * 0.5), 0.006, plain ? 4 : 7);
+      tube(b, c, 0.006, 0.0018, plain ? 3 : 5);
+      if (i % 2 === 0 && !plain)
+        tube(b, [c[0] + Math.cos(angle + 0.8) * 0.04, c[1] + 0.035, c[2] + Math.sin(angle + 0.8) * 0.04], 0.004, 0.001, 5);
     }
   } else if (shape === "grass") {
     for (let blade = 0; blade < 7; blade++) {

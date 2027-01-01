@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { landmarkMeshes } from "./landmark-shapes";
 import type { ArchitectureMesh } from "./architecture-geometry";
 import { groundHeight, walkSegment, type MapDefinition } from "./map";
+import { mapCard } from "./maps/cards";
 import { mapScenes } from "./maps/scenes";
 import { souvilleGate } from "./maps/verdun/gate";
 import { monumentClear, monumentMeshes } from "./monuments";
@@ -81,8 +82,8 @@ describe("siege guns", () => {
 });
 
 describe("skylines", () => {
-  it("stand past the edge of the ground, each on one map only", () => {
-    const used = Object.values(mapScenes).flatMap((s) => (s?.skyline ? [s.skyline] : []));
+  it("stand past the edge of the ground, each on one map only, and on what is cut out of it", () => {
+    const used = Object.entries(mapScenes).flatMap(([id, s]) => (s?.skyline && !mapCard(id)?.phone ? [s.skyline] : []));
     expect(new Set(used).size).toBe(used.length);
     expect(used.sort()).toEqual(Object.keys(skylineAt).sort());
   });

@@ -93,9 +93,12 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
   const query = phoneQuery(params, lightBattle),
     lightest = fieldById(lightBattle.map)!,
     lost = lostBattle(openPages),
+    /** A battle only the address asks for, not offered to everybody: it stands with the others for whoever has the link. */
+    byLink = params.get("map") ?? "",
+    linked = byLink && fieldById(byLink) && ![...phoneMaps, ...phoneMissions].includes(byLink) ? [byLink] : [],
     /** What there is to play: the battles, then the missions. */
     offers = [
-      ...phoneMaps.map((id) => ({ field: fieldById(id)!, mission: undefined })),
+      ...[...linked, ...phoneMaps].map((id) => ({ field: fieldById(id)!, mission: undefined })),
       ...phoneMissions.map((id) => ({ field: fieldById(id)!, mission: fieldById(id)!.modes.find((m) => m.mission)! })),
     ];
   const asked = new URLSearchParams(query);

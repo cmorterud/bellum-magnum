@@ -27,7 +27,9 @@ describe("every battlefield is complete", () => {
   const about = read("index.html");
   it.each(mapCards.map((card) => [card.id, card] as const))("%s has all its files", (id, card) => {
     // A field with only a mission on it: no battle is laid out or rendered there.
-    const mission = !!card.traits.missionOnly;
+    const mission = !!card.traits.missionOnly,
+      // Nor is one made for phones named on a page for computers.
+      phone = !!card.phone;
     const missing = [
       [`src/layouts/${id}.json`, mission || existsSync(`src/layouts/${id}.json`)],
       [
@@ -39,10 +41,10 @@ describe("every battlefield is complete", () => {
       [`a shot in tools/map-preview-shots.mjs`, new RegExp(`^  "?${id}"?: \\{`, "m").test(read("tools/map-preview-shots.mjs"))],
       [`a time in tools/render-timings.json`, mission || Object.keys(timings).some((entry) => entry.split(":")[0] === id)],
       ["a briefing in its scene", card.traits.practice || !!mapScenes[id].briefing],
-      [`its name in index.html's list`, card.traits.practice || mission || about.includes(card.name)],
+      [`its name in index.html's list`, card.traits.practice || mission || phone || about.includes(card.name)],
       [
         "a place, sizes and modes on its card",
-        card.traits.practice || !!(card.place && card.sizes?.includes(card.size) && card.modes.length),
+        card.traits.practice || !!((card.place || phone) && card.sizes?.includes(card.size) && card.modes.length),
       ],
     ]
       .filter(([, there]) => !there)

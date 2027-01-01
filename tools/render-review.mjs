@@ -10,7 +10,7 @@ import { checkArmory, checkBriefing } from "./briefing-review.mjs";
 import { expectedCI, awaitPublishedManifest, newerPublication } from "./pages-preview.mjs";
 import { CDP } from "./cdp.mjs";
 import { reviewViews } from "./review-views.mjs";
-import { offeredMapIds } from "./map-ids.mjs";
+import { offeredMapIds, pickerMapIds } from "./map-ids.mjs";
 import { localPolicy } from "./site-headers.mjs";
 
 // A string spliced into evaluated page code: JSON quoting plus the characters
@@ -347,7 +347,9 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(offeredMapIds)},${!!published})`);
+      report.briefing = await client.evaluate(
+        `(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(pickerMapIds(map))},${!!published})`,
+      );
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
@@ -515,10 +517,13 @@ try {
     throw Error('Fort Vaux minimap is missing the player marker or objective flags');
    const corridor=mapCanvas.getContext('2d').getImageData(mapCanvas.width/2,mapCanvas.height/2,1,1).data;
    if(corridor[0]===34&&corridor[1]===45)throw Error('Fort minimap is missing its interior floor plan');
-   key();
+   // The flags are drawn on the plan, not laid over it, so hear what it is asked to write.
+   const pen=CanvasRenderingContext2D.prototype, write=pen.fillText, written=new Set();
+   pen.fillText=function(text,...at){written.add(text);return write.call(this,text,...at);};
+   try{key();}finally{pen.fillText=write;}
    const panel=document.querySelector('#tactical-map');
    if(panel.classList.contains('hidden')||!panel.textContent.includes('MAP')||panel.querySelector('.tactical-grid button,.map-cursor'))throw Error('Fort Vaux opened artillery targeting instead of a floor plan');
-   for(const room of ['Observation dome','Gun turret','Barracks','East casemate','Cistern'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
+   for(const room of ['Observation dome','Gun turret','Barracks','East casemate','Cistern'])if(!written.has(room))throw Error('Missing floor-plan flag '+room+': '+[...written].join(', '));
    if(document.querySelector('#ammo').textContent.includes('ARTILLERY'))throw Error('Artillery HUD is visible at Fort Vaux');
    return {available:true,flags:5,artillery:false};
   })()`);

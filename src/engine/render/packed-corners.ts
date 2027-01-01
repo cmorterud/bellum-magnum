@@ -44,9 +44,15 @@ export const described = (
     ? { semantic: name, components: 4, type: packings[name].type, normalize: true }
     : { semantic: name, components: numComponents, type: dataType, normalize };
 
-/** Whether none of these numbers is beyond what a packed one can say: some normals carry something else. */
+// The batcher turns a piece's directions with the piece, and a tree eight times
+// as tall as it is wide leaves them longer or shorter than one. Every shader
+// makes them one again, so a long one is packed at that length.
+const isDirection = (name: string) => name === pc.SEMANTIC_NORMAL || name === pc.SEMANTIC_TANGENT;
+
+/** Whether a packed number can say what each of these does. */
 export function packable(name: string, numbers: Float32Array) {
   const { least } = packings[name];
+  if (isDirection(name)) return numbers.every(Number.isFinite);
   // A number that is none fails too.
   for (let i = 0; i < numbers.length; i++) if (!(numbers[i] >= least && numbers[i] <= 1)) return false;
   return true;
@@ -58,8 +64,13 @@ export function pack(name: string, numbers: Float32Array, components: number, me
     corners = numbers.length / components,
     Kind = type === pc.TYPE_INT16 ? Int16Array : type === pc.TYPE_INT8 ? Int8Array : Uint8Array,
     to = new Kind(memory, at, corners * 4);
-  for (let v = 0, i = 0, o = 0; v < corners; v++, o += 4)
-    for (let c = 0; c < components; c++) to[o + c] = Math.round(Math.min(1, Math.max(least, numbers[i++])) * whole);
+  const direction = isDirection(name);
+  for (let v = 0, i = 0, o = 0; v < corners; v++, o += 4) {
+    const long = direction ? Math.hypot(numbers[i], numbers[i + 1], numbers[i + 2]) : 1,
+      fit = long > 1 ? 1 / long : 1;
+    for (let c = 0; c < components; c++, i++)
+      to[o + c] = Math.round(Math.min(1, Math.max(least, c < 3 ? numbers[i] * fit : numbers[i])) * whole);
+  }
   return to.byteLength;
 }
 
