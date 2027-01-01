@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3000 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3400 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 3800 }
-          - { ref: "5830849", quality: medium, seconds: 60, left: 4200 }
+          - { ref: "5830849", quality: medium, seconds: 60, left: 2400 }
+          - { ref: "5830849", quality: medium, seconds: 60, left: 2800 }
+          - { ref: "5830849", quality: medium, seconds: 60, left: 3200 }
+          - { ref: "5830849", quality: medium, seconds: 60, left: 3600 }
     defaults:
       run:
         shell: bash

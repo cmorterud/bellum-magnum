@@ -70,19 +70,27 @@ function tell(file, least = 12) {
       if (mb(amount) >= least) console.log(`     ${"  ".repeat(path.split("/").length - 1)}${mb(amount)} ${path.split("/").pop().slice(0, 110)}`);
   }
 }
+let session,
+  hog,
+  most = 0;
 /** Each Firefox process's private memory, and what Windows has promised in all. */
 function processes() {
   if (!windows) return "";
-  return execFileSync("powershell", [
+  const said = execFileSync("powershell", [
     "-NoProfile",
     "-Command",
     `$p = Get-CimInstance Win32_Process -Filter "name='firefox.exe'" | Sort-Object PrivatePageCount -Descending | Select-Object -First 5 | ForEach-Object { "$(($_.CommandLine -split ' ')[-1]) $([math]::Round($_.PrivatePageCount/1MB))" }; $o = Get-CimInstance Win32_OperatingSystem; "$($p -join ', ') | promised $([math]::Round(($o.TotalVirtualMemorySize-$o.FreeVirtualMemory)/1KB)) of $([math]::Round($o.TotalVirtualMemorySize/1KB)) MB"`,
   ])
     .toString()
     .trim();
+  // Windows makes its page file larger as it fills: the other program takes that too.
+  const limit = Number(/of (\d+) MB/.exec(said)?.[1]);
+  if (hog && limit > most) hog.stdin.write(`${limit - most} `);
+  most = Math.max(most, limit);
+  return said;
 }
 
-let session, hog;
+
 try {
   await until("the preview", 60_000, async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
   await until("geckodriver", 30_000, async () => (await call("GET", "/status")).ready);
@@ -121,9 +129,10 @@ try {
     );
     hog = spawn(
       process.execPath,
-      ["-e", `const kept = []; for (let left = ${free - Number(env.MEMORY_LEFT)}; left > 0; left -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); setInterval(() => kept.length, 1e6);`],
-      { stdio: "inherit" },
+      ["-e", `const kept = []; process.stdin.on("data", (said) => { for (const mb of String(said).split(" ").filter(Boolean)) for (let left = +mb; left > 0; left -= 64) kept.push(Buffer.allocUnsafeSlow(64 * 2 ** 20)); });`],
+      { stdio: ["pipe", "inherit", "inherit"] },
     );
+    hog.stdin.write(`${free - Number(env.MEMORY_LEFT)} `);
     await delay(3000);
     console.log(`${env.MEMORY_LEFT} MB left for the battle`, processes());
   }
