@@ -3,7 +3,7 @@
 // is the battle's own page, so nothing of the website or the battle gets in the
 // other's way. A pick that changes the battle has it built anew; the old one goes.
 // Without a frame that is right and well, Play opens the battle as it always did.
-import { aheadFrame } from "../ahead";
+import { aheadFrame, tooSlowEvent } from "../ahead";
 import { basicComputer } from "../basic-computer";
 import { type SaveKey, saveKeys, type SaveStore, saveStore } from "../save-store";
 import type { ChoiceStore } from "./choices";
@@ -55,7 +55,7 @@ function drop() {
   frame = undefined;
 }
 
-function build(query: URLSearchParams) {
+function build(query: URLSearchParams, tooSlow: () => void) {
   drop();
   built = madeFrom(query);
   frame = document.createElement("iframe");
@@ -65,6 +65,7 @@ function build(query: URLSearchParams) {
   frame.inert = true;
   frame.allow = "fullscreen; autoplay; gamepad; clipboard-write";
   frame.src = `${import.meta.env.BASE_URL}?${query}`;
+  frame.addEventListener(tooSlowEvent, tooSlow, { once: true });
   document.body.append(frame);
   leavePictures();
 }
@@ -81,7 +82,7 @@ export async function buildAhead(choices: ChoiceStore, query: () => URLSearchPar
   let here = false;
   const begin = () => {
     const now = here && drawnAhead() ? query() : undefined;
-    if (now && !(frame?.isConnected && madeFrom(now) === built)) build(now);
+    if (now && !(frame?.isConnected && madeFrom(now) === built)) build(now, () => choices.lighterField());
   };
   const arrived = () => {
     for (const sign of signs) removeEventListener(sign, arrived);

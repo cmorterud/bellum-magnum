@@ -52,6 +52,8 @@ export interface SliceOptions {
   // Called for each step that alone took longer than `slowMs`.
   onSlowStep?: (label: string | undefined, ms: number) => void;
   slowMs?: number;
+  // Called after each slice with how long it worked: not the pauses, nor what it waited for.
+  onWorked?: (ms: number) => void;
   // Stops the job between steps (the job's generator is closed).
   cancelled?: () => boolean;
 }
@@ -70,6 +72,7 @@ export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): P
     onSlice,
     onSlowStep,
     slowMs = 50,
+    onWorked,
     cancelled,
   } = options;
   let label: string | undefined;
@@ -87,15 +90,21 @@ export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): P
         if (ms > slowMs) onSlowStep(step.done ? "done" : typeof step.value === "string" ? step.value : label, ms);
       }
       if (step.done) {
+        onWorked?.(now() - sliceStart);
         onSlice?.(label);
         return step.value;
       }
       if (typeof step.value === "string") label = step.value;
       else if (step.value instanceof Promise) {
+        onWorked?.(now() - sliceStart);
         await step.value;
         break;
       }
-      if (now() - sliceStart >= (behind.on ? Math.min(budgetMs, behind.budgetMs) : budgetMs)) break;
+      const worked = now() - sliceStart;
+      if (worked >= (behind.on ? Math.min(budgetMs, behind.budgetMs) : budgetMs)) {
+        onWorked?.(worked);
+        break;
+      }
     }
     onSlice?.(label);
     await pause();

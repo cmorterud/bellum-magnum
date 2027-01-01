@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { watchLoading } from "./loading-steps";
+import { buildNote, watchLoading } from "./loading-steps";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   performance.clearMarks();
+  buildNote.text = "";
 });
 
 it("says when each step of this loading was done", () => {
@@ -35,4 +36,12 @@ it("puts the longest the page stood still first", () => {
 it("does without in a browser that can't tell", () => {
   vi.stubGlobal("PerformanceObserver", undefined);
   expect(watchLoading(0).end()).toBe("");
+});
+
+it("says how much work the battlefield was, also where it was built before he pressed Play", () => {
+  performance.mark("load:built", { startTime: 500 });
+  buildNote.text = "build work 4.1, smaller battle 16";
+  const loading = watchLoading(1000);
+  performance.mark("load:ready", { startTime: 2000 });
+  expect(loading.end()).toBe("build work 4.1, smaller battle 16, ready 1.0");
 });
