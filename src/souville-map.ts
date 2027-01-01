@@ -37,10 +37,10 @@ export const souvilleMap: MapDefinition = lazyMap({ id: "souville", name }, func
     sectors: [
       flag("souville", "A", "blue"),
       flag("steFine", "B", "blue"),
-      flag("chapitreRear", "C"),
-      flag("poudriere", "D"),
-      flag("fleury", "E", "red"),
-      flag("cheminees", "F", "red"),
+      // An odd one in the middle: with three flags a side each side took its own and stood there.
+      { id: "C", name: "Ravin des Vignes", ...at(-68, -12) },
+      flag("fleury", "D", "red"),
+      flag("cheminees", "E", "red"),
     ],
     landmarks: Object.values(verdunSites)
       .map((site) => ({ ...site, ...at(site.x, site.z) }))
@@ -51,8 +51,8 @@ export const souvilleMap: MapDefinition = lazyMap({ id: "souville", name }, func
         { id: "B", team: "blue", name: "Chapitre Wood", ...at(-95, -38) },
         { id: "C", team: "blue", name: "Chapelle Sainte-Fine", ...at(-114, 18) },
         { id: "D", team: "red", name: "Quatre Cheminées", ...at(-14, -40) },
-        { id: "E", team: "red", name: "The Poudrière", ...at(-47, -6) },
-        { id: "F", team: "red", name: "Fleury", ...at(-45, 25) },
+        { id: "E", team: "red", name: "Thiaumont", ...at(0, 3) },
+        { id: "F", team: "red", name: "Fleury", ...at(-36, 25) },
       ],
       drops: {
         blue: { name: "Support post", ...at(-100, 0) },
@@ -63,7 +63,10 @@ export const souvilleMap: MapDefinition = lazyMap({ id: "souville", name }, func
   return map;
 });
 
-/** As it opens: attack and defend, the last three phases of Verdun's own. */
+/**
+ * As it opens: attack and defend, the end of Verdun's own. The wood and the chapel, 59 m apart, fall
+ * one after the other here: a side of 8 could not hold the one while it took the other.
+ */
 export const souvilleOffensiveMap: MapDefinition = lazyMap({ id: "souville", name }, function* () {
   yield* mapWork(souvilleMap);
   return {
@@ -79,14 +82,16 @@ export const souvilleOffensiveMap: MapDefinition = lazyMap({ id: "souville", nam
       attacker: "red",
       lull: true,
       phases: [
-        { flags: ["A", "B"], spawn: { red: at(14, 0), blue: at(-125, 0) } },
-        { flags: ["C", "D"], spawn: { red: at(-40, 0), blue: at(-141, 0) } },
-        { flags: ["E"], spawn: { red: at(-85, 0), blue: at(-145, 0) } },
+        { flags: ["A", "B"], spawn: { red: at(14, 0), blue: at(-138, 0) } },
+        { flags: ["C"], spawn: { red: at(-46, 0), blue: at(-145, 0) } },
+        { flags: ["D"], spawn: { red: at(-70, 0), blue: at(-145, 0) } },
+        { flags: ["E"], spawn: { red: at(-98, 0), blue: at(-145, 0) } },
       ],
-      pool: { perSoldier: 5.5, perPhase: 3 },
-      clock: { start: 300, perPhase: 210 },
+      pool: { perSoldier: 6, perPhase: 2.5 },
+      clock: { start: 345, perPhase: 165 },
       waves: true,
       stand: true,
+      straightBack: true,
       zeroHour: { bombardSeconds: 15, creep: { liftMetres: 8, liftSeconds: 3 } },
       even: () => souvilleMap,
     },

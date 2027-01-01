@@ -52,7 +52,18 @@ function cutGrid<T extends Omit<TerrainElevation, "spacing">>(grid: T, spacing: 
 
 export type CutOut = Pick<
   MapDefinition,
-  "width" | "depth" | "playArea" | "boxes" | "vegetation" | "terrain" | "woodland" | "wireBelts" | "navigationPoints" | "mine" | "moment" | "cutAt"
+  | "width"
+  | "depth"
+  | "playArea"
+  | "boxes"
+  | "vegetation"
+  | "terrain"
+  | "woodland"
+  | "wireBelts"
+  | "navigationPoints"
+  | "mine"
+  | "moment"
+  | "cutAt"
 >;
 
 /** Cuts the piece out. The whole field is left as it was. */

@@ -15,6 +15,7 @@
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
 // --auto-on comes in with it on already, as from the results of a battle where it was.
 // --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
+// --link puts that battle in the address too, for one the page offers only to whoever has its link (souville).
 // --map zeppelin-mission or flanders-sky-mission picks a mission, and looks at which buttons it leaves.
 // --guns (with --map st-eloi) raises the field glasses, puts them away, and opens and closes the map.
 // --settings changes side, class, bots and size on the first page, and looks for them in the battle (Railhead's sizes).
@@ -294,7 +295,7 @@ const must = (ok, what) => {
 
 try {
   play: {
-    await phone.goto(`${base}/?phone=1${phone.query}${autoOn ? "&automove=1" : ""}`);
+    await phone.goto(`${base}/?phone=1${phone.query}${autoOn ? "&automove=1" : ""}${process.argv.includes("--link") ? `&map=${map}` : ""}`);
     await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator || emulator ? 180_000 : 40_000);
     facts.device = await phone.run(() => {
       const gl = document.createElement("canvas").getContext("webgl2"),

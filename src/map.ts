@@ -274,6 +274,9 @@ export interface OffensivePlan {
   // attack's whistle (src/ai/stand.ts).
   // A number is the most men in a line, where a full one is too strong.
   stand?: true | number;
+  // The defence makes straight for a flag behind its front, and not through the
+  // trench to the front first, which wears it down (src/village-tactics.ts).
+  straightBack?: true;
   // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
@@ -469,7 +472,7 @@ export interface MapDefinition {
   // No-man's land dressing beyond the trench maps (src/no-mans-land.ts): how
   // wide a band across x its debris covers, and whether water stands in its
   // shell scars as well as its authored craters.
-  noMansLand?: { width: number; /** Where the band's middle lies, when not at 0. */ x?: number; scarPonds?: boolean };
+  noMansLand?: { width: number /** Where the band's middle lies, when not at 0. */; x?: number; scarPonds?: boolean };
   // Draw distant land, the continuing front and its life past the terrain edge
   // (src/backdrop.ts) instead of a perimeter wall.
   backdrop?: boolean;

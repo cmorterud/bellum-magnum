@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
+import { mapCard } from "./maps/cards";
 import { factions } from "./loadouts";
 import { mortarStats } from "./mortar-stats";
 import { armoryFactions, issuedTo, weaponStats } from "./weapon-stats";
@@ -12,7 +13,8 @@ const page = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 describe("text in the pages", () => {
   it("describes and links every battlefield in the map guide", () => {
     const html = page("map-guide/index.html");
-    for (const map of battlefields) expect(html, map.id).toContain(`<a href="../?map=${map.id}">${map.name}</a>`);
+    for (const map of battlefields.filter((m) => !mapCard(m.id)?.phone))
+      expect(html, map.id).toContain(`<a href="../?map=${map.id}">${map.name}</a>`);
   });
 
   it("names every flag of the attack on its battle's page", () => {

@@ -1379,6 +1379,7 @@ export function installReviewHooks(host: ReviewHost) {
             "night-raid": [-10, -16, 8, -8],
             "st-eloi": [-19, 3, 0, 0],
             verdun: [-10, -18, 8, 0],
+            souville: [-16, -14, 19, 12],
             "spring-offensive": [-30, -4, 0, 0],
             gallipoli: [-80, 0, -40, 8],
             village: [60, 2, 10, 0],

@@ -434,7 +434,10 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
     if (lane) {
       const end = lane.points.at(-1)!;
       const exit = { x: end.x + forward(g, p) * 9.3, z: end.z };
-      if ((exit.x - p.x) * forward(g, p) > 3 && !blocked(exit.x, exit.z, 0.7, g.map)) approach = exit;
+      // Not for a flag behind its end: he would run past the flag to the front, and back. The big
+      // Verdun's defence still does, since its attack is balanced with that.
+      const behind = (!g.offensive || g.map.offensive?.straightBack) && (exit.x - flag.x) * forward(g, p) > 8;
+      if (!behind && (exit.x - p.x) * forward(g, p) > 3 && !blocked(exit.x, exit.z, 0.7, g.map)) approach = exit;
     }
     const waypoint = !stalled && !unsafe && p.suppression < 0.28 ? laneWaypoint(g, p, flag) : null;
     if (waypoint) approach = waypoint;

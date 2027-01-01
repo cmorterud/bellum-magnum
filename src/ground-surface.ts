@@ -170,7 +170,8 @@ export function exactFieldChurn(map: MapDefinition, x: number, z: number) {
   // Between the lines even the woods are churned to bare earth (June 1916);
   // only behind them does much leaf litter survive under the trees.
   const woods = map.woodland ? woodlandDensity(map.woodland, x, z) : 0;
-  const open = (1 - smooth(front - 10, front - 2, Math.abs(x + cut))) * (1 - woods * 0.55) * (0.55 + lookNoise(x * 0.09 + 3, z * 0.09) * 0.3);
+  const open =
+    (1 - smooth(front - 10, front - 2, Math.abs(x + cut))) * (1 - woods * 0.55) * (0.55 + lookNoise(x * 0.09 + 3, z * 0.09) * 0.3);
   // In the shelled woods the middle of no man's land is churned almost
   // everywhere, not only around each mapped scar.
   const drumfire = map.woodland
