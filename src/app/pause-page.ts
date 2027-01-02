@@ -21,6 +21,8 @@ import { keyActions } from "../controls-panel";
 import { rankedName } from "../ranked-name";
 import { jobLine } from "../job-view";
 import { kitName } from "../loadout-picker";
+import { classCounts } from "../missions/brief";
+import type { MissionId } from "../missions/types";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
 import { flagJobLine, flagJobTask } from "../flag-jobs-view";
@@ -61,6 +63,9 @@ export const pauseTabs: Record<PauseKind, readonly PauseTab[]> = {
   squad: ["battle", "squad", "kit", "settings"],
   battle: ["battle", "players", "kit", "settings"],
 };
+/** No page for his class in a mission that hands out its own guns. */
+export const tabsFor = (kind: PauseKind, mission: MissionId | undefined) =>
+  classCounts(mission, kind === "solo") ? pauseTabs[kind] : pauseTabs[kind].filter((tab) => tab !== "kit");
 /** A squad at the camp: the sergeant hands out the kit and there is no battle to read. */
 export const campTabs: readonly PauseTab[] = ["squad", "settings"];
 
@@ -215,7 +220,9 @@ export function squadHTML(g: Game, mine: number, humans: readonly number[], link
     return `<li class="${seat === mine ? "you" : ""}${p.hp <= 0 || p.downed || !connected ? " out" : ""}" data-seat="${seat}"><b>Player ${seat + 1}</b>${ownNameHTML(g, p)}${tags
       .filter(Boolean)
       .map((tag) => `<span class="tag">${tag}</span>`)
-      .join("")}<small>${p.loadout ? `${kitName(p.loadout)} · ` : ""}${playerState(p, connected)}</small>${tallyHTML(p)}${
+      .join(
+        "",
+      )}<small>${p.loadout && classCounts(g.map.mission?.id, false) ? `${kitName(p.loadout)} · ` : ""}${playerState(p, connected)}</small>${tallyHTML(p)}${
       seat === mine ? "" : pingHTML(link.pings[seat], connected)
     }</li>`;
   });
@@ -362,7 +369,7 @@ export function pausePage(host: PauseHost) {
   const online = kind === "squad" || kind === "battle",
     training = host.training,
     map = g.map,
-    tabs = host.drill ? campTabs : pauseTabs[kind];
+    tabs = host.drill ? campTabs : tabsFor(kind, map.mission?.id);
   // Losing focus pauses again over an open page: keep the player's place.
   const tab = openTab && tabs.includes(openTab) ? openTab : tabs[0];
   if (current?.timer) clearInterval(current.timer);

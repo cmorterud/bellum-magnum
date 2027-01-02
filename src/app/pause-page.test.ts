@@ -3,7 +3,10 @@ import { everyField } from "../battlefields";
 import { WorldCollision } from "../collision-world";
 import { freshControls } from "../controls";
 import { Game } from "../simulation";
+import { missionBriefs } from "../missions/brief";
 import {
+  tabsFor,
+  pauseTabs,
   battleHTML,
   battleOrders,
   keysHTML,
@@ -94,4 +97,13 @@ it("shows the keys as the player has bound them", () => {
   expect(keysHTML(settings, false)).toContain("<kbd>P</kbd></dt><dd>Reload</dd>");
   expect(keysHTML(settings, false)).not.toContain("Co-op salute");
   expect(keysHTML(settings, true)).toContain("Co-op salute");
+});
+
+it("has no class page in a mission that hands out its own guns", () => {
+  const withClass = (kind: "solo" | "squad") =>
+    (Object.keys(missionBriefs) as (keyof typeof missionBriefs)[]).filter((id) => tabsFor(kind, id).includes("kit"));
+  expect(withClass("solo")).toEqual(["airship", "lights-out", "charge"]);
+  // With friends, those on foot in Eye in the Sky fight as the class they picked.
+  expect(withClass("squad")).toEqual(["airship", "lights-out", "eye-in-the-sky", "charge"]);
+  expect(tabsFor("solo", undefined)).toEqual(pauseTabs.solo);
 });

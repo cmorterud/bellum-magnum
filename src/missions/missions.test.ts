@@ -17,7 +17,7 @@ import { crashRules, diver, girder, torn } from "./airship-crash";
 import { undersideLevel } from "../zeppelin-underside";
 import { zeppelinLevels } from "../zeppelin-map";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
-import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
+import { classCounts, levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { bombFrom } from "../gunship";
 import { seenFromAbove } from "./eye/plane";
 import { board } from "../sidecar";
@@ -1830,4 +1830,23 @@ describe("Eye in the Sky", () => {
     expect(g.mission!.result).toBe("won");
     expect(g.players[0].kills).toBeGreaterThan(0);
   });
+});
+
+it("gives a player the class he picked, but for the missions that say they hand out their own", () => {
+  const ids = Object.keys(missionBriefs) as MissionId[];
+  for (const id of ids)
+    for (const humans of [[0], [0, 1]]) {
+      const g = run(missionMap(field(id)), humans);
+      for (const h of humans) g.selectLoadout(g.players[h], "medic");
+      step(g, 30);
+      // Alone in Eye in the Sky he goes down on foot too, as the man who was there.
+      if (id === "eye-in-the-sky" && humans.length === 1) {
+        step(g, 2, { equip: "sidearm" });
+        expect(g.players[0].aloft).toBeFalsy();
+      }
+      expect(
+        humans.some((h) => g.players[h].loadout === "medic"),
+        `${id}, ${humans.length} playing`,
+      ).toBe(classCounts(id, humans.length === 1));
+    }
 });
