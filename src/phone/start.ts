@@ -127,7 +127,9 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
     else query.set("mode", mode.id);
     const goal = mode.mission || mode.name === "Capture the flag" ? mode.brief : "Stand by a flag to take it.";
     const keys = !mode.mission ? thumbs : mode.mission.id === "dawn-patrol" ? inThePlane : aboard;
-    launch(query, { ...coverCard("Now loading", field, mode.mission && mode.id), first: { goal, keys } }, putAway);
+    // He reads this while it loads, and has his hands free to turn it.
+    const turn = innerWidth < innerHeight ? [["Turn your phone", "Sideways you see much more"] as const] : [];
+    launch(query, { ...coverCard("Now loading", field, mode.mission && mode.id), first: { goal, keys: [...turn, ...keys] } }, putAway);
   };
   // Picked on the results of the last battle. A battle the browser closed stops here instead.
   if (params.has(straightOn) && !lost) {

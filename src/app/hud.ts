@@ -526,7 +526,7 @@ export function hud(host: HudHost, now: number) {
               : chargeReady
                 ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · BAYONET CHARGE</small>`
                 : sector
-                  ? `<small>${flagPrompt(host.game, p, sector)}${!host.game.offensive && !sector.contested && sector.owner !== p.team && (sector.capturers ?? 0) > 1 ? ` · ×${captureSpeed(sector.capturers!)} SPEED` : ""}</small><div class="bar"><i class="${enemyAhead(sector.control, p.team) ? "redbar" : ""}" style="width:${Math.abs(sector.control) * 100}%"></i></div>`
+                  ? `<small>${flagPrompt(host.game, p, sector)}${!phoneVisit.on && !host.game.offensive && !sector.contested && sector.owner !== p.team && (sector.capturers ?? 0) > 1 ? ` · ×${captureSpeed(sector.capturers!)} SPEED` : ""}</small><div class="bar"><i class="${enemyAhead(sector.control, p.team) ? "redbar" : ""}" style="width:${Math.abs(sector.control) * 100}%"></i></div>`
                   : "";
   const carryPrompt = host.game.ctf && !p.mantle ? ctfPrompt(host.game, p) : "";
   if (carryPrompt) staged.capture = carryPrompt + (ledge ? `<small>${keyLabel(host.settings.bindings.mantle)} · CLIMB</small>` : "");
@@ -708,7 +708,7 @@ export function hud(host: HudHost, now: number) {
       }),
   );
   const firstStep = host.firstBattle.step(host.game);
-  const stepLine = clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "";
+  const stepLine = clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings, host.firstBattle.knowsRun) : "";
   host.firstBattleView.show(stepLine);
   // Someone new is told of his mask where he is looking, and once.
   const gasText = stepLine && firstStep?.do === "mask" ? "" : gasLine.text;

@@ -1,21 +1,24 @@
 // The line that leads a newcomer through his first battles (src/first-battle.ts).
 import { keyLabel, moveLabel, type ControlSettings } from "../controls";
 import type { FirstStep } from "../first-battle";
-import { aimName, fireName } from "../input-names";
+import { aimName, fireName, inputNames, lookName } from "../input-names";
 
 const key = (name: string) => `<kbd>${name}</kbd>`;
 
-export function firstStepHTML(step: FirstStep | undefined, settings: Pick<ControlSettings, "bindings">): string {
+export function firstStepHTML(step: FirstStep | undefined, settings: Pick<ControlSettings, "bindings">, knowsRun = false): string {
   if (!step) return "";
-  const run = key(keyLabel(settings.bindings.sprint));
-  if (step.do === "move") return `${key(moveLabel(settings))} MOVE ${run} RUN`;
+  const run = knowsRun ? "" : ` ${key(keyLabel(settings.bindings.sprint))} RUN`;
+  // A phone has no room for both: he hears of running on the way to the flag.
+  if (step.do === "move") return `${key(moveLabel(settings))} MOVE${inputNames.touch && inputNames.pad === inputNames.touch ? "" : run}`;
+  if (step.do === "look") return `${key(lookName())} LOOK AROUND`;
+  if (step.do === "turn") return step.again ? `STUCK? TRY ${key("AUTO MOVE")}` : `BLOCKED · ${key(lookName())} TURN`;
   if (step.do === "shoot") return `ENEMY! ${key(aimName())} AIM ${key(fireName())} SHOOT`;
   if (step.do === "mask") return `${step.inside ? "YOU ARE IN GAS!" : "GAS NEAR!"} ${key(keyLabel(settings.bindings.mask))} PUT ON MASK`;
-  if (step.do === "steal") return `TAKE THEIR FLAG <b>${step.id}</b> · ${step.metres} m ${run} RUN`;
+  if (step.do === "steal") return `TAKE THEIR FLAG <b>${step.id}</b> · ${step.metres} m${run}`;
   if (step.do === "wait") return `WHEN THE WHISTLE BLOWS, RUN TO FLAG <b>${step.flag.id}</b>`;
   // With the stairs to tell of, the line has no room left on a phone for the key.
   const stair = step.stair ? ` ${step.stair.up ? "UP" : "DOWN"} THE STAIRS` : "";
-  return `${step.defend ? "DEFEND" : "TAKE"} FLAG <b>${step.flag.id}</b>${stair} · ${step.metres} m${stair ? "" : ` ${run} RUN`}`;
+  return `${step.defend ? "DEFEND" : "TAKE"} FLAG <b>${step.flag.id}</b>${stair} · ${step.metres} m${stair ? "" : run}`;
 }
 
 export class FirstBattleView {
