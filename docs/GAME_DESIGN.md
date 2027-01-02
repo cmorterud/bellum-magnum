@@ -571,14 +571,82 @@ Only one high-explosive shell bursts in a tick; if two strike together, the seco
 
 **The telephone.** Each side calls its guns from a telephone on a pole behind one of its flags. An enemy spy can cut its line, and that side's next strike comes 30 seconds late.
 
-### 8.2 The other two shells
+### 8.2 From the click to the crater
+
+This is the whole chain for one strike, from a player's mouse to a hole in the ground.
+
+**1. Find the spot he is looking at** (his own page, every frame while the glasses are up). Draw a line from his eyes along his view, as far as he may call. Walk along it in steps of 0.75 m until it goes under the ground, then halve back to the exact point. If it meets a wall first, the spot is there. Against the sky there is no spot, and the glasses say "Aim at the ground". The circle is drawn round that spot, on his screen only.
+
+**2. Click.** The page checks the call, so that it can refuse at once and say why. If it is allowed, all it does is put a place into his next command: `artillery: { x, z }`. It does not decide where any shell falls. The command goes to whoever runs the battle: the background worker when he is alone, or the server when he is online.
+
+**3. Check it again, and for real** (the simulation). It refuses unless all of these hold:
+
+- he is alive, and not in the middle of a climb or a jump;
+- the spot is 15 to 300 m away (420 from an observation post), and the whole circle lies on the map;
+- from his eyes to the spot there is no wall, hill or smoke;
+- ships' guns can reach it, where ships are the guns;
+- his side's minute is over, and it has nothing in the air.
+
+**4. Plan the whole strike in that one tick.** The side's next call is set to 60 seconds from now. Then all eight shells get a place and a time at once:
+
+```text
+for shell 0 to 7:
+    angle    = random * full circle
+    distance = sqrt(random) * circle radius      (sqrt spreads them evenly over the area)
+    shell 0: half that distance                  (the warning lands near the middle)
+    place    = spot + distance in that direction, kept on the map
+
+shell 0 lands 3 s after the call
+shell 1 lands 2 s after shell 0
+shells 2 to 7 follow about every 2/3 s, each but the last up to 0.2 s early or late
+```
+
+Nothing after this is random. No screen ever shows the eight places.
+
+**5. Wait.** No shell exists yet. The caller hears his telephone answer, and his own side's players are told the square and the seconds left. The enemy is told nothing.
+
+**6. Put each shell in the sky, just over half a second (16 ticks) before it is due.** The gun itself is not simulated. The shell starts 35 m above whatever surface is at its place, and 12 m back towards the side that fired. Its speed is worked out so that it gets there exactly on time:
+
+```text
+T               = 16/30 s
+speed forwards  = 12 / T                         (22.5 m/s)
+speed downwards = 35 / T - gravity * T / 2       (63 m/s, with a gravity of 10)
+```
+
+Now it is a real thing in the world. It can be heard coming, and bots within 22 m react to it. They never react to the plan.
+
+**7. Move it each tick, and ask what it hit.** A ray from where it was to where it is now finds the first solid thing in the way: a roof, a tree, a wall or the ground. That is where it bursts. So a house over the spot takes the shell, and the man in its cellar may live.
+
+**8. Burst.** The simulation calls the one explosion function of chapter 7 with the point, the caller, his side, and the profile "called shell" (9 m, 150 damage):
+
+- **Men:** `150 * (1 - distance / 9) * share of him the blast can see`, and less if he lies flat. Friends are not hurt, but the caller himself is.
+- **Things:** up to 260 damage within 5.25 m, less with distance, and only to what the blast can see.
+- **Ground:** a crater about 1.9 m in radius and 1 m deep is cut into the heights (chapter 13), and the sides settle over the next ticks.
+
+**9. Tell everybody.** An event goes out: *shell so-and-so burst at this point, and hurt these men this much*. Pages turn it into flash, smoke, flying earth, a shaking view, and a bang that arrives later the further off it was. The changed ground is sent too, so that everybody has the same crater. Bots' routes are mended round it.
+
+**One strike with numbers.** At tick 3000, blue's player marks the ground at (35, 12).
+
+| Tick | What happens |
+| --- | --- |
+| 3000 | The call is allowed. Shell 0 draws an angle of 90° and a distance of 4.9 m, so its place is (35, 16.9). The other seven get theirs too |
+| 3074 | Shell 0 appears at x = 23, 35 m above the ground, falling towards x = 35 |
+| 3090 | It bursts at (35, 16.9). A man standing in the open 4 m from it loses `150 * (1 - 4/9)` = 84 health. Behind a bank that hides half of him, he loses 42. Lying flat, 49 |
+| 3150 | Shell 1 bursts |
+| 3170 to 3250 | Shells 2 to 6, unevenly |
+| 3270 | Shell 7, the last |
+| 4800 | Blue may call again |
+
+**From the map** the chain is the same, except that the spot is the middle of a square of about 16 m, nobody has to see it, and the circle is wider. **A bot** joins at step 3 with a place of its own choosing. **Gas and smoke** differ only at step 8: the shell leaves a cloud in place of an explosion.
+
+### 8.3 The other two shells
 
 - **Gas** fires the same eight shells on the same timing and circle. Each leaves a patch of gas 7 m in radius and 2.2 m deep that grows over 3 seconds, lasts 25, and drifts slowly along the front, never towards either side's home.
 - **Smoke** fires the same pattern and leaves eight large smoke clouds for 45 seconds.
 
 Gas and smoke use up the same minute. Gas can't be called where it would reach a place somebody comes back to.
 
-### 8.3 Gas and masks
+### 8.4 Gas and masks
 
 In the thick of gas an unmasked man loses 12 health a second, and dies in about eight seconds. With a mask on, it is 1.5 a second. Damage is done twice a second.
 
@@ -590,13 +658,13 @@ At Verdun the gas is phosgene, which is heavier than air. There each patch slide
 
 In somebody's first three battles, bots call no gas in the first three minutes, and he is told about his mask before any reaches him.
 
-### 8.4 Stray shells and the opening
+### 8.5 Stray shells and the opening
 
 - **Strays.** On maps with artillery a single shell falls somewhere every 15 to 35 seconds, never near a place where men come back. It hurts anybody. It keeps the battlefield alive and the ground changing.
 - **The opening shelling.** While the match intro plays, both sides' guns work over the ground in front of each other's lines. Every shell is placed at least 28 m from any soldier. It is scenery that happens to dig.
 - **Warships.** At Gallipoli one side's guns are ships offshore. Their shells are a quarter heavier but fall at a shallow angle, so ground behind a steep ridge can't be hit. Finding that dead ground is part of playing the other side.
 
-### 8.5 Zero hour
+### 8.6 Zero hour
 
 Attack and defend on the large maps opens with a planned bombardment.
 
@@ -614,11 +682,11 @@ then, at Ypres, a box: for 35 s shells fall either side of the flag and behind i
 
 Barrage shells kill anybody, their own side included. A player who runs ahead of the creep dies in it. When a line of flags falls, the guns lift and do the same for the next. Every one of these shells is worked out from the barrage and its number alone, so the picture can show the guns firing in time, and every player's machine agrees.
 
-### 8.6 Mortar
+### 8.7 Mortar
 
 A Gunner may take a trench mortar instead of a machine gun. He sets it up, then aims on a map: turn with the mouse, range with the keys, 30 to 120 m. Seven bombs, one every two seconds, take 2 to 5 seconds to fall. They land in a ring of 1.5 m that widens when he moves the aim or fires and settles again. After each bomb he reads how far off it was. Mortar bombs hurt both sides.
 
-### 8.7 Flares and the dark
+### 8.8 Flares and the dark
 
 Two fields are dark (chapter 12). On them an unlit man can be seen only within a short distance, by bots and players alike. Fires, lamps, shell bursts, a man's own muzzle flash and **flares** light him up. A flare is called like a strike but on its own 20-second clock. It bursts 42 m up, sinks under a parachute for 25 seconds and lights a circle 45 m in radius, for both sides.
 
