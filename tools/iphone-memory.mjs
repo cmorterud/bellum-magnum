@@ -1,14 +1,13 @@
-// What the phone version holds in memory on an iPhone, as iOS itself counts it:
-// a battle with Auto move on in Safari on Apple's iPhone simulator, and every
-// half minute the size of Safari's two processes and what it is made of.
+// What the phone version holds in memory, as Apple's systems count it: the size
+// of Safari's two processes and what it is made of. With --safari, in Safari on
+// the Mac at a phone's size: a battle with Auto move on, told every half minute.
+// Without, in Safari on the iPhone simulator, as far as the loaded battle: its
+// graphics driver (SimMetalHost) dies of more, drawn or not (2027-01-02).
 // iOS ends a page at about 1,536 MB on a phone with 6 GB, sooner on a smaller
 // one, and then the battle is gone and the website is back.
 //
 //   node tools/iphone-memory.mjs <map> [minutes] [--safari] [--query "&x=1"]
 //
-// Nothing is drawn: the simulator's graphics driver (SimMetalHost) dies of a battle's
-// pictures. What is sent to the graphics card is still sent, so the page holds
-// what it would. --safari takes Safari on the Mac instead, at a phone's size.
 // Needs a Mac with Xcode and a build served at PHONE_URL (default http://127.0.0.1:4173).
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -75,17 +74,10 @@ try {
   }
   const first = say(`loaded in ${Math.round((Date.now() - began) / 1000)} s, at most ${peak} MB meanwhile`);
   if (!first.parts.length) console.log(first.told.slice(0, 4000));
-  if (!onMac)
-    await page.evaluate(() => {
-      const gl = WebGL2RenderingContext.prototype;
-      for (const call of Object.getOwnPropertyNames(gl))
-        if (/^(draw|clear(Buffer.*)?$|blit|copyTex|generateMipmap)/.test(call)) gl[call] = () => {};
-      document.querySelector("#game").style.display = "none";
-    });
   await page.evaluate(() => document.querySelector(".cover-go").click());
   const start = Date.now();
   let next = 15;
-  while (Date.now() - start < Number(minutes) * 60_000) {
+  while (onMac && Date.now() - start < Number(minutes) * 60_000) {
     await delay(1000);
     const seconds = (Date.now() - start) / 1000;
     if (seconds < next) continue;
