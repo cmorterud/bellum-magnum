@@ -55,6 +55,10 @@
     "triangles": 1620000,
     "draws": 270
   },
+  "last-trench": {
+    "triangles": 3850000,
+    "draws": 370
+  },
   "souville": {
     "triangles": 2560000,
     "draws": 320

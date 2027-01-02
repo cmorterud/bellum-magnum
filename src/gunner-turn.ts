@@ -4,6 +4,7 @@
 // orders as in the mission (src/gunship.ts); when the time is up he is back
 // where he stood, with what he carried. One aeroplane a side at a time.
 import type { Command } from "./command";
+import { hordeMiddle } from "./horde/middle";
 import { equipLoadout } from "./loadouts";
 import { bodyBlocked, dist, groundHeight, playArea, supportHeight, type MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
@@ -112,7 +113,7 @@ export function callGunner(g: Game, p: Soldier) {
       .slice(0, gunnerRules.about),
     middle = (k: "x" | "z", size: number) =>
       Math.max(-size / 2, Math.min(size / 2, foes.length ? foes.reduce((s, q) => s + q[k], 0) / foes.length : p[k])),
-    at = { x: middle("x", width), z: middle("z", depth) },
+    at = hordeMiddle(g) ?? { x: middle("x", width), z: middle("z", depth) },
     { radius, height, speed } = gunshipRules.round,
     nextLife = p.pendingLoadout,
     // On her round already, over his own side of it.
@@ -177,6 +178,7 @@ function land(g: Game, t: GunnerTurn) {
   const crowded =
     bodyBlocked(p.x, p.z, p.y, 0.35, g.map) ||
     g.tanks.list.some((q) => dist(q, p) < 5) ||
+    (g.crowd?.near(p.x, p.z, gunnerRules.clear) ?? 0) > 0 ||
     g.players.some((q) => q.team !== p.team && q.hp > 0 && !q.aloft && dist(q, p) < gunnerRules.clear);
   if (crowded) g.respawn(p);
   p.protectedUntil = Math.max(p.protectedUntil, g.tick + gunnerRules.protects);

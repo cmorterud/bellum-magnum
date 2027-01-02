@@ -31,6 +31,7 @@ import { spiesFull } from "../spy";
 import { groundHeight, supportHeight } from "../map";
 import { equippedStats, weaponProfile } from "../weapons";
 import { fittingFor } from "../gun-fittings";
+import { hordePlace } from "../horde/mode";
 import { armAttacker } from "../hold-waves";
 import { holdSpawn } from "../hold-line";
 import { teamSpawn } from "../offensive";
@@ -135,7 +136,7 @@ export function respawn(g: Game, p: Soldier) {
     p.z = s.z + (Math.floor(p.teamIndex / columns) - (rows - 1) / 2) * 1.8;
   }
   p.slide = p.away = p.chute = p.aloft = p.burdened = p.horse = p.thrown = p.behind = undefined;
-  const line = holdSpawn(g, p) ?? hiddenFrontSpawn(g, p);
+  const line = hordePlace(g, p) ?? holdSpawn(g, p) ?? hiddenFrontSpawn(g, p);
   if (line) {
     p.x = line.x;
     p.z = line.z;
@@ -145,12 +146,12 @@ export function respawn(g: Game, p: Soldier) {
     p.x = deployment.x;
     p.z = deployment.z;
   }
-  const spot = respawnPlace(g, p);
+  const spot = g.map.horde ? undefined : respawnPlace(g, p);
   if (spot) {
     p.x = spot.x;
     p.z = spot.z;
   }
-  const forward = (g.humanPlayerIds.includes(p.id) ? squadDeployment(g, p) : null) ?? forwardDeployment(g, p);
+  const forward = !g.map.horde && ((g.humanPlayerIds.includes(p.id) ? squadDeployment(g, p) : null) ?? forwardDeployment(g, p));
   if (forward) {
     p.x = forward.x;
     p.z = forward.z;

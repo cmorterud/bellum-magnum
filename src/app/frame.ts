@@ -1,4 +1,6 @@
 // The frame loop: ticks owed, the camera, then every view drawn over the battle.
+import { friendCommand } from "../horde/men";
+import { hearHorde } from "./horde-events";
 import { ShellShockView, type ShockFrame } from "./shell-shock-view";
 import { viewFilter } from "../engine/render/view-filter";
 import { ClassView } from "./class-view";
@@ -387,7 +389,10 @@ const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?
 export function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
-  let input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
+  let input =
+    botDriven && !simWorker
+      ? (playsItself(game, game.localPlayer) ?? (game.horde ? friendCommand : botCommand)(game, game.localPlayer))
+      : command();
   if (coopState.pilot && game.localPlayer.hp > 0) {
     // The camera, and the shot drawn ahead of the server's, go where the scripted player looks.
     // His picks for class and gun go along, as a person's do.
@@ -535,6 +540,7 @@ export function settleTick() {
   battlePerformance.end("events", eventStart);
   const feedbackStart = battlePerformance.begin();
   battlefield.step(game);
+  hearHorde();
   battlePerformance.end("feedback", feedbackStart);
 }
 // `every`: how many ticks between frames, so a review can skip along where nobody looks.

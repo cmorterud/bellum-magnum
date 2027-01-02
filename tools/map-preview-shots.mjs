@@ -44,6 +44,20 @@ export const previewShots = {
       review.advance(30);
     },
   },
+  // The dead at the edge of the trench, from behind the men who hold it: a big rush brought on at once.
+  "last-trench": {
+    view: "first",
+    ticks: 60,
+    stage: () => {
+      const review = window.sectorRenderReview,
+        { horde } = review.game();
+      Object.assign(horde, { rush: 6, until: review.game().tick + 1 });
+      for (let n = 0; n < 6; n++) review.advance(165, 33);
+      // They are drawn between the last two moments told of them: a few close together.
+      for (let n = 0; n < 20; n++) review.advance(1);
+      review.aerial({ x: -45, y: 3.6, z: 8 }, { x: -33, y: 2.6, z: 13 });
+    },
+  },
   "night-raid": { view: "third", ticks: 540, survey: "trench-dugout" },
   gallipoli: { view: "third", ticks: 600, survey: "summit" },
   railhead: { view: "third", ticks: 420, survey: true },

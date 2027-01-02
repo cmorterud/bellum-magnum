@@ -137,6 +137,8 @@ export function sideSizes(map: MapDefinition, teamSize: number): Record<Team, nu
     const own = m.seats + (m.friends ?? 0);
     return m.team === "blue" ? { blue: own, red: m.crew } : { blue: m.crew, red: own };
   }
+  // The dead of Last Trench are no soldiers (src/horde/crowd.ts).
+  if (map.horde) return { blue: map.horde.friends, red: 0 };
   const defends = holdSide(map);
   if (defends) return { blue: teamSize, red: teamSize, [defends]: map.hold!.defenders } as Record<Team, number>;
   return { blue: teamSize, red: teamSize };

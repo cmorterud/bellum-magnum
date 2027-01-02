@@ -25,6 +25,8 @@ export type VoiceCall = {
   masked?: boolean;
   // Seconds from now.
   delay?: number;
+  // Played this much slower and lower than it was recorded: the horde (src/horde/sound.ts).
+  deep?: number;
 };
 const spread = (n: number) => (Math.imul(Math.abs(Math.floor(n)) + 1, 2654435761) >>> 0) / 2 ** 32;
 
@@ -86,7 +88,7 @@ export class VoiceBank {
     const take = this.pick(call.sound, call.actor)!;
     const c = this.context,
       start = c.currentTime + (call.delay ?? 0) + distance / 343,
-      rate = 1 + (spread(call.actor * 7 + 3) * 2 - 1) * voiceRules.pitch;
+      rate = (call.deep ?? 1) * (1 + (spread(call.actor * 7 + 3) * 2 - 1) * voiceRules.pitch);
     const source = c.createBufferSource(),
       gain = c.createGain(),
       nodes: AudioNode[] = [source, gain];

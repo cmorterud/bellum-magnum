@@ -7,4 +7,6 @@ export const trialKeys: readonly string[] = [
   "alljobs",
   // The shared front on the website's map and after a battle (src/shared-front.ts).
   "front",
+  // Last Trench among the battlefields (src/horde/offered.ts).
+  "horde",
 ];

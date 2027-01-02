@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import timings from "../tools/render-timings.json";
 import { renderGroups } from "../tools/render-groups.mjs";
 import { reviewViews } from "../tools/review-views.mjs";
-import { battlefields } from "./battlefields";
+import { everyField } from "./battlefields";
+import { mapTraits } from "./map-traits";
 
 type Matrix = { include: { maps: string }[] };
 // The entries are tools/render-timings.json's keys: `<map>` (both scenarios
@@ -11,7 +12,7 @@ type Matrix = { include: { maps: string }[] };
 // `<map>:views` or `<map>:views-K-of-N` (the ground view's detail viewpoints,
 // which `<map>:ground` leaves out). CI splits them into jobs by measured time.
 const entries = Object.keys(timings);
-const ids = battlefields.map((map) => map.id);
+const ids = everyField.filter((map) => !mapTraits(map).missionOnly).map((map) => map.id);
 
 /** Each map's scenarios and viewpoints, as the listed entries render them. */
 function rendered(list: string[]) {

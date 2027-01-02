@@ -438,6 +438,7 @@ export const difficultyProfiles: Record<
 };
 export const difficulties = Object.keys(difficultyProfiles) as Difficulty[];
 export type Event = { id: number; tick: number } & (
+  | import("./horde/plan").HordeEvent
   | {
       type: "botAttention";
       actor: number;
@@ -735,6 +736,8 @@ export interface Projectile extends V3 {
   bornAt: number;
   // Set once a round has passed through a timber partition.
   penetrated?: boolean;
+  // How many of the horde it has gone through (src/horde/hits.ts).
+  pierced?: number;
   // Co-op: judged against the soldiers as they stood this many ticks ago,
   // where the shooter's screen showed them (src/lag-compensation.ts).
   rewind?: number;

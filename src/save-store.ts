@@ -57,6 +57,8 @@ export const saveKeys = {
   mastery: "bellum-magnum.mastery",
   // Kills with each type of gun, and what is fitted to it (src/fitting-record.ts).
   fittings: "bellum-magnum.fittings",
+  // The longest run of Last Trench (src/horde/record.ts).
+  lastTrench: "bellum-magnum.last-trench",
   // His week on the shared front, and the line as he last saw it (src/front-record.ts).
   front: "bellum-magnum.front",
   // Set once the server was asked for the safety copy of progress (src/safe-copy.ts).

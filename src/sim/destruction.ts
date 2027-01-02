@@ -96,6 +96,7 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
   // Keep the last complete graph available while new checks are scheduled.
   // Completed local checks survive cancellation by overlapping shell edits.
   if (g.navigationRestart && cancelNavigationRebuild(g.map)) battlePerformance.count("navigationRestarts");
+  g.crowd?.ground.changed(change.at.x, change.at.z, Math.max(5, (change.crater?.radius ?? 0) * 2));
   g.collision.updateWorld?.(change);
   checkEmplacementSupport(g);
   for (const p of g.players) {

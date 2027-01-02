@@ -4,6 +4,7 @@
 // these few facts. catalogue.test.ts checks every line against the real maps.
 import { factionFor, factions, type FactionId, type Loadout } from "../loadouts";
 import { offeredModes } from "../hold-offered";
+import { hordeListed } from "../horde/offered";
 import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
 import { mapCard, mapCards, type OfferedCard } from "../maps/cards";
@@ -21,6 +22,8 @@ export interface FieldMode {
   brief: string;
   /** A co-op mission: a squad on this side against whoever is there, so there is no side or size to pick. */
   mission?: { id: MissionId; side: Side; players: string };
+  /** Everybody on one side against the horde (src/horde/), said in place of "32 v 32": no side and no size to pick. */
+  alone?: string;
 }
 export interface Field {
   id: MapDefinition["id"];
@@ -75,10 +78,17 @@ const mission = (id: MissionId): FieldMode => ({
   brief: missionBriefs[id].line,
   mission: { id, side: "blue", players: missionBriefs[id].players },
 });
+const horde: FieldMode = {
+  id: "default",
+  name: "Last stand",
+  brief: "Hold out against the dead. Your time is your score.",
+  alone: "21 against the dead",
+};
 const modesOn = (card: OfferedCard): FieldMode[] =>
   offeredModes(card.modes).map((mode, i) => {
     const id = (own: ModeId) => (i === 0 ? "default" : own);
     if (mode === "attack") return attack;
+    if (mode === "horde") return horde;
     if (mode === "hold") return waves;
     if (mode === "domination") return hold(id("domination"));
     if (mode === "orders") return orders;
@@ -89,8 +99,12 @@ const modesOn = (card: OfferedCard): FieldMode[] =>
 // In the order the map of the fronts and the thumbnails show them: the big
 // battles first, the small ones after.
 const asField = (card: OfferedCard): Field => ({ ...card, sizes: card.sizes ?? [card.size], modes: modesOn(card) });
-export const fields: readonly Field[] = mapCards
-  .filter((card) => card.place)
+const placed = mapCards.filter((card) => card.place);
+const unlisted = (card: OfferedCard) => "horde" in card.traits && !hordeListed(globalThis.location?.search ?? "");
+/** A battlefield on trial, known by its address but on no list. */
+const onTrial: readonly Field[] = placed.filter(unlisted).map(asField);
+export const fields: readonly Field[] = placed
+  .filter((card) => !unlisted(card))
   .sort((a, b) => a.place! - b.place!)
   .map(asField);
 /** Those made for phones, which nothing but the phone's page lists (src/phone-visit.ts). */
@@ -107,7 +121,8 @@ export const coverPicture = (id: string) => publicAsset(`covers/${id}.webp`);
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitField = "spring-offensive";
-export const fieldById = (id: string | null | undefined) => fields.find((f) => f.id === id) ?? phoneFields.find((f) => f.id === id);
+export const fieldById = (id: string | null | undefined) =>
+  fields.find((f) => f.id === id) ?? phoneFields.find((f) => f.id === id) ?? onTrial.find((f) => f.id === id);
 export const fieldInfo = (field: Pick<Field, "id">) => mapCard(field.id)!;
 export const fieldPreview = (field: Pick<Field, "id">) => publicAsset(`previews/${field.id}.jpg`);
 export const armyOf = (field: Pick<Field, "id">, side: Side): FactionId => factionFor(field, side);
@@ -123,7 +138,7 @@ export const roleOf = (field: Field, mode: ModeId, side: Side) =>
   (mode === "default" || mode === "hold") && field.attacker ? (field.attacker === side ? "Attacking" : "Defending") : "";
 /** The one side a mode is played from, where it has only one: whoever holds the line, or flies the mission. */
 export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
-  mode === "hold" ? holdSides[field.id] : modeOf(field, mode).mission?.side;
+  mode === "hold" ? holdSides[field.id] : (modeOf(field, mode).mission?.side ?? (modeOf(field, mode).alone ? "blue" : undefined));
 
 /** Soldiers a side a mode starts with. */
 export const sizeIn = (field: Field, mode: ModeId) =>
@@ -142,7 +157,7 @@ export const coopLargest = 32;
 export const coopSize = (field: Field, mode?: ModeId) => Math.min(coopLargest, mode === "orders" ? sizeIn(field, mode) : field.size);
 /** "32 v 32", a handful against the waves, or how many a mission takes. */
 export const forces = (mode: FieldMode, size: number) =>
-  mode.id === "hold" ? "10 men v ten waves" : (mode.mission?.players ?? `${size} v ${size}`);
+  mode.id === "hold" ? "10 men v ten waves" : (mode.alone ?? mode.mission?.players ?? `${size} v ${size}`);
 /** The side the visitor fights on: his choice, where there is one. */
 export const sideIn = (field: Field, mode: ModeId, side: Side): Side => onlySide(field, mode) ?? side;
 /** Co-op's and the invite link's name for a mode: the battlefield's own is "map". */

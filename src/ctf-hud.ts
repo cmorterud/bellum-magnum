@@ -23,10 +23,10 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 
 // The modes a map offers, as briefing links: attack and defend where the map
 // plans one (src/offensive.ts), domination, and capture the flag where laid out.
-export type GameMode = "offensive" | "domination" | "orders" | "ctf" | "hold" | "mission";
+export type GameMode = "offensive" | "domination" | "orders" | "ctf" | "hold" | "mission" | "horde";
 export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchParams) {
   // A battlefield laid out for capture the flag alone offers nothing else.
-  if (ctfOnly(map)) return "";
+  if (ctfOnly(map) || map.horde) return "";
   const modes: [GameMode, string, string][] = [];
   if (map.offensive)
     modes.push([

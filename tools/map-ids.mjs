@@ -23,5 +23,9 @@ export const offeredMapIds = listedIds(readFileSync(new URL("../src/maps/cards.t
 
 const cardOf = (id) => readFileSync(new URL(`../src/maps/${id}/card.ts`, import.meta.url), "utf8");
 const phoneOnly = new Set(offeredMapIds.filter((id) => /^\s*phone: true\b/m.test(cardOf(id))));
-/** What the briefing's picker shows on a computer while `map` is open: one made for phones only shows there itself. */
-export const pickerMapIds = (map) => offeredMapIds.filter((id) => id === map || !phoneOnly.has(id));
+// On trial behind ?horde (src/horde/offered.ts).
+const trial = /hordeForEverybody: boolean = true/.test(readFileSync(new URL("../src/horde/offered.ts", import.meta.url), "utf8"))
+  ? new Set()
+  : new Set(offeredMapIds.filter((id) => /^\s*modes: \["horde"\]/m.test(cardOf(id))));
+/** What the briefing's picker shows on a computer while `map` is open: one made for phones only, or on trial, only shows there itself. */
+export const pickerMapIds = (map) => offeredMapIds.filter((id) => id === map || !(phoneOnly.has(id) || trial.has(id)));

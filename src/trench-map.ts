@@ -125,7 +125,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
   for (const line of trenchLines) {
     const side = line.team === "blue" ? -1 : 1;
     const counts = line.team === "blue" ? [8, 8, 4, 8, 8, 7, 7] : [7, 7, 6, 6, 6, 6, 6, 6];
-    if (bend) counts.splice(0, 8, ...line.sections.map((s) => (s.length >= 14 ? 8 : s.length >= 12 ? 6 : 4)));
+    if (bend) counts.splice(0, 8, ...line.sections.map((s) => s.posts ?? (s.length >= 14 ? 8 : s.length >= 12 ? 6 : 4)));
     line.sections.forEach((section, i) => {
       const { x, z, length } = section;
       floors.push({
@@ -152,13 +152,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
       if (line.role === "front") {
         const stepZ = section.stepZ ?? z;
         // Longer steps fit the doubled roster; the tight Blue setback keeps four posts.
-        const stepDepth = line.role === "front" && counts[i] > 4 ? 10 : 6;
+        const stepDepth = section.posts ? Math.ceil(section.posts * 1.2) : line.role === "front" && counts[i] > 4 ? 10 : 6;
         platforms.push({
           x: x - side * 2.5,
           z: stepZ,
           w: 1,
           d: stepDepth,
-          h: 0.85,
+          h: section.step ?? 0.85,
         });
         ramps.push({
           x: x - side * 1.5,
@@ -166,7 +166,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
           w: 1,
           d: stepDepth,
           low: 0,
-          high: 0.85,
+          high: section.step ?? 0.85,
           direction: -side as -1 | 1,
         });
       }

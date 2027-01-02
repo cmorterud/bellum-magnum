@@ -6,6 +6,7 @@ import { beershebaTraits } from "./beersheba/traits";
 import { flandersSkyTraits } from "./flanders-sky/traits";
 import { fortVauxTraits } from "./fort-vaux/traits";
 import { gallipoliTraits } from "./gallipoli/traits";
+import { lastTrenchTraits } from "./last-trench/traits";
 import { nightRaidTraits } from "./night-raid/traits";
 import { railheadTraits } from "./railhead/traits";
 import { sawmillTraits } from "./sawmill/traits";
@@ -24,6 +25,7 @@ export const traitsById: Record<MapId, MapTraits> = {
   "flanders-sky": flandersSkyTraits,
   "fort-vaux": fortVauxTraits,
   gallipoli: gallipoliTraits,
+  "last-trench": lastTrenchTraits,
   "night-raid": nightRaidTraits,
   railhead: railheadTraits,
   sawmill: sawmillTraits,

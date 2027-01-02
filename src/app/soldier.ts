@@ -20,6 +20,7 @@ import {
 } from "../career";
 import { type SoldierIdentity, soldierIdentity, operationOrderHead, soldierTitle } from "../soldier-record";
 import { isNameSeed, playerNameLine } from "../soldier-name";
+import { hordeSide } from "../horde/plan";
 import { holdSide, wavesBeaten } from "../hold-line";
 import { clearKits, issueKit } from "../personal-kit";
 import { lookOf, ribbonsOf, wornOf } from "../player-look";
@@ -86,7 +87,7 @@ export const careerRank = () => (careerCounts ? rankFor(career.merit) : undefine
 // demos keep it. In co-op the room's first player picks it for
 // both seats, and the invite link (?side=) brings the teammate to it.
 export const sideStorageKey = saveKeys.side;
-export const sideChoosable = () => !trainingPack && !map.mission && (coopMode || !demo);
+export const sideChoosable = () => !trainingPack && !map.mission && !map.horde && (coopMode || !demo);
 export let chosenSide: "blue" | "red" = (() => {
   if (coopMode && params.has("side")) return params.get("side") === "red" ? "red" : "blue";
   try {
@@ -96,7 +97,8 @@ export let chosenSide: "blue" | "red" = (() => {
   }
 })();
 export const setChosenSide = (value: typeof chosenSide) => (chosenSide = value);
-export const playerSide = (): "blue" | "red" => map.mission?.team ?? holdSide(map) ?? (sideChoosable() ? chosenSide : "blue");
+export const playerSide = (): "blue" | "red" =>
+  map.mission?.team ?? (map.horde ? hordeSide : undefined) ?? holdSide(map) ?? (sideChoosable() ? chosenSide : "blue");
 // A split squad (CoopSetup.versus): Players 2 and 4 fight the other side.
 // The invite link carries it (?versus=1) like the side.
 export let pageVersus = battleMode || (coopMode && params.get("versus") === "1");

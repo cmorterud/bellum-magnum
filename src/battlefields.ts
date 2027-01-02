@@ -5,6 +5,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import type { MapDefinition } from "./map";
 import { mapCards, type OfferedMapId } from "./maps/cards";
+import { lastTrenchMap } from "./last-trench-map";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { stEloiMap } from "./st-eloi-map";
@@ -22,6 +23,7 @@ const byId: Record<OfferedMapId, MapDefinition> = {
   training: trainingMap,
   trenches: ypresMap,
   "night-raid": nightRaidMap,
+  "last-trench": lastTrenchMap,
   village: villageOffensiveMap,
   verdun: verdunOffensiveMap,
   "spring-offensive": springOffensiveMap,
@@ -35,7 +37,9 @@ const byId: Record<OfferedMapId, MapDefinition> = {
 };
 // Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes (src/battle-modes.ts) lists for it.
-export const battlefields: readonly MapDefinition[] = mapCards.filter((card) => !card.traits.missionOnly).map((card) => byId[card.id]);
+export const battlefields: readonly MapDefinition[] = mapCards
+  .filter((card) => !card.traits.missionOnly && !card.traits.horde)
+  .map((card) => byId[card.id]);
 
 // Fields with nothing but a mission on them: offered like the others, but no battle is fought there.
 export const missionFields: readonly MapDefinition[] = mapCards.filter((card) => card.traits.missionOnly).map((card) => byId[card.id]);

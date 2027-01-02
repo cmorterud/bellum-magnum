@@ -16,6 +16,7 @@ export function teamSizeLine(map: Pick<MapDefinition, "id">) {
   const card = mapCard(map.id),
     size = card?.size;
   if (mapTraits(map).practice || mapTraits(map).missionOnly || !card || !size) return "";
+  if (mapTraits(map).horde) return "You and 20 more. ";
   return card.roster ? `${card.roster} ${size}v${size}. ` : `${size} a side. `;
 }
 export function battlefieldCard(map: Pick<MapDefinition, "id" | "name">, href?: string, slow = false) {

@@ -13,6 +13,7 @@ const loaders: Partial<Record<CoopMapId, () => Promise<MapDefinition>>> = {
   zeppelin: async () => (await import("../zeppelin-map")).zeppelinMap,
   trenches: async () => (await import("../ypres-map")).ypresMap,
   "night-raid": async () => (await import("../night-map")).nightRaidMap,
+  "last-trench": async () => (await import("../last-trench-map")).lastTrenchMap,
   village: async () => (await import("../village-map")).villageOffensiveMap,
   verdun: async () => (await import("../verdun-map")).verdunOffensiveMap,
   "spring-offensive": async () => (await import("../spring-offensive-map")).springOffensiveMap,

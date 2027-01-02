@@ -88,7 +88,8 @@ export class BattleAudio {
   private flames = new Map<number, { source: AudioBufferSourceNode; gain: GainNode; pan: PannerNode; last: number }>();
   private tiers: Record<"far" | "mid", (() => void)[]> = { far: [], mid: [] };
   private master: GainNode;
-  private noise: AudioBuffer;
+  /** Eight seconds of it, for effects made elsewhere (src/horde/sound.ts). */
+  readonly noise: AudioBuffer;
   private voices = new Map<() => void, number>();
   private running = false;
   private speech = new Map<string, () => void>();

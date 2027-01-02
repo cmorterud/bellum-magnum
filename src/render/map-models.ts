@@ -22,6 +22,8 @@ type GunshipKit = typeof import("./eye-plane");
 let gunship: GunshipKit | undefined;
 type FleetKit = typeof import("./fleet-view");
 let fleet: FleetKit | undefined;
+type HordeKit = typeof import("./horde-view");
+let horde: HordeKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   void handsInTime();
@@ -38,6 +40,7 @@ export async function loadMapModels(map: MapDefinition) {
     mapTraits(map).flight && import("../flight/kit").then((kit) => (flight = kit)),
     map.navalGunfire && import("./fleet-view").then((kit) => (fleet = kit)),
     map.mission?.gunship && import("./eye-plane").then((kit) => (gunship = kit)),
+    map.horde && import("./horde-view").then((kit) => (horde = kit)),
   ]);
 }
 
@@ -87,4 +90,10 @@ export function gunshipKit(): GunshipKit {
 export function fleetKit(): FleetKit {
   if (!fleet) throw Error("loadMapModels comes before the battlefield");
   return fleet;
+}
+
+/** The dead of Last Trench. */
+export function hordeKit(): HordeKit {
+  if (!horde) throw Error("loadMapModels comes before the battlefield");
+  return horde;
 }

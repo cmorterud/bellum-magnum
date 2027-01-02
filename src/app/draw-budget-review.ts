@@ -4,6 +4,9 @@
 // is drawn does: a change to the bots leaves it alone.
 import { idle } from "../command";
 import { bodyBlocked, supportHeight, type MapDefinition } from "../map";
+import { dead } from "../horde/crowd";
+import { hordeRules } from "../horde/plan";
+import { packCrowd } from "../horde/wire";
 import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
 
@@ -41,6 +44,21 @@ function footing(x: number, z: number, level: number | undefined, map: MapDefini
   return undefined;
 }
 
+/** As many of the dead as ever come at once, round the same flag. */
+function standHorde(game: Game, map: MapDefinition, flag: { x: number; z: number }) {
+  const { crowd: them, horde } = game;
+  if (!them || !horde) return;
+  them.top = hordeRules.crowdMost;
+  for (let i = 0; i < them.top; i++) {
+    const at = crowdPlace(i, them.top);
+    them.state[i] = dead.run;
+    them.x[i] = flag.x + at.x;
+    them.z[i] = flag.z + at.z;
+    them.y[i] = supportHeight(them.x[i], them.z[i], map, Infinity, 0.3);
+  }
+  horde.crowd = packCrowd(them, game.tick);
+}
+
 export const drawBudgetReview = (page: ReviewPage) => ({
   /** The flags to stand at; a mission without any is counted from where it starts. */
   places: () => (page.game.sectors.length ? page.game.sectors.map((s) => s.id) : ["start"]),
@@ -62,6 +80,7 @@ export const drawBudgetReview = (page: ReviewPage) => ({
         Object.assign(q, spot ?? { x: p.x, y: p.y, z: p.z }, { vx: 0, vz: 0, hp: 100, yaw: i, pitch: 0, command: idle() });
       });
     }
+    if (flag) standHorde(game, map, flag);
     Object.assign(p, { hp: 100, vx: 0, vz: 0, yaw, pitch: -0.04, command: { ...idle(), firstPerson: true } });
     page.yaw = yaw;
     page.pitch = -0.04;

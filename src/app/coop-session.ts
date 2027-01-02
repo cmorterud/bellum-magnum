@@ -112,6 +112,7 @@ export interface CoopSessionHost {
   readonly renderer: Renderer;
   readonly saveNetProfile: (reason: string) => void;
   onlineHonours: RoundHonours | undefined;
+  readonly hearHorde: () => void;
   readonly showCoopDebrief: () => void;
   readonly sound: (freq: number, length?: number, volume?: number) => void;
   readonly squadOpen: () => boolean;
@@ -255,6 +256,7 @@ export function joinCoop(host: CoopSessionHost) {
         for (const event of events) host.handle(event);
         if (snapshot.phase === "ended" && !document.getElementById("coop-rematch-status")) host.showCoopDebrief();
         host.battlefield.step(host.game);
+        host.hearHorde();
       },
       rematch: (packet) => updateCoopRematch(host, packet, client.seat!),
       online: (packet) => followOnline(host, packet),

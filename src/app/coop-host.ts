@@ -1,4 +1,5 @@
 // What the co-op session reads and changes on the page.
+import { hearHorde } from "./horde-events";
 import { hitFeel } from "./hit-feel";
 import {
   joinCoop as joinCoopView,
@@ -257,6 +258,9 @@ const coopSessionHost: CoopSessionHost = {
   },
   set onlineHonours(v) {
     setOnlineHonours(v);
+  },
+  get hearHorde() {
+    return hearHorde;
   },
   get showCoopDebrief() {
     return showCoopDebrief;

@@ -48,7 +48,8 @@ export const wireCutRules = {
 
 /** Whether engineers build on this map at all: missions and training hand out their own work, and an airship has no ground. */
 export const worksOffered = (map: MapDefinition) => masteryOffered(map) && !map.sky;
-export const buildsHere = (g: Pick<Game, "map" | "hold">, p: Soldier) => !g.hold && suppliesCarried(p) > 0 && worksOffered(g.map);
+export const buildsHere = (g: Pick<Game, "map" | "hold">, p: Soldier) =>
+  !g.hold && (suppliesCarried(p) > 0 || !!g.map.horde) && worksOffered(g.map);
 export const suppliesOf = (p: Pick<Soldier, "supplies">) => p.supplies ?? 0;
 
 interface Standing {
@@ -91,7 +92,7 @@ export function engineerSite(g: Game, p: Soldier, order: WorkOrder): EngineerSit
   if (suppliesOf(p) < engineerRules.cost[kind]) return no("Not enough supplies");
   const far = outOfReach(g, p, site);
   if (far) return no(far);
-  if ((["blue", "red"] as const).some((team) => dist(g.map.spawn[team], site) < engineerRules.spawnClear))
+  if (!g.map.horde && (["blue", "red"] as const).some((team) => dist(g.map.spawn[team], site) < engineerRules.spawnClear))
     return no("Too close to a spawn");
   if (g.sectors.some((s) => dist(s, site) < engineerRules.flagClear)) return no("Too close to the flag");
   if (swimming(g.map, { ...p, x, z, y: groundHeight(x, z, g.map) })) return no("Not in the water");

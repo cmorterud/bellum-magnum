@@ -1377,6 +1377,7 @@ export function installReviewHooks(host: ReviewHost) {
             training: [0, 66, 0, 47],
             trenches: [-10, -16, 8, -8],
             "night-raid": [-10, -16, 8, -8],
+            "last-trench": [-45, 8, -33, 13],
             "st-eloi": [-19, 3, 0, 0],
             verdun: [-10, -18, 8, 0],
             souville: [-16, -14, 19, 12],

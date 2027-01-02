@@ -37,8 +37,8 @@ it("every part has the big push once a week, in another order the next", () => {
   expect(new Set(weeks.map(String)).size).toBeGreaterThan(1);
 });
 
-it("every battlefield but the camp lies on the front, and each part has one", () => {
-  for (const card of mapCards) expect(!!card.front, card.id).toBe(card.id !== "training");
+it("every battlefield but the camp and Last Trench, which nobody wins, lies on the front, and each part has one", () => {
+  for (const card of mapCards) expect(!!card.front, card.id).toBe(!card.traits.practice && !("horde" in card.traits));
   for (const part of frontParts)
     expect(
       mapCards.some((card) => card.front === part && !card.phone),

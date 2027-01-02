@@ -21,7 +21,7 @@ export interface FrontPin {
 }
 
 /** The modes a battlefield can offer, as src/site/catalogue.ts words them. */
-export type CardMode = "attack" | "hold" | "domination" | "orders" | "ctf" | "mission";
+export type CardMode = "attack" | "hold" | "domination" | "orders" | "ctf" | "mission" | "horde";
 
 export interface MapCard {
   id: string;

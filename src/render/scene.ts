@@ -38,6 +38,7 @@ export interface RenderHooks {
 export type RenderScene = Pick<
   Game,
   | "players"
+  | "horde"
   | "tick"
   | "phase"
   | "close"

@@ -11,6 +11,7 @@ import { battleSnapshot } from "../coop/room";
 import { localSoldierSnapshot, soldierSnapshot } from "../coop/soldier-snapshot";
 import type { MapDefinition } from "../map";
 import { playsItself } from "../missions/director";
+import { friendCommand } from "../horde/men";
 import { prepareNavigation } from "../navigation";
 import type { Event } from "../sim-types";
 import { Game } from "../simulation";
@@ -82,7 +83,11 @@ export class WorkerBattle {
       const { command: own, bot, walks } = input,
         command =
           bot && g.localPlayer.hp > 0
-            ? { ...(playsItself(g, g.localPlayer) ?? botCommand(g, g.localPlayer)), firstPerson: own.firstPerson, redeploy: own.redeploy }
+            ? {
+                ...(playsItself(g, g.localPlayer) ?? (g.horde ? friendCommand : botCommand)(g, g.localPlayer)),
+                firstPerson: own.firstPerson,
+                redeploy: own.redeploy,
+              }
             : walks
               ? autoWalk(g, g.localPlayer, own)
               : own;

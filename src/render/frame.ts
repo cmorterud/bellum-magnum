@@ -835,6 +835,7 @@ export function draw(
   if (!self.map.sky && self.blobsOn) self.drawContactBlobs(stood);
   const cloakStart = battlePerformance.begin();
   self.cloaks?.frame(dt);
+  self.hordeView?.frame(g, self.drawTick(g, alpha));
   battlePerformance.end("cloaks", cloakStart);
 }
 

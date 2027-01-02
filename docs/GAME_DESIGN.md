@@ -122,6 +122,7 @@ Two sides, always called **blue** and **red**, fight over a battlefield. Blue is
 | Attack and defend | One side attacks a line of flags in phases, or in lanes that advance apart | 11 |
 | Capture the flag | Each side steals the other's flags and carries them home | 11 |
 | Changing Orders | One match, several objectives one after another: hold, raid a gun, defend | 11 |
+| Last Trench (on trial, behind a link) | A player and twenty bots hold Ypres by night against a horde of the dead; the score is the time held | 11 |
 | Missions | Five scripted battles for one to four players | 17 |
 | Training Grounds | Basic training, ten exercises and a timed run through a shoot house | 18 |
 
@@ -1690,6 +1691,22 @@ One man: 15 seconds. An engineer with one friend: 5 seconds. Work is kept when a
 7. At 12 seconds the results appear, and the battle stops being played.
 
 **Where it lives:** `src/domination.ts`, `src/reinforcements.ts`, `src/offensive.ts`, `src/offensive-lanes.ts`, `src/flag-jobs.ts`, `src/lull.ts`, `src/counterattack.ts`, `src/phase-scenes.ts`, `src/ctf.ts`, `src/orders.ts`, `src/battle-close.ts`, `src/battle-length.ts`, `src/battle-modes.ts`.
+
+### 11.21 Last Trench (on trial, behind a link)
+
+One side only: a player, or a squad, with bots up to 21 men in all. Against them comes a horde of the dead, out of the dark and across no man's land. Nobody wins. The run ends when every player is dead, and the score is how long they held out.
+
+**The lines.** There are four, one behind another: the front trench, the support line, the farm road and the village of Wieltje. The bots share each line out among themselves: every 9 m of it gets men for the danger in front of it, and no two aim at the same target if they can help it. They open fire at up to 105 m.
+
+**Rushes and quiet.** The first 25 s are quiet, for building. Then comes a rush of 45 s, and each rush after it is 4 s longer. Up to 60 of the dead are on their feet at once in the first rush, 56 more in each after it, and never more than 360. They get up in packs, so that they arrive like a wave. Between rushes come 20 s of quiet, when only stragglers come. In the quiet everybody's wounds are dressed, pouches are filled, the wounded get up and the fallen come back. Everybody, not only the engineer, can put up sandbags and wire.
+
+**The dead.** They get up 94 to 110 m in front of the line, always on the far side, never behind it or round its ends. They run at 4.5 to 6.3 m/s, where a man sprints at 7. They climb what is lower than 1.55 m, and what is higher they press against until the next can climb over them. Wire slows them to a third, and comes down under enough bodies. One round can go through three of them. A hit in the legs makes one crawl. A blow takes 8 of a player's 100 health, and four times that from a man who has gone out more than 2.5 m in front of the line.
+
+**When a line falls.** It is lost when at least 12 of them are in the trench, and more than 1.2 for each man still holding it, for 5 s; or at once when fewer than 4 men are left. A whistle blows, everybody runs for the next line, and a player who lies wounded is carried back. No new ones get up for 11 s. The last line can't be given up.
+
+**The aeroplane.** Each of the dead is worth 8 points, a fraction of a soldier, so a turn at the aeroplane's gun costs about 62 of them.
+
+**Where it lives.** `src/horde/`: the numbers in `plan.ts`, the run of it in `mode.ts`, the crowd in `crowd.ts`, the bots in `men.ts`, and the sharing out of any line in `src/ai/line.ts`.
 
 ## 12. The battlefields
 

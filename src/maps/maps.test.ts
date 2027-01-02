@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { everyField } from "../battlefields";
+import { hordeForEverybody } from "../horde/offered";
 import { mapCards } from "./cards";
 import { mapScenes } from "./scenes";
 import { traitsById } from "./traits";
@@ -29,7 +30,9 @@ describe("every battlefield is complete", () => {
     // A field with only a mission on it: no battle is laid out or rendered there.
     const mission = !!card.traits.missionOnly,
       // Nor is one made for phones named on a page for computers.
-      phone = !!card.phone;
+      phone = !!card.phone,
+      // Nor is one still on trial behind a link.
+      trial = "horde" in card.traits && !hordeForEverybody;
     const missing = [
       [`src/layouts/${id}.json`, mission || existsSync(`src/layouts/${id}.json`)],
       [
@@ -41,7 +44,7 @@ describe("every battlefield is complete", () => {
       [`a shot in tools/map-preview-shots.mjs`, new RegExp(`^  "?${id}"?: \\{`, "m").test(read("tools/map-preview-shots.mjs"))],
       [`a time in tools/render-timings.json`, mission || Object.keys(timings).some((entry) => entry.split(":")[0] === id)],
       ["a briefing in its scene", card.traits.practice || !!mapScenes[id].briefing],
-      [`its name in index.html's list`, card.traits.practice || mission || phone || about.includes(card.name)],
+      [`its name in index.html's list`, card.traits.practice || mission || phone || trial || about.includes(card.name)],
       [
         "a place, sizes and modes on its card",
         card.traits.practice || !!((card.place || phone) && card.sizes?.includes(card.size) && card.modes.length),

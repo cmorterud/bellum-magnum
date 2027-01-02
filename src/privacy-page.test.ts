@@ -35,6 +35,7 @@ const described: Record<string, readonly string[]> = {
   "<b>Map editor drafts</b>": ["editorDraft"],
   "<b>Your place online:</b>": ["keptSeat"],
   "<b>Crash check:</b>": ["openPages"],
+  "<b>Last Trench:</b>": ["lastTrench"],
   "<b>The shared front:</b>": ["front"],
   "<b>Last visit:</b>": ["lastHere", "lastPlayed"],
   "<b>The question after a battle:</b>": ["survey"],

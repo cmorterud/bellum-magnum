@@ -60,6 +60,7 @@ function styleOf(cause: DeathCause | undefined): DeathStyle {
     case "flame":
     case "bleed":
       return "sag";
+    case "claw":
     case "collapse":
     case "fall":
       return "crumple";

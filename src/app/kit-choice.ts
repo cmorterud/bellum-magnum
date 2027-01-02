@@ -11,6 +11,8 @@ import { rainStorageKey } from "../weather";
 import { basicComputer } from "../basic-computer";
 import { slowProcessor } from "../slow-build";
 import { everyField } from "../battlefields";
+import { hordeListed } from "../horde/offered";
+import { mapTraits } from "../map-traits";
 import { mapCard } from "../maps/cards";
 import { battlefieldCard } from "../battlefield-info";
 import { weaponPicture } from "../kit-render";
@@ -54,8 +56,9 @@ export const setRainOn = (value: typeof rainOn) => (rainOn = value);
 export function battlefieldChoices() {
   const choices = everyField.map((battlefield) => {
     if (battlefield.id === map.id) return battlefieldCard(battlefield);
-    if (mapCard(battlefield.id)?.phone) return "";
+    if (mapCard(battlefield.id)?.phone || (mapTraits(battlefield).horde && !hordeListed(location.search))) return "";
     const query = new URLSearchParams({ map: battlefield.id, view: preferredFirstPerson ? "first" : "third" });
+    if (params.has("horde")) query.set("horde", "");
     if (params.has("style")) query.set("style", params.get("style")!);
     // A co-op room's briefing offers every battlefield co-op plays, in the same room.
     if (coopMode) {
