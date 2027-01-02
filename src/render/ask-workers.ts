@@ -24,6 +24,7 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
+  baker.lean = phoneVisit.on;
   let sparing = false;
   if (self.afterwards) {
     baker.driverBusy = () => !!self.quiet?.waiting;

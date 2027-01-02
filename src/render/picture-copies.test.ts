@@ -29,7 +29,7 @@ it("lets go of a texture's picture once the card has it, but not of the ground's
     gone = { ...texture(picture(4), true), device: null },
     ground = texture(picture(3)),
     was = wood._levels[0]!;
-  const copies = (...filled: ReturnType<typeof held>[]) => ({ filled, live: false, forget: vi.fn() }),
+  const copies = (...filled: ReturnType<typeof held>[]) => ({ filled, live: false, lean: false, forget: vi.fn() }),
     baker = copies(held(wood, "wood"), held(slow, "wood"), held(shared, "wood"), held(gone, "wood"), held(ground, "ground-atlas"));
   new PictureCopies(card().device, baker);
   expect(wood._levels[0]).toBeNull();
@@ -51,7 +51,7 @@ it("has them drawn again when the card comes back", async () => {
     baker = new SurfaceBaker(undefined, 0),
     settle = baker.settle.bind(baker);
   baker.settle = () => settle(() => pictures);
-  new PictureCopies(device, { filled: [held(wood, "wood")], live: false, forget: vi.fn() }, () => baker);
+  new PictureCopies(device, { filled: [held(wood, "wood")], live: false, lean: false, forget: vi.fn() }, () => baker);
   expect(wood._levels[0]).toBeNull();
   say("devicerestored");
   await vi.waitFor(() => expect(wood.upload).toHaveBeenCalled());
@@ -61,7 +61,7 @@ it("has them drawn again when the card comes back", async () => {
 it("looks again while some are still to be drawn", () => {
   vi.useFakeTimers();
   const wood = texture(picture(1)),
-    baker = { filled: [held(wood, "wood")], live: true, forget: vi.fn() };
+    baker = { filled: [held(wood, "wood")], live: true, lean: false, forget: vi.fn() };
   new PictureCopies(card().device, baker);
   wood._levels[0] = picture(5);
   vi.advanceTimersByTime(3000);

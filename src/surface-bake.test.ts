@@ -4,6 +4,8 @@ import { surfacePixels } from "./battlefield-look";
 import {
   bakeSurface,
   battlefieldSurfaces,
+  coarse,
+  halved,
   longestSilence,
   SurfaceBaker,
   surfaceSize,
@@ -127,6 +129,33 @@ describe("surface bake", () => {
     expect(wood._levels[0]).toEqual(set(8).diffuse);
     expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
     vi.useRealTimers();
+  });
+  it("keeps a wall's bumps and shine at half the size for a phone, once", () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      made = () => {
+        const texture = {
+          ...blank(),
+          width: 4,
+          height: 2,
+          resize: (w: number, h: number) => Object.assign(texture, { width: w, height: h }),
+        };
+        return texture;
+      },
+      [colour, bumps, steel] = [made(), made(), made()];
+    baker.lean = true;
+    baker.fill(colour, "brick", "diffuse");
+    baker.fill(bumps, "brick", "normal");
+    baker.fill(steel, weaponBake("steel", 64), "normal");
+    baker.fill(bumps, "brick", "normal");
+    expect([colour.width, bumps.width, steel.width]).toEqual([4, 2, 4]);
+    expect(ports[0].sent[0]).toEqual({ type: "bake", kind: "brick", coarse: true });
+    // Four pixels to one, twice as wide as high.
+    const wide = new Uint8Array(4 * 2 * 4).map((_, i) => (i % 4) * 10 + (i >> 2) * 2);
+    expect([...halved(wide)]).toEqual([5, 15, 25, 35, 9, 19, 29, 39]);
+    const whole = { diffuse: wide, normal: wide, gloss: wide };
+    expect(coarse("brick", whole)).toMatchObject({ diffuse: wide, normal: halved(wide) });
+    expect(coarse(weaponBake("steel", 64), whole)).toBe(whole);
   });
   it("keeps one worker for that, and sends the others home at once", async () => {
     const { ports, start } = workers();

@@ -23,7 +23,7 @@ export class PictureCopies {
   constructor(
     device: Pick<pc.GraphicsDevice, "on">,
     /** Who had them drawn. Some may still be on their way. */
-    private baker: Pick<SurfaceBaker, "filled" | "live" | "forget">,
+    private baker: Pick<SurfaceBaker, "filled" | "live" | "lean" | "forget">,
     private hire: () => SurfaceBaker = () => new SurfaceBaker(),
   ) {
     device.on("devicerestored", () => void this.refill());
@@ -59,6 +59,7 @@ export class PictureCopies {
   private async refill() {
     clearTimeout(this.timer);
     const baker = this.hire();
+    baker.lean = this.baker.lean;
     for (const { texture, kind, channel } of this.held) baker.fill(texture, kind, channel);
     await runSliced(baker.settle(), { budgetMs: 8 });
     baker.finish();
