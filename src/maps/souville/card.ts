@@ -14,5 +14,6 @@ export const souville = {
   modes: ["attack", "domination", "ctf"],
   attacker: "red",
   pin: verdun.pin,
+  front: "verdun",
   traits: souvilleTraits,
 } as const satisfies MapCard;

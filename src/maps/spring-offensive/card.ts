@@ -17,6 +17,7 @@ export const springOffensive = {
   place: 1,
   publicTurn: 1,
   pin: { sheet: "west", lon: 3.287, lat: 49.848, dx: -70, dy: 50, label: "below", place: "St. Quentin" },
+  front: "somme",
   ribbon: { name: "St Quentin 1918", stripes: ["#4e5a3a", "#c7b24a", "#4e5a3a"] },
   traits: springOffensiveTraits,
 } as const satisfies MapCard;

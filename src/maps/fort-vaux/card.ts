@@ -17,6 +17,7 @@ export const fortVaux = {
   fort: true,
   place: 9,
   pin: { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
+  front: "verdun",
   ribbon: { name: "Fort Vaux 1916", stripes: ["#5d6a73", "#7d96a3", "#5d6a73"] },
   traits: fortVauxTraits,
 } as const satisfies MapCard;

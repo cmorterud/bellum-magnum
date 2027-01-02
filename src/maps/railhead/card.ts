@@ -16,6 +16,7 @@ export const railhead = {
   place: 8,
   publicTurn: 8,
   pin: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
+  front: "somme",
   ribbon: { name: "Bapaume railhead 1918", stripes: ["#3d3a36", "#b0612f", "#3d3a36"] },
   traits: railheadTraits,
 } as const satisfies MapCard;

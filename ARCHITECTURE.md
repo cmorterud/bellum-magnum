@@ -246,6 +246,10 @@ opens the battle as above. A page opened from inside the shown frame moves to th
 whole tab (`src/boot.ts`). Automated browsers get it with `?ahead=1`, nobody with
 `?ahead=0`; `tools/ahead-check.mjs` presses Play in every state of it before a release.
 
+The **shared front** (`src/shared-front.ts` the rules, `src/site/front-view.ts` the
+map, `worker/front-book.ts` the line itself) reads battles and never changes one:
+nothing in the simulation may import it. It is fetched only where it is shown.
+
 What `src/site/` imports from the game must stay light: `src/site/catalogue.ts`
 keeps its own small table of battlefields and kits, and its test checks it
 against the game's.
@@ -268,6 +272,7 @@ concern, listed here from the bottom up. A file imports only files above it:
 | `reports.ts` | play counts, the War Office tally, field reports |
 | `training-page.ts` | the Training Grounds' own panels, for a page alone and for a squad (`src/coop/drill.ts` runs the course in its room) |
 | `glasses.ts`, `scope.ts`, `valour-hold.ts` | what the player holds or places |
+| `front-slot.ts`, `front-report.ts` | what a battle did to the shared front (`src/shared-front.ts`), on its results |
 | `intro.ts`, `solo-worker.ts`, `coop-page.ts` | the match intro; a solo battle in a worker; a co-op room's page |
 | `battle-flow.ts`, `loading.ts` | start, pause, resume; the way in while the battlefield is built |
 | `battle-events.ts` | what each simulation event looks and sounds like |

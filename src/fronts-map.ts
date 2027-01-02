@@ -21,7 +21,7 @@ export const frontPins: Record<string, FrontPin> = Object.fromEntries(mapCards.m
 
 // Where the inset sits on the sheet.
 export const inset = { x: 14, y: 510 };
-const legend = { x: 806, y: 14, width: 180, height: 116 };
+export const legend = { x: 806, y: 14, width: 180, height: 116 };
 
 export function project(sheet: FrontsSheet, lon: number, lat: number): [number, number] {
   return [(lon - sheet.lon0) * sheet.squeeze * sheet.scale, (sheet.lat0 - lat) * sheet.scale];
@@ -36,7 +36,7 @@ export function pinPoint(pin: FrontPin) {
 
 // The line of trenches from the sea to Switzerland, roughly as it stood
 // from 1915 to early 1918. Lon/lat.
-const frontLine: [number, number][] = [
+export const frontLine: readonly [number, number][] = [
   [2.73, 51.15],
   [2.86, 51.0],
   [2.98, 50.88],
@@ -153,15 +153,14 @@ export function frontsSheetSVG() {
   ${countries.map(named("fm-country")).join("")}
   ${seas.map(named("fm-sea-name")).join("")}
   <text class="fm-region" x="${n(ax)}" y="${n(ay)}" text-anchor="middle" transform="rotate(-72 ${n(ax)} ${n(ay)})">Alsace-Lorraine</text>
-  <path class="fm-front-wash" d="${line}"/>
-  <path class="fm-front" d="${line}"/>
+  <g class="fm-line"><path class="fm-front-wash" d="${line}"/><path class="fm-front" d="${line}"/></g>
   ${cities.map(town).join("")}
   <g class="fm-compass" transform="translate(${n(cx)} ${n(cy)})"><circle r="17"/><path d="M0-25L4.5 0L0 25L-4.5 0Z"/><path class="fm-compass-n" d="M0-25L4.5 0H-4.5Z"/><text y="-29" text-anchor="middle">N</text></g>
   <g class="fm-legend" transform="translate(${legend.x} ${legend.y})">
     <rect class="fm-panel" width="${legend.width}" height="${legend.height}"/>
-    <text class="fm-legend-title" x="${legend.width / 2}" y="20" text-anchor="middle">THE WESTERN FRONT</text>
-    <text class="fm-legend-sub" x="${legend.width / 2}" y="34" text-anchor="middle">1914 – 1918</text>
-    <path class="fm-front-wash" d="M14 52H44"/><path class="fm-front" d="M14 52H44"/><text class="fm-legend-text" x="52" y="55">The line, 1915–1917</text>
+    <text class="fm-legend-title" data-legend="title" x="${legend.width / 2}" y="20" text-anchor="middle">THE WESTERN FRONT</text>
+    <text class="fm-legend-sub" data-legend="sub" x="${legend.width / 2}" y="34" text-anchor="middle">1914 – 1918</text>
+    <path class="fm-front-wash" d="M14 52H44"/><path class="fm-front" d="M14 52H44"/><text class="fm-legend-text" data-legend="line" x="52" y="55">The line, 1915–1917</text>
     <circle class="fm-town" cx="29" cy="72" r="2.6"/><text class="fm-legend-text" x="52" y="75">Town</text>
     <circle class="fm-legend-pin" cx="29" cy="91" r="6"/><text class="fm-legend-text" x="52" y="94">Battlefield</text>
     <path class="fm-scale" d="M14 106H${n(14 + km)}M14 102V110M${n(14 + km / 2)} 103V109M${n(14 + km)} 102V110"/><text class="fm-legend-text" x="${n(20 + km)}" y="109">100 km</text>
@@ -179,6 +178,7 @@ export function frontsSheetSVG() {
       <circle class="fm-town" cx="${n(kx)}" cy="${n(ky)}" r="2.2"/>${label("Chanak", kx, ky, "right", "fm-town-name", 5)}
     </g>
     <rect class="fm-inset-frame" width="${eastSheet.width}" height="${eastSheet.height}"/>
+    <g class="fm-east"></g>
     <rect class="fm-panel" x="0" y="-22" width="${eastSheet.width}" height="22"/>
     <text class="fm-inset-title" x="${eastSheet.width / 2}" y="-7" text-anchor="middle">THE DARDANELLES · 1915</text>
   </g>`;

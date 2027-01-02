@@ -5,4 +5,6 @@
 export const trialKeys: readonly string[] = [
   // A job for every flag of Spring Offensive, not the south lane's alone (src/maps/spring-offensive/flag-jobs.ts).
   "alljobs",
+  // The shared front on the website's map and after a battle (src/shared-front.ts).
+  "front",
 ];

@@ -16,6 +16,7 @@ export const trenches = {
   place: 3,
   publicTurn: 2,
   pin: { sheet: "west", lon: 2.957, lat: 50.866, dx: 50, dy: -58, label: "right", place: "Frezenberg, east of Ypres" },
+  front: "flanders",
   ribbon: { name: "Ypres 1917", stripes: ["#5a4a30", "#8a8a52", "#5a4a30"] },
   traits: trenchesTraits,
 } as const satisfies MapCard;

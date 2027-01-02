@@ -211,6 +211,12 @@ Nobody can shoot you up there, and you can't take flags or earn valour either, s
 
 The rules are in `src/valour.ts` and `src/gunner-turn.ts`; how she flies is in `src/gunship.ts`, shared with Eye in the Sky.
 
+### The shared front
+
+Not shown to players yet, so that it can be tried on the live site first; open the website with `?front`, or with `?front=demo` for a week made up on the spot. Every battle won, alone, with friends or in public, missions too, moves one line on the website's map for everybody. You gain ground for the side you fought for, on the part of the line the battlefield lies on; losing costs nothing. There are seven parts: Flanders, Artois, the Somme, Champagne, Verdun, the Vosges and the East. 20 km takes a part, and it stays taken until the other side has pushed the line all the way back. One part a day is the **big push**, where wins count twice. The side that holds more parts on Sunday night wins the week, and the line starts again.
+
+The side with fewer wins gains more with each, since most people fight for the Allies. A battle is never changed by it. The numbers are in `frontRules` (`src/shared-front.ts`).
+
 ### Iron troopers
 
 A man in steel plate is worth three: about six rifle rounds to shoot the plate away, and then the man inside. He carries a Lewis gun or an MG 08/15 that hits from the hip as he walks. In return he is slow (3.1 m/s), can't sprint, crouch, lie down, hop, aim down the sights or carry a flag, clanks at every step, and shows on both sides' screens and corner maps wherever he goes.

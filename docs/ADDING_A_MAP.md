@@ -5,7 +5,7 @@ A battlefield is its ground plus one folder, `src/maps/<id>/`:
 | File | Says | Read by |
 | --- | --- | --- |
 | `traits.ts` | its armies and what it turns on: tanks, rain, mud, a front | everything, the simulation too |
-| `card.ts` | name, setting, sizes and modes, its pin on the map of the fronts, its ribbon | the website, the briefing, the co-op server |
+| `card.ts` | name, setting, sizes and modes, its pin on the map of the fronts, the part of the shared front its wins move (`front`), its ribbon | the website, the briefing, the co-op server |
 | `scene.ts` | light, fog, wind, what lies about on the ground, the briefing's story | the game's page |
 
 [Railhead](../src/maps/railhead/card.ts) is the smallest full example.

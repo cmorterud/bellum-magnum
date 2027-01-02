@@ -13,6 +13,7 @@ export const nightRaid = {
   modes: ["mission"],
   place: 12,
   pin: { sheet: "west", lon: 2.885, lat: 50.851, dx: -48, dy: -66, label: "left", place: "The Ypres salient" },
+  front: "flanders",
   ribbon: { name: "Ypres night raid 1917", stripes: ["#1f2633", "#8a8a52", "#1f2633"] },
   traits: nightRaidTraits,
 } as const satisfies MapCard;

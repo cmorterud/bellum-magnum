@@ -56,6 +56,27 @@ personal data: only five numbers.
   in `sessionStorage`, so reloading doesn't retry at once. Nothing throws into
   the game; tests in `src/war-office-offline.test.ts`.
 
+## The shared front
+
+Every battle won moves one line on the website's map of the fronts
+(`src/shared-front.ts` has the rules). It is off for players for now:
+`frontForEverybody` in that file turns it on, `?front` shows the live one and
+`?front=demo` a week made up in the page, which sends nothing.
+
+- A battle won alone is one POST to `/shared-front`: the map and the side it was
+  won for, nothing else. The server works out how far that moves the line, so a
+  page can't ask for more. The same visits are left out as for the tally above.
+- A battle won online is told of by its room (`worker/war-reports.ts`), once,
+  when a real player fought on the side that won.
+- `worker/front-book.ts` keeps it in the `WarOffice` object: where the line
+  stands, this week's wins for each part and side, and how past weeks ended.
+  The week turns over by itself on Monday at 00:00 UTC, the first time anybody asks.
+- Limits: 6 wins in 10 minutes and 60 a day from one address, counted in memory
+  only, and 240 a minute overall.
+- With the server out of reach the map looks as it does without the front.
+- To correct it, edit `front_line` in the `WarOffice` object in the Cloudflare
+  dashboard (Durable Objects, Data Studio).
+
 ## Field reports (errors and hitches)
 
 Real players' browsers report what went wrong for them, so problems on

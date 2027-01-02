@@ -2,6 +2,7 @@ import { trainingCourseRevision } from "../src/training-leaderboard";
 import type { Env } from "./coop";
 import { cspReportRequest } from "./csp-reports";
 import { fieldReportRequest } from "./field-reports";
+import { frontRequest } from "./front";
 import { healthRequest } from "./health";
 import { leaderboardRequest } from "./leaderboard";
 import { oldCodesRequest } from "./old-codes";
@@ -21,6 +22,7 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
     return (
       (await leaderboardRequest(request, env)) ??
       (await warOfficeRequest(request, env)) ??
+      (await frontRequest(request, env)) ??
       (await fieldReportRequest(request, env, later)) ??
       (await playingRequest(request, env)) ??
       (await visitRequest(request, env, later)) ??

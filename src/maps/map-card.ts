@@ -3,6 +3,7 @@
 // there and what it turns on. Plain facts, so any page or the server can read
 // them without the megabytes of terrain code behind a battlefield.
 import type { MapTraits } from "../map-traits";
+import type { FrontPart } from "../shared-front";
 
 /** A battlefield's pin on the map of the fronts (src/fronts-map.ts). */
 export interface FrontPin {
@@ -64,6 +65,8 @@ export interface MapCard {
   /** Where public battles reach it in their round of the fronts, from 1; left out, they never do. */
   publicTurn?: number;
   pin: FrontPin;
+  /** The part of the shared front its wins move (src/shared-front.ts); left out, they move nothing. */
+  front?: FrontPart;
   /** The service record's ribbon for a battle fought here. */
   ribbon?: { name: string; stripes: readonly string[] };
   traits: MapTraits;

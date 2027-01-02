@@ -14,6 +14,7 @@ export const beersheba = {
   gas: false,
   place: 13,
   pin: { sheet: "east", lon: 34.79, lat: 31.25, dx: -46, dy: -40, label: "above", place: "Beersheba" },
+  front: "east",
   ribbon: { name: "Beersheba 1917", stripes: ["#c9a45c", "#7b2f2a", "#e8dcc0"] },
   traits: beershebaTraits,
 } as const satisfies MapCard;

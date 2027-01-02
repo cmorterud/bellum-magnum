@@ -16,6 +16,7 @@ export const verdun = {
   place: 2,
   publicTurn: 3,
   pin: { sheet: "west", lon: 5.43, lat: 49.19, dx: -58, dy: 56, label: "below", place: "Fleury, before Verdun" },
+  front: "verdun",
   ribbon: { name: "Verdun 1916", stripes: ["#7d96a3", "#8b2e2a", "#7d96a3"] },
   traits: verdunTraits,
 } as const satisfies MapCard;

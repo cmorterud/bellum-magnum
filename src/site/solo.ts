@@ -5,6 +5,7 @@ import { mountFrontsMap } from "../fronts-map";
 import { armyName, fields, forces, kitNames, modeOf, roleOf, sideIn } from "./catalogue";
 import { conditionSwitches, difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, sizeTiles, step } from "./controls";
 import { calmMotion, html, type Stops } from "./dom";
+import { frontShown } from "../shared-front";
 import type { Site } from "./site";
 
 export function soloSection(site: Site, stops: Stops) {
@@ -49,6 +50,9 @@ export function soloSection(site: Site, stops: Stops) {
     }),
   );
   section.querySelector<HTMLButtonElement>("#solo-deploy")!.onclick = () => site.deploy();
+  const front = frontShown(site.params.toString());
+  if (front === "demo" || (front && site.online.allowed))
+    void import("./front-view").then((view) => view.showFront(front, site.online.endpoint, section, site, stops)).catch(() => {});
   return section;
 }
 
