@@ -11,6 +11,10 @@
 name: Phone check
 on:
   workflow_dispatch:
+    inputs:
+      memory:
+        description: 'Only measure what battles hold in memory on an iPhone: ["railhead 5", "sawmill 5 --safari"]'
+        default: ""
   pull_request:
     types: [labeled, synchronize, reopened]
 
@@ -24,7 +28,7 @@ permissions:
 jobs:
   play:
     if: >-
-      ${{ github.event_name != 'pull_request' ||
+      ${{ (github.event_name != 'pull_request' && !inputs.memory) ||
           (contains(github.event.pull_request.labels.*.name, 'phone') && github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
@@ -79,7 +83,7 @@ jobs:
   # touch lands on what is drawn there, however the phone is held and turned.
   glass:
     if: >-
-      ${{ github.event_name != 'pull_request' ||
+      ${{ (github.event_name != 'pull_request' && !inputs.memory) ||
           (contains(github.event.pull_request.labels.*.name, 'phone') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: macos-26
     timeout-minutes: 30
@@ -122,7 +126,7 @@ jobs:
 
   android:
     if: >-
-      ${{ github.event_name != 'pull_request' ||
+      ${{ (github.event_name != 'pull_request' && !inputs.memory) ||
           (contains(github.event.pull_request.labels.*.name, 'phone') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -175,3 +179,40 @@ jobs:
         with:
           name: phone-android
           path: playtest-artifacts/phone
+
+  # What a battle holds in memory on an iPhone, minute by minute (tools/iphone-memory.mjs). By hand only.
+  memory:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.memory != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        battle: ${{ fromJSON(inputs.memory || '[""]') }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: sudo safaridriver --enable
+      - name: Start an iPhone
+        if: ${{ !contains(matrix.battle, '--safari') }}
+        run: |
+          sudo mdutil -a -i off
+          phone=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          sleep 60
+      - name: Measure
+        env:
+          BATTLE: ${{ matrix.battle }}
+        run: |
+          npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
+          sleep 3
+          read -ra about <<< "$BATTLE"
+          node tools/iphone-memory.mjs "${about[@]}"
