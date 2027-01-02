@@ -13,6 +13,8 @@ export interface MissionBrief {
   method: string;
   veteran: string;
   players: string;
+  /** It hands out its own guns, so the class picked changes nothing: to everybody, or only to a player alone. */
+  ownKit?: "always" | "alone";
   won: string;
   /** What to do better, after a failed try. */
   lost: string;
@@ -51,6 +53,8 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
       "From the plane, look at an enemy and your friends see him through the fog. Press E to circle where you look, W for a low pass, S to climb away from ground fire. If the plane burns, hold E to put it out. Bombs hurt friends too, so watch the ring, and never bomb the guards. Only your bombs can stop the tank. You swap jobs each time you play. Alone, press 2 to go on foot and 1 for the plane's gun, and a bot does the other job.",
     veteran: "On Hard, up to three machine guns fire at your plane, the guards need only a minute, and two tanks come.",
     players: "1 to 4 players",
+    // Alone he goes between the plane's gun and the man on foot, who has a rifle.
+    ownKit: "alone",
     won: "Both were back in the air by the summer.",
     lost: "Keep looking at the enemy from the plane, so your friends see him too.",
   },
@@ -63,6 +67,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
       "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. If an enemy is behind one of our planes, help him. If the engine burns, the gunner holds E to climb out and put it out, and the pilot flies straight. The gunner can press 4 to mark a plane for the pilot. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun. With 3 or 4 players there are two planes: stay together, and keep the enemy off each other.",
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",
     players: "1 to 4 players",
+    ownKit: "always",
     won: "The balloons were not up again for a week.",
     lost: "Aim ahead of a moving plane, and turn back for one that is on your tail.",
   },
@@ -79,6 +84,12 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     lost: "Stay with the line: our own shells land ahead of it.",
   },
 };
+
+/** Whether the class a player picks changes anything: always in a battle, not in every mission. */
+export function classCounts(mission: MissionId | undefined, alone: boolean) {
+  const own = mission && missionBriefs[mission].ownKit;
+  return !(own === "always" || (own === "alone" && alone));
+}
 
 export type Level = "recruit" | "regular" | "veteran";
 export const levels: readonly Level[] = ["recruit", "regular", "veteran"];

@@ -2721,6 +2721,8 @@ before each dramatic event: 6 s of quiet; after it: a rest
 
 Every mission is tested by **scripted players** that must win most of the time on Easy and lose often on Hard.
 
+A player's class counts in a mission as it does in a battle, but for the time he spends in an aeroplane, where everybody has the aeroplane's own gun. So no class is offered for Dawn Patrol, nor for Eye in the Sky alone, where he goes between the aeroplane and a rifleman on foot. With friends it is offered, for those on foot.
+
 ### 17.2 Burn the Airship
 
 *Zeppelin.* The party lies on the wings of two-seaters, rides up out of the cloud and drops onto an airship. Jobs, in any order: blow off an engine car; empty the bomb racks; two of four smaller ones (radio, gas valve, the officer's key, a fuel drum). Then one of their own aeroplanes crashes into her and tears a hole that must be crossed. Last, the wheel: tie it over and hold the control car through four rushes while she turns, for 84 seconds (60 with a player steering), into the next airship. Then run: a wall of fire starts 11 to 18 m behind and follows at 3 to 4.7 m/s, all the way to the stern and off the end, with a parachute.

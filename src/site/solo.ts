@@ -2,7 +2,7 @@
 // fronts or the rail of pictures picks the battlefield; battle, side, size,
 // conditions and kit follow it in place, and the bar at the foot deploys.
 import { mountFrontsMap } from "../fronts-map";
-import { armyName, fields, forces, kitNames, modeOf, roleOf, sideIn } from "./catalogue";
+import { armyName, classMatters, fields, forces, kitNames, modeOf, roleOf, sideIn } from "./catalogue";
 import { conditionSwitches, difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, sizeTiles, step } from "./controls";
 import { calmMotion, html, type Stops } from "./dom";
 import { frontShown } from "../shared-front";
@@ -29,7 +29,7 @@ export function soloSection(site: Site, stops: Stops) {
     step("Size", sizeTiles(choices, stops)),
     conditions,
   );
-  section.querySelector(".solo-kit")!.append(kitScreen(choices, stops));
+  section.querySelector(".solo-kit")!.append(kitScreen(choices, stops, true));
   const field = section.querySelector('[data-strip="field"]')!,
     how = section.querySelector('[data-strip="how"]')!;
   const say = () => {
@@ -39,8 +39,10 @@ export function soloSection(site: Site, stops: Stops) {
       modeOf(c.field, c.mode).name,
       [armyName(c.field, sideIn(c.field, c.mode, c.side)), roleOf(c.field, c.mode, c.side).toLowerCase()].filter(Boolean).join(" "),
       modeOf(c.field, c.mode).mission ? "alone" : forces(modeOf(c.field, c.mode), c.size),
-      kitNames[c.kit].name,
-    ].join(" · ");
+      classMatters(c.field, c.mode, true) ? kitNames[c.kit].name : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
   say();
   stops.add(

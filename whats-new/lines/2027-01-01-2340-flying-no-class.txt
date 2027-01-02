@@ -1,0 +1,1 @@
+Flying missions no longer ask you to pick a class where it would change nothing.

@@ -14,6 +14,7 @@ import { everyField } from "../battlefields";
 import { mapCard } from "../maps/cards";
 import { battlefieldCard } from "../battlefield-info";
 import { weaponPicture } from "../kit-render";
+import { classCounts } from "../missions/brief";
 import { buttons } from "./buttons";
 import { coopState } from "./coop-state";
 import { idle } from "../command";
@@ -67,6 +68,8 @@ export function battlefieldChoices() {
   });
   return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
 }
+/** Whether his class changes anything here (src/missions/brief.ts). */
+export const classPicked = () => classCounts(map.mission?.id, !coopMode);
 export function addLoadoutChoice(chosen: Loadout, caption: string) {
   // The loadout screen (src/loadout-picker.ts); a kit this army doesn't issue falls back to the rifle.
   const picker = (loadoutPicker = new LoadoutPicker({
@@ -77,7 +80,9 @@ export function addLoadoutChoice(chosen: Loadout, caption: string) {
     faction: factionFor(map, started && game ? game.localPlayer.team : playerSide()),
   }));
   const slot = document.getElementById("kit-slot");
-  if (slot) slot.replaceChildren(picker.element);
+  // Where a mission hands out its own guns there is no class to pick, and the screen stays off the page.
+  if (!classPicked()) slot?.replaceChildren();
+  else if (slot) slot.replaceChildren(picker.element);
   else el("controls-settings").before(picker.element);
   picker.element.addEventListener("kitchange", updateDeploySummary);
   picker.element.addEventListener("masterychange", () => {

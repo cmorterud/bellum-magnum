@@ -46,6 +46,7 @@ import { countEvent } from "../analytics";
 import { battlePerformance } from "../engine/battle-performance";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { type LoadoutPicker, kitDetail } from "../loadout-picker";
+import { classCounts } from "../missions/brief";
 import { coverProgress, liftCoverToScreen } from "../loading-cover";
 import type { Renderer } from "../rendering";
 import { Game } from "../simulation";
@@ -557,6 +558,7 @@ function dressPlayers(looks: Looks = []) {
 // A kit's name in this army.
 export function musterKitName(host: CoopSessionHost, kit: Loadout | null | undefined) {
   if (!kit) return null;
+  if (!classCounts(host.map.mission?.id, false)) return "Airman";
   try {
     return kitDetail(host.map, kit, host.tanksOn, factionFor(host.map, host.musterLast?.setup.side ?? host.playerSide())).name;
   } catch {
