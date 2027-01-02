@@ -19,6 +19,7 @@ import { ownThenEnemy } from "../team-colors";
 import { headquartersLink, start } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
 import { bindClip, clipHTML } from "./clip-view";
+import { frontSlot, tellFront } from "./front-slot";
 import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
@@ -53,6 +54,7 @@ export function showResults(winner: Game["winner"]) {
       next.label,
       next.go,
       (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
+        frontSlot +
         told.html +
         next.html +
         clip +
@@ -68,6 +70,7 @@ export function showResults(winner: Game["winner"]) {
     bindClip();
     countDiscord(document, "results");
     askSurvey(result);
+    tellFront(!!told.win);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
       start();
@@ -87,7 +90,8 @@ export function showResults(winner: Game["winner"]) {
             .join(", ")}`,
     next.label,
     next.go,
-    next.html +
+    frontSlot +
+      next.html +
       clip +
       invite.html +
       (training ? "" : discordPanel()) +
@@ -108,6 +112,7 @@ export function showResults(winner: Game["winner"]) {
   bindClip();
   countDiscord(document, "results");
   askSurvey(result);
+  tellFront(winner === game.localPlayer.team);
 }
 
 const surveySlot = `<div id="survey"></div>`;

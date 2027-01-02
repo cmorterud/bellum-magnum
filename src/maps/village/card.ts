@@ -18,6 +18,7 @@ export const village = {
   place: 5,
   publicTurn: 5,
   pin: { sheet: "west", lon: 2.78, lat: 50.29, dx: -74, dy: 30, label: "left", place: "Artois" },
+  front: "artois",
   ribbon: { name: "Mons 1914", stripes: ["#8b2e2a", "#2b4f7a", "#8b2e2a"] },
   traits: villageTraits,
 } as const satisfies MapCard;

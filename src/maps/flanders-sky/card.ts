@@ -16,6 +16,7 @@ export const flandersSky = {
   sky: true,
   place: 10,
   pin: { sheet: "west", lon: 3.05, lat: 50.72, dx: 62, dy: -26, label: "right", place: "Above the Lys" },
+  front: "flanders",
   ribbon: { name: "Over Flanders 1918", stripes: ["#6f8fae", "#e9e4d6", "#a8261d"] },
   traits: flandersSkyTraits,
 } as const satisfies MapCard;

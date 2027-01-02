@@ -16,6 +16,7 @@ export const gallipoli = {
   place: 4,
   publicTurn: 4,
   pin: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
+  front: "east",
   ribbon: { name: "Gallipoli 1915", stripes: ["#c8a25a", "#2b4f7a", "#c8a25a"] },
   traits: gallipoliTraits,
 } as const satisfies MapCard;

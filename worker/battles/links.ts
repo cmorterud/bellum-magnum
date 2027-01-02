@@ -6,7 +6,7 @@ import type { Env } from "../coop";
 export const linksHost = "links.internal";
 export const linkCalls = {
   SQUAD_LOBBY: ["claimRun", "renewRun", "endRun", "report", "reportBattle", "match"],
-  WAR_OFFICE: ["addFromRoom"],
+  WAR_OFFICE: ["addFromRoom", "winFromRoom"],
   ERROR_WATCH: ["note"],
   COOP_STATS: ["writeDataPoint"],
   FIELD_REPORTS: ["writeDataPoint"],

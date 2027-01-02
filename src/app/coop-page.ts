@@ -54,6 +54,7 @@ import { masteryReport } from "./mastery-view";
 import { fittingReport } from "./fitting-view";
 import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
 import { bindClip, clipHTML } from "./clip-view";
+import { frontSlot, tellFront } from "./front-slot";
 import { page } from "./page";
 import { passBasic } from "./training-page";
 import { shownName } from "../soldier-names";
@@ -158,7 +159,8 @@ export function showCoopDebrief() {
       `${battleReason(game)}. ${game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : game.offensive ? offensiveSummary(game) : score}`,
     "Ready to play again",
     () => {},
-    musterHTML("coop-rematch-status", battleMode) +
+    frontSlot +
+      musterHTML("coop-rematch-status", battleMode) +
       clipHTML(true) +
       discordPanel() +
       (told?.html ?? holdRunReport()) +
@@ -172,6 +174,7 @@ export function showCoopDebrief() {
   );
   openMuster();
   bindClip();
+  tellFront(told ? !!told.win : game.winner === game.localPlayer.team);
   countDiscord(document, "results");
 }
 // Basic training is over for the squad: how each did, then the lobby, where

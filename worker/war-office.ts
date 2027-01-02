@@ -1,4 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
+import { partOf } from "../src/front-place";
+import { isFrontSide, type FrontReply, type FrontSide, type FrontWinReply } from "../src/shared-front";
+import { FrontBook } from "./front-book";
 import { originAllowed, requestOrigin } from "./origins";
 import {
   RateLimit,
@@ -22,7 +25,7 @@ export interface WarOfficeEnv {
   WAR_OFFICE: DurableObjectNamespace<WarOffice>;
   COOP_ORIGIN?: string;
 }
-const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
+export const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
 const cacheMs = 30_000;
 const keepMinutes = 15;
 // One browser sends once a minute per open battle; a few tabs behind one
@@ -30,6 +33,11 @@ const keepMinutes = 15;
 // this many batches a minute, which keeps a flood inside the free plan.
 const perAddress = new RateLimit(6, 60_000);
 const perMinuteOverall = 600;
+// The shared front (worker/front.ts). A battle lasts minutes, so a household
+// playing side by side stays well under these, and one person making wins up
+// can nudge the line but not run it.
+const winsPerAddress = [new RateLimit(6, 10 * 60_000), new RateLimit(60, 24 * 60 * 60_000)],
+  winsOverall = new RateLimit(240, 60_000);
 
 let cached: { at: number; body: string } | undefined;
 
@@ -130,12 +138,14 @@ const increments = tallyKeys.map((k) => `${k} = ${k} + ?`).join(", ");
 
 export class WarOffice extends DurableObject<WarOfficeEnv> {
   private minuteBatches = { minute: 0, n: 0 };
+  private readonly book: FrontBook;
   constructor(ctx: DurableObjectState, env: WarOfficeEnv) {
     super(ctx, env);
     const cols = tallyKeys.map((k) => `${k} INTEGER NOT NULL DEFAULT 0`).join(", ");
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS totals (id INTEGER PRIMARY KEY CHECK (id = 1), ${cols})`);
     ctx.storage.sql.exec(`INSERT OR IGNORE INTO totals (id) VALUES (1)`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS minutes (minute INTEGER PRIMARY KEY, ${cols})`);
+    this.book = new FrontBook(ctx.storage.sql);
   }
 
   totals(): WarOfficeReply {
@@ -172,5 +182,25 @@ export class WarOffice extends DurableObject<WarOfficeEnv> {
   /** A co-op room's counts: the room ran the battle itself, so no client limits apply. */
   addFromRoom(counts: TallyCounts): void {
     this.add(counts, "room", true);
+  }
+
+  /** The shared front as it stands. */
+  front(): FrontReply {
+    return this.book.read(Date.now());
+  }
+
+  /** A battle a player says he won alone; "no such part" and "too many" change nothing. */
+  win(map: string, side: FrontSide, address: string): FrontWinReply | "no such part" | "too many" {
+    const now = Date.now(),
+      part = partOf({ id: map });
+    if (!part || !isFrontSide(side)) return "no such part";
+    if (!winsPerAddress.every((limit) => limit.take(address, now)) || !winsOverall.take("all", now)) return "too many";
+    return this.book.win(part, side, now);
+  }
+
+  /** A battle won online: the room fought it itself, so no limits apply. */
+  winFromRoom(map: string, side: FrontSide): void {
+    const part = partOf({ id: map });
+    if (part && isFrontSide(side)) this.book.win(part, side, Date.now());
   }
 }

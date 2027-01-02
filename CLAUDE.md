@@ -21,6 +21,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - After a death the killcam shows the last two seconds from behind the killer, inside those 5 seconds (`src/killcam.ts`; Cody, 2027-01-01). A click ends it and a setting turns it off. It is made from what the page was already shown, so nothing is sent for it, and it never shows where the killer went after.
 - Each big map has one great moment that a soldier brings about (`src/moments.ts`), after the falling skyscraper in Siege of Shanghai: large, seen by everybody, and it changes how the map plays. Railhead is the first small map with one (Cody, 2027-01-01): its two powder vans.
 - Co-op squads get things nobody else can have, since only bots lose by them: optional jobs with something to win, something to lose, and a way home (`src/squad-job.ts`). Never in public battles or split squads.
+- The shared front (`src/shared-front.ts`; Cody, 2027-01-02): every win by anybody moves one line on the website's map, which starts again each week. It never changes how a battle plays, losing costs nothing, and nobody signs in. Off until Cody has seen it (`frontForEverybody`); `?front` shows it.
 - The match intro keeps its length and shows every objective.
 - One score streak (Cody, 2026-12-29): a full bar buys a turn at the gun of an aeroplane over the battle, as in Eye in the Sky, against a clock, and a prompt says so (`src/gunner-turn.ts`). No other rewards for score. Artillery is not earned.
 - Each side can call artillery once a minute, with one strike in the air at a time.

@@ -124,7 +124,10 @@ const field = fieldById(chosenMap.id),
   usualTeamSize = basicComputer.on && field ? lightSize(field) : undefined;
 export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize ?? usualTeamSize);
 const asked = params.get("style");
-const lookAsked = asked === "comic" || asked === "poster" ? `?style=${asked}` : "";
+// What the address asked to see or try goes back to the website too.
+const carried = new URLSearchParams(asked === "comic" || asked === "poster" ? { style: asked } : {});
+if (params.has("front")) carried.set("front", params.get("front")!);
+const lookAsked = `${carried}` && `?${carried}`;
 // Off to the website: its home, or the page of what was being played.
 export const headquarters = () =>
   import.meta.env.BASE_URL + (phoneVisit.on ? "?phone=1" : (battleMode ? "pvp/" : coopMode ? "co-op/" : "") + lookAsked);

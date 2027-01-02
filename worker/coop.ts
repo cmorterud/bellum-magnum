@@ -54,13 +54,13 @@ import { stepsPerSecond } from "../src/engine/tick";
 import { fairPlayFlagLabels, RemovedList, reportReasonLabels, VoteKick, type ReportReason, type VoteOutcome } from "../src/coop/fair-play";
 import type { BoardEnv } from "./leaderboard";
 import type { WarOfficeEnv } from "./war-office";
+import { WarReports } from "./war-reports";
 import { RoomFaults, type FaultsEnv } from "./server-faults";
 import { answer } from "./routes";
 import type { HealthEnv } from "./health";
 import type { SurveyEnv } from "./survey";
 import type { VisitsEnv } from "./visits";
 import type { PlayingEnv } from "./playing-now";
-import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { PlayingNow } from "./playing-now";
@@ -224,8 +224,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // A start is loading its battlefield; a second one waits for it.
   private starting = false;
   private startedAt = 0;
-  private tally = emptyCounts();
-  private tallySentAt = Date.now();
+  private readonly war = new WarReports(this.env, (work) => this.ctx.waitUntil(work));
   // What this room last told the quick-join list, and when. Unknown after a
   // wake from hibernation, so the first look always reports (a squad whose
   // last player left while it slept still comes off the list).
@@ -1271,7 +1270,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.timer = undefined;
     const from = resumeOf(room.game.mission);
     this.missionFrom = from && { from, of: missionKey(room.setup) };
-    this.sendTally();
+    this.war.ended(room);
     this.logStats({ coopRoom: this.status(), roundEnded: summarizeWindows(this.recent), totals: this.totals });
     if (room.setup.public) {
       // A public battle moves on by itself: its players vote on where, every page
@@ -1300,12 +1299,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     // Between whole ticks only what moved goes out, with no whole snapshot to copy from.
     const { snapshot: state, wire } = room.publish();
     const events = room.takeEvents();
-    try {
-      if (!room.drill) for (const e of events) tallyEvent(this.tally, e);
-    } catch {
-      /* The tally never stops a match. */
-    }
-    if (Date.now() - this.tallySentAt >= reportEveryMs) this.sendTally();
+    this.war.observe(room, events);
     const connected = JSON.stringify(this.connected()),
       pings = JSON.stringify(this.pings());
     // Serialize the common presentation state once. Only the owner receives
@@ -1762,26 +1756,10 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
   }
 
-  private sendTally() {
-    this.tallySentAt = Date.now();
-    if (countsTotal(this.tally) === 0) return;
-    const counts = this.tally;
-    this.tally = emptyCounts();
-    try {
-      this.ctx.waitUntil(
-        Promise.resolve(this.env.WAR_OFFICE?.getByName("war").addFromRoom(counts)).catch((error) =>
-          console.warn("War Office report dropped", error),
-        ),
-      );
-    } catch (error) {
-      console.warn("War Office report dropped", error);
-    }
-  }
-
   private stop(message?: string) {
     this.faults.battleEnds();
     this.endRun();
-    this.sendTally();
+    this.war.send();
     this.timer?.stop();
     this.timer = undefined;
     clearTimeout(this.rematchTimer);

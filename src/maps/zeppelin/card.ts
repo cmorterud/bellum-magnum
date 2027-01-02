@@ -16,6 +16,7 @@ export const zeppelin = {
   sky: true,
   place: 11,
   pin: { sheet: "west", lon: 4.2, lat: 49.62, dx: 52, dy: -84, label: "right", place: "Above the Western Front" },
+  front: "champagne",
   ribbon: { name: "Airship L 49 1917", stripes: ["#3a4655", "#c9cfd4", "#3a4655"] },
   traits: zeppelinTraits,
 } as const satisfies MapCard;
