@@ -745,7 +745,7 @@ export class Renderer {
       { length: takenBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
-    installBatchBasics(this.app);
+    installBatchBasics(this.app, map);
     giveBackOnLeaving(this.app.graphicsDevice);
     readyForReturn(this);
     if (onUnlessOff("lateupload")) installLateUpload(this.app.graphicsDevice); // sent when first drawn
