@@ -77,8 +77,10 @@ try {
   if (!first.parts.length) console.log(first.told.slice(0, 4000));
   if (!onMac)
     await page.evaluate(() => {
-      for (const call of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"])
-        WebGL2RenderingContext.prototype[call] = () => {};
+      const gl = WebGL2RenderingContext.prototype;
+      for (const call of Object.getOwnPropertyNames(gl))
+        if (/^(draw|clear(Buffer.*)?$|blit|copyTex|generateMipmap)/.test(call)) gl[call] = () => {};
+      document.querySelector("#game").style.display = "none";
     });
   await page.evaluate(() => document.querySelector(".cover-go").click());
   const start = Date.now();
