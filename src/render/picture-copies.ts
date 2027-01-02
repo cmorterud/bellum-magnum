@@ -1,7 +1,7 @@
 import type * as pc from "playcanvas";
 import { giveBack } from "../engine/render/give-back";
 import { runSliced } from "../engine/sliced-work";
-import { type FilledWith, SurfaceBaker } from "../surface-bake";
+import { SurfaceBaker } from "../surface-bake";
 
 // The engine keeps every texture's picture on the page once the graphics card
 // has it, for the day the browser takes the card away. They came to 110 MB on
