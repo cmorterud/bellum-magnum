@@ -478,9 +478,9 @@ const gallipoli = onceWork(function* () {
       ],
       waves: true,
       goRound: 3,
-      // Four men in a line, ANZAC coming up 8 to 12 m nearer and a flag falling in 9 s,
-      // since the whole attack has about nine minutes (src/battle-length.ts): it won 6 of 8
-      // bot battles so, 2 of 8 with six men and 15 s, and none as it was (2027-01-01).
+      // Four men in a line, ANZAC coming up 8 to 12 m nearer and a flag falling in 10 s, since
+      // the whole attack has about eight minutes (src/battle-length.ts). With the ways round it
+      // won 5 of 8 bot battles so, and 7 of 8 with half a minute more (2027-01-02).
       stand: 4,
       // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
       // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).

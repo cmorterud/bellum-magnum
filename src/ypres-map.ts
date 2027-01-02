@@ -75,7 +75,7 @@ const attack: Omit<OffensivePlan, "even"> = {
     // farther (z -46), and nobody was there in time to hold it at all (2026-12-30).
     // So it falls in the first minute or stands for five: everybody goes straight in at first,
     // and round by the stream bed only once it holds. With squads going round from the start the
-    // attack won 5 battles of 15, and 6 of 8 without (2027-01-02).
+    // attack won 4 battles of 8, and it stood to the end in the other 4 (2027-01-02).
     { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 161, z: -44, half: 24 } }, counterattack: { seconds: 40 }, roundAfter: 50 },
   ],
   waves: true,

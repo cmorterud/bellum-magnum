@@ -81,7 +81,7 @@ describe("attack and defend", () => {
     expect(g.sectors.map((s) => s.owner)).toEqual(Array(8).fill("red"));
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["open", "open", "locked", "locked", "locked", "locked", "locked", "locked"]);
     expect(g.duration).toBe(offensiveDuration(plan) + 1);
-    expect(offensiveClock(g)).toBe("07:30");
+    expect(offensiveClock(g)).toBe("07:00");
     // ANZAC gets its plan's respawns a man; the Ottoman army is never counted.
     expect(g.reinforcements.remaining.blue).toBe(pool);
     expect(reinforcementsLeft(g, "red")).toBe(true);

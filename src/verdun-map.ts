@@ -709,10 +709,10 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       clock: { start: 480, perPhase: 25 },
       captureTicks: 10 * 30,
       waves: true,
-      // Four men in a line, Germany coming up close behind, a flag falling in 9 s and the
-      // French coming back well south of the last wood, since the whole attack has some ten
-      // minutes (src/battle-length.ts): it won 4 of 8 bot battles so, 5 of 16 with the
-      // French straight behind, and none as it was (2027-01-01).
+      // Four men in a line, Germany coming up close behind and a flag falling in 10 s, since the
+      // whole attack has some ten minutes (src/battle-length.ts). With the ravines to go round by
+      // it won 3 of 8 bot battles so, and 7 or 8 of 8 with the French coming back south of the
+      // last wood, as they did before (2027-01-02).
       stand: 4,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
