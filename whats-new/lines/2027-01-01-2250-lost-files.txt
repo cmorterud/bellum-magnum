@@ -1,0 +1,1 @@
+If your connection drops while a battle loads, the game now tries again by itself.

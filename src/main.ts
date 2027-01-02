@@ -23,7 +23,7 @@ import { prepareFieldGunSites } from "./app/field-gun-sites";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
 import { ahead, giveUpAhead } from "./ahead";
-import { openNewerPage } from "./newer-page";
+import { fileLost, openNewerPage } from "./newer-page";
 import { WarmShare } from "./app/warm-share";
 import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
 import physicsFile from "ammojs-typed/ammo.wasm.wasm?url";
@@ -432,7 +432,7 @@ try {
 } catch (error) {
   giveUpAhead();
   // A map's own files go with an old release too.
-  if (!ahead.waiting && !(await openNewerPage(import.meta.env.BASE_URL))) {
+  if (!ahead.waiting && !(await openNewerPage(import.meta.env.BASE_URL, window, fileLost(error)))) {
     liftCoverToScreen();
     menu(
       "Unable to initialize",
