@@ -9,7 +9,7 @@ import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
 import { siegeGunBoxes } from "./siege-guns";
-import { buildVerdunHill } from "./verdun-relief";
+import { buildVerdunHill, verdunRelief } from "./verdun-relief";
 import { gateBoxes, gateGround, souvilleGate } from "./maps/verdun/gate";
 import { buildVerdunLandmarks, verdunLandmarkClearings, rectGap } from "./verdun-landmarks";
 
@@ -675,6 +675,8 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
   yield* mapWork(verdunMap);
   return {
     ...verdunMap,
+    // The northern one ends in the wood; from there it is a few paces to the side of the chapel.
+    coveredWays: [[...verdunRelief.ravine.points, { x: -116, z: -8 }], verdunRelief.southRavine.points],
     // The attack moves the spawns with the front instead.
     deployments: undefined,
     sectors: [
@@ -688,6 +690,7 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     ],
     offensive: {
       attacker: "red",
+      goRound: 3,
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
@@ -697,14 +700,14 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 50, z: 0 }, blue: { x: -120, z: 0 } } },
         { flags: ["C", "D"], spawn: { red: { x: -14, z: 0 }, blue: { x: -140, z: 0 } } },
-        { flags: ["E", "F"], spawn: { red: { x: -70, z: 0 }, blue: { x: -145, z: 44, half: 16 } } },
+        { flags: ["E", "F"], spawn: { red: { x: -70, z: 0 }, blue: { x: -145, z: 24, half: 30 } } },
         { flags: ["G"], spawn: { red: { x: -102, z: 0 }, blue: { x: -145, z: 0 } } },
       ],
       // With everyone back in 5 s these won 0 of 4 bot matches at 40 a side, and
       // 2 of 4 once the attack went over in waves (2026-12-24).
       pool: { perSoldier: 5.5, perPhase: 3 },
       clock: { start: 480, perPhase: 25 },
-      captureTicks: 9 * 30,
+      captureTicks: 10 * 30,
       waves: true,
       // Four men in a line, Germany coming up close behind, a flag falling in 9 s and the
       // French coming back well south of the last wood, since the whole attack has some ten

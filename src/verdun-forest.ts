@@ -116,6 +116,8 @@ export const verdunWoodland: Woodland = {
       ],
     },
     // The corduroy roads through each side's rear woods (src/verdun-relief.ts).
+    // A way down the floor of each ravine, behind Fleury and the magazine.
+    ...[verdunRelief.ravine, verdunRelief.southRavine].map(({ points }) => ({ width: 2.4, points: points.filter((p) => p.x < -33) })),
     ...verdunRelief.corduroy.map((points) => ({ width: verdunRelief.corduroyWidth + 0.6, points })),
   ],
 };

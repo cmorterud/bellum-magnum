@@ -33,6 +33,12 @@ the size. From 48 a side bots think every other tick (`largeBattleTeamSize`),
 so run one size with `--think 2` on the bundled tool as well, or a change
 across that line mixes sharper bots with fewer men.
 
+`tools/map-routes.ts` asks another question of one battle: from which side each
+flag is come at (front, side or back), how far out the attack dies, how long a
+flag stands, and how soon a man who comes back meets the enemy. Nearly every
+man coming from the front, and a flag that stands for minutes, is a choke point
+with no way round it. How to run it is at the top of the file.
+
 ## What is recorded (tools/match-analytics.ts)
 
 - Positions of every living soldier once a second, on a 4 m grid, per side.

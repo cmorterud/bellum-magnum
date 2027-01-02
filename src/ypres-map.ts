@@ -7,6 +7,7 @@ import { ypresBend } from "./ypres-bend";
 import type { Work } from "./engine/sliced-work";
 import { bendPoint, hinge } from "./ypres-bend-point";
 import { ypresRear } from "./ypres-layout";
+import { rearWays } from "./ypres-rear";
 
 // Ypres as every battle there is fought. Its front bends in an S round the mine
 // (src/ypres-bend.ts), which took the straight one's place on 2026-12-29 (Cody:
@@ -75,6 +76,7 @@ const attack: Omit<OffensivePlan, "even"> = {
     { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 161, z: -44, half: 24 } }, counterattack: { seconds: 40 } },
   ],
   waves: true,
+  goRound: 3,
   stand: true,
   // Fewer men and less time than the 640 and 31 minutes it had: a stuck attack went
   // on for half an hour (Cody, 2026-12-30: "got really bogged down near the end, I
@@ -106,6 +108,7 @@ function* attackField(): Work<MapDefinition> {
   yield* mapWork(trenchMap);
   return {
     ...ground,
+    coveredWays: rearWays,
     // The attack sets its own owners and raids (src/offensive.ts).
     homesHeld: false,
     // Under the German post at the culvert, which is the first thing the

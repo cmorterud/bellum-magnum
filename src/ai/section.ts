@@ -177,6 +177,9 @@ export function leadSection(g: AiWorld, s: AiSquad, mission: Mission | undefined
   drills.set(s, { kind: "fixAndFlank", flag: mission!.flag, way: [pick], since: g.tick, party, done: new Set(), passed: new Map() });
 }
 
+// A way with heights of its own goes up or down a stair: a man over or under a point of it is not there yet.
+const sameFloor = (p: AiSoldier, at: Vec) => at.y === undefined || Math.abs(p.y - at.y) < 2;
+
 // Where a soldier of the flank party is to walk before it turns on the flag;
 // null for everyone else, and for a flanker that has arrived.
 export function flankPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Vec | null {
@@ -188,9 +191,11 @@ export function flankPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Ve
   // One who comes into the way farther along does not walk back to its mouth.
   if (drill.kind === "coveredWay" && next < drill.way.length - 1) {
     const { at, off } = along(p, drill.way);
-    if (off < coveredRules.join) while (next < drill.way.length - 1 && at > along(drill.way[next], drill.way).at) next++;
+    if (off < coveredRules.join && sameFloor(p, drill.way[next]))
+      while (next < drill.way.length - 1 && at > along(drill.way[next], drill.way).at) next++;
   }
-  while (next < drill.way.length && Math.hypot(p.x - drill.way[next].x, p.z - drill.way[next].z) <= arrive) next++;
+  while (next < drill.way.length && Math.hypot(p.x - drill.way[next].x, p.z - drill.way[next].z) <= arrive && sameFloor(p, drill.way[next]))
+    next++;
   drill.passed.set(p.id, next);
   if (next < drill.way.length) return drill.way[next];
   if (drill.kind === "coveredWay" && !gathered(g, drill)) return drill.way[next - 1];

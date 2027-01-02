@@ -29,10 +29,14 @@ export function stretch(points: readonly Vec[], from: number, to: number): Vec[]
     const a = points[i - 1],
       b = points[i],
       length = dist(a, b) || 1;
-    const at = (d: number): Vec => ({ x: a.x + ((b.x - a.x) * (d - run)) / length, z: a.z + ((b.z - a.z) * (d - run)) / length });
+    const at = (d: number): Vec => ({
+      x: a.x + ((b.x - a.x) * (d - run)) / length,
+      z: a.z + ((b.z - a.z) * (d - run)) / length,
+      ...(a.y !== undefined && b.y !== undefined ? { y: a.y + ((b.y - a.y) * (d - run)) / length } : {}),
+    });
     if (!out.length && from <= run + length) out.push(at(from));
     if (out.length && to <= run + length) return [...out, at(to)];
-    if (out.length) out.push({ x: b.x, z: b.z });
+    if (out.length) out.push({ ...b });
     run += length;
   }
   return out;
