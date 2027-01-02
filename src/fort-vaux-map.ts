@@ -14,7 +14,7 @@ import type { Vec } from "./engine/vec";
 import { fortLamps, type FortLamp } from "./fort-lamps";
 import { roofBoxes, roofFurniture, roofHeight, roofHoles, roofPoints } from "./fort-roof";
 import { box, fortLevels, fortStep, slabsOver, wallsFor, type FortRect, type FortStair } from "./fort-plan";
-import { breachable, breachHole, breachPoints, turretMoment } from "./fort-breach";
+import { breachable, breachHoles, breachPoints, turretMoment, turretsMoment } from "./fort-breach";
 import { barricadeSpots, type BarricadeSpot } from "./barricades";
 
 export interface FortRoom extends FortRect {
@@ -41,8 +41,8 @@ export interface FortLayout {
   ceilings: Box[];
   /** In the roof. */
   shellHoles: (Vec & { radius: number })[];
-  /** The hole the gun turret leaves once it is blown up (src/fort-breach.ts). */
-  breach: FortRect;
+  /** The holes its turrets leave once they are blown up (src/fort-breach.ts). */
+  breaches: FortRect[];
   lamps: FortLamp[];
   barricades: BarricadeSpot[];
   // serviceEntry is where each side's stores room opens onto the service passage;
@@ -411,6 +411,19 @@ const stairways = stairs.map((s) => {
   };
 });
 
+const boxes = [
+  ...solid,
+  ...floors,
+  ...ceilings,
+  ...vaultColliders,
+  ...steps,
+  ...walkway,
+  ...cisternPiers,
+  ...contents,
+  ...roofBoxes(roofStairs, yard),
+  ...roofFurniture,
+];
+
 export const fortVauxMap: MapDefinition = {
   id: "fort-vaux",
   name: "Fort Vaux",
@@ -437,7 +450,7 @@ export const fortVauxMap: MapDefinition = {
     waterHeight: 0.13,
     ceilings,
     shellHoles: roofHoles,
-    breach: breachHole,
+    breaches: breachHoles.turret,
     lamps: fortLamps,
     barricades: barricadeSpots,
     approach: {
@@ -463,6 +476,7 @@ export const fortVauxMap: MapDefinition = {
     ],
     pool: { perSoldier: 9, perPhase: 6 },
     clock: { start: 480, perPhase: 60 },
+    even: () => fortEven(),
   },
   sectors: flags,
   navigationPoints: [
@@ -479,7 +493,7 @@ export const fortVauxMap: MapDefinition = {
     ...lowRooms.flatMap((r) => grid(r, r.y)),
     ...lowPassages.flatMap((r) => grid(r, low, 1)),
     ...roofPoints(stairs, yard),
-    ...breachPoints,
+    ...breachPoints.turret,
   ],
   buildings: [...rooms, ...lowRooms].map((room) => ({
     id: room.id,
@@ -491,16 +505,16 @@ export const fortVauxMap: MapDefinition = {
     stories: 1,
     posts: [],
   })),
-  boxes: breachable([
-    ...solid,
-    ...floors,
-    ...ceilings,
-    ...vaultColliders,
-    ...steps,
-    ...walkway,
-    ...cisternPiers,
-    ...contents,
-    ...roofBoxes(roofStairs, yard),
-    ...roofFurniture,
-  ]),
+  boxes: breachable(boxes, breachHoles.turret),
+};
+/** Where nobody attacks, the dome over the Barracks goes up with the turret. */
+const fortEven = (): MapDefinition => {
+  const { offensive: _, ...rest } = fortVauxMap;
+  return {
+    ...rest,
+    fort: { ...fortVauxMap.fort!, breaches: breachHoles.both },
+    moment: turretsMoment,
+    navigationPoints: [...fortVauxMap.navigationPoints!, ...breachPoints.both.slice(breachPoints.turret.length)],
+    boxes: breachable(boxes, breachHoles.both),
+  };
 };

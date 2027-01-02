@@ -3,7 +3,8 @@
 // from the rest of the fort, with the turret on top; what is left of them, the
 // heap and the daylight down it, is built with the fort and kept out of sight.
 // So the blast itself makes nothing: one is put out and the other in, and the
-// lid goes up. Whoever joins later finds the hole.
+// lid goes up. Whoever joins later finds the hole. Where both turrets go, each
+// of these is one mesh for the two, the second turned over from the first.
 import * as pc from "playcanvas";
 import { breachRamp, breachRim, lidLies, turretAt } from "../fort-breach";
 import { fortStep, type FortRect } from "../fort-plan";
@@ -15,7 +16,20 @@ import { momentLands } from "../moments";
 import type { MomentPlan } from "../moment-plan";
 import { Builder, type P3 } from "../painted-builder";
 import type { Renderer } from "../rendering";
-import { collar, earthMaterial, lathe, noise, rgb, roofOpenings, roofSheet, sheet, soil, vertex, type Sheet } from "./fort-top";
+import {
+  collar,
+  earthMaterial,
+  lathe,
+  noise,
+  observationDome,
+  rgb,
+  roofOpenings,
+  roofSheet,
+  sheet,
+  soil,
+  vertex,
+  type Sheet,
+} from "./fort-top";
 import { vaultArchSheets } from "./fort-stone";
 import { uploadPainted } from "./painted-show";
 import type { RenderScene } from "./scene";
@@ -24,8 +38,8 @@ import { color, fortLightLift } from "./shared";
 const { gallery, roof: top } = fortLevels;
 const greys = ["#8a8577", "#77715f", "#9a9483", "#6a6353"];
 
-/** A barrel vault's underside; `part` is cut out of it, or with `falls` is all there is of it. */
-export function vaultSheet(room: FortRoom, part?: FortRect, falls = false) {
+/** A barrel vault's underside; what falls of it is cut out, or with `falls` is all there is of it. */
+export function vaultSheet(room: FortRoom, holes: FortRect[] = [], falls = false) {
   const { segments } = fortVault,
     edge = (i: number) => room.z0 + ((room.z1 - room.z0) * i) / segments,
     // Straight from rib to rib, wherever it is cut.
@@ -35,7 +49,7 @@ export function vaultSheet(room: FortRoom, part?: FortRect, falls = false) {
       return fortVaultHeight(i / segments) + (fortVaultHeight((i + 1) / segments) - fortVaultHeight(i / segments)) * (at - i);
     },
     sorted = (values: number[]) => values.sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 1e-6);
-  const cut = part && part.x0 > room.x0 && part.x1 < room.x1 ? part : undefined,
+  const cut = holes.find((h) => h.x0 > room.x0 && h.x1 < room.x1),
     xs = sorted([room.x0, room.x1, ...(cut ? [cut.x0, cut.x1] : [])]),
     zs = sorted([...Array.from({ length: segments + 1 }, (_, i) => edge(i)), ...(cut ? [cut.z0, cut.z1] : [])]);
   const positions: number[] = [],
@@ -68,6 +82,21 @@ const lidProfile: [number, number][] = [
   [1.05, 1.42],
   [0, 1.5],
 ];
+/** The inside of a lid, which shows once it lies on its back: a dark dish. */
+function dish(b: Builder, r0: number) {
+  const inner: [number, number][] = [
+    [r0, 0.02],
+    [r0 - 0.14, 0.02],
+    [r0 - 0.29, 0.5],
+    [0, 0.72],
+  ];
+  for (let i = 0; i + 1 < inner.length; i++)
+    for (let k = 0; k < 24; k++) {
+      const at = ([r, h]: [number, number], n: number): P3 => [Math.cos((n / 12) * Math.PI) * r, h, Math.sin((n / 12) * Math.PI) * r],
+        points = [at(inner[i], k), at(inner[i], k + 1), at(inner[i + 1], k + 1), at(inner[i + 1], k)];
+      b.face(inner[i + 1][0] ? points : points.slice(0, 3), rgb(i ? "#25231f" : "#3d3b35"), [0, 6, 0]);
+    }
+}
 /** The steel lid with its two short 75s, one split by an older charge, about its own foot. */
 function lidMesh() {
   const b = new Builder();
@@ -82,22 +111,43 @@ function lidMesh() {
   );
   b.box(-0.42, 0.26, -2.02, 0.16, 0.16, 0.75, "#34342f");
   b.box(0.42, 0.24, -1.95, 0.16, 0.16, 0.5, "#2c2b27", 0.2);
-  // Its inside, which shows once it lies on its back: a dark dish with the guns' cradle in it.
-  const inner: [number, number][] = [
-    [1.84, 0.02],
-    [1.7, 0.02],
-    [1.55, 0.5],
-    [0, 0.72],
-  ];
-  for (let i = 0; i + 1 < inner.length; i++)
-    for (let k = 0; k < 24; k++) {
-      const at = ([r, h]: [number, number], n: number): P3 => [Math.cos((n / 12) * Math.PI) * r, h, Math.sin((n / 12) * Math.PI) * r],
-        points = [at(inner[i], k), at(inner[i], k + 1), at(inner[i + 1], k + 1), at(inner[i + 1], k)];
-      b.face(inner[i + 1][0] ? points : points.slice(0, 3), rgb(i ? "#25231f" : "#3d3b35"), [0, 6, 0]);
-    }
+  dish(b, 1.84);
   for (const x of [-0.42, 0.42]) b.box(x, -0.12, -0.2, 0.2, 0.34, 2.1, "#312f2a");
   b.box(0, -0.2, 0.3, 1.9, 0.16, 0.22, "#3a382f");
   return b.mesh;
+}
+function domeMesh() {
+  const b = new Builder();
+  observationDome(b, 0, 0, 0);
+  dish(b, 1.72);
+  return b.mesh;
+}
+type Shape = { positions: number[]; indices: number[]; normals?: number[]; colors: number[]; uvs?: number[] };
+/** The same for every turret there is: as it was made for the east, and turned over for the west. */
+function bothSides<S extends Shape>(make: () => S, holes: FortRect[]): S {
+  const one = make();
+  if (holes.length < 2) return one;
+  const n = one.positions.length / 3,
+    over = (v: number, i: number) => (i % 3 ? v : -v),
+    turned: number[] = [];
+  for (let i = 0; i < one.indices.length; i += 3) turned.push(one.indices[i] + n, one.indices[i + 2] + n, one.indices[i + 1] + n);
+  return {
+    ...one,
+    positions: [...one.positions, ...one.positions.map(over)],
+    ...(one.normals ? { normals: [...one.normals, ...one.normals.map(over)] } : {}),
+    ...(one.uvs ? { uvs: [...one.uvs, ...one.uvs] } : {}),
+    colors: [...one.colors, ...one.colors],
+    indices: [...one.indices, ...turned],
+  };
+}
+/** Several sheets as one. */
+function asOne<S extends { positions: number[]; indices: number[] }>(sheets: S[]): S {
+  const all = { ...sheets[0] } as Record<string, number[]>;
+  for (const s of sheets.slice(1) as unknown as Record<string, number[]>[]) {
+    const n = all.positions.length / 3;
+    for (const key of Object.keys(all)) all[key] = [...all[key], ...(key === "indices" ? s[key].map((i) => i + n) : s[key])];
+  }
+  return all as unknown as S;
 }
 const over = (r: FortRect, x: number, z: number, by = 0) => x > r.x0 - by && x < r.x1 + by && z > r.z0 - by && z < r.z1 + by;
 
@@ -313,7 +363,7 @@ function wreckMesh(hole: FortRect, vault: (z: number) => number) {
 interface BreachView {
   whole: pc.Entity;
   broken: pc.Entity;
-  lid: pc.Entity;
+  lids: { entity: pc.Entity; side: 1 | -1 }[];
   open: boolean;
   /** The bang its effects are at, and the seconds past it at the last frame. */
   at: number;
@@ -325,9 +375,11 @@ export function buildFortBreach(self: Renderer) {
   views.delete(self);
   const plan = self.map.moment,
     fort = self.map.fort!,
-    hole = fort.breach;
+    { breaches } = fort,
+    [hole] = breaches;
   if (plan?.fall.kind !== "breach") return;
-  const casemate = fort.rooms.find((r) => r.id === "casemate")!,
+  const vaulted = fort.rooms.filter((r) => r.vault && breaches.some((h) => h.x0 > r.x0 && h.x1 < r.x1)),
+    casemate = fort.rooms.find((r) => r.id === "casemate")!,
     vault = (z: number) => fortVaultHeight((z - casemate.z0) / (casemate.z1 - casemate.z0));
   const whole = self.joint("turret standing", self.mapRoot),
     broken = self.joint("turret blown open", self.mapRoot);
@@ -337,7 +389,7 @@ export function buildFortBreach(self: Renderer) {
     return e;
   };
   const sheetMesh = (name: string, make: () => Sheet) =>
-    self.modelMesh(`fort:${name}`, () => {
+    self.modelMesh(`fort:${name}:${breaches.length}`, () => {
       const s = make();
       return { ...s, normals: pc.calculateNormals(s.positions, s.indices) };
     });
@@ -347,14 +399,14 @@ export function buildFortBreach(self: Renderer) {
   show(
     "earth under the turret",
     whole,
-    sheetMesh("turret earth", () => roofSheet(roofOpenings(fort), hole)),
+    sheetMesh("turret earth", () => asOne(breaches.map((h) => roofSheet(roofOpenings(fort), h)))),
     earthy,
     true,
   );
   show(
     "vault under the turret",
     whole,
-    self.modelMesh("vault:casemate falls", () => vaultSheet(casemate, hole, true)),
+    self.modelMesh(`vault:falls:${breaches.length}`, () => asOne(vaulted.map((r) => vaultSheet(r, breaches, true)))),
     stone,
     // The earth over it keeps the sun out.
     false,
@@ -362,29 +414,55 @@ export function buildFortBreach(self: Renderer) {
   show(
     "arch under the turret",
     whole,
-    self.modelMesh("fort:arches fall", () => vaultArchSheets(fort).falls),
+    self.modelMesh(`fort:arches fall:${breaches.length}`, () => vaultArchSheets(fort).falls),
     self.surfaceMaterial("fort-stone", "#b3a891"),
     false,
   );
-  show("turret collar", whole, uploadPainted(self, standingMesh(hole)), painted, false);
-  show("heap under the turret", broken, sheetMesh("turret heap", heapSheet), earthy, true);
+  show(
+    "turret collar",
+    whole,
+    uploadPainted(
+      self,
+      bothSides(() => standingMesh(hole), breaches),
+    ),
+    painted,
+    false,
+  );
+  show(
+    "heap under the turret",
+    broken,
+    sheetMesh("turret heap", () => bothSides(heapSheet, breaches)),
+    earthy,
+    true,
+  );
   show(
     "broken edge of the roof",
     broken,
-    sheetMesh("turret edge", () => edgeSheet(hole, vault)),
+    sheetMesh("turret edge", () => bothSides(() => edgeSheet(hole, vault), breaches)),
     earthy,
     false,
   );
-  show("wreck of the turret", broken, uploadPainted(self, wreckMesh(hole, vault)), painted, true);
+  show(
+    "wreck of the turret",
+    broken,
+    uploadPainted(
+      self,
+      bothSides(() => wreckMesh(hole, vault), breaches),
+    ),
+    painted,
+    true,
+  );
   // Daylight where the lamps were.
-  const day = self.joint("daylight through the roof", broken, 27, gallery + 4.3, -2.6);
-  day.addComponent("light", {
-    type: "omni",
-    color: color("#cfdfe8"),
-    intensity: 2.2 * fortLightLift.intensity,
-    range: 10.5 * fortLightLift.range,
-    castShadows: false,
-  });
+  for (const h of breaches) {
+    const day = self.joint("daylight through the roof", broken, Math.sign(h.x0) * 27, gallery + 4.3, -2.6);
+    day.addComponent("light", {
+      type: "omni",
+      color: color("#cfdfe8"),
+      intensity: 2.2 * fortLightLift.intensity,
+      range: 10.5 * fortLightLift.range,
+      castShadows: false,
+    });
+  }
   // What fallen men and rifles lie on.
   for (const [parent, boxes] of [
     [whole, self.map.boxes.filter((b) => b.id?.startsWith(plan.pieces!))],
@@ -395,10 +473,17 @@ export function buildFortBreach(self: Renderer) {
       body.addComponent("collision", { type: "box", halfExtents: new pc.Vec3(b.w / 2, b.h / 2, b.d / 2) });
       body.addComponent("rigidbody", { type: "static", friction: 0.6 });
     }
-  breachViewOf(self, { whole, broken, lid: show("turret lid", self.mapRoot, uploadPainted(self, lidMesh()), painted, true) });
+  const lids = breaches.map((h) => {
+    const east = h.x0 > 0;
+    return {
+      entity: show("turret lid", self.mapRoot, uploadPainted(self, east ? lidMesh() : domeMesh()), painted, true),
+      side: east ? (1 as const) : (-1 as const),
+    };
+  });
+  breachViewOf(self, { whole, broken, lids });
 }
 /** Keeps it for the frames to come, standing. */
-export function breachViewOf(self: Renderer, parts: Pick<BreachView, "whole" | "broken" | "lid">): BreachView {
+export function breachViewOf(self: Renderer, parts: Pick<BreachView, "whole" | "broken" | "lids">): BreachView {
   const view = { ...parts, open: false, at: -1, seconds: -Infinity };
   view.broken.enabled = false;
   poseLid(view, -1);
@@ -406,7 +491,9 @@ export function breachViewOf(self: Renderer, parts: Pick<BreachView, "whole" | "
   return view;
 }
 
-const flight = { seconds: 2.5, height: 11 },
+// The second turret goes this long after the first.
+const later = 0.3,
+  flight = { seconds: 2.5, height: 11 },
   turned = new pc.Quat(),
   flat = new pc.Quat(),
   // On its back, a little down on one side.
@@ -424,12 +511,14 @@ export function lidAt(seconds: number) {
   };
 }
 function poseLid(view: BreachView, seconds: number) {
-  const { x, y, z, t } = lidAt(seconds);
-  view.lid.setPosition(x, y, z);
-  turned.setFromEulerAngles(-540 * t, 20 * t, 200 * t * (1 - t));
-  // The last of its turning brings it to how it lies.
-  const settle = Math.max(0, (t - 0.8) / 0.2);
-  view.lid.setRotation(flat.slerp(turned, lies, settle * settle));
+  for (const { entity, side } of view.lids) {
+    const { x, y, z, t } = lidAt(seconds - (side < 0 ? later : 0));
+    entity.setPosition(x * side, y, z);
+    turned.setFromEulerAngles(-540 * t, 20 * t * side, 200 * t * (1 - t) * side);
+    // The last of its turning brings it to how it lies.
+    const settle = Math.max(0, (t - 0.8) / 0.2);
+    entity.setRotation(flat.slerp(turned, lies, settle * settle));
+  }
 }
 
 export function drawFortBreach(self: Renderer, g: Pick<RenderScene, "moment">, tick: number) {
@@ -457,14 +546,17 @@ export function drawFortBreach(self: Renderer, g: Pick<RenderScene, "moment">, t
   if (from > 30) return;
   view.seconds = seconds;
   poseLid(view, seconds > 2 && from === seconds ? 1e3 : seconds);
-  breachEffects(self, plan, (when) => from < when && seconds >= when, seconds, tick);
+  for (const { side } of view.lids) {
+    const wait = side < 0 ? later : 0;
+    breachEffects(self, plan, side, (when) => from < when + wait && seconds >= when + wait, tick);
+  }
 }
 
-function breachEffects(self: Renderer, plan: MomentPlan, passes: (when: number) => boolean, seconds: number, tick: number) {
+function breachEffects(self: Renderer, plan: MomentPlan, side: 1 | -1, passes: (when: number) => boolean, tick: number) {
   const core = self.battle().core,
-    { x, z } = plan.middle,
-    roof = (dx: number, dz: number, up = 0.4) => ({ x: x + dx, y: top + up, z: z + dz }),
-    under = (dx: number, dz: number, up = 1) => ({ x: x + dx, y: gallery + up, z: z + dz });
+    [x, { z }] = [25.5, plan.middle],
+    roof = (dx: number, dz: number, up = 0.4) => ({ x: (x + dx) * side, y: top + up, z: z + dz }),
+    under = (dx: number, dz: number, up = 1) => ({ x: (x + dx) * side, y: gallery + up, z: z + dz });
   if (passes(0)) {
     core.blast(roof(-1, 0.6, 0.6), "heavy", 61, 1.35);
     core.blast(under(1, 1, 2.6), "field", 62, 0.9);
@@ -488,7 +580,7 @@ function breachEffects(self: Renderer, plan: MomentPlan, passes: (when: number) 
     core.shake(under(0, 0), 0.6, 2);
   }
   if (passes(flight.seconds)) {
-    const at = { ...lidLies, y: top };
+    const at = { x: lidLies.x * side, y: top, z: lidLies.z };
     core.shellDust(at, 1.3, 75);
     core.shake(at, 0.5, 1.5);
     self.debris.spawn({ ...at, y: top + 0.3 }, "earth", 8, 76, { scale: 1.2, speed: 1.2, lift: 1 });

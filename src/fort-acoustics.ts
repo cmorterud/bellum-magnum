@@ -11,14 +11,14 @@ function inside(at: Vec, r: FortRect) {
   return mix * mix * (3 - 2 * mix);
 }
 
-/** `open`: the gun turret's hole lets the day and its noise in (src/fort-breach.ts). */
+/** `open`: the turrets' holes let the day and its noise in (src/fort-breach.ts). */
 export function fortAcoustics(fort: FortLayout, at: Vec, open = false): FortAcoustics {
   const level = fortLevel(at.y ?? 0);
   // The open roof sounds like the yard; the whole of the lowest level like the Cistern.
   if (level === "roof") return { passage: 0, cistern: 0, yard: 1 };
   if (level === "cistern")
     return { passage: 0, cistern: Math.max(...[...fort.lowRooms, ...fort.lowPassages].map((r) => inside(at, r))), yard: 0 };
-  const yard = Math.max(inside(at, fort.yard), open ? inside(at, fort.breach) : 0);
+  const yard = Math.max(inside(at, fort.yard), ...(open ? fort.breaches.map((b) => inside(at, b)) : []));
   const central = fort.rooms.find((room) => room.id === "central")!;
   const west = fort.approach.serviceEntry.blue.x,
     east = fort.approach.serviceEntry.red.x;

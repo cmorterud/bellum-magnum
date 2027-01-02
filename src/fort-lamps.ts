@@ -54,7 +54,7 @@ export const fortLamps: FortLamp[] = [
   ].map(at(low)),
 ];
 
-/** Whether the gun turret has been blown up, and lets the day in (src/fort-breach.ts). */
+/** Whether the turrets have been blown up, and let the day in (src/fort-breach.ts). */
 export const breachOpen = (map: Pick<MapDefinition, "moment" | "destruction">) => !!map.moment && !!map.destruction?.fell?.[map.moment.id];
 export type LampState = { out: readonly number[] };
 /** How far off a man there can be seen inside the fort; no limit in daylight or by a lamp still burning. */
@@ -70,7 +70,9 @@ export function fortSight(
   if (
     level === "roof" ||
     (level === "gallery" &&
-      (inFortRect(p, fort.yard) || fort.stairs.some((s) => inFortRect(p, s)) || (breachOpen(map) && inFortRect(p, fort.breach))))
+      (inFortRect(p, fort.yard) ||
+        fort.stairs.some((s) => inFortRect(p, s)) ||
+        (breachOpen(map) && fort.breaches.some((b) => inFortRect(p, b)))))
   )
     return Infinity;
   for (let i = 0; i < fort.lamps.length; i++) {

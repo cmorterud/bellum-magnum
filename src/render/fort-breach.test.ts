@@ -23,13 +23,13 @@ describe("the turret of Fort Vaux, drawn", () => {
   it("parts the roof and the vault over the hole, and leaves nothing out", () => {
     const casemate = fortVauxMap.fort!.rooms.find((r) => r.id === "casemate") as FortRoom,
       whole = area(vaultSheet(casemate));
-    expect(area(vaultSheet(casemate, breachHole))).toBeCloseTo(whole - hole, 3);
-    expect(area(vaultSheet(casemate, breachHole, true))).toBeCloseTo(hole, 3);
+    expect(area(vaultSheet(casemate, [breachHole]))).toBeCloseTo(whole - hole, 3);
+    expect(area(vaultSheet(casemate, [breachHole], true))).toBeCloseTo(hole, 3);
     expect(area(roofSheet(roofOpenings(fortVauxMap.fort!), breachHole))).toBeCloseTo(hole, 3);
   });
   it("parts the boxes the same way, so that the roof bears what it bore", () => {
     const box = { id: "fort-top-x", kind: "bunker" as const, x: 26, z: -4, w: 14, d: 10, h: 1.7, baseY: fortLevels.roof - 1.7 },
-      parts = breachable([box]),
+      parts = breachable([box], [breachHole]),
       sum = (bs: typeof parts) => bs.reduce((n, b) => n + b.w * b.d, 0);
     expect(sum(parts)).toBeCloseTo(box.w * box.d);
     expect(sum(parts.filter((b) => b.id!.startsWith(turretPieces)))).toBeCloseTo(hole);
@@ -47,7 +47,7 @@ describe("the turret of Fort Vaux, drawn", () => {
       ) as unknown as Record<string, ReturnType<typeof vi.fn>>,
       part = () => ({ enabled: true, setPosition: vi.fn(), setRotation: vi.fn() }) as unknown as pc.Entity,
       self = { map: fortVauxMap, battle: () => ({ core }), debris: { spawn: vi.fn() } } as unknown as Renderer,
-      view = breachViewOf(self, { whole: part(), broken: part(), lid: part() }),
+      view = breachViewOf(self, { whole: part(), broken: part(), lids: [{ entity: part(), side: 1 }] }),
       scene = (stage: MomentState["stage"]) => ({ moment: { stage, at: 3000 } }) as unknown as RenderScene;
     for (let tick = 2990; tick < 3000; tick++) drawFortBreach(self, scene("lit"), tick);
     expect(core.blast).not.toHaveBeenCalled();

@@ -22,11 +22,11 @@ export interface Way {
 
 type Storeyed = Pick<MapDefinition, "stairways" | "moment" | "destruction">;
 const widened = new WeakMap<Stairway[], Stairway[]>();
-/** Its stairs, and the way its great moment has opened (src/moments.ts). */
+/** Its stairs, and the ways its great moment has opened (src/moments.ts). */
 function stairsOf({ stairways, moment, destruction }: Storeyed): Stairway[] | undefined {
-  if (!stairways?.length || !moment?.way || !destruction?.fell?.[moment.id]) return stairways;
+  if (!stairways?.length || !moment?.ways || !destruction?.fell?.[moment.id]) return stairways;
   let all = widened.get(stairways);
-  if (!all) widened.set(stairways, (all = [...stairways, moment.way]));
+  if (!all) widened.set(stairways, (all = [...stairways, ...moment.ways]));
   return all;
 }
 /** From the entrance of a stair to every other, by the shortest way over stairs and floors. */

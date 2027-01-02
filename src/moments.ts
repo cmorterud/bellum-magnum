@@ -20,7 +20,7 @@ import { openTile } from "./ground-tiles";
 import { blowOutLamps } from "./fort-lamps";
 import { recordHit } from "./hit-reaction";
 import { layPieces } from "./lay-pieces";
-import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
+import { bodyBlocked, dist, groundHeight, supportHeight, type Box, type MapDefinition } from "./map";
 import { momentGround, momentTiles } from "./moment-ground";
 import { setMine } from "./mine";
 import { flagStatus } from "./offensive";
@@ -187,7 +187,12 @@ export function fromDanger(plan: Pick<MomentPlan, "danger">, p: Vec) {
   const c = nearestTo(plan, p);
   return Math.hypot(p.x - c.x, p.z - c.z);
 }
-function nearestTo({ danger: { a, b } }: Pick<MomentPlan, "danger">, p: Vec): Vec {
+function nearestTo({ danger }: Pick<MomentPlan, "danger">, p: Vec): Vec {
+  const one = onLine(danger, p),
+    other = danger.also && onLine(danger.also, p);
+  return other && dist(p, other) < dist(p, one) ? other : one;
+}
+function onLine({ a, b }: { a: Vec; b: Vec }, p: Vec): Vec {
   const dx = b.x - a.x,
     dz = b.z - a.z,
     t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
@@ -249,7 +254,9 @@ function strike(g: Game, m: MomentState, plan: MomentPlan) {
     recordHit(p, g.tick, "blast", from, { x: p.x, y: p.y + 1, z: p.z }, 1);
     g.damage(p, 1000, theirs ? m.by : -1, theirs ? m.team : null, { kind: "artillery", weapon, from });
   }
-  if (plan.fall.kind === "breach") blowOutLamps(g, { ...plan.middle, y: plan.middle.y - 3 }, 16);
+  if (plan.fall.kind === "breach")
+    for (const { a, b } of [plan.danger, plan.danger.also ?? plan.danger])
+      blowOutLamps(g, { x: (a.x + b.x) / 2, y: plan.middle.y - 3, z: (a.z + b.z) / 2 }, 16);
   explosionOnTanks(g, plan.middle, m.by, m.team, tankProfile(plan.danger.r));
   wakeWeaponDrops(g, plan.middle, plan.danger.r + 8, 8);
 }
@@ -270,14 +277,21 @@ function land(g: Game, plan: MomentPlan) {
     buried = slid
       ? Object.values(g.map.destruction!.objects).filter((o) => momentGround(slid, o.original.x, o.original.z, 0) !== undefined)
       : [],
-    // What stood close beside a burst wagon goes with it.
+    // What stood close beside a burst wagon goes with it, and what stood under a roof is under it still.
     { a, b } = dangerOf(g).danger,
-    beside =
+    lost =
       plan.fall.kind === "burst"
-        ? Object.values(g.map.destruction!.objects).filter(
-            (o) => o.maxHp < scriptedHp && !o.lining && Math.min(dist(o.original, a), dist(o.original, b)) < plan.danger.r,
-          )
-        : [],
+        ? (q: Box) => Math.min(dist(q, a), dist(q, b)) < plan.danger.r
+        : plan.fall.kind === "breach"
+          ? (q: Box) =>
+              plan.leaves.some(
+                (l) =>
+                  Math.abs(l.x - q.x) < (l.w + q.w) / 2 &&
+                  Math.abs(l.z - q.z) < (l.d + q.d) / 2 &&
+                  Math.abs((l.baseY ?? 0) - (q.baseY ?? 0)) < 1,
+              )
+          : undefined,
+    beside = lost ? Object.values(g.map.destruction!.objects).filter((o) => o.maxHp < scriptedHp && !o.lining && lost(o.original)) : [],
     ids = [...momentPieces(g.map, plan), ...buried, ...beside].filter((o) => o.stage < 2).map((o) => o.id),
     // Not on top of a tank.
     leaves = plan.leaves.filter((b) => !g.tanks.list.some((t) => dist(t, b) < 4.5 + Math.max(b.w, b.d) / 2));

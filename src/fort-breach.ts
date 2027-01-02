@@ -6,11 +6,18 @@
 // Men stand on boxes, so the roof and the vault over that corner are built in
 // two parts from the start: what stays, and the pieces that fall. What is left
 // lies on the floor of the casemate as steps. src/render/fort-breach.ts draws it.
+//
+// Attacking, the Germans have the turret alone. Where nobody attacks, a way down
+// into one side's casemate only would be a present to whoever holds it (in bot
+// battles that side won twelve of twelve), so there the observation dome over the
+// Barracks goes up with it, each side has a charge of its own, and the fort stays
+// the same on both halves. All of it is worked out for the east and turned over.
 import type { V3 } from "./engine/vec";
 import { box, fortLevels, fortStep, type FortRect, type FortStair } from "./fort-plan";
 import { roofHeight } from "./fort-roof";
 import type { Box } from "./map";
 import type { MomentPlan } from "./moment-plan";
+import type { Stairway } from "./stairways";
 
 const { gallery, roof: top } = fortLevels;
 /** Every piece that falls is named so. */
@@ -38,18 +45,25 @@ export const breachRamp: FortStair = {
 export const turretAt = { x: 24.2, z: -2.6 };
 export const lidLies = { x: 19.2, z: -6.9 };
 
-/** The boxes of the fort with everything over the hole parted from what stays. */
-export function breachable(boxes: Box[]): Box[] {
-  const h = breachHole;
+/** The same on the other half of the fort. */
+const turnedRect = <R extends FortRect>(r: R): R => ({ ...r, x0: -r.x1, x1: -r.x0 });
+const turned = <P extends { x: number }>(p: P): P => ({ ...p, x: -p.x });
+/** The turret's hole, and the dome's. */
+export const breachHoles = { turret: [breachHole], both: [breachHole, turnedRect(breachHole)] };
+
+/** The boxes of the fort with everything over the holes parted from what stays. */
+export const breachable = (boxes: Box[], holes: FortRect[]): Box[] => holes.reduce(partedAt, boxes);
+function partedAt(boxes: Box[], h: FortRect): Box[] {
+  const piece = (b: Box) => b.id!.replace("fort-", h.x0 > 0 ? turretPieces : `${turretPieces}west-`);
   return boxes.flatMap((b) => {
     const r = { x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 },
       inside = { x0: Math.max(r.x0, h.x0), x1: Math.min(r.x1, h.x1), z0: Math.max(r.z0, h.z0), z1: Math.min(r.z1, h.z1) };
     if ((b.baseY ?? 0) < lowest || inside.x1 - inside.x0 < 1e-6 || inside.z1 - inside.z0 < 1e-6) return [b];
     // The turret itself, which stands over the edge of it.
-    if ((b.baseY ?? 0) >= top) return [{ ...b, id: b.id!.replace("fort-", turretPieces) }];
+    if ((b.baseY ?? 0) >= top) return [{ ...b, id: piece(b) }];
     const part = (id: string, p: FortRect): Box => ({ ...b, ...box(id, p, b.baseY!, b.h), kind: b.kind });
     return [
-      part(b.id!.replace("fort-", turretPieces), inside),
+      part(piece(b), inside),
       ...[
         { ...r, x1: inside.x0 },
         { ...r, x0: inside.x1 },
@@ -107,18 +121,24 @@ const leaves: Box[] = [
 const middle = (breachRamp.z0 + breachRamp.z1) / 2;
 const onRamp = (x: number, y: number): V3 => ({ x, y, z: middle });
 /** For bots: up the rubble and a step off each end of it. Each is looked at again when the ground changes, so they wait here for the blast. */
-export const breachPoints: V3[] = [
+const points: V3[] = [
   ...Array.from({ length: Math.ceil(steps / 3) }, (_, i) => i * 3)
     .concat(steps - 1)
     .map((i) => onRamp(breachRamp.foot - (i + 0.5) * fortStep.run, gallery + fortStep.rise * (i + 1))),
   ...[0.6, 1.5].flatMap((off) => [onRamp(breachRamp.foot + off, gallery), onRamp(breachRamp.x0 - off, top)]),
 ];
 
+export const breachPoints = { turret: points, both: [...points, ...points.map(turned)] };
+
+const way: Stairway = { foot: onRamp(breachRamp.foot + 0.6, gallery), head: onRamp(breachRamp.x0 - 0.6, top) };
+const charge: V3 = { x: 26.9, z: -2.7, y: top };
+// On the roof round the turret, and under it in the casemate.
+const danger = { a: turretAt, b: { x: 27.6, z: -3.8 } };
+/** The attack's: the Germans', who hold the roof and have to come down off it. */
 export const turretMoment: MomentPlan = {
   id: "fort-turret",
-  // The Germans, who hold the roof and have to come down off it. Where nobody attacks, either side.
   by: "attacker",
-  charge: { x: 26.9, z: -2.7, y: top },
+  charge,
   opens: 60,
   // It opens a way to the flags under the roof, so bots blow it as soon as the roof is theirs; a player gets the first go at it.
   prompt: { alone: 30, player: 60, phase: 1 },
@@ -129,15 +149,33 @@ export const turretMoment: MomentPlan = {
   drop: 0.6,
   fall: { kind: "breach" },
   leaves,
-  way: { foot: onRamp(breachRamp.foot + 0.6, gallery), head: onRamp(breachRamp.x0 - 0.6, top) },
-  // On the roof round the turret, and under it in the casemate.
-  danger: { a: turretAt, b: { x: 27.6, z: -3.8 }, r: 5, when: "bang" },
+  ways: [way],
+  danger: { ...danger, r: 5, when: "bang" },
   middle: { x: 25.5, y: top - 1, z: -3.2 },
   words: {
     name: "THE GUN TURRET",
     light: "BLOW UP THE TURRET",
     under: "TOO NEAR THE TURRET",
     done: "THE TURRET IS BLOWN OPEN · A NEW WAY DOWN",
+    weapon: "Turret charge",
+  },
+};
+/** Where nobody attacks: both go up, whoever lights either. */
+export const turretsMoment: MomentPlan = {
+  ...turretMoment,
+  id: "fort-turrets",
+  by: "either",
+  charge: turned(charge),
+  redCharge: charge,
+  leaves: [...leaves, ...leaves.map((b) => ({ ...turned(b), id: `${b.id}-west` }))],
+  ways: [way, { foot: turned(way.foot), head: turned(way.head) }],
+  danger: { ...turretMoment.danger, also: { a: turned(danger.a), b: turned(danger.b) } },
+  middle: { ...turretMoment.middle, x: 0 },
+  words: {
+    name: "THE FORT'S TWO TURRETS",
+    light: "BLOW UP THE TURRETS",
+    under: "TOO NEAR A TURRET",
+    done: "BOTH TURRETS ARE BLOWN OPEN · TWO NEW WAYS DOWN",
     weapon: "Turret charge",
   },
 };

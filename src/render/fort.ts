@@ -277,7 +277,9 @@ export function buildFort(self: Renderer) {
       room.id === "barracks" ? "floorboards" : "slate",
     );
     const ceiling = self.joint(`${room.name} barrel vault`, self.mapRoot, 0, room.y, 0);
-    const mesh = self.modelMesh(`vault:${room.id}`, () => vaultSheet(room, room.y > fortLevels.cistern ? fort.breach : undefined));
+    const mesh = self.modelMesh(`vault:${room.id}:${fort.breaches.length}`, () =>
+      vaultSheet(room, room.y > fortLevels.cistern ? fort.breaches : []),
+    );
     const material = self.surfaceMaterial("fort-concrete", "#8d918a");
     ceiling.addComponent("render", {
       meshInstances: [new pc.MeshInstance(mesh, material, ceiling)],

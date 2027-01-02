@@ -16,7 +16,7 @@ export interface StoneSheet {
 }
 const stoneSheet = (): StoneSheet => ({ positions: [], normals: [], uvs: [], indices: [] });
 
-/** The arches, and by itself the part of one that falls with the gun turret (./fort-breach.ts). */
+/** The arches, and by itself the parts that fall with a turret (./fort-breach.ts). */
 export function vaultArchSheets(fort: FortLayout): { stays: StoneSheet; falls: StoneSheet } {
   const stays = stoneSheet(),
     falls = stoneSheet();
@@ -55,7 +55,10 @@ export function vaultArchSheets(fort: FortLayout): { stays: StoneSheet; falls: S
           nz = (b.y - a.y) / length,
           la = a.y - vaultArches.drop,
           lb = b.y - vaultArches.drop,
-          into = room.y > fortLevels.cistern && inFortRect({ x: (x0 + x1) / 2, z: (a.z + b.z) / 2 }, fort.breach) ? falls : stays;
+          into =
+            room.y > fortLevels.cistern && fort.breaches.some((r) => inFortRect({ x: (x0 + x1) / 2, z: (a.z + b.z) / 2 }, r))
+              ? falls
+              : stays;
         quad(
           [
             [x0, la, a.z],
@@ -169,7 +172,7 @@ export function vaultArchSheets(fort: FortLayout): { stays: StoneSheet; falls: S
 }
 export function buildVaultArches(self: Renderer) {
   const e = self.joint("vault arches", self.mapRoot),
-    mesh = self.modelMesh("fort:arches", () => vaultArchSheets(self.map.fort!).stays);
+    mesh = self.modelMesh(`fort:arches:${self.map.fort!.breaches.length}`, () => vaultArchSheets(self.map.fort!).stays);
   e.addComponent("render", {
     meshInstances: [new pc.MeshInstance(mesh, self.surfaceMaterial("fort-stone", "#b3a891"), e)],
     castShadows: false,

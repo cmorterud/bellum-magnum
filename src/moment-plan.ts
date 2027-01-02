@@ -59,10 +59,13 @@ export interface MomentPlan {
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */
   leaves: Box[];
   ground?: MomentGround;
-  /** The way between two floors it opens (src/stairways.ts). */
-  way?: Stairway;
-  /** Whoever stands within `r` of this line dies, as it goes up or as it lands; only with his feet under `below`, where it has one. */
-  danger: { a: Vec; b: Vec; r: number; when: "bang" | "landing"; below?: number };
+  /** The ways between two floors it opens (src/stairways.ts). */
+  ways?: Stairway[];
+  /**
+   * Whoever stands within `r` of this line dies, as it goes up or as it lands; only with his feet under `below`,
+   * where it has one. `also`: a second line, where it goes up in two places.
+   */
+  danger: { a: Vec; b: Vec; r: number; when: "bang" | "landing"; below?: number; also?: { a: Vec; b: Vec } };
   /** Where the noise and the shaking come from. */
   middle: V3;
   words: {

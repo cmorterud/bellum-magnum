@@ -239,6 +239,28 @@ export function lathe(b: Builder, x: number, z: number, y: number, profile: [num
       b.face(profile[i + 1][0] < 0.01 ? points.slice(0, 3) : points, rgb(hex), [x, y - 1, z]);
     }
 }
+/** The steel dome a man looked out of, with its slits. */
+export function observationDome(b: Builder, x: number, y: number, z: number) {
+  lathe(
+    b,
+    x,
+    z,
+    y,
+    [
+      [1.72, 0],
+      [1.68, 0.4],
+      [1.42, 0.72],
+      [0.95, 0.94],
+      [0, 1.04],
+    ],
+    "#565247",
+    24,
+  );
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.4;
+    b.box(x + Math.cos(a) * 1.62, y + 0.36, z + Math.sin(a) * 1.62, 0.34, 0.09, 0.16, "#171614", -a + Math.PI / 2);
+  }
+}
 /** The broken concrete round a cupola's foot. */
 export const collar: [number, number][] = [
   [2.35, 0],
@@ -255,27 +277,9 @@ function pieces(self: Renderer) {
     fort = self.map.fort!;
   for (const box of self.map.boxes) {
     if (box.id?.startsWith("fort-dome") && !box.id.includes("cap")) {
-      // The round observation dome by A. The gun turret by B can go up (./fort-breach.ts).
+      // The round observation dome by A, where it stays. What can go up is drawn in ./fort-breach.ts.
       lathe(b, box.x, box.z, top, collar, "#8b877b", 24);
-      lathe(
-        b,
-        box.x,
-        box.z,
-        top,
-        [
-          [1.72, 0.46],
-          [1.68, 0.86],
-          [1.42, 1.18],
-          [0.95, 1.4],
-          [0, 1.5],
-        ],
-        "#565247",
-        24,
-      );
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * Math.PI * 2 + 0.4;
-        b.box(box.x + Math.cos(a) * 1.62, top + 0.82, box.z + Math.sin(a) * 1.62, 0.34, 0.09, 0.16, "#171614", -a + Math.PI / 2);
-      }
+      observationDome(b, box.x, top + 0.46, box.z);
     }
     if (box.id?.startsWith("fort-block")) {
       // Broken concrete, its iron rods sticking out.
@@ -380,8 +384,8 @@ export const rgb = (hex: string): [number, number, number] => {
 };
 
 const waysDown = (fort: FortLayout): FortRect[] => [...fort.stairs.filter((s) => s.base === gallery), fort.yard];
-/** What is cut out of the roof's earth: the ways down, and the patch that can fall in with the turret, which is laid apart. */
-export const roofOpenings = (fort: FortLayout) => [...waysDown(fort), fort.breach];
+/** What is cut out of the roof's earth: the ways down, and the patches that can fall in with a turret, which are laid apart. */
+export const roofOpenings = (fort: FortLayout) => [...waysDown(fort), ...fort.breaches];
 
 /** Bare earth and dusty concrete, coloured by the vertices. */
 export function earthMaterial(self: Renderer): pc.Material {

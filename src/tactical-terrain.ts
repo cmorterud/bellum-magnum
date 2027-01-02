@@ -184,8 +184,8 @@ export function drawTacticalTerrain(
     const { fort } = map,
       up = fort.stairs.filter((s) => s.base > 0),
       down = fort.stairs.filter((s) => s.base === 0),
-      // The rubble under the gun turret, once that has gone up (src/fort-breach.ts).
-      blown = breachOpen(map) ? [breachRamp] : [];
+      // The rubble under the turrets, once they have gone up (src/fort-breach.ts).
+      blown = breachOpen(map) ? fort.breaches.map((b) => ({ ...b, z1: breachRamp.z1 })) : [];
     const label = (text: string, x: number, z: number) => {
       ctx.fillStyle = "#f0dfb4";
       ctx.font = "1.85px sans-serif";
@@ -201,7 +201,7 @@ export function drawTacticalTerrain(
         ctx.fill();
       }
       for (const b of map.boxes)
-        if (/^fort-(dome|turret-dome|breach-lid|block|post)/.test(b.id ?? ""))
+        if (/^fort-(dome|turret-(west-)?dome|breach-lid|block|post)/.test(b.id ?? ""))
           rect({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }, "#c9bf9e");
       rect(fort.yard, "#2a2f28");
       for (const s of [...up, ...blown]) rect(s, "#1f2624");

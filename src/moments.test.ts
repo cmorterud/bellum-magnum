@@ -46,6 +46,7 @@ describe.each([
   ["Spring Offensive", spring, "red"],
   ["Railhead", railhead, "blue"],
   ["Fort Vaux", vaux, "red"],
+  ["Fort Vaux with nobody attacking", dominationMap(vaux), "blue"],
 ] as const)("the great moment of %s", (_, map, side) => {
   const plan = map.moment!;
 
@@ -210,7 +211,7 @@ describe("Railhead's powder vans", () => {
 describe("the gun turret of Fort Vaux", () => {
   const plan = vaux.moment!,
     { gallery, roof } = vaux.fort!.levels,
-    ramp = plan.way!;
+    ramp = plan.ways![0];
   const blown = () => {
     const g = make(vaux);
     alone(g, vaux.spawn.blue);
@@ -285,13 +286,36 @@ describe("the gun turret of Fort Vaux", () => {
     expect([up, down].every((p) => p.hp <= 0)).toBe(true);
     expect(far.hp).toBeGreaterThan(0);
   });
+  it("goes up with the dome where nobody attacks, so that each half has its way down", () => {
+    const even = dominationMap(vaux),
+      g = make(even);
+    expect(even.moment!.ways).toHaveLength(2);
+    // Each side has its own charge, on its own half.
+    expect(chargeFor(g, "blue").x).toBeCloseTo(-chargeFor(g, "red").x);
+    alone(g, even.spawn.blue);
+    lightMoment(g, -1, null, 0);
+    run(g, plan.drop * 30 + 200);
+    for (const { foot, head } of even.moment!.ways!) {
+      expect(walkSegment(head, foot, g.map)).toBe(true);
+      expect(walkSegment(foot, head, g.map)).toBe(true);
+    }
+    // No bunk stands in the rubble.
+    for (const b of g.map.boxes)
+      if (b.kind === "wood" && b.baseY === gallery)
+        expect(
+          even.moment!.leaves.some(
+            (l) => l.baseY === gallery && Math.abs(l.x - b.x) < (l.w + b.w) / 2 && Math.abs(l.z - b.z) < (l.d + b.d) / 2,
+          ),
+          b.id,
+        ).toBe(false);
+  });
   it("is only the attackers' to light while the fort is attacked", () => {
     const g = make(vaux, { humanTeam: "blue" }),
       p = alone(g, plan.charge);
     open(g);
     expect(momentAtHand(g, p)).toBeUndefined();
     const free = make(dominationMap(vaux), { humanTeam: "blue" }),
-      q = alone(free, plan.charge);
+      q = alone(free, free.map.moment!.charge);
     open(free);
     expect(momentAtHand(free, q)).toBe("light");
     // Nobody lights it from the casemate below.
