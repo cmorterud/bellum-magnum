@@ -5,7 +5,8 @@ import type { Soldier, Team } from "./sim-types";
 import type { V3 } from "./engine/vec";
 
 export const combatRules = { assistWindow: 300, assistDamage: 20, indicatorTicks: 45, killerViewTicks: 75, deathMarkerTicks: 180 };
-export type DamageKind = "bullet" | "melee" | "grenade" | "artillery" | "flame" | "burn" | "redeploy" | "collapse" | "fall" | "gas";
+export type DamageKind =
+  "bullet" | "melee" | "grenade" | "artillery" | "flame" | "burn" | "redeploy" | "collapse" | "fall" | "gas" | "claw";
 export type DamageDetails = { kind: DamageKind; weapon: string; from?: V3; zone?: HitZone };
 export type Wound = DamageDetails & { source: number; tick: number; damage: number };
 export type DeathReport = Wound & {
@@ -52,7 +53,7 @@ export function reportDeath(g: Game, p: Soldier, wound: Wound, team: Team | null
                 ? "your own explosive"
                 : killer
                   ? soldierName(killer, g.map)
-                  : wound.kind === "bullet"
+                  : wound.kind === "bullet" || wound.kind === "claw"
                     ? wound.weapon
                     : "Artillery",
     distance: wound.from ? Math.hypot(wound.from.x - p.x, wound.from.y - (p.y + 1), wound.from.z - p.z) : undefined,

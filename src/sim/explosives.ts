@@ -32,6 +32,7 @@ import {
   minThrowSpeed,
   smokeSpeed,
 } from "../combat-rules";
+import { blastHorde } from "../horde/hits";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
 import { blastRoad, strikePillbox } from "../flag-jobs";
@@ -361,6 +362,7 @@ export function explode(g: Game, at: V3, actor: number, team: Team | null, profi
       }
     }
   }
+  blastHorde(g, at, profile.radius, profile.damage, actor);
   damageEmplacements(g, at, profile.radius, profile.damage);
   explosionOnTanks(g, at, actor, team, profile);
   explosionOnSidecars(g, at, actor, team, profile);

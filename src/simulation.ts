@@ -115,6 +115,7 @@ import {
   riseAlone,
   workGoal,
 } from "./missions/director";
+import { advanceHorde, createHorde, friendCommand, stepHorde, type Crowd, type HordeState } from "./horde/game";
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
 import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState } from "./orders";
@@ -293,6 +294,8 @@ export class Game {
   reinforcements: ReinforcementState;
   offensive?: OffensiveState; // attack and defend's phases and clock (src/offensive.ts)
   lulls = true; // whether its flags bring quiet as they fall (src/lull.ts)
+  horde?: HordeState; // Last Trench (src/horde/mode.ts)
+  crowd?: Crowd; // ...and its dead, on the side that runs it
   hold?: HoldState; // Hold the Line's waves (src/hold-line.ts)
   orders?: OrdersState; // Changing Orders (src/orders.ts).
   // A co-op mission's goals, clock and outcome (src/missions/).
@@ -439,6 +442,7 @@ export class Game {
           : this.map.orders && !options.capDuration
             ? ordersDuration(this.map)
             : duration;
+    this.horde = createHorde(this);
     const first: Team = options.humanTeam ?? "blue",
       second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {},
@@ -631,6 +635,7 @@ export class Game {
       reinforcements: this.reinforcements,
       offensive: this.offensive,
       ...(this.hold ? { hold: this.hold } : {}),
+      ...(this.horde ? { horde: this.horde } : {}),
       ...(this.orders ? { orders: this.orders } : {}),
       ...(this.mission ? { mission: this.mission } : {}),
       world: this.map.destruction,
@@ -779,7 +784,7 @@ export class Game {
   private thinkAhead(playerIds: readonly number[]) {
     this.rebuildRoutes();
     // A field with no flags on it is a mission's alone (src/missions/): its script says what everyone does.
-    if (this.commandOverride || !this.map.sectors.length || sceneHolds(this) || this.phase !== "playing") return;
+    if (this.commandOverride || this.horde || !this.map.sectors.length || sceneHolds(this) || this.phase !== "playing") return;
     const half = this.tick;
     this.tick = half + 0.5;
     this.scheduler.begin(this.tick);
@@ -892,7 +897,8 @@ export class Game {
     });
     // Decided: what follows plays out, and nobody plans or gives orders any more (src/battle-close.ts).
     const closing = this.phase === "ending";
-    if (!closing)
+    stepHorde(this);
+    if (!closing && !this.horde)
       for (const plan of [
         advanceAssaults,
         advanceTactics,
@@ -956,6 +962,7 @@ export class Game {
       }
       // An override that returns nothing leaves that soldier to its bot.
       else if (this.mission && (override = playScripted(this, p))) p.command = override;
+      else if (this.horde && !this.commandOverride) p.command = friendCommand(this, p);
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
       else if ((override = this.decided.get(p.id))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
@@ -1167,7 +1174,7 @@ export class Game {
     advanceMoment(this);
     advanceFlagJobs(this);
     advanceCtf(this);
-    for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
+    for (const s of !this.horde && this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
       if (!objectiveOpen(this, s) || ringShut(this, this.sectors.indexOf(s)) || (this.orders && !orderCaptures(this))) {
         s.contested = false;
@@ -1211,7 +1218,7 @@ export class Game {
       }
     }
     advanceReports(this);
-    if (this.scoring === "sectors" && this.tick % 150 === 0) {
+    if (this.scoring === "sectors" && !this.horde && this.tick % 150 === 0) {
       for (const s of this.sectors) if (s.owner) this.scores[s.owner]++;
       this.emit({ type: "score" });
     }
@@ -1226,7 +1233,12 @@ export class Game {
     }
     advanceCounterattack(this);
     const decided =
-      advanceOffensive(this) ?? advanceHold(this) ?? advanceOrders(this) ?? advanceMission(this) ?? advanceReinforcements(this);
+      advanceOffensive(this) ??
+      advanceHorde(this) ??
+      advanceHold(this) ??
+      advanceOrders(this) ??
+      advanceMission(this) ??
+      advanceReinforcements(this);
     advanceScenes(this);
     if (!decided) advanceJob(this);
     if (

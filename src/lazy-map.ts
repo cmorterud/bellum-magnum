@@ -74,6 +74,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   scoring: 0,
   offensive: 0,
   hold: 0,
+  horde: 0,
   ordersLayout: 0,
   orders: 0,
   mission: 0,

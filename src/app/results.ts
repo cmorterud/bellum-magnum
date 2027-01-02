@@ -19,6 +19,7 @@ import { ownThenEnemy } from "../team-colors";
 import { headquartersLink, start } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
 import { bindClip, clipHTML } from "./clip-view";
+import { hordeRunReport } from "./horde-events";
 import { frontSlot, tellFront } from "./front-slot";
 import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
@@ -80,14 +81,16 @@ export function showResults(winner: Game["winner"]) {
   const next = offerNext(winner === game.localPlayer.team, result);
   const reason = battleReason(game);
   page.menu(
-    game.hold ? holdHeadline(game) : result,
-    game.orders
-      ? `${reason}. ${ordersSummary(game)}`
-      : game.offensive
-        ? `${reason}. ${offensiveSummary(game)}`
-        : `${reason}. ${ownThenEnemy(game)
-            .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
-            .join(", ")}`,
+    game.horde ? "The dead have the field" : game.hold ? holdHeadline(game) : result,
+    game.horde
+      ? `${reason}.`
+      : game.orders
+        ? `${reason}. ${ordersSummary(game)}`
+        : game.offensive
+          ? `${reason}. ${offensiveSummary(game)}`
+          : `${reason}. ${ownThenEnemy(game)
+              .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
+              .join(", ")}`,
     next.label,
     next.go,
     frontSlot +
@@ -97,6 +100,7 @@ export function showResults(winner: Game["winner"]) {
       (training ? "" : discordPanel()) +
       surveySlot +
       holdRunReport() +
+      hordeRunReport() +
       (ending ? endingPassage(ending) : "") +
       (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
       keepSection() +

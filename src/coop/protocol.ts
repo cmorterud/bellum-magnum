@@ -201,11 +201,11 @@ export function coopSetup(
   // A battlefield that plays only one mode says so itself, as its page does
   // (src/app/page-map.ts): asked for its own mode at Sawmill Valley, the room
   // said "map" and the page "ctf", and the page reloaded to follow it for ever.
-  const { missionOnly, ctfOnly, practice } = mapTraits({ id: map });
+  const { missionOnly, ctfOnly, practice, horde } = mapTraits({ id: map });
   // One course for every squad: together, against recruits, with the tank they learn to drive.
   if (practice) return { map, tanks: true, rain: false, side: "blue", difficulty: "recruit", mode: "map" };
-  mode = missionOnly ? "mission" : ctfOnly ? "ctf" : readCoopMode(mode);
-  const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
+  mode = horde ? "map" : missionOnly ? "mission" : ctfOnly ? "ctf" : readCoopMode(mode);
+  const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : horde ? "blue" : undefined;
   return {
     map,
     tanks: tanks && supportsTanks({ id: map }),
@@ -379,6 +379,7 @@ export type Snapshot = Pick<
   | "fires"
   | "offensive"
   | "hold"
+  | "horde"
   | "orders"
   | "mission"
   | "rainSince"

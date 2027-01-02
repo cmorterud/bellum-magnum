@@ -103,15 +103,17 @@ if (editorPatches) {
 if (coopMode) coopMapRevision(map);
 export const gameMode: GameMode = ctfMode
   ? "ctf"
-  : holdMode
-    ? "hold"
-    : missionMode
-      ? "mission"
-      : ordersMode
-        ? "orders"
-        : map.offensive
-          ? "offensive"
-          : "domination";
+  : map.horde
+    ? "horde"
+    : holdMode
+      ? "hold"
+      : missionMode
+        ? "mission"
+        : ordersMode
+          ? "orders"
+          : map.offensive
+            ? "offensive"
+            : "domination";
 export const trainingPack = mapTraits(map).practice ? await import("../training-pack") : undefined;
 /** A squad at the camp: its room runs Basic training (src/coop/drill.ts), and this page shows it. */
 export const drill = coopMode && !!trainingPack;
@@ -126,7 +128,9 @@ export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requ
 const asked = params.get("style");
 // What the address asked to see or try goes back to the website too.
 const carried = new URLSearchParams(asked === "comic" || asked === "poster" ? { style: asked } : {});
-if (params.has("front")) carried.set("front", params.get("front")!);
+for (const key of ["front", "horde"]) if (params.has(key)) carried.set(key, params.get(key)!);
+// Who plays Last Trench by its own address comes back to where it is listed.
+if (map.horde) carried.set("horde", "");
 const lookAsked = `${carried}` && `?${carried}`;
 // Off to the website: its home, or the page of what was being played.
 export const headquarters = () =>

@@ -74,6 +74,8 @@ export interface MapTraits {
   landmark?: { boxes: string; label: string };
   /** What lies about on the open ground (src/field-dressing.ts). */
   country?: FieldDressing;
+  /** The lines held one after another in Last Trench (src/horde/plan.ts), and the sandbag walls of those with no trench. */
+  horde?: readonly { name: string; x: number; z: number; walls?: readonly { x: number; z: number }[] }[];
   /** Content kits laid over the battlefield. */
   dressing?: readonly Dressing[];
 }

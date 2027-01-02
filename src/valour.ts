@@ -27,10 +27,12 @@ export const valourRules = {
   gap: 20,
   // For an enemy gun blown up, or their telephone line cut (src/spy.ts).
   spy: 100,
+  // For one of the dead of Last Trench (src/horde/): they fall far faster than men, so a turn takes about sixty.
+  horde: 8,
   // How near a held flag counts as defending it.
   defenceRange: 14,
 };
-export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron" | "job" | "gap" | "spy";
+export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron" | "job" | "gap" | "spy" | "horde";
 export type ValourEvent =
   | { type: "valour"; phase: "earn"; actor: number; deed: ValourDeed; points: number; total: number }
   | { type: "valour"; phase: "spend"; actor: number };

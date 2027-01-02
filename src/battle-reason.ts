@@ -1,6 +1,7 @@
 // Why a battle was won or lost: one short line from the player's side of it,
 // the same on the field as the battle ends (src/app/battle-close.ts) and over
 // the results (src/app/results.ts).
+import { heldFor } from "./horde/plan";
 import type { Game } from "./simulation";
 
 export const resultWord = (g: Pick<Game, "winner" | "localPlayer">) =>
@@ -12,6 +13,7 @@ export function battleReason(g: Game): string {
     who = won ? "Your side" : "The enemy",
     level = g.winner === "draw";
   if (g.mission) return g.mission.reason ?? "";
+  if (g.horde) return `You held out for ${heldFor(g.horde, g.tick)}`;
   if (g.hold) return won === (own === g.offensive?.defender) ? "Every wave was beaten" : "The last flag fell";
   const out = g.reinforcements.eliminated;
   if (out.length === 2) return "Both sides ran out of men";

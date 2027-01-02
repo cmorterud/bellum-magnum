@@ -2,6 +2,7 @@
 // score, flag labels, the clock, announcer banners and the end of match line.
 // Strings only, so it reads game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
+import { hordeNotice, hordeStrip } from "./horde/hud";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
 import { ordersClock, ordersCountdown, ordersNotice, ordersStrip } from "./orders-hud";
 import { flagJobNews, flagJobNext } from "./flag-jobs-view";
@@ -57,6 +58,7 @@ export function offensiveBrief(map: MapDefinition): string[] {
 // The strip under the score: the phase, the attacker's pool and each flag.
 export function offensiveStrip(g: Game) {
   if (g.hold) return holdStrip(g);
+  if (g.horde) return hordeStrip(g);
   if (g.orders) return ordersStrip(g);
   const o = g.offensive!,
     r = g.reinforcements;
@@ -107,8 +109,8 @@ export class OffensiveNotices {
   }
   event(g: Game, e: Event, now: number) {
     const o = g.offensive;
-    if (g.hold || g.orders) {
-      const told = g.hold ? holdNotice(g, e) : ordersNotice(g, e);
+    if (g.hold || g.orders || g.horde) {
+      const told = g.horde ? hordeNotice(g, e) : g.hold ? holdNotice(g, e) : ordersNotice(g, e);
       if (told) this.notice = { text: told.text, until: now + told.ms, urgent: told.urgent };
       return;
     }

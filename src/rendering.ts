@@ -396,8 +396,7 @@ export class Renderer {
   flightView?: FlightView;
   eyePlane?: import("./render/eye-plane").EyePlaneView;
   chargeView?: ChargeView;
-  /** His hands on the aeroplane's wing, on the way in to the airship (src/render/wing-hands.ts). */
-  wingHands?: import("./render/wing-hands").WingHands;
+  wingHands?: import("./render/wing-hands").WingHands; // his hands on the aeroplane's wing, on the way in to the airship
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
   raidBurstShown = false;
@@ -682,6 +681,7 @@ export class Renderer {
   warming = false;
   // Trench cloaks (src/render/cloaks.ts); ?cloaks=0 leaves them, and puts the packs they cover back.
   cloaks?: CloakView;
+  hordeView?: import("./render/horde-view").HordeView;
   cloaksOn = onUnlessOff("cloaks");
   // Near-camera grass, stones, brass and litter (src/ground-scatter.ts).
   groundScatter?: GroundScatterView;

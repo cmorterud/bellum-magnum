@@ -1,3 +1,4 @@
+import { hearHorde } from "./horde-events";
 import { coopState } from "./coop-state";
 import { fetchPresetShapes } from "./preset-shapes";
 import { buttons } from "./buttons";
@@ -254,6 +255,7 @@ export function joinCoop(host: CoopSessionHost) {
         for (const event of events) host.handle(event);
         if (snapshot.phase === "ended" && !document.getElementById("coop-rematch-status")) host.showCoopDebrief();
         host.battlefield.step(host.game);
+        hearHorde();
       },
       rematch: (packet) => updateCoopRematch(host, packet, client.seat!),
       online: (packet) => followOnline(host, packet),

@@ -48,7 +48,7 @@ import { placeShapedGround } from "./shaped-ground";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, fleetKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, fleetKit, flightKit, gunshipKit, fortKit, hordeKit, rideKit, raidKit } from "./map-models";
 import { dropGunnerPlane, paintOf } from "./gunner-plane";
 import { yardKit } from "./yard-kits";
 import { architectureMaterial } from "./destruction";
@@ -1630,6 +1630,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   if (!standIns) self.distantSoldiers?.destroy();
   if (!standIns || !self.distantSoldiers)
     self.distantSoldiers = self.app.graphicsDevice ? new SoldierStandIns(self.app, self.modelMaterial("#ffffff", true)) : undefined;
+  self.hordeView?.destroy();
+  self.hordeView = self.map.horde && self.app.graphicsDevice ? new (hordeKit().HordeView)(self) : undefined;
   self.cloaks?.destroy();
   self.cloaks = undefined;
   if (self.cloaksOn && self.app.graphicsDevice) {

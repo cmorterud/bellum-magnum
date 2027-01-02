@@ -214,7 +214,8 @@ export type Depression = Vec & {
 export interface TrenchLine {
   team: "blue" | "red";
   role: "front" | "rear";
-  sections: (Vec & { length: number; stepZ?: number })[];
+  // `posts`: how many men its firing step is long enough for, where that is not by its length.
+  sections: (Vec & { length: number; stepZ?: number; posts?: number; step?: number })[];
   // The floor's centre, as an offset from each section's x toward the enemy,
   // and its half width. By default front lines are Ypres's firing-step
   // lines (1 m toward the enemy, 2 m half width) and rear lines are centred, 1 m.
@@ -512,6 +513,8 @@ export interface MapDefinition {
   offensive?: OffensivePlan;
   // Hold the Line (src/hold-line.ts): waves against one flag of each phase.
   hold?: import("./hold-line").HoldPlan;
+  // Last Trench (src/horde/plan.ts): a few friends against a horde.
+  horde?: import("./horde/plan").HordePlan;
   // Changing Orders (src/orders.ts): how the battlefield lays it out, and set once it is being played.
   ordersLayout?: import("./orders").OrdersLayout;
   orders?: import("./orders").OrdersLayout;

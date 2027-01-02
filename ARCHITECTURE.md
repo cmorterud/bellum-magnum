@@ -250,6 +250,11 @@ The **shared front** (`src/shared-front.ts` the rules, `src/site/front-view.ts` 
 map, `worker/front-book.ts` the line itself) reads battles and never changes one:
 nothing in the simulation may import it. It is fetched only where it is shown.
 
+**Last Trench** (`src/horde/`) is a battle against a crowd, not an army. Its dead are
+rows in plain arrays (`crowd.ts`), run by the side that simulates, and reach a page as
+one packed string in the snapshot (`wire.ts`); only `src/render/horde-view.ts` and
+`src/horde/sound.ts` read it there. `src/ai/line.ts` shares men out along any line.
+
 What `src/site/` imports from the game must stay light: `src/site/catalogue.ts`
 keeps its own small table of battlefields and kits, and its test checks it
 against the game's.

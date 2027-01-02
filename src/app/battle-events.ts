@@ -1,4 +1,5 @@
 // What each event of the simulation sounds and looks like to the player.
+import { hordeHeard } from "./horde-events";
 import { witnessed } from "../flag-reports";
 import type { Event } from "../sim-types";
 import { shownName } from "../soldier-names";
@@ -167,6 +168,7 @@ export function handle(e: Event) {
     sound(880, 0.2, 0.05);
   }
   // The banner follows the mission; the telephone rings back to confirm it.
+  if (e.type === "horde") hordeHeard(e);
   if (e.type === "artilleryCall" && e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
   if (e.type === "artilleryImpact") {
     // The earth it threw up patters down round him as it lands.

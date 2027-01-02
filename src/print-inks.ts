@@ -49,6 +49,8 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   trenches: { land: "#565d49", light: "#c3ba84", sky: "#cdb566", warm: "#96553c", disc: "#f7ecc4", lift: 0.62 },
   // The same field by night: Prussian blue.
   "night-raid": { land: "#23506b", light: "#7fb0b4", sky: "#1f4a63", warm: "#7d5a55", disc: "#dfe6d2", lift: 0.74, own: 0.9 },
+  // The dead by a green moon.
+  "last-trench": { land: "#2c3f36", light: "#9fb58c", sky: "#25382f", warm: "#6e4f45", disc: "#dbe8c2", lift: 0.7, own: 0.9 },
   // St Eloi, April 1916: wet clay under a covered moon.
   "st-eloi": { land: "#3a5a5c", light: "#9db39a", sky: "#22405a", warm: "#86604c", disc: "#e9ead2", lift: 0.74, own: 0.9 },
   // Above the clouds, 1917: plum and coral.

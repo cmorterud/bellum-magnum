@@ -4,6 +4,7 @@ import { beersheba } from "./beersheba/card";
 import { flandersSky } from "./flanders-sky/card";
 import { fortVaux } from "./fort-vaux/card";
 import { gallipoli } from "./gallipoli/card";
+import { lastTrench } from "./last-trench/card";
 import { nightRaid } from "./night-raid/card";
 import { railhead } from "./railhead/card";
 import { sawmill } from "./sawmill/card";
@@ -32,6 +33,7 @@ const list = [
   flandersSky,
   beersheba,
   nightRaid,
+  lastTrench,
   souville,
 ] as const;
 

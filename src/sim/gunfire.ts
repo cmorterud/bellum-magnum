@@ -40,6 +40,7 @@ import type { Projectile, Soldier, Team } from "../sim-types";
 import { sightLine } from "../movement";
 import { botSightReach, suppressionReach } from "../bot-settings";
 import { projectileRange, rifleHeight, spentRound, timberPassage, timberPassDamage } from "../combat-rules";
+import { roundThroughHorde, sightsOnHorde } from "../horde/hits";
 import type { Game } from "../simulation";
 
 // Where a round struck a prone soldier, by how far along the body it landed.
@@ -133,6 +134,7 @@ export function sightsRestOn(g: Game, p: Soldier, from: V3, dir: V3, reach: numb
     if (!s || (past && !past[q.id]?.alive)) continue;
     for (const centre of hitCentres(s)) first = Math.min(first, raySphere(from, far, centre, hitRadius(s)));
   }
+  if (g.crowd) first = Math.min(first, sightsOnHorde(g, from, far, rewind));
   return { x: from.x + dir.x * reach * first, y: from.y + dir.y * reach * first, z: from.z + dir.z * reach * first };
 }
 
@@ -284,6 +286,8 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
       if (i) volley.push(pellet);
     }
   }
+  // One of the horde at the end of his barrel: the round begins behind the muzzle, and meets him.
+  if (g.crowd && obstruction >= 1 && sightsOnHorde(g, pivot, from, rewind) < 1) for (const round of volley) Object.assign(round, pivot);
   if (obstruction < 1) {
     // Do not spawn beyond cover or a soldier intersecting the barrel.
     for (const round of volley)
@@ -393,6 +397,13 @@ export function advanceProjectiles(g: Game) {
     if (plate.t < nearest) {
       nearest = plate.t;
       victim = undefined;
+    }
+    // The horde (src/horde/hits.ts): through the first of them, and spent in the last.
+    const spent = g.crowd && roundThroughHorde(g, shot, from, to, nearest);
+    if (spent !== undefined) {
+      const at = { x: from.x + (to.x - from.x) * spent, y: from.y + (to.y - from.y) * spent, z: from.z + (to.z - from.z) * spent };
+      g.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at, target: null, hit: true });
+      continue;
     }
     if (!victim) shift = undefined;
     shot.x = from.x + (to.x - from.x) * nearest;

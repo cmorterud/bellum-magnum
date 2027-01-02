@@ -199,6 +199,7 @@ const modeWords: Record<Exclude<CardMode, "mission">, string> = {
   domination: "Domination",
   orders: "Changing Orders",
   ctf: "Capture the flag",
+  horde: "Hold out against the dead",
 };
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = Object.fromEntries(
   mapCards.map((card) => [

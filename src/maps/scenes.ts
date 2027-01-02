@@ -4,6 +4,7 @@ import { beershebaScene } from "./beersheba/scene";
 import { flandersSkyScene } from "./flanders-sky/scene";
 import { fortVauxScene } from "./fort-vaux/scene";
 import { gallipoliScene } from "./gallipoli/scene";
+import { lastTrenchScene } from "./last-trench/scene";
 import { nightRaidScene } from "./night-raid/scene";
 import { railheadScene } from "./railhead/scene";
 import { season } from "../season";
@@ -26,6 +27,7 @@ export const mapScenes: Record<MapId, MapScene> = {
   training: trainingScene,
   trenches: trenchesScene,
   "night-raid": nightRaidScene,
+  "last-trench": lastTrenchScene,
   village: villageScene,
   verdun: verdunScene,
   "spring-offensive": springOffensiveScene,

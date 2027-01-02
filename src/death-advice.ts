@@ -31,6 +31,8 @@ export function deathAdvice(r: Pick<DeathReport, "kind" | "weapon" | "distance">
       return r.weapon === "Tank gun"
         ? "Tanks are slow. Get behind a wall and let it pass."
         : "A grenade takes a moment to go off. Run from it.";
+    case "claw":
+      return "They can climb. Keep some ground behind you, and stay near your friends.";
     case "melee":
       return `He was right beside you. Press ${keys.melee} to strike first.`;
     case "flame":

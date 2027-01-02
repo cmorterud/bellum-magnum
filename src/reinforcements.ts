@@ -1,4 +1,5 @@
 import type { Game } from "./simulation";
+import { hordeReturns } from "./horde/mode";
 import { holdReturn } from "./hold-line";
 import type { Soldier, Team } from "./sim-types";
 // Limited reinforcements in the final phase of a domination or capture the
@@ -115,6 +116,7 @@ export const lowThreshold = (g: Game, team: Team) => {
 // phase is on, and refuses when the pool is empty.
 export function takeReinforcement(g: Game, p: Soldier): boolean {
   if (g.hold) return holdReturn(g, p);
+  if (g.horde) return hordeReturns(g, p);
   // A mission brings men on itself (src/missions/).
   if (g.mission) return false;
   const r = g.reinforcements;

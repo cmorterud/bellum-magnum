@@ -3,6 +3,7 @@ import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { type MarkLayer, setText, writeMarkup } from "./hud-text";
 import { coopState } from "./coop-state";
 import { holdLeft } from "../hold-line";
+import { hordeFigures } from "../horde/hud";
 import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { type JobNotices, jobPrompt } from "../job-view";
@@ -111,6 +112,7 @@ import { aimName, fireName, inputNames, pauseName } from "../input-names";
 // What these read and write of the page's state (src/main.ts).
 /** Both sides' scores, yours first, and the clock, as the header and the pause page show them. */
 export function matchFigures(g: Game): { ours: number; theirs: number; clock: string } {
+  if (g.horde) return hordeFigures(g);
   const [own, enemy] = ownThenEnemy(g),
     t = Math.ceil((g.duration - g.tick) / 30);
   const clock = g.mission
@@ -411,7 +413,7 @@ export function hud(host: HudHost, now: number) {
     ? missionStrip(host.game, host.settings)
     : host.game.ctf
       ? ctfStrip(host.game)
-      : host.game.offensive || host.game.orders
+      : host.game.offensive || host.game.orders || host.game.horde
         ? offensiveStrip(host.game)
         : host.game.scoring === "eliminations"
           ? '<span class="sector">MOST KILLS WINS</span>'

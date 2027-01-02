@@ -101,6 +101,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     if (!self.distantSoldiers.has(kit)) self.bakeStandIn(falls, kit);
     self.distantSoldiers.addPosed(kit, at, at, at);
   }
+  self.hordeView?.warm(ahead);
   self.warming = true;
   const clearScatter = self.groundScatter?.warm(ahead);
   const clearMission = self.map.zeppelin && airshipKit().warmMission(self, ahead);
@@ -154,6 +155,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
       if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
     for (const instance of hidden) instance.visible = false;
     self.cloaks?.hide();
+    self.hordeView?.clear();
     self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
   };
   // Behind the loading cover the first frame only sets the driver to work: its

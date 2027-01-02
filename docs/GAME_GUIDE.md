@@ -211,6 +211,10 @@ Nobody can shoot you up there, and you can't take flags or earn valour either, s
 
 The rules are in `src/valour.ts` and `src/gunner-turn.ts`; how she flies is in `src/gunship.ts`, shared with Eye in the Sky.
 
+### Last Trench
+
+Not shown to players yet, so that it can be tried on the live site first; open the website with `?horde`. Hold a trench at Ypres by night, with twenty bots, against a horde of the dead. They run across no man's land in rushes, each bigger than the last, climb over each other at the wire, and claw. In the quiet between rushes put up sandbags and wire. When the trench falls, run for the next line: there are four. Don't go out in front of it. Your score is the time you hold out, and your longest run is kept in your browser.
+
 ### The shared front
 
 Not shown to players yet, so that it can be tried on the live site first; open the website with `?front`, or with `?front=demo` for a week made up on the spot. Every battle won, alone, with friends or in public, missions too, moves one line on the website's map for everybody. You gain ground for the side you fought for, on the part of the line the battlefield lies on; losing costs nothing. There are seven parts: Flanders, Artois, the Somme, Champagne, Verdun, the Vosges and the East. 20 km takes a part, and it stays taken until the other side has pushed the line all the way back. One part a day is the **big push**, where wins count twice. The side that holds more parts on Sunday night wins the week, and the line starts again.

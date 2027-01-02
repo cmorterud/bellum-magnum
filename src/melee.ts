@@ -3,6 +3,7 @@ import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { eyeHeightOf, hitCentres } from "./crouch";
 import { angleDelta, turnToward } from "./awareness";
+import { bladeOnHorde } from "./horde/hits";
 import { behind } from "./iron-rules";
 
 export type MeleeKind = "bayonet" | "charge" | "butt" | "club" | "takedown";
@@ -399,7 +400,7 @@ export function advanceMelee(
     }
     if (!a.struck && g.tick >= a.strikeTick) {
       const target = contact(g, p) ?? (a.kind === "charge" && a.sweepFrom ? contact(g, p, a.sweepFrom) : undefined);
-      if (a.kind !== "charge" || target) {
+      if (a.kind !== "charge" || target || (g.crowd && g.crowd.near(p.x, p.z, 1.7) > 0)) {
         a.struck = true;
         if (a.kind === "charge") {
           a.strikeTick = g.tick;
@@ -439,7 +440,12 @@ export function advanceMelee(
     const zone = landed ? strikeZone(g, p, target!, a.kind) : undefined;
     const rule = meleeRules[a.kind];
     const amount = zone === "body" ? rule.damage : zone === "limb" ? rule.limbDamage : 0;
-    if (!target && a.kind !== "charge") {
+    // The horde (src/horde/hits.ts): a blade finds one of them, a club as many as it finds men.
+    const felled =
+      !target && g.crowd
+        ? bladeOnHorde(g, p, a.yaw, rule.reach, a.kind === "club" ? meleeRules.club.halfAngle : 0.7, a.kind === "club" ? 3 : 1, rule.damage)
+        : 0;
+    if (!target && !felled && a.kind !== "charge") {
       a.whiff = true;
       p.nextMelee += meleeRules.whiffRest;
     }
@@ -456,7 +462,7 @@ export function advanceMelee(
       actor: p.id,
       kind: a.kind,
       target: target?.id ?? null,
-      damage: amount,
+      damage: amount || (felled && rule.damage),
       killed: !!amount && target!.hp <= 0,
       ...(zone ? { zone } : {}),
       at: target ? location(target) : location(p),
