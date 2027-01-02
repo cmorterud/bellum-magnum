@@ -148,7 +148,7 @@ import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held, padPlay } from 
 import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
 import { effectSeconds } from "./battle-goes-on";
-import { StillPicture } from "./still-picture";
+import { MenuPicture, StillPicture, withoutPicture } from "./still-picture";
 import { pausePageOpen } from "./pause-page";
 import {
   placeRecruit,
@@ -582,7 +582,8 @@ addEventListener("pagehide", (event) => {
   gone = !event.persisted;
 });
 const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
-const stillPicture = new StillPicture();
+const stillPicture = new StillPicture(),
+  menuPicture = new MenuPicture();
 // Out of sight a browser may let go of the picture, so it is drawn again on the way back.
 let sights = 0;
 document.addEventListener("visibilitychange", () => sights++);
@@ -606,16 +607,17 @@ const looks = () => {
     firstPerson,
   ].join();
 };
-// The pause test (pause-test.ts) measures the menu with the battle drawn behind it.
-const mayStandStill = !coopMode && !renderReview && !params.has("pausetest");
 export function frame(now: number) {
   if (gone) return;
   requestAnimationFrame(frame);
   if (reviewHeld || framesHeld) return;
   pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
   if (!pacer.due(now)) return;
+  // (The pause test, pause-test.ts, measures the menu with the battle drawn behind it.)
   const begun = performance.now(),
-    still = stillPicture.holds(now, mayStandStill && started && paused && !!renderer && pausePageOpen(), looks);
+    menu = started && paused && !!renderer && !renderReview && !params.has("pausetest") && pausePageOpen(),
+    still = stillPicture.holds(now, menu && !coopMode, looks),
+    unseen = menuPicture.skips(now, menu && coopMode);
   if (!still) renderer?.frameBegin();
   try {
     runFrame(now, still);
@@ -625,7 +627,8 @@ export function frame(now: number) {
     setLast(Math.max(last, now));
   }
   const ran = performance.now();
-  if (!still) renderer?.drawFrame(now);
+  if (unseen) withoutPicture(renderer.app, () => renderer.drawFrame(now));
+  else if (!still) renderer?.drawFrame(now);
   const battle = started && !paused,
     work = performance.now() - begun;
   spent.work = ran - begun;
