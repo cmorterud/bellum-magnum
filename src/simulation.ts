@@ -1232,13 +1232,8 @@ export class Game {
       this.emit({ type: "score", points: { ...this.scores }, held });
     }
     advanceCounterattack(this);
-    const decided =
-      advanceOffensive(this) ??
-      advanceHorde(this) ??
-      advanceHold(this) ??
-      advanceOrders(this) ??
-      advanceMission(this) ??
-      advanceReinforcements(this);
+    const held = advanceOffensive(this) ?? advanceHorde(this) ?? advanceHold(this),
+      decided = held ?? advanceOrders(this) ?? advanceMission(this) ?? advanceReinforcements(this);
     advanceScenes(this);
     if (!decided) advanceJob(this);
     if (
