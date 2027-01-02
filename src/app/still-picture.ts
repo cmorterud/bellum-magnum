@@ -32,3 +32,42 @@ export class StillPicture {
     return false;
   }
 }
+
+/** A battle online goes on behind its menu, so its picture can't stand still: this often is enough to see that it does. */
+export const menuPictureMs = 66;
+
+/**
+ * Behind an online menu the battle is drawn only now and then. Drawn every frame, and blurred under the menu each
+ * time, it left a laptop's graphics chip no time for the menu: five of eleven presses waited over 0.2 s, one of them
+ * 1.8 s (2027-01-02). The battle itself misses nothing: only the picture is left out.
+ */
+export class MenuPicture {
+  private drawnAt?: number;
+  private due = 0;
+  skips(now: number, menu: boolean): boolean {
+    if (!menu) {
+      this.drawnAt = undefined;
+      this.due = 0;
+      return false;
+    }
+    if (this.drawnAt !== undefined) {
+      // A slow picture leaves the menu twice its own time.
+      this.due = this.drawnAt + Math.max(menuPictureMs, 3 * (now - this.drawnAt));
+      this.drawnAt = undefined;
+    }
+    if (now < this.due) return true;
+    this.drawnAt = now;
+    return false;
+  }
+}
+
+/** The frame as ever, but for the drawing of it: what was on screen stays. */
+export function withoutPicture(app: { autoRender: boolean }, frame: () => void) {
+  const draws = app.autoRender;
+  app.autoRender = false;
+  try {
+    frame();
+  } finally {
+    app.autoRender = draws;
+  }
+}
