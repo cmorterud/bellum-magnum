@@ -68,13 +68,14 @@
           question after a battle, and reports from the What's new page: src/survey.ts, src/site/whats-new-page.ts, worker/survey.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
+          the shared front: src/shared-front.ts, src/front-record.ts, worker/front.ts, worker/front-book.ts, worker/war-reports.ts
           co-op and public battles: worker/coop.ts, worker/claim.ts, worker/squad-lobby.ts, worker/room-points.ts, src/coop/fair-play.ts (addressKey, removedMs)
         A change to any of them should change this page too. Write it for somebody who
         knows nothing about the game or about computers: short sentences, no jargon.
       -->
       <article id="privacy">
         <h1>Privacy and contact</h1>
-        <p class="byline">Last updated 1 January 2027</p>
+        <p class="byline">Last updated 2 January 2027</p>
 
         <p class="lede">Bellum Magnum is a free game you play in your browser. You don't need an account, and the game never asks for your name or email address.</p>
 
@@ -105,6 +106,7 @@
           <li><b>Your place online:</b> a random code that gives you your place back if you lose connection. After you close the tab, it works for one more minute.</li>
           <li><b>Map editor drafts</b>, if you use the map editor.</li>
           <li><b>Crash check:</b> while the game is open, a note of the map, the mode, your graphics and how far you are into the battle. It is removed when you leave. If the game crashes, your next visit sends the note as an error report. The game also keeps a random number for each page you left, for a week or more, so that it doesn't mistake leaving for a crash.</li>
+          <li><b>The shared front:</b> how many battles you won this week and how far they moved the line, and where the line stood when you last looked. This stays in your browser. Few people see the shared front yet.</li>
           <li><b>Last visit:</b> when you last opened the site and when you last played.</li>
           <li><b>The question after a battle:</b> how many times you have been asked for feedback, or that you don't want to be asked again.</li>
           <li><b>Map graphics:</b> pictures and shapes your browser has already worked out, so that the next battle loads faster. They can take up about 300 MB and say nothing about you.</li>
@@ -155,6 +157,7 @@
 
         <h3>Totals for all players</h3>
         <p>The front page shows totals from everybody's battles, such as shells fired and soldiers lost. Your battles add to these numbers. Nothing is kept about who added what.</p>
+        <p>If you have the shared front, a map that all players move together, each battle you win also sends the map you won on and the side you fought for. The server adds them up for the week. Nothing is kept about who won. To stop one person from sending thousands of wins, the server counts how many come from each connection. That count is never saved, and is forgotten within a day.</p>
 
         <h3>Other companies that count visits</h3>
         <ul>

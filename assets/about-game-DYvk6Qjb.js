@@ -1,0 +1,1 @@
+var e;function t(t=document){if(e)return e;let n=t.getElementById(`about-game`),r=n?.querySelector(`h1`),i=r?.textContent?.trim()??``;r?.remove();let a=(n?.innerHTML??``).trim().replace(/<(\/?)h2\b/g,`<$1h3`);n?.remove();let o={title:i,body:a};return a&&(e=o),o}export{t};

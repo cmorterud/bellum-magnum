@@ -1,0 +1,1 @@
+import{t}from"./battlefields-BVW6mgYv.js";import{t as e}from"./sliced-work-DGZcRSlO.js";import{i}from"./lazy-map-Dz9KMk3X.js";async function r(r,n,a){let o=t.find(t=>t.id===r);try{o&&await i(o,{cancelled:n,pause:a})}catch(t){t instanceof e||console.warn(`The battle lays its own map out`,t)}}export{r as layOut};
