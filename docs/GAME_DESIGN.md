@@ -2343,7 +2343,7 @@ big     every third wave saves more men (3/5, or 26 s) and throws smoke first
 
 **The storm.** When one flag of a phase is left, squads form up in three groups, in front and to both sides, wait for smoke and shells, and go together.
 
-**The covered way.** On maps with a hidden way round, some of an attack's squads go round unseen, wait for each other at the end and come out behind: one squad in three on Ypres, Verdun and Gallipoli, one in two on Spring Offensive, one in four on Mons, and every squad in Fort Vaux that starts far enough back, since there are only three.
+**The covered way.** On maps with a hidden way round, some of an attack's squads go round unseen, wait for each other at the end and come out behind: one squad in three on Ypres, Verdun and Gallipoli, one in two on Spring Offensive, one in four on Mons, and every squad in Fort Vaux that starts far enough back, since there are only three. At Frezenberg on Ypres, where a counterattack is coming, everybody rushes straight in first, and squads go round only if the flag still stands after 50 seconds.
 
 **In a town**, most men go through houses and yards, and a pair clears a house behind a grenade. After a flag falls, one defender in three **ambushes** the way to the next.
 

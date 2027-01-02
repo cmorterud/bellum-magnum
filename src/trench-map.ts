@@ -658,7 +658,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
     trenchMap.derelicts = field.derelicts;
     if (behind) {
       trenchMap.boxes.push(...rearStanding(trenchMap));
-      trenchMap.navigationPoints = rearCuts.flatMap(cutPoints);
+      (trenchMap.navigationPoints ??= []).push(...rearCuts.flatMap(cutPoints));
     }
   }
   yield "map";

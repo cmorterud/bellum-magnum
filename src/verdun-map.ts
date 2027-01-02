@@ -700,7 +700,7 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 50, z: 0 }, blue: { x: -120, z: 0 } } },
         { flags: ["C", "D"], spawn: { red: { x: -14, z: 0 }, blue: { x: -140, z: 0 } } },
-        { flags: ["E", "F"], spawn: { red: { x: -70, z: 0 }, blue: { x: -145, z: 24, half: 30 } } },
+        { flags: ["E", "F"], spawn: { red: { x: -70, z: 0 }, blue: { x: -145, z: 0 } } },
         { flags: ["G"], spawn: { red: { x: -102, z: 0 }, blue: { x: -145, z: 0 } } },
       ],
       // With everyone back in 5 s these won 0 of 4 bot matches at 40 a side, and

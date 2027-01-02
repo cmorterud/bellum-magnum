@@ -473,8 +473,8 @@ const gallipoli = onceWork(function* () {
         { flags: ["F"], spawn: { blue: { x: 6, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
         // Scrubby Knoll alone, then the summit alone: the whole battle ends on
         // Chunuk Bair, with the Dardanelles in sight beyond it.
-        { flags: ["H"], spawn: { blue: { x: 24, z: 38, half: 22 }, red: { x: 96, z: 0 } } },
-        { flags: ["G"], spawn: { blue: { x: 24, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
+        { flags: ["H"], spawn: { blue: { x: 32, z: 38, half: 22 }, red: { x: 96, z: 0 } } },
+        { flags: ["G"], spawn: { blue: { x: 32, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
       ],
       waves: true,
       goRound: 3,
@@ -484,7 +484,7 @@ const gallipoli = onceWork(function* () {
       stand: 4,
       // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
       // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).
-      pool: { perSoldier: 3.5, perPhase: 1.25 },
+      pool: { perSoldier: 3.5, perPhase: 1 },
       clock: { start: 450, perPhase: 15 },
       captureTicks: 10 * 30,
       // August 1915: the ships and the few guns ashore shelled the Ottoman
