@@ -275,6 +275,7 @@ concern, listed here from the bottom up. A file imports only files above it:
 | `front-slot.ts`, `front-report.ts` | what a battle did to the shared front (`src/shared-front.ts`), on its results |
 | `intro.ts`, `solo-worker.ts`, `coop-page.ts` | the match intro; a solo battle in a worker; a co-op room's page |
 | `battle-flow.ts`, `loading.ts` | start, pause, resume; the way in while the battlefield is built |
+| `battle-again.ts` | "Play again" and Restart: the battlefield built afresh behind the loading cover |
 | `battle-events.ts` | what each simulation event looks and sounds like |
 | `hud.ts` | the in-match HUD redrawn each frame; passing messages stand in the columns of `src/hud-layout.ts`, checked by `npm run test:hud` |
 | `hud-host.ts`, `coop-host.ts`, `briefing-host.ts` | what `hud.ts`, `coop-session.ts` and `briefing.ts` read and change |

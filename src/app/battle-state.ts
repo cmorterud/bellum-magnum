@@ -63,6 +63,9 @@ export const setRenderer = (value: typeof renderer) => (renderer = value);
 export const setGame = (value: typeof game) => (game = value);
 export const setPaused = (value: typeof paused) => (paused = value);
 export const setStarted = (value: typeof started) => (started = value);
+/** No frame is worked out or drawn while the battlefield is being built afresh (battle-again.ts). */
+export let framesHeld = false;
+export const setFramesHeld = (value: boolean) => (framesHeld = value);
 export const setYaw = (value: typeof yaw) => (yaw = value);
 export const setPitch = (value: typeof pitch) => (pitch = value);
 export const setDamageUntil = (value: typeof damageUntil) => (damageUntil = value);

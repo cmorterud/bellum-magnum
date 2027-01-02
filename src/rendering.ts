@@ -885,9 +885,6 @@ export class Renderer {
     await runSliced(build, options);
     this.pendingBuild = undefined;
   }
-  buildMap() {
-    finish(this.buildMapSteps());
-  }
   // The whole battlefield, as a job that yields between pieces so the page
   // can build it in slices behind the briefing (see buildGradually).
   tanks() {
@@ -972,6 +969,8 @@ export class Renderer {
   buildBrokenLining(object: Destructible) {
     return buildBrokenLining(this, object);
   }
+  /** The battlefield is being built afresh, for another battle on it. */
+  halfBuilt = false;
   setMap(map: MapDefinition) {
     return setMap(this, map);
   }

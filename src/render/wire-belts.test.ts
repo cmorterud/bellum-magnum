@@ -129,7 +129,11 @@ test("the second battle on a map without wire of its own draws what its first en
       },
       paintedMaterial: () => material,
       wireMaterial: () => material,
-      buildMap: () => (parts.mapRoot = root()),
+      buildMapSteps: function* () {
+        parts.mapRoot = root();
+      },
+      // Undefined, or the proxy's stand-in would read as a battlefield given up half way.
+      halfBuilt: false,
     },
     renderer = new Proxy(parts, { get: (own, key: string) => (key in own ? own[key] : nothing) }) as unknown as Renderer,
     battle = (id: string) => {

@@ -15,6 +15,7 @@ import { coopMode, autoJoin, drawingOff, renderReview } from "./params";
 import { game, renderer, started, setLeavingForMap } from "./battle-state";
 import { activeQuality } from "./graphics-choice";
 import { runSliced, WorkCancelled } from "../engine/sliced-work";
+import { timeInSight } from "../time-in-sight";
 import { onUnlessOff } from "../visual-switches";
 import { training } from "./page-map";
 import { start } from "./battle-flow";
@@ -47,10 +48,14 @@ const preparingStages: Record<string, string> = {
   soldiers: "adding the soldiers",
 };
 const stagesSeen = new Set<string>();
-export function showPreparing(stage: string | undefined) {
-  if (stage) stagesSeen.add(stage);
+/** What is being built, said on the loading cover; the building is `share` of the whole wait, after `before` of it. */
+export function showBuilding(stage: string | undefined, seen: Set<string>, before: number, share: number) {
+  if (stage) seen.add(stage);
   const doing = preparingStages[stage ?? ""];
-  coverProgress(0.15 + (0.3 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
+  coverProgress(before + (share * Math.min(seen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
+}
+export function showPreparing(stage: string | undefined) {
+  showBuilding(stage, stagesSeen, 0.15, 0.3);
   const primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!primary?.dataset.label) return;
   const text = `Loading the map · ${preparingStages[stage ?? ""] ?? "loading"}…`;
@@ -149,12 +154,19 @@ export async function coveredView(spent: number) {
   const until = ahead.waiting ? Infinity : performance.now() + warmUpMs() - spent;
   for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() < until; i++) await coveredFrame(600);
 }
-/** A slow graphics card is not kept waiting for ever: the rest compiles in the battle. Nobody waits before Play. */
+/**
+ * A slow graphics card is not kept waiting for ever: the rest compiles in the battle. Nobody waits before Play, nor in a
+ * tab at the back, which gets no frames to make shaders in: one battle began there unready, and its first click stopped
+ * the page for 1.8 s (2027-01-01).
+ */
 export async function patience() {
   await renderer.pictures;
   await ahead.played;
-  await new Promise((done) => setTimeout(done, warmUpMs()));
+  await timeInSight(warmUpMs());
 }
+/** Waits for a warm-up given up on to stop, which it does at its next step. Whether it did. */
+export const stopped = (warming: Promise<void>, withinMs = 2000) =>
+  Promise.race([warming.then(() => true), new Promise<boolean>((done) => setTimeout(() => done(false), withinMs))]);
 /** The HUD's paint made ready behind the cover, with the minimap of the battle made ahead. */
 export const coveredHud = () =>
   paintHudSample(

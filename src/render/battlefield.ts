@@ -493,17 +493,22 @@ export function* buildTrenchTerrain(self: Renderer): Work {
 }
 
 export function setMap(self: Renderer, map: MapDefinition) {
-  const restore = !!self.map.destruction?.revision || self.map.id !== map.id;
+  if (self.halfBuilt || self.map.destruction?.revision || self.map.id !== map.id) return finish(rebuildMapSteps(self, map));
   if (map !== self.map) self.terrainGeometryCache = undefined;
   self.map = map;
   // The scenery stands as built; the rain's water has this match's ground to follow.
-  if (!restore) {
-    self.snowView?.follow(map);
-    return self.rainView?.follow(map);
-  }
+  self.snowView?.follow(map);
+  self.rainView?.follow(map);
+}
+
+/** Takes the whole battlefield away, as the last battle left it, and builds it afresh. Nothing may be drawn until it is done. */
+export function* rebuildMapSteps(self: Renderer, map: MapDefinition): Work {
+  // Given up half way, the next setMap builds it all again.
+  self.halfBuilt = true;
+  self.map = map;
   self.clearEnvironmentEffects();
   self.visualWork.clear();
-  // buildMap below rebuilds every patch.
+  // Every patch is rebuilt below.
   self.terrainWork.clear();
   self.afterwards?.clear();
   self.pieceWork.waiting.clear();
@@ -564,8 +569,9 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.sceneryBatches?.clear();
   self.sceneryBatches = map.terrain || map.fort ? new SceneryBatches(self.app.batcher!) : undefined;
   self.terrainPhysics = new TerrainPhysics();
-  self.buildMap();
+  yield* self.buildMapSteps();
   if (self.groundWorker) self.startGroundWorker();
+  self.halfBuilt = false;
 }
 
 export function worldBatch(self: Renderer, base: number, x: number, z: number, cell?: number) {

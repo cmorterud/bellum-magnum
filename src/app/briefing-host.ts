@@ -85,6 +85,7 @@ import {
   openCoopSetup,
   squadOpen,
 } from "./coop-page";
+import { startAgain } from "./battle-again";
 import { resume, start } from "./battle-flow";
 import { escapeText } from "./loading";
 import { page } from "./page";
@@ -143,7 +144,7 @@ export function pauseHost(): PauseHost {
       if (training?.basic) training.startBasic();
       else if (training?.shoot) training.startShoot();
       else if (training) training.select(training.lesson, true);
-      start();
+      startAgain();
     },
     restartCourse: () => {
       training?.startShoot();

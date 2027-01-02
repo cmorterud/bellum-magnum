@@ -323,6 +323,15 @@ function takeAhead() {
   ahead = undefined;
   return !!waiting && waiting.game === game && waiting.made === madeWith();
 }
+/** Redeploying mid-battle leaves that battle: it goes on the record first. */
+export function settleBattle() {
+  finishEntry();
+  if (!serviceCounts) return;
+  const settled = settleOpenBattle(career, browserStorage);
+  if (settled === career) return;
+  setCareer(settled);
+  saveRecord(career, browserStorage);
+}
 export function start(arrival?: TrainingArrival) {
   if (coopMode) {
     page.joinCoop();
@@ -334,15 +343,7 @@ export function start(arrival?: TrainingArrival) {
     } catch {
       /* the next visit opens the default */
     }
-  // Redeploying mid-battle leaves that battle: it goes on the record first.
-  finishEntry();
-  if (serviceCounts) {
-    const settled = settleOpenBattle(career, browserStorage);
-    if (settled !== career) {
-      setCareer(settled);
-      saveRecord(career, browserStorage);
-    }
-  }
+  settleBattle();
   const operationStart = battlePerformance.begin();
   // Walking input stays held as the next exercise is set up at the entrance.
   const walkingKeys = arrival
