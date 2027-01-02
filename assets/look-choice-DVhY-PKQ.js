@@ -1,1 +1,0 @@
-import{i as e,r as t}from"./save-store-BOR1SB7N.js";var n={comic:`Comic`,poster:`Poster`},r=`poster`,i=()=>{let n=e.get(t.look);return n===`comic`||n===`poster`?n:r},a=n=>e.set(t.look,n);export{r as i,i as n,a as r,n as t};
