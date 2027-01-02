@@ -85,7 +85,10 @@ it("tells a winner what he did, and a loser that it cost nothing", () => {
 
 it("the rest of the website's lines", () => {
   expect(pushWords(reply(), at)).toEqual({ title: "Verdun: double ground", text: "Wins there count twice for 9 hours more." });
-  expect(ownWords({ wins: 1, km: 1.5 })).toEqual({ title: "You moved the line 1.5 km", text: "1 win this week, whichever side you fought for." });
+  expect(ownWords({ wins: 1, km: 1.5 })).toEqual({
+    title: "You moved the line 1.5 km",
+    text: "1 win this week, whichever side you fought for.",
+  });
   expect(weekSoFar(reply(), at)).toBe("This week nobody has taken a part yet. Most parts wins. It starts again in 3 days.");
   expect(weekSoFar(reply({ line: line({ somme: { km: 20, owner: "allies" } }) }), at)).toContain("the Allies hold 1 part, Germany none");
   expect(worthWords(reply(), "verdun", "germany")).toMatch(
