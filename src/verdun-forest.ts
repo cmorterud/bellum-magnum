@@ -180,8 +180,6 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   const clearings = map.landmarks ? [...verdunLandmarkClearings(map, map.landmarks), gateGround] : [];
   const place = (b: Box, clearance: number): boolean => {
     if (Object.values(map.spawn).some((s) => dist(s, b) < 15)) return false;
-    // Nor among the rows in which a side comes back (src/spawn-front.ts), with a step to walk off.
-    if (Object.values(map.spawn).some((s) => between((b.x - s.x) * Math.sign(s.x), -1.5 - b.w / 2, 5 + b.w / 2))) return false;
     if (clearings.some((c) => Math.abs(c.x - b.x) < (c.w + b.w) / 2 + 1.2 && Math.abs(c.z - b.z) < (c.d + b.d) / 2 + 1.2)) return false;
     // Every flag site in any mode (landmarks), not only this layout's flags.
     if ((map.landmarks ?? map.sectors).some((s) => dist(s, b) < (s.id === "C" ? 8 : 5))) return false;
@@ -368,7 +366,10 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
     } else if (roll >= survive) b.treeStyle = "bare";
     else if (b.treeStyle === "pine" && roll > survive / 2) b.treeStyle = "sparse";
   }
-  return parts;
+  // None in the rows in which a side comes back (src/spawn-front.ts), nor a step from them. They are
+  // taken out at the end, so that every other tree stays where it stood.
+  const rows = Object.values(map.spawn);
+  return parts.filter((b) => !rows.some((s) => between((b.x - s.x) * Math.sign(s.x), -1.5 - b.w / 2, 5 + b.w / 2)));
 }
 // What four months of shelling leaves of the woods between the front lines.
 export const verdunStripping = { middle: 0.12, lines: 0.3, snapped: 0.3 };
