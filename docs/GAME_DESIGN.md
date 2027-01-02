@@ -2,11 +2,11 @@
 
 This document explains the whole game in plain English: every mechanic, and the idea behind every algorithm. Somebody who has never seen the code should be able to build the same game from it.
 
-**How to read it.** Chapters 1 and 2 are the whole game in a few minutes. After that each chapter stands alone. To rebuild the game, read chapter 3 next and then chapter 24, which gives an order to work in.
+**How to read it.** Chapters 1 and 2 are the whole game in a few minutes. After that each chapter stands alone. Its first half says what the rules are. Its second half, the sections called **step by step**, follows each mechanic from the first key press or the first tick to the last thing that happens, with real numbers. The list [below](#everything-that-is-followed-step-by-step) names them all. To rebuild the game, read chapter 3 next and then chapter 24, which gives an order to work in.
 
 **What it is not.** It doesn't explain the code line by line. Each chapter ends with the files where its subject lives, and [ARCHITECTURE.md](../ARCHITECTURE.md) says how they fit together. Where this document and the code disagree, the code is right and this document needs mending.
 
-**Keeping it true.** A change to a mechanic, or to a number given here, changes this document in the same pull request. Numbers were last checked against the code on 1 January 2027.
+**Keeping it true.** A change to a mechanic, or to a number given here, changes this document in the same pull request. Numbers were last checked against the code on 2 January 2027.
 
 **Conventions**
 
@@ -61,6 +61,31 @@ This document explains the whole game in plain English: every mechanic, and the 
 - [Appendix B. Flags, clocks and places](#appendix-b-flags-clocks-and-places)
 - [Appendix C. Controls](#appendix-c-controls)
 - [Appendix D. Words used here](#appendix-d-words-used-here)
+
+### Everything that is followed step by step
+
+| Chapter | |
+| --- | --- |
+| 3. The simulated world and its clock | [how a battle starts](#39-step-by-step-how-a-battle-starts), [one second of the clock](#310-step-by-step-one-second-of-the-clock) |
+| 4. Moving | [from a key to a footstep](#48-step-by-step-from-a-key-to-a-footstep), [the jump key](#49-step-by-step-the-jump-key), [slide and dive](#410-step-by-step-slide-and-dive), [over the edge of the map](#411-step-by-step-over-the-edge-of-the-map) |
+| 5. Gunfire | [from the trigger to the wound](#59-step-by-step-from-the-trigger-to-the-wound), [a reload and a change of weapon](#510-step-by-step-a-reload-and-a-change-of-weapon), [a machine gun pins a squad](#511-step-by-step-a-machine-gun-pins-a-squad) |
+| 6. Close combat | [one thrust](#66-step-by-step-one-thrust), [one charge](#67-step-by-step-one-charge), [the whistle](#68-step-by-step-the-whistle) |
+| 7. Grenades and explosions | [one grenade](#76-step-by-step-one-grenade), [what a shell does to a man it misses](#77-step-by-step-what-a-shell-does-to-a-man-it-misses), [how smoke hides a man](#78-step-by-step-how-smoke-hides-a-man) |
+| 8. Artillery, gas and everything that falls from the sky | [from the click to the crater: an artillery strike](#82-from-the-click-to-the-crater), [gas](#89-step-by-step-gas), [the opening bombardment and the creep](#810-step-by-step-the-opening-bombardment-and-the-creep), [one mortar bomb](#811-step-by-step-one-mortar-bomb), [a flare, and being seen in the dark](#812-step-by-step-a-flare-and-being-seen-in-the-dark) |
+| 9. Wounds, death and coming back | [from the wound to the fight again](#96-step-by-step-from-the-wound-to-the-fight-again), [getting health back](#97-step-by-step-getting-health-back) |
+| 10. Classes and what they carry | [sandbags and wire](#108-step-by-step-sandbags-and-wire), [resupply](#109-step-by-step-resupply), [a spy's life](#1010-step-by-step-a-spys-life), [the flamethrower](#1011-step-by-step-the-flamethrower), [a weapon changes hands](#1012-step-by-step-a-weapon-changes-hands), [a sniper's shot](#1013-step-by-step-a-snipers-shot), [the periscope rifle](#1014-step-by-step-the-periscope-rifle) |
+| 11. The modes | [one flag, one tick](#1112-step-by-step-one-flag-one-tick), [the order things are settled in](#1113-step-by-step-the-order-things-are-settled-in), [the final phase](#1114-step-by-step-the-final-phase), [a phase falls](#1115-step-by-step-a-phase-falls), [one lane](#1116-step-by-step-one-lane), [the three jobs](#1117-step-by-step-the-three-jobs), [one flag carried home](#1118-step-by-step-one-flag-carried-home), [a round of Changing Orders](#1119-step-by-step-a-round-of-changing-orders), [the last twelve seconds](#1120-step-by-step-the-last-twelve-seconds) |
+| 12. The battlefields | [a great moment](#128-step-by-step-a-great-moment), [Railhead's wagons](#129-step-by-step-railheads-wagons), [a timber slide](#1210-step-by-step-a-timber-slide), [dark and cloud and fog](#1211-step-by-step-dark-and-cloud-and-fog), [a sandbag wall in the fort](#1212-step-by-step-a-sandbag-wall-in-the-fort), [the airship's three events](#1213-step-by-step-the-airships-three-events), [news of a crater at night](#1214-step-by-step-news-of-a-crater-at-night), [water and mud at Ypres](#1215-step-by-step-water-and-mud-at-ypres), [the swing bridge at Mons](#1216-step-by-step-the-swing-bridge-at-mons) |
+| 13. A world that breaks | [a shell breaks a street](#136-step-by-step-a-shell-breaks-a-street), [a house comes down](#137-step-by-step-a-house-comes-down), [a crater](#138-step-by-step-a-crater), [a fire](#139-step-by-step-a-fire) |
+| 14. Vehicles and mounted guns | [driving a tank for one tick](#146-step-by-step-driving-a-tank-for-one-tick), [a tank fires](#147-step-by-step-a-tank-fires), [killing a tank](#148-step-by-step-killing-a-tank), [a bot takes a tank to a flag](#149-step-by-step-a-bot-takes-a-tank-to-a-flag), [a car for one tick](#1410-step-by-step-a-car-for-one-tick), [a field gun's round](#1411-step-by-step-a-field-guns-round), [setting up a machine gun](#1412-step-by-step-setting-up-a-machine-gun) |
+| 15. Bots | [from "somebody is there" to a shot](#1516-step-by-step-from-somebody-is-there-to-a-shot), [half a squad moves, half fires](#1517-step-by-step-half-a-squad-moves-half-fires), [choosing where to stand](#1518-step-by-step-choosing-where-to-stand), [a route](#1519-step-by-step-a-route), [what the side knows](#1520-step-by-step-what-the-side-knows), [one plan of the commander](#1521-step-by-step-one-plan-of-the-commander), [a wave](#1522-step-by-step-a-wave), [a man's nerve through a bad minute](#1523-step-by-step-a-mans-nerve-through-a-bad-minute), [one tick's thinking](#1524-step-by-step-one-ticks-thinking) |
+| 16. What only a player gets | [one order to the section](#167-step-by-step-one-order-to-the-section), [score, and what it buys](#168-step-by-step-score-and-what-it-buys), [a man in steel plate](#169-step-by-step-a-man-in-steel-plate), [a squad job](#1610-step-by-step-a-squad-job), [pointing at something](#1611-step-by-step-pointing-at-something) |
+| 17. Missions | [the director](#177-step-by-step-the-director), [how a guard notices somebody (Lights Out)](#178-step-by-step-how-a-guard-notices-somebody-lights-out), [the airship, from the wing to the fall](#179-step-by-step-the-airship-from-the-wing-to-the-fall), [the church in the fog (Eye in the Sky)](#1710-step-by-step-the-church-in-the-fog-eye-in-the-sky), [a horse, and the charge (The Last Charge)](#1711-step-by-step-a-horse-and-the-charge-the-last-charge), [flying, and a fight in the air (Dawn Patrol)](#1712-step-by-step-flying-and-a-fight-in-the-air-dawn-patrol) |
+| [18. The Training Grounds](#18-the-training-grounds) | one lesson of basic training, a run through the shoot house |
+| 19. What the player sees and hears | [one picture](#1910-step-by-step-one-picture), [what the player feels of one hit](#1911-step-by-step-what-the-player-feels-of-one-hit), [which sound is heard](#1912-step-by-step-which-sound-is-heard), [the killcam](#1913-step-by-step-the-killcam) |
+| 20. Playing together | [from "Play online" to a soldier](#209-step-by-step-from-play-online-to-a-soldier), [one key press](#2010-step-by-step-one-key-press), [one shot, judged fairly](#2011-step-by-step-one-shot-judged-fairly), [what is sent to whom](#2012-step-by-step-what-is-sent-to-whom), [when the news is late](#2013-step-by-step-when-the-news-is-late), [catching a cheat, and a vote](#2014-step-by-step-catching-a-cheat-and-a-vote) |
+| 21. Progress from battle to battle | [from a kill to a new fitting](#214-step-by-step-from-a-kill-to-a-new-fitting), [the end of a battle](#215-step-by-step-the-end-of-a-battle) |
+| 22. The way in: website, loading, phones and weak computers | [Auto move on a phone](#227-step-by-step-auto-move-on-a-phone) |
 
 ## 1. The game in two pages
 
@@ -214,6 +239,68 @@ advance one tick:
 
 In battles of 48 a side or more, each bot decides on every second tick and repeats his last command in between. Nobody can see it, and it halves the largest cost in the game.
 
+### 3.9 Step by step: how a battle starts
+
+**A. Somebody plays alone.** The same battle is made twice, from the same choices and the same seed: once on the page, to be drawn, and once in a background worker, to be fought.
+
+1. **Gather the choices.** Map, mode, side, number of men, how good the bots are, tanks or not, rain or not, his class and its options. A newcomer's first battles add "greener enemy" and "no gas yet" (chapter 22). The mode gives the length. The seed of an ordinary battle is always the same number (12345); a mission draws a new one, so that its guards differ each time.
+2. **Lay out the field.** The map's own data is copied, because a battle will dig holes in it. Its boxes are sorted into the grid of squares. Flags that a side holds at the start are given to it.
+3. **Set the clocks.** If the attack opens with a bombardment, the battle clock and both sides' first artillery call count from the whistle. If not, everybody stands to for as long as the match intro takes, and every clock is moved back by that much.
+4. **Make the men.** For each number from 0 up to the size of both sides:
+
+   ```text
+   side   = the player's side is filled first, then the other
+   place  = his number within his side
+   class  = the player's choice, or for a bot, what the side's list gives that place
+            (most are riflemen; a few gunners, medics, snipers, engineers)
+   then   = the same "come back" routine that runs after a death (chapter 9)
+   ```
+
+   Using that one routine for the start as well as for every return means a man can never begin a life in a state the rest of the game does not expect.
+5. **Make the plans.** The two commanders, each side's empty picture of the enemy, the count of reinforcements, the map's great moment, its jobs at flags, its telephones and aid posts. The opening shelling is worked out as a list of places and times.
+6. **Do it again in the worker.** The page sends it the choices and the seed, and nothing else. The worker lays out the same field, prepares the network of routes for the bots, and sends back its first state. From then on the page's own copy only follows: it takes what the worker says and draws it.
+7. **Draw it once, unseen,** from where the player will stand, so that the graphics card has met everything before he sees it.
+8. **Play is pressed.** If he changed nothing, the battle that is waiting is used at once. If he did, it is made anew behind a loading picture. The title shows for 3.2 seconds, the camera flies past the flags for 7 to 14 seconds (2.8 seconds for each of up to five stops), and drops into his eyes in 3 seconds. After three battles on a map he gets a short version without the flight. Until it ends he can look about but not act.
+
+If the worker can't start, or stops, the battle is made again and run on the page itself: slower, but playable. Training always runs on the page.
+
+**B. Once it runs.** The worker steps the battle 30 times a second by its own clock. Sixty times a second the page sends it one input: where he walks, where he looks, which keys he pressed. The worker never runs more than four ticks past the last input it has, so a page that stands still does not leave its player standing in a moving battle. After each step it sends back only what changed, and the list of events. The page draws everybody about one step late, blending between the last two states it has.
+
+**C. Several people play.** The server makes the same battle by steps 1 to 5. Every page makes its own copy for drawing, by steps 2 to 4. Then:
+
+- A player who joins is given a soldier of his side who was a bot until that moment. He gets his own class at once, unless the man is in the middle of something.
+- Somebody who joins late is sent every change of the ground so far, and makes the same holes before he sees the field.
+- When a player leaves, his soldier becomes a bot again where he stands.
+- The server keeps where everybody stood over the last moments, to judge shots by (chapter 20).
+
+### 3.10 Step by step: one second of the clock
+
+Take one second in which a player walks forward and fires once. The whole second is thirty rounds of this:
+
+```text
+whole tick N                                   the long list of 3.8, for everybody
+  (1/60 s later)
+half tick N + 1/2
+  1. craters and trains that are still moving settle
+  2. each player on foot:
+       turn to where he looks
+       sights up or down; recoil dies away; slide or dive goes on; stance
+       walk half a tick's worth
+       reload, if it is time
+       fire, if the trigger is down and the gun is ready
+  3. every round and grenade in the air flies half a tick
+  4. the bots whose turn it is think, for tick N + 1
+  5. a slice of the work on routes, if the ground has changed
+  (1/60 s later)
+whole tick N + 1
+```
+
+- A key for something that touches others (use, throw, bayonet, whistle) pressed at N + 1/2 is **kept** and acted on at N + 1. He loses at most a sixtieth of a second and no press is ever lost.
+- A player whose hands are busy, who rides in something, or who is buried waits for the whole tick.
+- If the machine falls behind, the page catches up by two ticks at most in one picture and lets the rest go. A short stutter is better than a fast-forward.
+
+**From a key to a picture,** alone: the key goes into the next input (up to 17 ms), the worker uses it on its next half tick (up to 17 ms), and the result comes back and is drawn one blend later (about 17 to 33 ms).
+
 **Where it lives:** `src/simulation.ts` (the tick), `src/sim/` (its parts), `src/sim/soldier-shape.ts` (the soldier), `src/command.ts`, `src/engine/collision*`, `src/map.ts` (heights and boxes).
 
 ## 4. Moving
@@ -297,6 +384,66 @@ In water above his chest a man swims: slow, weapon put away, head above the surf
 ### 4.7 The edge of the map
 
 A strip of wire and dead ground runs round the play area. Stepping into it starts a countdown on screen, and ends any spawn protection. If the count runs out, three shells come down in a line on the man who is out there, and again every second and a half until he comes back or dies. A full second inside clears the warning, so he cannot dodge it by stepping in and out.
+
+### 4.8 Step by step: from a key to a footstep
+
+Every man on foot, every tick (players every half tick):
+
+1. **What does he want?** The keys give a direction relative to where he looks, turned into a direction on the map. Two keys at once are scaled back, so that running diagonally is no faster.
+2. **How fast may he go?** Start from the table in 4.1 and take the lowest that applies: lying, crouched, wading, in wire, carrying, hurt, aiming with a heavy gun. Sprinting needs him upright, going forward and not aiming.
+3. **Close the gap.** His velocity moves 24% of the way to the wanted one.
+4. **Try the step.** It is cut into pieces of at most 15 cm, so that a fast man can't jump through a thin wall and a slow one can't creep up a steep bank. For each piece, first along x and then along z:
+
+   ```text
+   refuse if the new spot is off the map
+   refuse if the ground there is more than 0.23 m above his feet
+   refuse if a box overlaps a circle of 0.45 m round him, unless its top is below his
+          feet or its bottom is above his head (1.8 m, crouched 1.25, prone 0.55)
+   otherwise take it
+   ```
+
+   Because the two directions are tried one after the other, a man who walks into a wall at an angle keeps the part of the step that runs along it.
+5. **Where are his feet?** The highest of the ground and every solid top under him that is no more than 0.23 m above his feet. If that is more than 0.23 m below them, he starts to fall: each tick his downward speed grows by 16/30 m/s until he meets something.
+6. **What he hears and leaves.** The distance walked drives the swing of his legs, and each half stride makes a footstep that others can hear.
+
+**With numbers.** He stands still and presses forward. After one tick he moves at 1.1 m/s, after four at 3.0, after ten at 4.2, and he never quite reaches 4.5. When he lets go he slides about half a metre before he stands.
+
+### 4.9 Step by step: the jump key
+
+1. **Is somebody there?** An enemy on his feet within 1.65 m and 34° of ahead: it is a kick (chapter 6), and nothing below happens.
+2. **May he climb?** Not while crouched, in wire, throwing, staggered or within 6 ticks of the last climb.
+3. **Which way?** The way his keys push, or, with none, the way he faces.
+4. **Is there a thing to get over?** Send a line that way and list every box it enters within 1.5 m. Boxes stacked on each other count as one. Its top must be between 0.26 m and 1.6 m above his feet. Then walk on along the line, up to 3.6 m, to the first place where a whole man fits standing and where the floor is no more than 1.6 m above his feet or 1 m below. That is where he lands. This gives both climbing onto a wide thing and vaulting over a thin one: the difference is only where the first free place is.
+5. **Or a bank?** Feel along the ground in steps of 15 cm, out to 1.35 m. A jump in height of 0.3 m or more between two steps is a face. If its top is no more than 2.5 m up and there is a flat place as wide as a man behind it, he climbs it. That is how men leave a trench.
+6. **Check the whole way.** The path is a smooth curve through a few points: here, up the face, over the edge, down to the landing. For every tick of it, test three circles, at his shins, belt and head (the head tucks down in the middle of a vault). Anything in the way, and there is no climb.
+7. **Go.** For 15 to 23 ticks the curve says where he is, and his keys do nothing but turn his head, up to 74° either way. The speed he ran at towards the wall carries into the start of it. At the end he is set down moving at 3.2 to 5.5 m/s, or a third of that if he let go of the keys.
+8. **Nothing to climb?** Then a hop. He leaves the ground at 4.66 m/s, which under this gravity takes him up 0.68 m and back in a little under 0.6 s. He needs headroom, and can hop again 8 ticks after landing. In the air he can steer as he can on the ground, and step onto anything his feet clear.
+
+### 4.10 Step by step: slide and dive
+
+**Slide.** Crouch is pressed while he sprints at 5.5 m/s or more, is on the ground and has rested 24 ticks since the last. His direction is fixed. Each tick:
+
+```text
+t      = ticks since the start / 24
+speed  = 8.4 down to 2.6, by t squared (slow to fade, then quickly)
+turn   = at most 1.4° towards where his keys point
+move   = the ordinary step of 4.8, crouched
+an enemy within 1.05 m ahead: 10 damage, and thrown back as by a kick
+stop   = key let go, jump pressed, 24 ticks over, or he covered less than 35% of the step
+```
+
+It covers about 5 m, and he comes out of it crouched with his gun ready the whole way.
+
+**Dive.** The same test with the prone key. He goes prone at once, flies forward at 7.6 m/s and up at 3.5 under the usual gravity, lands after about half a second, skids for 9 ticks, and lies there. Where the roof is too low for that, he slides in place of it.
+
+### 4.11 Step by step: over the edge of the map
+
+| Tick | What happens |
+| --- | --- |
+| 0 | He crosses the line. Any protection from having just come back ends, and the count starts on his screen |
+| each tick | Inside again? After 30 ticks in a row inside, the warning is gone. Out again before that, and the old count goes on |
+| the count ends | Three shells are ordered for the ground he is on: 8 m to one side of him, then 4 m to the other 6 ticks later, then on him after another 6. They fall along the edge, never into the trenches |
+| every 45 ticks after | The same again, until he is dead or back |
 
 **Where it lives:** `src/movement.ts`, `src/crouch.ts`, `src/dash.ts` (slide, dive), `src/swimming.ts`, `src/boundary.ts`.
 
@@ -388,7 +535,7 @@ While a bolt-action rifle's bolt is worked, the sights dip so the player can see
 
 ### 5.6 Machine guns get hot
 
-Each round adds heat, and time takes it away, faster if the man presses reload to let it vent. At full heat the gun stops until it is down to 45%. A mounted gun manages about 50 rounds without a pause, a light one about 40. A bot gunner stops at 86%. Bursts are therefore better than holding the trigger, for the player and the bots alike.
+Each round adds heat, and time takes it away all the while. At full heat the gun stops until it has cooled to 45%, which takes nearly four seconds. A mounted gun manages about 90 rounds (nine seconds) without a pause. A light one manages about 80, more than most of their magazines hold. A bot gunner stops at 86%. Bursts are therefore better than holding the trigger, for the player and the bots alike.
 
 ### 5.7 Being shot at
 
@@ -407,6 +554,81 @@ Every wound goes through one function, in this order:
 2. Steel plate (chapter 16) takes what it can.
 3. The rest comes off his health. Who hurt him in the last seconds is remembered for assists.
 4. At nothing he dies, or goes down wounded (chapter 9).
+
+### 5.9 Step by step: from the trigger to the wound
+
+**1. The trigger.** The mouse button goes into his next command. A rifle fires once for each press; an automatic weapon fires as long as it is held, as often as its rate allows. Nothing happens unless all of these hold:
+
+- he is alive and on his feet, not climbing, not staggered, not in the middle of a throw or a blow, not lying down or getting up;
+- he is not reloading, and there is a round in the gun (an empty gun starts a reload instead);
+- the time since his last shot is long enough (the bolt), and the barrel is not overheated.
+
+**2. Which way does the gun point?** His look direction, plus whatever recoil is left from the last shot. If the sights are not fully up, a random place in the cone of 5.4 is added: an angle all the way round, and a distance of `sqrt(random) × the cone`, so that shots spread evenly over the circle and do not crowd in the middle.
+
+**3. What do his sights rest on?** A line from his eye in that direction, up to 450 m. The first thing it meets, whether wall, ground, tank or man, is the **aim point**. For a player, men are where *his screen* showed them, because what he saw is a little old (chapter 20).
+
+A bot's sights meet at 60 m instead of at whatever is there. Further out, his rounds therefore pass a hand's width to one side of the line of his eyes. It is a small, deliberate handicap.
+
+**4. Where does the round start?** At the muzzle as it is drawn. If a sandbag within 1.5 m would stop the barrel but not the eye, it starts on the line of the eye instead. If something solid, or a man, is between his body and the muzzle, the round strikes that at once and never flies.
+
+**5. The round exists.** It gets a speed (600 m/s), a direction (muzzle to aim point), the shooter, his side, and how far back his screen was. In the same moment: one round less in the magazine; no more protection from having just come back; heat in the barrel; recoil kicks the aim up about 0.7° (times 1.8 for a full rifle, 0.8 in the sights, 0.6 prone) and a little to one side; everybody is told "fired", from which come flash, sound and the tracer.
+
+A trench gun makes nine rounds, each in a cone of its own.
+
+**6. Each half tick it flies 10 m.** One ray from where it was to where it will be, against boxes, ground, tanks, cars, the shields of field guns, mirrors of periscopes, and the spheres of every man near the path. The nearest wins.
+
+**7. Every man it passes** within 1.8 m, in the first 60 m of its flight and with nothing solid between, is frightened: once for each round.
+
+```text
+suppression += 0.16 + 0.12 * (1 - how near / 1.8 m)        and it drains at 0.24 a second
+```
+
+So a single round that cracks past an ear gives about a quarter, and three in quick succession pin a man.
+
+**8. What it met decides what happens.**
+
+| It met | Then |
+| --- | --- |
+| nothing | it flies on, until 450 m |
+| a friend, or a man just come back | it stops; no harm done |
+| an enemy | step 9 |
+| a wooden board up to 0.2 m thick, the first time | it goes on from the far side at half damage |
+| a tree or hedge | leaves fly; enough of them and it breaks |
+| a tank | bare plates stop it; it frightens the crew (chapter 14) |
+| a wall or the ground | dust, and the crack of a strike |
+
+**9. Where on him?** The height of the strike above his feet gives head, chest, stomach or legs (5.2). How far to the side of his middle the round *would have passed* gives the arm. It is not where it went in: a round into the ribs of a man seen from the side also touches his arm first, and a player who aimed well would call that a cheat.
+
+**10. How much?** The gun's number for that part, less with distance for guns that fade, halved if it came through a board. A bot's rifle uses its own lower number for the chest.
+
+**11. The wound.** Plate takes its share, the rest comes off his health. He is staggered for a moment, blood marks his coat where he was hit, and the shooter sees a mark on his sights. At nothing left: down or dead (chapter 9).
+
+**With numbers.** A player in the sights fires at a man walking across, 60 m away.
+
+| Tick | What happens |
+| --- | --- |
+| 900 | The trigger. The sights rest on his chest. The round leaves the muzzle |
+| 900.5 to 903 | Six half ticks of 10 m |
+| 903 | It meets him 1.3 m above his feet: chest, 120 damage. He has 100, so he falls. In that time he walked 0.45 m, and because the game judged the shot by what the shooter saw, that did not matter |
+| 903 | A friend of his 1 m beside the path: suppression 0.16 + 0.12 × 0.44 = 0.21 |
+| about 933 | The bolt is worked, and the rifle can fire again |
+
+### 5.10 Step by step: a reload and a change of weapon
+
+**Reload.** The key, or the trigger on an empty gun. It is refused when the magazine is full, there is nothing in the pouches, or his hands are busy. One number is set: *ready at tick N*. His hands, the clip and the bolt are drawn from how far along that time is. At tick N the rounds move from pouch to magazine all at once. So a man interrupted halfway (by a blow, a climb, a change of weapon) has gained nothing and must begin again. Only the trench gun loads shell by shell, and its trigger breaks off the loading.
+
+Sights come down for a reload and up again after it by themselves, if the button is still held.
+
+**Change.** The old gun goes down for 4 ticks and the new one comes up for 5. For those 9 ticks he can't fire or aim. A reload asked for meanwhile begins when the change is over.
+
+**Aim.** Raising the sights is a smooth curve over 6 ticks (12 for a light machine gun, 15 for a telescope). A shot fired partway gets the part of the cone that is left: at tick 3 of 6, half.
+
+### 5.11 Step by step: a machine gun pins a squad
+
+1. A gunner on a bank fires a burst of ten in a second and a third. Each round adds 2.55% heat (on its tripod, a heavy gun's 2.1%), and the barrel loses 10% in that second.
+2. Two men run across in front of him, each passed by four of the ten within a metre. Their suppression goes 0.22, 0.43, 0.64, 0.84: the fourth takes them over the line of 0.65.
+3. What they do about it depends on where they are. In a fire position, a bot drops back 2.5 m from it, stays down a second and a half, and uses the time to load. In the open, he looks for shelter within 3 m by trying eight places round him, and takes the best one that the gun can't see. With none, he throws himself flat for two and a half seconds.
+4. If the gunner keeps firing when they come up, it starts again. But a light gun has to change its magazine, and a mounted gun held on the trigger for nine seconds is at full heat and silent until it is down to 45%, nearly four seconds later. That is when they run.
 
 **Where it lives:** `src/weapon-stats.ts` (every gun), `src/sim/gunfire.ts` (the shot), `src/combat-rules.ts` (hit heights), `src/hip-fire.ts`, `src/recoil.ts`, `src/scope-steady.ts`, `src/weapon-heat.ts`, `src/suppression.ts`.
 
@@ -477,6 +699,60 @@ So smoke, shelling and machine-gun fire come first, and the charge after. That i
 
 A bot caught with an empty rifle and an enemy 3 to 9 m off may also rush him alone, rather than finish loading.
 
+### 6.6 Step by step: one thrust
+
+Ticks count from the key.
+
+| Tick | What happens |
+| --- | --- |
+| before | Is he free? On his feet, not loading, throwing, climbing, staggered or in a blow, and rested from the last one |
+| 0 | Choose the blow: sprinting with a rifle, a charge; behind an enemy, the knife; else club, bayonet or butt by what he holds. Choose the man: of all enemies within 3 m and 40° of ahead, on the same level and with nothing between, the lowest of `2 × angle off + distance` |
+| 1 to 6 | The wind-up. He turns towards that man by up to 13° a tick and steps in at up to 6.5 m/s, so as to arrive 1.15 m from him at tick 7. With nobody there he lunges forward into air. Everybody can see it coming, and that is when a bot may step aside |
+| 7 | The strike. Of everybody, friend or foe, within 1.8 m and 27° of ahead, the **nearest** is met. A friend in the way takes the blow harmlessly |
+| 7 | Was the middle of him in clear reach? 100 damage. Only an arm or a leg past the edge of cover? 65. If he lives, his own blow is broken off and he is staggered 9 ticks |
+| 7 | Nobody there: a miss, and 8 ticks more before the next |
+| 8 to 24 | The rifle comes back. He can move slowly and do nothing else |
+| 32 | He may strike again |
+
+All blows that land in one tick are settled together, so two men who stab each other at the same moment both fall.
+
+**The knife** is the same with other numbers: within 1.9 m, 40° of ahead, and behind him (within 60° of his back). The man is held from tick 0, so he can't turn out of it.
+
+### 6.7 Step by step: one charge
+
+1. Key at a sprint. He is **committed**: no firing, no aiming, and his turning stiffens from 5° a tick to 3° over the first second.
+2. Each tick: still pressing forward, still sprinting, less than four seconds gone? If not, he stumbles for half a second with his guard down.
+3. He runs at 7.6 m/s. An enemy within 2.6 m and 34° of his path draws him in: he turns to him by up to 9° a tick and surges to 8.2 m/s.
+4. From tick 12 on, each tick asks what the bayonet met. Because he moves a quarter of a metre a tick, both where he was and where he is are asked.
+5. The first man met takes 100. The charge is over, and he needs a second to pull himself together before he can do anything.
+6. He ran against a wall: the charge ends there, and he stumbles.
+
+### 6.8 Step by step: the whistle
+
+A player stands in a trench at Ypres, 50 m from a flag the enemy holds, and presses the whistle.
+
+| Time | What happens |
+| --- | --- |
+| 0 s | Is the side's whistle ready? Where is he looking: a flag within 70 m and 23° that his side does not hold. That is the target |
+| 0 s | Who can come? His own section first. Then the side is asked for riflemen within 45 m who are not already in a charge, a tank or at a gun: those bound for that flag, then the spare, then the nearest. Up to 12 in all. Say 9 answer |
+| 0 s | Places are laid out to his left and right, 2.2 m apart, six to a rank, each one a man can walk to from him. In a trench that means along the trench. Each place gets the man nearest to it |
+| 0 to 6 s | They come, and crouch when they arrive. His screen counts "6 of 9". If he walks more than 3.5 m, the line is laid out again round him |
+| 6 s | 80% are up, so the whistle blows. (It would not have before 3 s, and at 12 s it blows anyway. A second press blows it at once) |
+| 6 s | Men more than 16 m away are left behind. Each of the others gets his own end point, side by side round the flag, so that they don't all run to one spot. They start 4 to 10 ticks apart, like people |
+| 6 s | Every enemy within 60 m hears it, and turns to look |
+| 6 to 14 s | They run, straight over open ground and by the route among houses. They climb what is in the way. In the last 30 m, bayonets go down |
+| in the last 12 m | Ten times a second, each defender adds up his nerve (6.5). At 0.75 he breaks for a second and a half, and can't break again for six |
+| 14 s | They are in. Each who reached his point stops charging and fights for that flag for 35 s |
+| 56 s | The whistle is ready again |
+
+**The nerve of one defender, with numbers.** He has been under a machine gun (suppression 0.5) and three men are coming at him, with one friend beside him:
+
+```text
+0.15 * 3 + 0.8 * 0.5 - 0.08 * 1 = 0.77     he breaks
+```
+
+Without the machine gun it is 0.37, and he stands and shoots them.
+
 **Where it lives:** `src/melee.ts`, `src/kick.ts`, `src/charge.ts` (whistle, shock), `src/muster.ts` (forming up), `src/ai/call.ts` (who comes).
 
 ## 7. Grenades and explosions
@@ -514,7 +790,7 @@ Cover works because blast is a set of rays. A man behind a sandbag wall 2 m from
 
 ### 7.2 Throwing
 
-Everybody has **two hand grenades and one smoke** a life (Assault four, in a bag). A grenade leaves the hand 6 ticks after the key at 30 m/s, a little above where he looks, and bursts after three seconds. It bounces, losing most of its speed each time, and rolls on slopes. There is no cooking: the fuse starts in the hand.
+Everybody has **two hand grenades and one smoke** a life (Assault four, in a bag). A grenade leaves the hand 6 ticks after the key at 30 m/s, a little above where he looks, and bursts after three seconds. It bounces, losing most of its speed each time, and rolls on slopes. There is no cooking: the fuse starts as it leaves the hand.
 
 Gravity on it is 22.5 m/s², more than twice the real thing. With a throw this fast it gives a flat, quick arc that is easy to learn, and an arc is drawn while the key is held.
 
@@ -537,6 +813,78 @@ A blast also has a **strength** from 0 to 1 that depends on distance, the size o
 ### 7.5 The engineer's charge
 
 The Engineer throws bundled charges in place of ordinary grenades. They do about the same to men and far more to walls, wire and tanks.
+
+### 7.6 Step by step: one grenade
+
+**1. The key.** While it is held, his page draws the arc the grenade would fly, worked out by the same steps as below. Nothing is in the battle yet.
+
+**2. He draws his arm back** (tick 0). Refused if he has none left, or his hands are busy. For 21 ticks he can't fire, and everybody can see what he is doing.
+
+**3. It leaves his hand** (tick 6), unless he has been knocked about since. It starts at shoulder height, a third of a metre in front of him; if that spot is inside a wall, the nearest free spot round him is used. It flies at 30 m/s along where he looks, plus 6° up. The fuse starts now.
+
+**4. It flies** in steps of 1/120 of a second, because a small fast thing in steps of 1/30 would pass through thin boards:
+
+```text
+downward speed += 22.5 * dt
+for each of the three directions in turn:
+    sweep seven points (its middle and six on its skin) along the step
+    clear? move. Blocked? stop just short, and turn that speed round at 38% of it
+    if it was the floor: 30% of the sideways speed is lost, too
+```
+
+Taking the directions one by one gives a believable bounce off walls, steps and banks, and always the same one.
+
+**5. It bursts** 90 ticks after it left the hand, wherever it is then. Nobody can pick it up. A bot near it runs.
+
+**6. The explosion** (the same function for everything that bursts):
+
+```text
+for every man nearer than 1.8 * the radius:
+    shelter = is there earth or wall between the burst and his body?
+    frighten him by how near it was (only 30% of that in shelter), and shake him (7.7)
+for every enemy, and the thrower, within the radius:
+    seen   = of his three spheres (four if lying), how many can a ray from the burst reach?
+    damage = full * (1 - distance / radius) * seen / all
+    lying flat: full within 2.5 m, easing to 45% from 4.5 m on
+then mounted guns, tanks, cars
+then the ground: a hole, a rim, slumping walls
+then every box within the structure radius that a ray from the burst reaches
+```
+
+Men come first and walls second, all in one moment. So a wall protects the men behind it from the very shell that knocks it down.
+
+**With numbers.** A grenade (140, radius 7 m) lands 3 m from a man standing in the open and 3 m from one crouched behind a wall that covers all but his head.
+
+- First man: `140 × (1 − 3/7) × 3/3` = 80. He lives with 20.
+- Second man: one of three spheres is seen, 27. He also counts as in the open, because part of him was, and flinches in full.
+- The thrower's friend who stood with the first man: 0, and his ears ring.
+
+**A rifle grenade** leaves the muzzle at 45 m/s, 7° above the line of the sights, and bursts at the first thing it touches once 5 ticks are over. **Smoke** flies like a grenade, and when its fuse is over waits until it lies near the ground before it opens.
+
+### 7.7 Step by step: what a shell does to a man it misses
+
+A called shell (radius 9 m) bursts 6 m from a player standing in a field.
+
+1. **Strength:** it is felt out to 2.2 times the radius, 19.8 m: `(1 − 6/19.8)^1.4` = 0.60. Earth between would leave 35% of that.
+2. 0.60 is over 0.55 and he stands in the open: he is **down** for half a second and can't fire.
+3. **Shaken** goes up by half of it, to 0.30. A second shell like it makes 0.60. It stays for 8 seconds after the last burst, then drains over 6.
+4. On his screen: a white flash, a ringing that shuts other sounds out, a darker and shaking picture, earth falling past. All of it follows from the two numbers *strength* and *shaken*; the simulation knows nothing of it.
+5. A bot with 0.30 shoots about a third wider.
+6. Had he been in a trench with the burst 5 m away (0.67, over 0.62), the wall would have come in on him: five seconds without moving, a second less for each press of Use, and free at once if a friend does it.
+
+### 7.8 Step by step: how smoke hides a man
+
+Nobody asks "is he in smoke?". The question is always about a **line**, from one man's eyes to another's body:
+
+```text
+thickness = 0
+for each cloud:  density goes 0 to 1 in 1.5 s, and back in its last 3 s
+                 its shape is a flattened ball: 6.5 m wide at full density, 3.2 m high
+    thickness += metres of the line inside that ball * density
+hidden when thickness >= 1.5
+```
+
+Dust from shells counts in the same sum. So a thin edge does not hide, two thin edges do, and it works alike in both directions. The clouds on screen are drawn in the same balls, so a player can trust his eyes.
 
 **Where it lives:** `src/sim/explosives.ts`, `src/destruction.ts` (profiles), `src/smoke.ts`, `src/rifle-grenade.ts`, `src/bot-frag-rules.ts`, `src/shell-shock.ts`, `src/sapper.ts`.
 
@@ -690,6 +1038,80 @@ A Gunner may take a trench mortar instead of a machine gun. He sets it up, then 
 
 Two fields are dark (chapter 12). On them an unlit man can be seen only within a short distance, by bots and players alike. Fires, lamps, shell bursts, a man's own muzzle flash and **flares** light him up. A flare is called like a strike but on its own 20-second clock. It bursts 42 m up, sinks under a parachute for 25 seconds and lights a circle 45 m in radius, for both sides.
 
+### 8.9 Step by step: gas
+
+| Time | What happens |
+| --- | --- |
+| 0 s | The call, by the steps of 8.2, with one more refusal: not where it would reach a place somebody comes back to. All eight places are fixed |
+| 3 s | The first shell bursts with a dull pop. Its **patch** begins |
+| 3 to 9 s | The other seven, at the same uneven times as high explosive |
+| each patch | grows to full strength in 3 s, drifts 0.3 m a second along the front, and thins out over its last 5 s. It lasts 25 s |
+| twice a second | every man on the field is asked: what is the **strongest** patch here? |
+| 34 s | The last patch is gone |
+
+```text
+strength = density * min(1, 1.3 * (1 - distance / patch radius) + 0.25)
+damage   = 12 a second * strength           without a mask
+         = 1.5 a second                     with one
+```
+
+Patches do not add up: eight on one spot are no worse than one. The caller is credited with enemies who die in it. If it drifts onto his own side, nobody is.
+
+**The mask.** The key starts it, at tick 0. For 30 ticks both hands are at his face: no firing, throwing, aiming or climbing, and a reload waits. At tick 30 it seals. Taking it off takes 15. Changing his mind halfway costs only the half. Until it seals he breathes what is there, so a man who waits until he coughs loses about 12 health.
+
+**A bot** looks every sixth tick. Is there gas within 8 m? He needs 6 to 15 ticks to understand, each man his own number, so that a line does not mask as one. Then he walks out of it: of twelve points round the patch, the nearest one that is clean, with every metre *towards the enemy* counted four times, so that he steps back or aside rather than over the top.
+
+### 8.10 Step by step: the opening bombardment and the creep
+
+Everything in a barrage is an answer to "what does shell number *k* do?":
+
+```text
+time of shell k   = start + k * interval
+band at that time = where the barrage stands then
+place of shell k  = a point in the band, from a fixed scramble of (barrage, k)
+no shell          if that is off the field, or within 22 m of where a side comes back
+```
+
+No luck is drawn from the battle, so the picture can ask about shells that are still to come and fire the far guns in time, and every machine in an online battle gets the same answer without a word being sent.
+
+An attack on a map with a creep, with the whistle at 25 seconds:
+
+| Time | What the guns do | What the attackers do | What the defenders do |
+| --- | --- | --- | --- |
+| 1 s | A shell every 0.4 s over the first line, from 4 m in front of its flags to 25 m behind | Stand in their trench. A bot who strays more than 3 m ahead turns back | Each shell that comes down near a bot sends him to the nearest dugout, or behind something that stands between |
+| 25 s | Lift off the first line. The creep starts 22 m in front of the attackers: a band 12 m deep, a shell every 0.6 s | Whistles from up to eight men along the line. Everybody climbs out | Come back up. This race is the heart of the attack |
+| 28 s and every 3 s | The band jumps 8 m forward | Bots walk up to 15 m behind it and stop there. One who got ahead runs back | |
+| on the flags | It stands 6 s on its last line, then falls silent | Go in | |
+| then, at Ypres | The box: shells on either side of each flag, at least 20 m from it, and behind | Fight for the flags in the lane between | Nobody can come up from behind without crossing it |
+| the line falls | Stop at once. After 3 s, start again 17 m in front of the foremost attacker | | |
+
+**The opening shelling** for the match intro works in the same way, one shell about every half second, turn about on the ground in front of each side. Before each is fired it is checked against where everybody stands; if anybody is within 28 m, that shell is skipped. It ends two and a half seconds before the fight begins.
+
+**A stray** is the one shell that does use luck, from a stream of its own: every 15 to 35 seconds, a random place at least 34 m from both homes and 20 m from where men come back. It then falls by steps 6 to 9 of section 8.2.
+
+### 8.11 Step by step: one mortar bomb
+
+1. He sets the tube down (chapter 14) and his screen becomes a map of what lies in front.
+2. The mouse turns the tube. Keys wind the range between 30 and 120 m. The ring on the map is where the next bomb will land. It is 1.5 m at rest and opens as he moves it: 0.1 m for each degree, 0.06 m for each metre of range, 1.6 m for each bomb, to 6.5 m at most. It closes by 2.2 m a second.
+3. He fires. Refused within 20 m of where men of either side come back. Otherwise a random point in the ring is the target, on whatever surface is on top there, and the time of flight follows from the range: 2.2 s at 30 m, 5 s at 120. From those two come the three speeds that bring it there exactly:
+
+   ```text
+   sideways = distance / time         upwards = height difference / time + 9.8 * time / 2
+   ```
+
+4. It really flies that arc, so a roof or a branch in the way stops it.
+5. From 1.2 seconds before it lands, those below hear it whistle.
+6. It bursts (190 damage, 8 m, friends as well), and he reads the result: "SHORT 6 m · LEFT 3 m", or "ON TARGET" within 2 m.
+7. Two seconds after the last, the next. After seven bombs the tube is empty.
+
+### 8.12 Step by step: a flare, and being seen in the dark
+
+1. The call is a place on the map. Each side has its own clock of 20 seconds for it.
+2. It climbs for a moment, bursts 42 m up, and hangs under its parachute: for 25 seconds it sinks and drifts along the front, flickering a little and dying at the end.
+3. **How light is it at a man?** The strongest of: each flare (`brightness × (1 − (distance / 45)²)`), an open fire within 7 m, an electric lamp, a searchlight, and a shell burst in the last 0.4 seconds, from 0 to 1. Shaded lanterns light the way but give nobody away.
+4. That number sets how far off he can be seen: 15 m in the dark, rising to 90 m in full light. A man who has fired in the last second can be seen from 60 m whatever the light. Bots use exactly this. Players see the same thing on their screens, because the picture is lit by the same lights.
+5. So the man under the flare is seen, the man who fires is seen, and the man who lies still in the dark 30 m away is not.
+
 **Where it lives:** `src/artillery.ts`, `src/field-glasses.ts`, `src/observation-posts.ts`, `src/telephones.ts`, `src/gas.ts`, `src/shell-kinds.ts`, `src/zero-hour.ts`, `src/opening-shelling.ts`, `src/naval-gunfire.ts`, `src/mortar.ts`, `src/flares.ts`, `src/night.ts`.
 
 ## 9. Wounds, death and coming back
@@ -755,6 +1177,70 @@ On trench maps he comes up in the trench where there is one near enough.
 ### 9.5 Limited men
 
 At the end of a battle, and for attackers throughout an attack, coming back costs the side one **reinforcement**. At none, the dead stay dead. Chapter 11 has the numbers.
+
+### 9.6 Step by step: from the wound to the fight again
+
+**1. The hit that is enough.** A rifle round takes a player's last health at tick 2000. Three questions decide between *down* and *dead*:
+
+```text
+has he been down once already in this life?                      -> dead
+was it the head, or a blade, gas, fire or a fall?                -> dead
+was the one hit worth more than 130?                             -> dead
+otherwise                                                        -> down
+```
+
+**2a. Down.** His health is set to 20, which only means "alive": any further hit kills. He lies, may crawl at 0.7 m/s, and has only his pistol. Enemies leave him alone, unless he fires; then for two seconds he is a target like any other. His bleeding ends at tick 2750 (25 seconds), and that tick moves back by one for every tick in which somebody is tending or carrying him.
+
+- **Who comes?** Twice a second each wounded man without a helper gets one: the nearest free bot within 35 m who is not in a fight. A Medic counts as if he were at a third of his distance, and comes from 60 m. He runs by the route. If an enemy has a clear line on the spot, he first drags the man 6 m to the rear. If he comes no nearer for 3 seconds, he gives up, and another is asked.
+- **What does helping mean?** Holding Use within 1.7 m. Standing still, each tick counts towards the bandage (120 ticks, a Medic 45). Moving, he drags him along about a metre behind, and the count waits. Let go, and the count starts from nothing.
+- **A stretcher** is sent when no single man can come. The two nearest free bots within 70 m walk to his head and his feet, lift him in a second and a half, and carry him at 2.2 m/s straight back towards where his side comes back. Within 4 m of it he is in the fight again at once, in a new life but without a death and without costing the side a man. If a bearer falls, the stretcher falls, and the bleeding goes on.
+- **Up again:** 30 health (70 from a Medic), and the gun he had.
+
+**2b. Dead.** In the same tick: his weapon falls; his killer gets the kill, and everybody who hurt him in the last seconds an assist; the news says who and with what; and his return is set for tick 2150.
+
+**3. What he sees while he waits.**
+
+| Ticks after | On his screen |
+| --- | --- |
+| 0 to 50 | His own eyes as he falls, going dark |
+| 50 to 150 | **The killcam.** His page has kept the last three seconds of everything it was shown about every soldier. It plays two of them again with the camera over the killer's shoulder, at a third of the speed in the moment of the shot, and with a little left over to see him fall. If he was killed by a shell, by himself, or by somebody his page never saw, there is none |
+| any time | A click ends it. He may pick a class and a place |
+| 150 | Back |
+
+**4. Coming back.** When his tick has come:
+
+```text
+if his side's men are limited and none are left: he stays dead and watches
+take one from the pool, if it is limited
+give him the class he chose, with full pouches
+find the place                                (below)
+health 100, nothing in his hands, no wounds, no fear, on his feet, facing the enemy
+nobody can hurt him for 90 ticks, or until he fires or throws
+```
+
+**5. The place.** The first of these that gives an answer wins:
+
+1. a squadmate he chose, if that man is alive, on foot, not hit lately and has no enemy within 20 m;
+2. a forward place behind a flag: the one a player chose, or for a bot the nearest to where he is going;
+3. on the smallest maps, whichever of the side's corners has its *nearest* enemy furthest away;
+4. his own place in his side's line.
+
+For the line, he first tries his own place. How many enemies within 110 m could draw a clear line to his chest there? If any, he tries the places 3, 7, 12 and 18 men along to both sides, then 5 and 9 m behind, and takes the one the fewest can see, stopping at the first that nobody can. At most 260 such lines are drawn in a tick, for everybody who comes back in it. And a place that has no way out, because a shell cut the trench, is passed over.
+
+**6. First seconds.** Bots don't turn on a man who has just come back, or he would be shot the instant his protection ended.
+
+### 9.7 Step by step: getting health back
+
+| Way | The count behind it |
+| --- | --- |
+| Dress himself | Use held for 75 ticks with no one to help in reach. Below 70 health only, once a life: health becomes 90 |
+| A Medic to another | Use held for 45 ticks within 1.7 m: health becomes 100 |
+| An aid post | Within 4 m, on his own side's, and 90 ticks since the last hit: 1 health every 6 ticks |
+| A bandage bag | The same with 1 health every 9 ticks, and one less in the bag each time |
+
+Each count starts again from nothing if he lets go, moves off or is hit out of it. None of them runs by itself while he hides.
+
+**Where an aid post stands** is worked out once from the map. Start 28 m behind the flag towards home (or 70% of the way, if home is nearer than that). Look at every spot within 10 m, and choose the one that is level, dry, out of the wire and lowest below the ground around it. Only the posts of flags that can change hands just now are open, so they move on with the front.
 
 **Where it lives:** `src/downed.ts`, `src/medic.ts`, `src/aid-posts.ts`, `src/bandage-bag.ts`, `src/stretcher.ts`, `src/killcam.ts`, `src/sim/spawning.ts`, `src/safe-spawn.ts`, `src/spawn-front.ts`, `src/deployment.ts`, `src/respawn-spots.ts`, `src/player-squads.ts`.
 
@@ -849,6 +1335,89 @@ The four types are bolt-action rifles, self-loading rifles, scoped rifles (no ma
 - **Dropped weapons.** Every man's weapon falls when he dies, tumbles as a solid thing and lies there for up to three minutes. Anybody may swap his for it.
 - **Close-quarters weapons.** Near every flag, in the most shut-in ground, lie a trench gun, a trench club or a submachine gun. A taken one is back a minute later.
 - **The flamethrower.** On most maps one kit waits in each side's front trench. It has 8 seconds of fuel and reaches 12 m, sets wood alight, and makes its bearer a target. A flame does 30 health a second while it touches, and a burn goes on for a second after. An empty one is dropped, and a new one is there two minutes later.
+
+### 10.8 Step by step: sandbags and wire
+
+1. The Engineer opens the build menu. A see-through wall stands on the ground in front of him, turned to the nearest side of the map's grid, green where it may stand and red, with the reason, where it may not.
+2. **May it stand here?** Each time he moves it, in this order: has he the supplies; is it in reach; is it 22 m clear of where either side comes back and 4 m clear of the flag; is the ground level and dry; is anything or anybody in the way; and for a wall, is there room for a man to pass at one end or the other.
+3. He confirms, and his hands are busy: 60 ticks for a wall, 90 for wire. A step, a shot or a blow breaks it off. Nothing is used up until it is finished.
+4. At the last tick the questions of step 2 are asked again, because the field may have changed. Then the supplies go, and a new box stands in the world: bullets, blast, bots' routes and sight all know of it from that tick, because they ask the same list of boxes as for everything else.
+5. Are there now eleven walls of his side? The oldest made by a bot comes down. If there are none of those, the oldest.
+6. A wall has hit points like any other thing and breaks by the rules of chapter 13. Standing by what is left of it with Use held for 90 ticks, an Engineer puts it back for one supply, unless the ground under it has sunk by more than a metre.
+
+**In the wire.** Every sixth tick, each man who is moving inside the *enemy's* wire loses 3 health, down to 25 and no lower. His speed is at most 1.8 m/s. Three metres of it therefore cost him 24 health and nearly two seconds in the open, and that is the whole point of it. Cutting a length takes 60 ticks; the gap is then drawn on his side's map, its bots count that way as free, and the first five friends who use it bring the Engineer credit.
+
+### 10.9 Step by step: resupply
+
+Every 90 ticks, each man asks for the nearest living Gunner of his side within 8 m (16 with the supply-man choice). Found, he gets one magazine of rounds for what he has in his hands, up to what he set out with; one grenade, if 30 seconds have gone by since the last; and an Engineer one supply every 15. Two Gunners give no more than one.
+
+### 10.10 Step by step: a spy's life
+
+**1. He needs a coat.** An enemy has fallen; his body lies with his rifle. The spy stands within 1.9 m and holds Use for 90 ticks. Each of those ticks asks: does any enemy within 14 m have him in plain view (within 60° of ahead, nothing between)? If so, the count goes back to nothing.
+
+**2. He has it.** His army changes to theirs for everybody who looks at him. His *side* does not. Bots that were aiming at him have lost him. He has the dead man's rifle.
+
+**3. Doubt.** Ten times a second, for each enemy bot within 10 m who has him in plain view:
+
+```text
+growth a second = 0.16 at 10 m, rising to 0.85 face to face
+                * 1.8 if he runs, 1.4 crouched, 1.5 aiming, 2.2 at work
+                * 0.6 if the bot is in a fight of his own
+                * the bot's level (0.6 easy, 0.9 normal, 1.2 hard)
+at 0.4   the bot turns to look at him, and the spy sees the mark over that man
+at 1.0   he calls out: the coat is off, and everybody within 16 m turns on him
+out of sight for a second: doubt fades by 0.15 a second
+```
+
+At a walk, 5 m away, a normal bot therefore needs nearly three seconds to become sure. At 9 m he needs six, which is longer than it takes to walk past.
+
+**4. His work.** Telephone line: 90 ticks with Use. Bomb under a gun: 75 ticks, then seven seconds until it goes off. The knife: the takedown of chapter 6, and then one more question: does anybody *else* within 16 m see it? If not, the coat stays on.
+
+**5. It ends** with a shot, a wound, a flag, a gun or a seat, or doubt at 1. Everybody near hears, and he is a man with a pistol among his enemies. He needs another body.
+
+**Against a player** nothing is computed. He sees a soldier in his own army's coat with no blue patch. That is the clue, and it never lies.
+
+**When a bot is the spy.** From a minute and a half into the battle, a side without a spy may send one fallen rifleman back as one, and the next no sooner than two minutes after he dies. He fights like anybody until an enemy falls within 28 m in a quiet moment. In the coat he takes the first of these that is near enough: the telephone (110 m, at most every four minutes), a gun (70 m), a man's back (60 m). He only walks. Coming up behind a player, he waits two seconds within 7 m before he strikes, and then leaves that player alone for two and a half minutes.
+
+### 10.11 Step by step: the flamethrower
+
+1. Use within 1.8 m of the kit. It takes the place of his main weapon, which comes back when he lets it go. 240 ticks of fuel.
+2. The trigger held: each tick uses one. A jet goes out along his sights to 12 m, or to the first wall or plate.
+3. Every enemy inside it (30 cm wide at the nozzle and growing to 1.3 m) whom a line from him can reach loses 1 health that tick and burns for 30 ticks more at 0.2. So two seconds in the jet are 60, and the fire afterwards 6.
+4. Every bot within 16 m of him, or 4 m of where the jet ends, is *threatened* for a second and a half, and runs to whichever of eight points round him is furthest off or behind something.
+5. Three times a second the jet does 8 damage to what it touches. Wood burns (chapter 13).
+6. Empty, or dead: the kit falls. One with fuel lies there for a minute. Two minutes after it fell, a full one is back in the trench.
+
+### 10.12 Step by step: a weapon changes hands
+
+1. A man falls, and his weapon leaves his hands at the speed he had, with a little push away from the shot. It tumbles as a stiff bar: each tick both its ends are tested against the ground and boxes, it bounces, slides and comes to rest. Which way it tumbles comes from his number and the tick, so it lies in the same place on every screen.
+2. What falls is not always what he held: a bot with an automatic gun of the rarer kinds leaves something plainer, and one bot in ten also drops a trench club.
+3. It keeps the rounds it had. Somebody who holds Use near it swaps his own for it, and his own lies there in its place.
+4. After three minutes it is gone. At most 40 lie on the field at once, and a new one past that takes away the oldest.
+
+### 10.13 Step by step: a sniper's shot
+
+1. **Up** with the sight: half a second. For the first 0.8 seconds the crosshair is still settling and swings 1.7 times as wide as it will.
+2. **The wander.** The crosshair drifts by itself in a slow figure. How wide:
+
+   ```text
+   0.34° standing (60 cm at 100 m)
+   x 0.62 crouched, 0.3 with the barrel on a parapet or sill, 0.22 lying
+   x 1.9 while he walks      + up to 60% the worse he is wounded
+   ```
+
+   It is a real movement of his aim, as if the mouse had moved, so the round always goes where the crosshair is. He can lean against it with the mouse.
+3. **Hold the breath.** In a third of a second the wander falls to an eighth, and stays there for 4½ seconds. Past that his arms shake, 1.7 times the normal wander, until he lets go. His lungs fill again in about three seconds, and he needs two fifths of a breath to hold it again.
+4. **The shot** is like any other (5.9). The wander jumps to nearly double and is gone 0.7 seconds later.
+5. **If the man lives** he is marked for the sniper's whole side for 6 seconds.
+6. **The price.** His glass glints for enemies he looks toward, so they can find him.
+
+### 10.14 Step by step: the periscope rifle
+
+1. While he aims, the frame rises over 12 ticks: sights and muzzle end up 0.9 m above his eye, and stop earlier under a roof.
+2. From the floor of a 2.4 m trench he now sees and shoots over the parapet. The round starts up there, not at his shoulder. Everything else about the shot is the same, but for a loose aim (0.4°), since he lays it from a picture in a mirror.
+3. All the enemy can see of him is that mirror, 13 cm round. A round through it breaks it, and the rifle is an ordinary one until his next life.
+4. Bots don't carry it.
 
 **Where it lives:** `src/soldier-classes.ts`, `src/loadouts.ts`, `src/issued-kits.ts`, `src/class-mastery.ts`, `src/mastery-deeds.ts`, `src/gun-fittings.ts`, `src/ammo-box.ts`, `src/engineer-works.ts`, `src/repair.ts`, `src/spy.ts`, `src/bot-spy.ts`, `src/weapon-drops.ts`, `src/close-quarters.ts`, `src/flamethrower.ts`.
 
@@ -966,6 +1535,160 @@ Domination runs 9 minutes, capture the flag 8, and every attack is set to finish
 
 A mode against ever larger waves of attackers exists in the code and its tests, but players are not offered it.
 
+### 11.12 Step by step: one flag, one tick
+
+At the end of every whole tick, when everybody has moved and every round has flown, each flag that is in play is looked at.
+
+1. **Who is there?** Every living soldier is tested against the flag: within 6 m of the pole, feet within 1.1 m of the flag's own floor, and a clear straight line at knee-to-waist height (0.9 m) from him to the pole. He is left out if he is down, in a tank, climbing, hopping, falling, in an enemy coat, or a prisoner. For a flag that belongs to a whole building, being inside the building is enough.
+2. **Both sides there?** The flag is *contested*. Its control stays exactly where it is, and it pays nobody any points.
+3. **One side there?** Control moves towards that side by `speed / captureTicks`.
+4. **Passing the middle.** When control crosses 0 the old owner loses the flag and nobody owns it. Its points stop at once.
+5. **Reaching the end.** At full control the side owns it. Every one of its men in the ring gets a capture, the news goes out, and bots and spawn places use the new owner from the next tick.
+
+A worked example. Blue owns a flag (control +1). Three Germans walk in and the last defender falls.
+
+```text
+speed             = 1 + 0.25 x 2 = 1.5
+per tick          = 1.5 / 450    = 1/300
+from +1 to 0      = 300 ticks    = 10 s   -> nobody's; Blue's points stop
+from 0 to -1      = 300 ticks    = 10 s   -> red
+```
+
+If a British soldier jumps in at the 8th second and lives for 5 seconds, the Germans lose those 5 seconds but not what they had. If all three Germans leave, control also stays where it is: a flag does not drift back by itself.
+
+### 11.13 Step by step: the order things are settled in
+
+Two things can happen in the same tick (the last flag falls as the clock runs out), so the order is part of the rules.
+
+```text
+1  flags move
+2  each side's news of the flags is brought up to date (the crater map)
+3  every 90th tick: a point for each uncontested flag; then stop at the limit
+4  a counterattack is due?
+5  the mode's own rules: phases, lanes, orders, jobs, mission, reinforcements
+6  a short scene starts or ends
+7  clock and score limit
+8  is there a winner? -> 11.20
+```
+
+So a flag that falls in the last tick counts, and a phase taken in the last tick adds its time before the clock is looked at.
+
+### 11.14 Step by step: the final phase
+
+1. Each tick the game asks: are there 120 seconds or fewer left (or a quarter of a short battle), or has a side 80% of the points it needs?
+2. The first time the answer is yes, each side gets a **pool** of one return per soldier (four on Railhead). A horn and a line of text tell everybody.
+3. Each time somebody comes back, his side's pool loses one. Waiting out the five seconds costs nothing. Only the return does.
+4. At a quarter of the pool, and never fewer than three, the side is told its men are nearly spent. Its bots stop starting charges.
+5. At zero, whoever falls stays down. He watches a friend instead of coming back.
+6. When a side has no pool and nobody alive, it has lost, whatever the score says. If both reach that in the same tick, the score decides.
+
+### 11.15 Step by step: a phase falls
+
+On a battlefield with phases, with two flags open and the attackers in the second one's ring:
+
+1. The second flag reaches full control. Both open flags now belong to the attackers.
+2. Both **lock**. No defender can take them back.
+3. The phase number goes up, and the next flags open.
+4. The clock gets its bonus: `deadline = the later of (deadline, now) + seconds for this phase`.
+5. The attackers' pool gets its bonus: so many men for each soldier in the side.
+6. Shelling on the old line lifts and moves to the new one.
+7. Both sides' spawn places move (chapter 9 says how the exact spot is chosen). The attackers' are pushed back until they are at least 40 m short of the nearest open flag.
+8. The **lull** starts, unless the last one ended less than 30 seconds ago.
+9. If that was the last phase, the attackers win instead of all this.
+
+**The lull, second by second.**
+
+| Time | What happens |
+| --- | --- |
+| 0 s | The deadline moves 18 s later, so nobody pays for the quiet. Stray shells and new charges stop |
+| 0 to 18 s | A bot fires only if an enemy is within 10 m, he was hit in the last 4 s, or he is badly suppressed. He goes no nearer than 36 m to an enemy flag (a tank 60 m) |
+| | Anybody below 90 health dresses his wounds again. Bots look for wounded half as far again as they usually do |
+| 11 s | The guns open on the next line, if the map has a bombardment |
+| 18 s | The whistle. Charges are allowed again, and both sides go back to their ordinary orders together |
+
+**The counterattack at Ypres.** The first time an attacker comes within 4 m of the last flag's ring, a clock of 1.5 seconds starts. Then the game finds the defending rifleman, within 40 m of the flag, who has most friends round him. If he has more than two, he blows his whistle with that flag as the goal, and the charge runs as in section 6.8. It happens once.
+
+### 11.16 Step by step: one lane
+
+Take the north lane, whose files are A, D and G from front to rear. Only A is open.
+
+1. **A falls.** D opens in the same tick, whatever the other lanes are doing. The attackers are paid A's time and men.
+2. **A stays open for 60 seconds.** Both flags can now be fought for.
+3. **Nobody retakes it:** at 60 seconds A locks, unless there are men of both sides in it, in which case it waits for the fight to end. Only now do the spawn places of this lane move forward.
+4. **Or the defenders retake A** within the minute. The lane steps back: D closes and is put back wholly in the defenders' hands, however far it had gone. When A falls for the second time it pays nothing.
+5. **D falls while A is still open:** A locks at once.
+6. **The last flag falls:** it locks at once and the lane is finished. Its men are spread over the other lanes as they come back.
+7. All lanes finished: the attackers win.
+
+**Which lane is mine?** The one the player picked on the map. Failing that, the lane his squad is ordered to. Failing that, his number decides in turn, so the lanes fill evenly.
+
+**Where do I come back?** In my lane, behind its front line. If an enemy stands within 18 m of that place, one step further back.
+
+When only one lane is left, the defenders still spread out over the field's width, so that one narrow lane does not become a wall of men.
+
+### 11.17 Step by step: the three jobs
+
+**Clear the road.** The barricade is three pieces, and each goes as a third of the work is done.
+
+```text
+each tick, for the first barricade still shut:
+  hands = men of the attack holding Use within 1.8 m of it, an engineer counting 2
+  work  = work + min(hands, 3)
+  at 150, 300 and 450 a piece of it falls
+  an engineer's charge that bursts within 2.5 m: work = 450 at once
+when all barricades are open: the flag is the attackers'
+```
+
+One man: 15 seconds. An engineer with one friend: 5 seconds. Work is kept when a man stops, and shells do nothing to it.
+
+**Bring up the tank.**
+
+1. The attackers' tank will not go on unless a friend on foot is within 14 m.
+2. Each man walking beside it, four at most, mends 0.12 points of hull a tick: 3.6 a second. One that has lost its track rolls again at half strength.
+3. If its driver has been hit, somebody climbs in after 3 seconds.
+4. When it is within 13 m of the crossroads with a friend near, the flag falls. Those walking with it get the capture.
+5. If there is no tank (tanks are off, or it has just been lost), the ring works like any other flag until there is.
+
+**Blow up the gun.**
+
+1. An attacker holds **Use** by the gun for 120 ticks. Letting go for less than 12 ticks is forgiven. Two men cannot work on it at once.
+2. The fuse burns for 25 seconds, and both sides are told.
+3. A defender holds Use for 120 ticks: the bomb is out, and it starts again from step 1.
+4. Or the fuse runs out: a blast of 220 points within 9 m, the gun is wrecked, and the flag falls.
+
+**For all three:** the clock of a job starts when its flag opens. After three minutes the ring works as well. If men in the ring take the flag first, the rest of the job clears itself. Bots leave the job alone for the first 30 seconds while a player of their side is close. After that the nearest few are sent: 2 to a barricade, 4 to walk with the tank, 6 to set the bomb with 8 to keep the enemy off, and 3 defenders to stop it. They are picked again twice a second, and a man already on his way counts as 6 m nearer, so that the work does not pass back and forth.
+
+### 11.18 Step by step: one flag carried home
+
+1. **Taken.** A man who touches an enemy flag on its stand (within 2.2 m) and has none already becomes its carrier. If two touch it in one tick, the nearer has it.
+2. **Each tick, before he moves, his orders are cut down:** no fire, aim, reload, blow, throw, sprint, lying down, change of weapon or setting up a gun. Walking, hopping and climbing stay, because a trench can't be crossed without them.
+3. **His side's bots react** at the next half second. The five nearest within 40 m take places round him: one 5 m ahead, two beside, one behind, one ahead and to the side. In open ground one of them throws smoke 9 m in front of him.
+4. **The enemy's bots react too:** the four nearest (two on a small side) run him down.
+5. **He falls,** or is only wounded: the flag lies where he was. A friend of his who touches it picks it up and goes on. One of its owners who touches it sends it home at once. If both touch it in the same tick, the owners have it. After 20 seconds it goes home by itself.
+6. **He gets there:** within 3.5 m of his own side's drop point, one point. The stand he took it from stays empty for 30 seconds.
+7. **Level at full time:** overtime, up to two minutes. The next capture ends the battle in that tick.
+
+**How bots raid.** About three squads in five raid. They all go for the **same** enemy flag, and every 40 seconds they all change to the next, since a few men at each of three flags achieve nothing at any. Each party throws smoke 14 m ahead as it leaves its own front trench. In a raid a bot keeps walking while he shoots, and doesn't turn back for an enemy he has already passed. One who has not moved 0.6 m in a second steps sideways for a second and a half, left and right in turn.
+
+### 11.19 Step by step: a round of Changing Orders
+
+1. **Pause, 15 s.** Everybody is told the next order and its flag, and walks there. Nothing counts yet.
+2. **Hold.** Each tick in which a side owns the flag uncontested adds one to that side's count. 1,950 (65 seconds) wins. At 160 seconds whoever has more wins. If they are level, up to a minute more is played, and then the side whose men stand nearer has it.
+3. **Raid.** The side that won the last order attacks. Four seconds of **Use** at the enemy's great gun sets the charge. Twenty seconds later it goes up and the raid is won, unless a defender holds Use for four seconds first. If the 130 seconds end while a charge is burning, it is allowed to burn down.
+4. **Defend.** The flag by that gun, for 110 seconds. The side that lost the raid attacks it. Taken once, it is won.
+5. **The other raid.** Now the side that has not raided yet attacks.
+6. After each order the flag is settled on the winner and the count goes up. At three, the battle is over.
+
+### 11.20 Step by step: the last twelve seconds
+
+1. A winner is decided. Scores freeze. Blows half struck and grenades half thrown are cancelled. Called strikes and charges are cleared away.
+2. From this tick nobody loses health.
+3. Each bot has his own number, and by it he stops firing at some point in the first 80 ticks. So the noise dies away instead of being switched off.
+4. Between 14 and 50 ticks after his last round, a beaten bot throws down his rifle and raises his hands. A winner cheers. A winner within 9 m of a beaten man covers him instead.
+5. Up to 12 thrown-down rifles within 40 m of a player are real objects on the ground.
+6. A player who was lying wounded is helped up to 40 health, so that nobody ends a battle on his back.
+7. At 12 seconds the results appear, and the battle stops being played.
+
 **Where it lives:** `src/domination.ts`, `src/reinforcements.ts`, `src/offensive.ts`, `src/offensive-lanes.ts`, `src/flag-jobs.ts`, `src/lull.ts`, `src/counterattack.ts`, `src/phase-scenes.ts`, `src/ctf.ts`, `src/orders.ts`, `src/battle-close.ts`, `src/battle-length.ts`, `src/battle-modes.ts`.
 
 ## 12. The battlefields
@@ -1067,6 +1790,110 @@ It must be: brought about by a soldier, seen by everybody, and change how the ma
 
 New players are led to Railhead first (small, quick, easy to read) and then to Spring Offensive. Phones get a list of their own (chapter 22). Public battles go round the large and small maps in a fixed order.
 
+### 12.8 Step by step: a great moment
+
+Spring Offensive's church tower, with a British player who wants it down.
+
+1. **Made ready.** When the battle is made, every piece of the tower is given so many points that no ordinary shell can wear it down. The moment's state is *ready*, and the earliest tick it may be lit is written down.
+2. **At the charge.** He stands within 2.3 m and holds **Use**. His work is counted in ticks. Letting go loses it.
+3. **Lit.** The tick at which it will fall is fixed now: `now + fuse`. Everybody is told. A line of text and a mark show where, and whoever stands in the danger ground gets a warning on his screen.
+4. **Seven seconds before,** bots inside the danger ground leave it, and others won't walk in.
+5. **Put out?** An enemy who holds Use for 3 seconds at the charge stops it. It is ready again, but not for 30 seconds.
+6. **The bang.** The tower's fall is a drawn movement computed from that one tick, so each screen shows the same fall. The simulation doesn't move the stones.
+7. **The landing,** so many seconds later. Everyone within the danger ground (a strip along the line of the fall) dies. Anyone within 26 m of its edge is thrown down and shaken, less with distance. The lighter gets the credit for enemies. His own side's dead are nobody's.
+8. **The new ground.** The tower's boxes go and the fallen tower's boxes appear. Whoever would be inside one is put at the nearest free place within 8 m. Bots plan their routes again.
+
+**By shells instead.** Hits on the tower by shells that soldiers called add to a *strain*. At two direct hits it groans for 2.5 seconds and then falls, and nobody can stop it.
+
+**Bots.** The nearest two within 45 m go to light it, and three go to put it out. They wait 30 seconds after it may be lit, or two minutes if a player is on their side, and then until at least three enemies are within 38 m with three of their own about. With no enemy there, they do it after 2½ minutes (4½ with a player). If a player stands by the charge they leave it to him.
+
+**The mine at Ypres** differs in what goes. The crater is far too big to dig in one tick, so it opens in patches of 8 m, one every second tick, from the middle outwards, hidden behind the column of earth. Everyone above it dies. Beyond its lip a man in the open still loses up to 80 points over 14 m, and three tenths of that behind earth. Men are shaken as far as 60 m away. The blast goes out through what trees there are at 0.8 m a tick.
+
+### 12.9 Step by step: Railhead's wagons
+
+Where a train is depends on **the tick and nothing else**. Nothing about it is ever sent or saved.
+
+```text
+where(train, tick):
+  moves   = how many times it has set off by now (every 75 s)
+  from,to = the stops before and after this move
+  t       = share of this move's time gone, at most 1
+  offset  = from + (to - from) x t x t x (3 - 2t)     eased at both ends
+```
+
+Each tick, before anybody acts:
+
+1. Five seconds before it is due, the engine whistles. Bots keep 0.75 m clear of its side.
+2. The wagons' boxes are moved to the new offset.
+3. Whoever **stands on** a wagon is moved as far as it moved, and then takes his own step. So he can walk about on it. A climb on to it moves too. If a footbridge blocks him, the wagon goes on under him.
+4. Whoever **is met by** a wagon going faster than 1 m/s is killed. By a slower one, or by the trolley, he is pushed.
+5. Rifles and flags lying on a wagon ride along.
+6. When it stops, the bots' routes are worked out again, because doors have opened and shut.
+
+### 12.10 Step by step: a timber slide
+
+1. A player walks on to the head of the track (within 1.4 m) in the direction it goes. If the last sledge left less than 24 ticks ago he waits.
+2. He sits. From now on his feet don't move him. His place follows from how long ago he set off: pushed off at 2 m/s, gaining 4 m/s every second up to 12.5, then slowing by 5 m/s every second to leave at 4.5.
+3. He can look about and shoot. A flag carrier keeps his flag.
+4. He can jump off after a third of a second. He leaves with the sledge's speed, which carries him on.
+5. At the foot he stands up with that last speed and is walking again.
+
+### 12.11 Step by step: dark and cloud and fog
+
+Four maps limit how far a man can be seen. Each gives one number, **how far off this man shows now**, and everything asks for it: bots' eyes, machine gunners, and the marks a player can put on an enemy.
+
+| Where | How the number is found |
+| --- | --- |
+| Fort Vaux | No limit in daylight or within 7.2 m of a burning lamp. Otherwise 12 m, in the cistern 9. For a second after he fires, 45 |
+| Zeppelin | No limit inside. Outside in cloud 12 m, and a third further for a second after he fires |
+| Spring Offensive | The distance at which the fog has taken 80% of a figure. At the whistle about 45 m. It grows by an eased curve over 180 s, and then there is no limit. A third further for a second after he fires |
+| St Eloi, and Ypres by night | The light where he stands (chapter 8) |
+
+The picture is drawn from the same numbers, and a test keeps the two together. Neither a bot nor a player sees further than the other.
+
+**A lamp goes out** if a round passes within 0.22 m of it, or a blast reaches it with nothing in between. It stays out.
+
+### 12.12 Step by step: a sandbag wall in the fort
+
+1. A man of the garrison stands at one of the eight places and holds **Use**. The game refuses if it is already up, if enough ways to that flag are shut, if it came down less than 20 seconds ago, or if somebody stands in the way. It says which.
+2. After 5 seconds two boxes appear: one from the floor to 1.2 m, one from 1.62 to 2.05 m. What is left between them is the slit.
+3. Everybody's rounds meet those boxes as they meet any others. Nothing else makes the slit work.
+4. Each box has 90 points. One grenade beside it takes both. Or an enemy holds Use for 6 seconds.
+5. Bots' routes are worked out again each time.
+
+### 12.13 Step by step: the airship's three events
+
+All but the turn follow from the tick alone.
+
+- **Leaning.** She takes 4 seconds to lean, stays for the rest of the 20, and takes 4 to come back. Each time it is the other way. The floor of the battle does not tilt. The picture does, the crates slide (they are wagons, as in 12.9), and the cloud closes in.
+- **Burning.** Six seconds of smoke, then 40 of fire. Whoever is in it loses 34 points a second. Bots treat the stretch as 12 m longer than it is, so they go round when there is a way.
+- **Turning.** She turns up to 50° off her course as one side's lead grows to 30% of the score limit. Sun and clouds move round her. Nothing else changes.
+
+### 12.14 Step by step: news of a crater at night
+
+1. Twice a second, for each crater and each side: is one of that side's standing men within 18 m? Or is the crater lit, with one of them within 65 m who has a clear view of it?
+2. If so, that side's own copy of the crater is brought up to date: owner, control, how many men, and when it was seen. Within 18 m this is done every tick.
+3. If not, the copy stays as it was, however wrong it has become.
+4. The player's map and his side's bots read the **copy**. So a side will march to help a crater that fell a minute ago, and both are wrong together.
+5. A copy older than 20 seconds is drawn faded, with its age.
+6. When the battle ends, everybody sees how things really stood.
+
+### 12.15 Step by step: water and mud at Ypres
+
+1. How high the flood stands follows from the clock: a fifth at the start, full after 7 minutes, by an eased curve.
+2. Each shell hole fills with it, up to 0.45 m above its floor. Trench floors get a few centimetres, never above the duckboards.
+3. Between the two banks of the flooded valley, water lies at one level. Ground below it is wet and ground above is dry. So a shell that digs there lets the water in.
+4. At each step a man's pace is multiplied by what is under him: 1 on boards, 0.93 in mud, down to 0.82 in a flooded trench, down to 0.62 in water 0.4 m deep or more.
+5. Bots' routes count slower ground as longer, so they use the boards too.
+
+### 12.16 Step by step: the swing bridge at Mons
+
+1. In an attack it starts open. Nobody can cross.
+2. Each tick in which an attacker stands within 2.2 m of the winch and no defender does, one tick of winding is added. With nobody there, one is taken off. With both there it waits.
+3. At 150 (5 seconds) the span swings shut. It also shuts if the flag beside it falls.
+4. It never opens again, so routes change only once.
+5. One attacking bot in three who is within 50 m goes to the winch, swimming if he must.
+
 **Where it lives:** `src/maps/<id>/` (card, traits, light), `src/<name>-map.ts` (ground), `src/moments.ts`, `src/moment-plan.ts`, `src/mine.ts`, `src/rolling-stock.ts`, `src/timber-slides.ts`, `src/fort-lamps.ts`, `src/barricades.ts`, `src/airship-voyage.ts`, `src/flag-reports.ts`, `src/weather.ts`, `src/morning-fog.ts`, `src/swing-bridge.ts`, [ADDING_A_MAP.md](ADDING_A_MAP.md).
 
 ## 13. A world that breaks
@@ -1148,6 +1975,74 @@ Wood that a flame touches, and sometimes wood that a shell breaks, **burns** for
 
 Wire lies in lengths of a few metres. A shell or grenade that bursts almost on it cuts it, and so does a tank driving through or an engineer. Ordinary shelling is poor at it, as it was.
 
+### 13.6 Step by step: a shell breaks a street
+
+A called shell hits the front of a house at first-floor height, with the street's sandbags 3 m away. It has 260 points of force against things, over a reach of 5.25 m.
+
+1. **List what is near.** A coarse grid gives every solid piece within reach.
+2. **For each piece, measure** from the burst to the nearest point of its surface, and ask whether that point can be seen from the burst. If something is in the way, nothing happens to it. All of this is asked of the world *as it was*, so the order of the list changes nothing.
+3. **Take off points:**
+
+```text
+damage = 260 x (1 - distance / 5.25)
+for a piece of a building: x 1 within a metre, falling to x 0.2 at 3 m and beyond
+stone or concrete further than 1 m away: never below a quarter of its full points
+```
+
+| Piece | Distance | Damage | What is left |
+| --- | --- | --- | --- |
+| The wall that was hit (180) | 0 m | 260 | Gone |
+| The next length of wall (180) | 2 m | 260 × 0.62 × 0.6 = 97 | 83 of 180: half broken |
+| Sandbags in the street (160) | 3 m | 260 × 0.43 = 112 | 48 of 160: half broken, lower |
+
+4. **The hole.** The broken wall's box goes. The circle of the blast is about 1.15 m (0.7 m for a grenade), with an edge that wobbles by a fixed rule. Brick outside the circle stays as up to eight small boxes of 0.42 m cells. If less than a quarter of the wall would stay, it all goes. What can be walked or shot through is exactly what the boxes leave.
+5. **What did it hold up?** See 13.7.
+6. **Fire.** Each wooden piece that was smashed has one chance in five of catching.
+7. **The ground.** The same burst digs (13.8).
+8. **Wire** within reach of the burst is cut.
+9. **Tell everybody.** All of this is written as one *change*: which pieces have how many points, which ground moved, what hole. The bots' maps, the picture, and other players' pages all apply the same change, in the same order.
+
+### 13.7 Step by step: a house comes down
+
+1. The change says which pieces were lost. Only houses that own one of them are looked at.
+2. **What still stands?** Start from the ground. A piece stands if it needs no support, or if one of the pieces it rests on stands. Floors and roofs may also hang on to one neighbour that is itself carried from below. Go round again until nothing new is found to stand.
+3. Every other piece is **doomed**.
+4. **The wing.** If fewer than a third of a wing's bearing walls are left, the wing is doomed, except the corners and the chimney.
+5. **The stairs.** If every stair to a floor is broken, that floor and all above it are doomed.
+6. Dooming pieces can take support from others, so steps 2 to 5 are done again, up to six times, until nothing changes.
+7. **Nothing falls yet.** Each doomed piece gets a tick of its own at which it goes: 18 ticks, plus up to 17 by its own number, plus 3 for each floor up. So a house gives way from below, over about a second, with the pieces shaking meanwhile. Bots under it run.
+8. Each tick, up to 48 pieces that are due go, lowest first. Losing them may start more.
+9. Whoever is under a falling piece loses 50.
+10. **Rubble.** For each cell of 4 m, a heap grows with the number of floors that came down there: 0.5, 1.05, then 1.5 m. It is cover, and can be walked on. None is put on a flag or in a doorway.
+
+### 13.8 Step by step: a crater
+
+1. **The shape** is an uneven oval, from the place and the number of the shell. So each machine digs the same one without being told.
+2. **The bowl.** For each grid point in reach that the burst can see:
+
+```text
+q     = how far out it is, 0 in the middle, 1 at the rim
+depth = 0.98 m x (1 - height of the burst above it / 3.5) x (1 - q x q)^1.7
+```
+
+The depth is added to what is already dug. So the second shell in the same place goes deeper, but never below 0.9 m under the field.
+
+3. **A trench wall** the burst faces from inside the trench is cut back by up to 1.2 m. The first thing the blast meets must be earth: a roof or a screen protects the wall behind it.
+4. **Under a building or a bunker** nothing is dug.
+5. **Let it settle** (in the next tick, to spread the work):
+   - Any point that stands more than 0.11 m above its neighbour a quarter of a metre away is lowered until it does not. That is a slope of 45%, which can be walked. Trench walls that were not hit are left alone.
+   - A strip of earth under 2.5 m wide, left standing between two holes, slumps.
+   - If a good bite was taken from a trench wall, a mound up to 0.8 m high and 1.6 m round slides on to the trench floor. It can always be climbed.
+6. **What stood there comes down with it.** A man whose ground has gone falls to the new ground. Guns, flags, rifles and the wounded settle. A box with nothing under it drops or goes.
+7. Patches of 8 m that changed are drawn again, a few a frame, and the bots' maps of those patches are worked out again.
+
+### 13.9 Step by step: a fire
+
+1. A flame, or one smashed piece of timber in five, starts it. It burns for 70 seconds and smoulders for 80.
+2. Every 2.5 seconds it takes 3 points from all wood within 0.8 m. A revetment board of 40 is gone in about half a minute.
+3. A neighbour it has half burned has three chances in ten of catching, each time it is bitten.
+4. With eight alight, a ninth puts out the oldest.
+
 **Where it lives:** `src/destruction.ts`, `src/crater-shape.ts`, `src/kit-collapse.ts`, `src/house-kit.ts`, [HOUSE_KIT.md](HOUSE_KIT.md), `src/timber-fire.ts`, `src/vegetation.ts`, `src/standing-water.ts`.
 
 ## 14. Vehicles and mounted guns
@@ -1213,6 +2108,97 @@ Some machine guns belong to the map: in Ypres's pillboxes and on Sawmill's bridg
 ### 14.5 Siege guns, ships and aeroplanes
 
 The great guns behind the lines, the warships off Gallipoli and the aeroplanes overhead are mostly scenery with a clock: they fire and fly on fixed timetables read from the match's tick, so every screen agrees without a message. Two exceptions matter to play: the guns that are goals of Changing Orders and of Spring Offensive's last flag, and the observation aeroplane of a player's score streak (chapter 16).
+
+### 14.6 Step by step: driving a tank for one tick
+
+1. **Orders.** The driver (player or bot) gives a throttle from −1 to 1 and a turn from −1 to 1. His view turns freely and doesn't turn the hull.
+2. **Speed** goes towards `throttle × 1.3` (or 0.55 backwards) by at most 0.35 m/s each second. From standing it needs nearly four seconds to reach full speed.
+3. **Turn:** up to 11° a second, seven tenths of that on the spot.
+4. **Try the new place.** Sample the ground under both tracks there and work out height, tilt and the widest gap under the hull (14.1). It is refused if it leans more than 0.6 radians and more than now, or if something solid taller than 1.25 m, the edge of the map, or another tank is in the way.
+5. **Refused while turning?** Try going straight on without the turn. Still refused: stop.
+6. **A tree in the way** loses 6 points each tick the tank leans on it, and falls after about a second. Low walls, sandbags and brush are simply run over.
+7. **Men in the way** are pushed out to the side. One who can't be pushed is crushed if the tank is moving and he is an enemy. A friend with a wall behind him stops it.
+8. **Wire** under it is flattened, and stays flat for everybody.
+9. **A gap of 5.5 m or more** under both tracks: *ditched* for 20 seconds while the crew work it out. A bot driver stops before such a gap.
+10. **Trouble.** Once a second while it moves: a chance of 1 in 600 that the engine stalls for 8 seconds, rising to about 1 in 150 for a badly hurt one.
+11. **Stuck.** If it was asked to move for a second and a half, did not, and can't move in any direction, it is *wedged*. The game looks up to 9 m round for the nearest place the hull fits and eases it there at 1.3 m/s.
+
+### 14.7 Step by step: a tank fires
+
+**Machine guns.**
+
+1. Find the point the crosshair rests on.
+2. Of the tank's gun mounts, take the one whose arc covers that point best. If none covers it, nothing fires and the sight says so.
+3. Every 4 ticks a round leaves that gun towards that point, off by up to about 0.35° (more when the crew is being splashed by bullets). It is a real round like any other.
+4. After 250 it reloads for 4 seconds.
+
+**The main gun.**
+
+1. It sits low in the hull, so the crosshair may see a target the gun doesn't. A line is drawn from the gun to the target. If ground or a wall stops it more than 3 m short, the gun refuses and the sight turns red.
+2. The shell flies straight at 330 m/s, up to 90 m. A target 66 m away is hit 6 ticks later.
+3. Where it meets anything it bursts.
+4. Loading takes 105 ticks. Holding the button fires as soon as it is loaded.
+
+### 14.8 Step by step: killing a tank
+
+A Mark IV has 600 points.
+
+| What hits it | What it does |
+| --- | --- |
+| A rifle round | Nothing to the hull. *Splash* rises by 0.05, or 0.15 at the vision slits. It fades by 0.3 a second. At full splash its aim is four times as wild and a bot drives at half speed |
+| An anti-tank round | Goes through: hull points, more at the slits, sometimes the man inside |
+| A grenade against the plates | `100 × (1 - distance / 4)²`: 100 touching, 56 at 1 m, 25 at 2 m |
+| A shell | `299 × (1 - distance / 5.25)²`: 299 touching, 114 at 2 m |
+| A field gun's armour-piercing round | 200, and two times in five 60 to the man inside |
+
+- **Under 35% (210 points)** a track is gone. It can't move. Its guns still work.
+- **At zero** it is a wreck. The man inside is put out beside it with 35 points of burns. The 90 seconds to the next one begin. The killer gets a kill. The wreck stays as cover until two newer ones of that side have joined it.
+
+So two armour-piercing rounds stop it (600 to 200) and a third finishes it (from 200 to 0).
+
+### 14.9 Step by step: a bot takes a tank to a flag
+
+1. **Where to?** About every five seconds: a flag whose job is the tank comes first. Otherwise the nearest enemy or contested flag.
+2. **Which way?** The tank has a grid of its own, 3 m between points, 8 ways from each. A step is open if the hull fits at four places along it, facing that way. Each answer is kept for 40 seconds. The search (A*) opens at most 1,800 points, and makes at most 1,200 fresh checks a tick, so a long one runs over several ticks.
+3. **Drive** towards the next point. If it is more than 34° off, turn on the spot first.
+4. **Every third of a second, look:** the nearest enemy within 60 m who is not hidden by ground or smoke. Failing that, the nearest enemy tank.
+5. **Fire** machine guns in bursts of 14 ticks out of 24. The main gun is for tanks, for two or more men standing together, and for machine guns, between 12 and 80 m.
+6. **Stop** about 11 m from the flag and fight from there. Men on foot must take it.
+7. **No nearer after ten seconds?** The step it is on is closed for 45 seconds and another way is planned. The second time, the crew work it free.
+
+### 14.10 Step by step: a car for one tick
+
+1. **The player's keys** mean "go that way as I look". The wanted heading is the camera's, turned by the keys. The wheel is turned in proportion to how far off the car points. Going backwards the wheel is reversed.
+2. **Pull.** It gains up to 11 m/s a second from standing and less and less near its top speed (20 on a road, 15 off it, 3 in water). Brakes take off 10. A slope pulls it down with up to 8 m/s a second. A slope steeper than about 33° stops it and lets it roll back.
+3. **Turning.** The wheel's angle and the speed give the turn. At speed the wheel can turn less far.
+4. **Sliding.** The turn throws the car sideways by `speed × turn`. The tyres pull that back by their grip: 10 m/s a second on a road, 8 off it, 3 in water, and more the faster it slides. What they can't hold is the drift. Drifting costs speed. On a slope leaning more than 24° the tyres start to lose, and past 36° they hold nothing.
+5. **Leaving the ground.** If the ground drops away faster than the car falls, it flies: no steering, no brakes, until it meets the ground again.
+6. **Meeting something solid:** it bounces back at a fifth of its speed. Above 6 m/s the car loses 14 points for each m/s over. Above 8 the riders lose 9 for each m/s over.
+7. **Meeting an enemy** at 5 m/s or more: `10 × speed` damage. At 15 m/s that is 150. Friends are shouldered aside.
+
+At 15 m/s on grass, with a full turn of 1.9 radians a second, the turn asks for 28 m/s a second sideways and the grass gives 8. So the tail goes out, and the car keeps sliding until its speed has dropped to what the grip can hold. That is why a driver lifts off before a bend.
+
+**Losing it.** A round takes two fifths of its usual damage from the car. At zero it is a wreck, and its riders lose 40. A new one stands at the shed after 30 seconds. One left alone for 45 seconds more than 20 m from its shed is fetched back.
+
+### 14.11 Step by step: a field gun's round
+
+1. A man within 2.1 m of the seat presses **Use**. If enemies dug the gun in, it is his now. He kneels behind the shield.
+2. He looks, and the gun follows: for a player up to 120° a second sideways and 60° up and down. A bot's gun manages 17° and 7°.
+3. He chooses the next round, armour-piercing or explosive. If the other is in the breech, it has to come out and be loaded again.
+4. **Fire.** The shell leaves the muzzle at 400 to 450 m/s, off by at most 0.1°.
+5. Armour-piercing into a tank: see the table above. Into a man: 220 points. Anything else, or explosive: a burst, 170 points within 6.5 m. It digs nothing.
+6. **Reload,** 150 ticks (126 for the French gun). If a friend stands at the loader's place when the reload starts, 90 (76).
+7. Rounds from in front meet the shield, which is a real plate from 0.36 to 1.52 m high. From the side and behind nothing protects him.
+8. Blasts take its 420 points. At zero it is out for 75 seconds. An enemy tank that drives over it does the same.
+
+### 14.12 Step by step: setting up a machine gun
+
+1. The gunner presses the key, and the game tries the spot 1.25 m in front of him: level to 16 cm all round, room for the gun and for himself behind it, nothing in front of the muzzle, no other gun within 1.8 m, nobody in the way. If not, it says what is wrong.
+2. For 45 ticks he can't do anything else.
+3. He is fixed behind it. His view turns it up to 45° to each side, 13° down and 19° up.
+4. It fires as in chapter 5, with its own belt and its own heat.
+5. Pressing **Use** lets go of it. Walking away from it takes it down, and the belt goes with him.
+6. Hit by blasts for 130 points it is gone, and he has to get another from a crate or come back.
 
 **Where it lives:** `src/tanks.ts`, `src/tank-routes.ts`, `src/anti-tank.ts`, `src/sidecar.ts`, `src/car-rules.ts`, `src/gun-cars.ts`, `src/bot-sidecar.ts`, `src/bot-gun-car.ts`, `src/field-guns.ts`, `src/field-gun-stats.ts`, `src/emplacements.ts`, `src/map-armoury.ts`.
 
@@ -1326,12 +2312,12 @@ Every two seconds, for each side:
                send the nearest squads, 1.2 men for each enemy
 2. ATTACK  choose one main effort: few believed defenders, a short walk
                send at least 8 men, or 1.5 for each defender, and at least half of those free
-               keep to it for 20 s, whatever happens
+               keep to it for 60 s at least
 3. PIN     one squad to each other enemy flag, so that its garrison stays
 4. RESERVE with four squads or more, keep one back
 ```
 
-In attack and defend, a side with many flags to take at once sends the rest of its squads at the others. Defenders garrison evenly and stay.
+In attack and defend, a side with many flags to take at once sends the rest of its squads at the others. Defenders need to keep only one of the open flags, so they put most of their men at the strongest and an outpost at each other. Where lanes advance apart, they hold them all.
 
 The side's one strike of artillery a minute is kept for the flag the squads are about to go in on.
 
@@ -1403,6 +2389,170 @@ The team brain knows nothing about this game: it talks to a small description of
 ### 15.15 Proving it
 
 Bots are tuned by counting, not by feel. Seeded battles are played by the dozen without a screen, and the tools count who won, how long it took, how many men ran together, and **mistakes**: staring at an enemy, standing by a grenade, pressing at a wall, walking to and fro. A rule is kept only if the count improves on the same seeds.
+
+### 15.16 Step by step: from "somebody is there" to a shot
+
+A British bot walks up a lane. A German runs across it, 30 m ahead, from left to right at 5.5 m/s.
+
+1. **Tick 0: a look.** His look is due (every 5 to 9 ticks, by his number). He makes a list of enemies within reach by distance alone. That costs nearly nothing.
+2. **Could he notice him?** The German is inside his forward view of 63° each way. Otherwise he would have to be within 7 m, or have just fired within 40 m, or be marked by a sniper.
+3. **Is he allowed to?** Not if the man came back to life a moment ago, or wears our coat, or if the bot has been told to hold his fire.
+4. **Price the nearest eight** (15.4), and try them from the cheapest. Only now is a line of sight drawn, which costs most: is there a wall, smoke, or too many leaves in between? The first one seen is his man. Of men more than 59 m off he tries only one in each look.
+5. **Tell the side.** His sighting goes into the side's shared picture.
+6. **Ticks 1 to 27 and a bit: he reacts.** He waits 27 ticks and up to 18 more, drawn once for this sighting. Meanwhile:
+   - he brings his rifle up and turns, at most 4.3° a tick;
+   - his **confidence** climbs by 1/30 each tick he sees the man, and has to reach 0.75.
+7. **Where does he aim?** At each look he writes down where the man was, and works out how fast he goes from the last two looks. So his knowledge is up to a third of a second old. The round needs 0.05 s to get there. The right lead would be 0.28 m. He leads by 35 to 70% of it.
+8. **The drift.** To that point is added a slow wander: one random offset each second, blended smoothly into the next, inside a circle whose size is
+
+```text
+0.05 (0.04 on trench maps) x level x distance x state
+  level:    Easy 1.35, Normal 1, Hard 0.8
+  distance: 1 up to 60 m; + 1 for every 50 m beyond it
+  state:    (1 + 1.5 x suppression + 0.8 x (1 - confidence) + 0.08 x his own speed)
+            x (1 + 0.75 x the sway of his sights + shell shock)
+```
+
+At 30 m, calm and standing, the circle is 1.5 to 1.8 m across each way from the man. A man is half a metre wide.
+
+9. **Tick 35: may he fire?** Reaction over, confidence high enough, pointing within 7° of where he means to, and no comrade in the line. If there is one, he steps aside instead.
+10. **The shot** gets one more small random error, and leaves the barrel like anybody's.
+11. He fires two or three, then lowers his aim for about a second. After two to four seconds on one man his attention slips for about a second, unless an enemy is near.
+12. **The German reaches the corner.** He is out of sight, and the target is dropped. For two seconds the bot watches where he last saw him. If he shows again within 2.5 seconds, no reaction time is needed.
+
+So a runner who crosses 8 m of open ground is through in a second and a half, just as the first shot comes. That is the game's answer to "can I run across?": yes, once.
+
+### 15.17 Step by step: half a squad moves, half fires
+
+Five men meet enemies 35 m ahead.
+
+1. The squad is *in contact* when one of its men has seen an enemy in the last few seconds.
+2. Its living men are numbered 0 to 4. A bit flips every 75 ticks. On 0, the men with even numbers move and the others hold. Then the reverse.
+3. A holder stops and crouches. Past 18 m in open ground he lies down. He fires.
+4. A mover walks on along his route, still aiming, as long as his suppression is under 0.5. Over that he holds too.
+5. The two or three told to take the flag don't take turns. They go in while the rest fire.
+6. Under 12 m nobody takes turns: everybody fights as he can.
+
+On Easy they don't do this at all. They go on one by one.
+
+### 15.18 Step by step: choosing where to stand
+
+1. The squad's flag is known. The bot has no post, or stood at the last one for 8 seconds, or has made no way for 3, or is being shot at where his post gives no cover.
+2. **The list of posts** of that flag for his side is fetched. It is made once every 6 seconds for everybody: a grid of 2.1 m out to 10 m, 3 rings further out, windows and upper floors within 25 m. Each is tested for room and level ground, and given its cover from the enemy's side, 0 to 1.
+3. **Each post gets a price.** Lower is better:
+
+```text
+  0.12 x metres to walk
+- 11 x cover
++ 0.8 x metres away from the distance he wants to keep
+       (7 m; a defender and a man covering an attack want to be further out)
++ 8 x metres closer than 2.4 m to where a friend stands or is going
++ 1.5 x metres further than 8 m from his squad
+- up to 4 on the side the enemy comes from, for a defender
+- 8 to 20 for a window that looks at the enemy, + 20 for one that looks away
++ 35 if he is to take the flag and the post is outside the ring
++ a crumb of his own, so that two men don't think exactly alike
+```
+
+4. **Under fire,** the best few are looked at again, with cover from where the shots really come from.
+5. **Is there a way?** A route is searched for the best one. If there is none, the next, ten at most.
+6. He goes, and stays for 8 seconds after he arrives. For a flag that isn't ours, three men at a time choose posts in the ring itself. The rest shoot for them.
+
+A new post may need ten route searches. When a flag falls and forty men want one in the same tick, they are served in turn until that tick's 3,000 points are spent. The others keep walking and ask again in the next.
+
+### 15.19 Step by step: a route
+
+1. **The lattice** was made before the battle: points every few metres, and a line between two if the walking rules really take a man along it.
+2. Find the nearest point he can walk to, from him and from his goal. Answers are remembered.
+3. **Search (A\*).** Keep a heap of open points, sorted by *cost so far + straight distance to the goal*. Take the cheapest, look at its neighbours, write down a cheaper way to each. Stop at the goal.
+4. **Cost** is metres, plus extra for a step through danger (each metre counts as up to 3.6 more where men of his side have just died, and that fades within half a minute or so), water, gas, wire, or the airship's fire. So a longer, safer way wins if it isn't much longer.
+5. At most 3,000 points are opened. If that is not enough, he gets the way to the opened point nearest the goal, and searches again from nearer.
+6. **Walking it.** He makes for the first point. When he is within a metre of it and can walk straight to the second, he drops the first. That rounds off the corners.
+
+**When the ground changes:** the box round the crater or wall is marked. Only lines through that box are tested again, a few each tick. Everyone goes on using the old lattice until the new one is complete, and then all change in one tick. A man whose next step no longer exists plans again.
+
+**When he is stuck.** He has pressed to walk for a second and a half and moved less than 15 cm. Try his heading turned by 45° left and right, then 90°, 135° and 180°. Take the first in which the walking rules let him step, for half a second, and plan again. If he comes back to the same spot, begin with the next one.
+
+### 15.20 Step by step: what the side knows
+
+1. One of our squads sees a German at the mill at 10:00:00. A belief is written: this man, this place, this time. On Normal it reaches the side half a second later.
+2. For 3 seconds it counts as one man.
+3. Then it fades evenly to nothing at 20 seconds. Meanwhile it spreads on the map by 1.2 m a second, up to 16 m, since he may have walked.
+4. If somebody else sees him, it is written anew. If he is only heard, it counts as half a man. If he wounded somebody, seven tenths, in the direction of the shot.
+5. Each second the map is drawn: for each cell of 4 m, our strength and theirs, each man's falling away over 20 m.
+
+At 10:00:10 the commander counts the German at the mill as about six tenths of a man, somewhere within 12 m. If he left at once, the side still sends men to the mill. That is meant.
+
+### 15.21 Step by step: one plan of the commander
+
+Blue has 40 men in 8 squads. Flags: A and B blue, C and D red. Every 60 ticks:
+
+1. **Count.** Around each flag, within 30 m: how many enemies are believed there? A: 0, B: 3, C: 6, D: 2.
+2. **Hold.** B is threatened. It needs 3 × 1.2 = 4 men. The nearest squad goes. A squad already bound for a flag counts as 20 m nearer, so that plans don't swap squads about.
+3. **Main effort.** Price of each red flag: `1.5 × believed enemies + walk / 12 + 2 if somebody owns it`.
+
+```text
+C: 1.5 x 6 +  70 / 12 + 2 = 16.8
+D: 1.5 x 2 + 120 / 12 + 2 = 15.0   -> D
+```
+
+4. Once chosen, it stays for 60 seconds at least. After that it changes only for a flag more than 6 cheaper. An attacker who is winning ground at it stays longer.
+5. **Reserve.** With four squads or more, one stays at our flag nearest to D.
+6. **Mass.** D gets the most of: 8 men, 1.5 × 2 = 3, half of the 30 left. So 15: three squads.
+7. **Pin.** One squad goes to C, so that its six men stay there. What is left joins D.
+8. A squad sent against a flag stays on it for a minute, whatever the next plans say. It needs that long to walk there.
+
+**A defence with phases** thinks the other way round. The attackers need *every* open flag, so it is enough to keep **one**. The side picks the flag furthest from the attackers, counts each house near it as 15 m more, puts at least three squads there, and only an outpost at each of the others. Where lanes advance apart this doesn't help, so there it holds all of them.
+
+### 15.22 Step by step: a wave
+
+1. **The line.** Measure back from the flag: 38 m, 43, 48, 53, 58. The first distance at which the flag's defenders can't see the spot is where the line forms. Places are laid 2.4 m apart, 13 to a rank, three ranks.
+2. **Places.** Each rifleman of the attacking squads who is further out than the line takes the free place nearest him. Men already in the fight stay in it.
+3. **Waiting.** On his place he crouches and watches the front.
+4. **The whistle** blows when two fifths of the side's living men are in place, or the first has waited 22 seconds and six are there, or 44 seconds and three.
+5. **Shells first.** If the guns are ready, or will be within 6 seconds, the line waits for them. A strike is called 7 m in front of the flag. The whistle is timed so that men running at 5.5 m/s are 9 m from the flag as the last shell lands: from 48 m, seven seconds before it. They never wait longer than 16 seconds for it.
+6. **Over.** They run, and fight only what is within 9 m, until they are 15 m from the flag or 22 seconds have passed.
+7. **On the flag.** For 45 seconds from the whistle every man of it makes for the ring itself.
+8. Every third wave is a **big push**: it waits for three fifths of the men or 26 seconds, and one man in six throws smoke 4 seconds before.
+
+**The stand against it.** When the defence believes the flag is to be attacked:
+
+1. A line is laid 5 to 15 m in front, 2.6 m between places, 17 at most. At each place the distance with the best cover and a clear view ahead wins.
+2. One man in five stays back as a reserve.
+3. Whoever hears the enemy's whistle within 85 m stands to for 11 seconds: he takes his place and **holds his fire**.
+4. The first enemy within 27 m of any man of it, or the first man under real fire, looses the whole line at once.
+5. If the enemy gets into the ring, the reserve and three men of the line go in and clear it.
+
+### 15.23 Step by step: a man's nerve through a bad minute
+
+Normal level. Nerve is 1 at the start.
+
+| Time | What happens | Nerve |
+| --- | --- | --- |
+| 0 s | | 1.00 |
+| 2 s | A man of his squad falls 6 m away: − 0.12 − 0.08 | 0.80 |
+| 4 s | He is hit for 40: − 40 × 0.005 | 0.60 |
+| 4 to 9 s | A machine gun keeps him at suppression 0.9: − (0.9 − 0.3) × 0.09 each second | 0.33 |
+| 9 s | **Shaken** (below 0.55) and suppressed over 0.4: **pinned**. He stays down and fires back | |
+| 10 s | Another man falls 10 m away: − 0.12 | 0.21 |
+| 11 s | One more: − 0.12 | 0.09 |
+| 11 s | **Broken** (below 0.2). He runs back 22 m and doesn't fire | |
+| 23 s | He rallies | 0.45 |
+| after 3 s of calm | + 0.03 a second, or 0.048 with three of his squad within 10 m | |
+| about 35 s | He is steady again and goes back | 0.56 |
+
+Killing an enemy gives 0.06 back at any time.
+
+### 15.24 Step by step: one tick's thinking
+
+1. The tick starts with a full purse: 3,000 points. A point is about ten microseconds of work, but it is **counted**, as points opened in a search and ground samples taken. It is never measured with a clock, so a slow machine and a fast one play the same battle.
+2. Bots are served in order. Each first runs his own list (15.2), and what it costs is taken from the purse.
+3. When the purse is empty the rest repeat their last order: go on walking, aiming, firing. Presses of a key are not repeated.
+4. A bot who has waited 6 ticks may still decide past the limit, up to 5,000 points for the tick. Past that, three at most.
+5. In battles of 48 a side or more, each bot decides every other tick anyway.
+6. At 60 steps a second the bots' decisions for the next tick start in the half tick before it, up to 700 points, so that the load is even.
+
+A player doesn't notice a bot being 100 ms late. He notices a hitch of 100 ms at once. So bots always give way.
 
 **Where it lives:** `src/bot-brain.ts` (the soldier), `src/ai/` (side, squad, nerve, targets, waves), `src/engine/nav/` and `src/navigation.ts` (routes), `src/village-tactics.ts` (posts), `src/bot-*.ts` (one habit or job each), `src/bot-settings.ts` (levels), [BOT_BRAIN.md](BOT_BRAIN.md), [BOT_SCORECARD.md](BOT_SCORECARD.md).
 
@@ -1478,6 +2628,69 @@ They have four minutes to do it and two to get home to a flag their side holds. 
 
 One key marks what a player looks at, for his side to see: an enemy, a place, a thing. Calls are wordless.
 
+### 16.7 Step by step: one order to the section
+
+1. **Falling in.** When the player first does something, the five free bots nearest him become his section. A bot who is driving, crewing a gun or carrying a flag isn't free. Every ten ticks the count is put right.
+2. **He presses the key.** The game asks, in this order: is a flag within 5° of the middle of his view, no more than 160 m away? A gun he could man? Otherwise, where does his look meet the ground within 70 m?
+3. That becomes the section's **order**: storm, man or hold. If it is the same as the order they have, or he looked at nothing, the order becomes *form on me*.
+4. **Each man gets a place** from the order: in the flag's ring, round the gun, spread over the ground pointed at, or in file behind the player along the way he has really walked. So they follow him through a trench and don't climb out of it.
+5. In his own thinking (15.2) this place takes the place of the commander's. Everything above it still comes first: grenades, shells, gas. He aims, fires and hides with an ordinary bot's skill.
+6. **Following.** He starts walking when the player is 4 m ahead and stops at 1.5 m. Past 14 m he runs, whatever he is shooting at.
+7. **Done.** When the flag is theirs, or the gun is free of enemies, the order ends and they form on him again.
+8. **He falls.** They are on their own, and fight for the flags. If he comes back more than 90 m away from them, they stay there until he is nearer.
+9. **One of them falls.** His place is empty for 12 seconds. Then the nearest free bot takes it, without a stripe.
+
+### 16.8 Step by step: score, and what it buys
+
+1. Something happens: a death, a capture, a rescue. At the start of the next tick the list of what happened is read, and whoever earned something gets it: `bar = min(500, bar + points)`.
+2. A kill by a player at B, which his side holds: 50, and 25 more because one of the two stood within 14 m of the flag.
+3. At 500 the key lights up. He can wait. More score adds nothing.
+4. **He presses it.** It is refused, with the reason, if he is down, in a vehicle, climbing, carrying a flag, or if his side's aeroplane is out.
+5. The bar goes to zero. His place, weapon and ammunition are written down, and his body is taken off the field.
+6. **Where does she fly?** Round the middle of the twelve enemies nearest to where he stood: a circle of 46 m, 28 m up, at 17 m/s. That is once round in 17 seconds.
+7. **For 30 seconds** he has the observer's gun and four bombs, one a second at most. The gun turns by itself to stay on the place he looks at, for nine tenths of her turning. The last tenth is his.
+8. **Orders to the pilot:** *go round there* moves the middle of the circle. *Low pass* flies at 12 m along his line of sight at 25 m/s. *Pull up* goes to 52 m, where less reaches her. She leans into a turn and needs time to get round.
+9. Enemies close to where he looks (within 7°) are marked for his side for 12 seconds.
+10. **Time is up.** He is back where he stood with what he had. If an enemy is within 8 m of that place, or something has been built there, he comes back with his side as if he had fallen. Nobody can hurt him for 3 seconds.
+
+### 16.9 Step by step: a man in steel plate
+
+1. Every player is on one side, and 2½ minutes have gone.
+2. Once a second the other side looks for a man to put in plate: a bot who has just come back, more than 16 m from every player. After 15 seconds without one, any bot will do.
+3. He gets 240 points of plate over his own 100, and a machine gun with 300 rounds.
+4. He can't run, crouch, lie down or use sights. Nothing suppresses him. Both sides see where he is all the time.
+5. **Where does he go?** To a player within 45 m. Otherwise to the nearest flag his side wants. He stops 9 m from a player he can see and fires from there.
+6. **Each hit** is charged to the plate first:
+
+| Hit | Damage | Plate loses |
+| --- | --- | --- |
+| A rifle round | 100 | 40 |
+| A grenade close by | 120 | 192 |
+| An anti-tank round | 100 | 250: through, and the rest goes to the man |
+| A bayonet in the back | 100 | nothing: it kills him |
+
+7. When the plate is gone he is a man with a machine gun.
+8. The next one comes 200 seconds after he has fallen.
+
+### 16.10 Step by step: a squad job
+
+1. A flag falls, and the lull begins (11.15). The game looks for a job that can be done: at least 2½ minutes since the last one, at least three minutes left on the attack's clock, and no enemy spawn within 26 m of the place. It takes one at random, but not the last one again.
+2. **The offer** stands through the lull and 8 seconds more. One *yes* is enough for the squad.
+3. **Go.** Four minutes. Anybody who has been within 30 m of the gun is now a *raider*.
+4. One man holds Use for 4 seconds to set the bomb. An enemy needs 8 seconds to take it off. If he does, they have at least 25 seconds to set another.
+5. **16 seconds later** the gun goes up. For 20 seconds the enemy's bots don't notice raiders more than 10 m away, unless they are shot at. That is the chance to slip off.
+6. **Home.** Within two minutes one raider has to stand at a flag his side holds, at least 60 m from the gun. Each one who does gets 200 points.
+7. **Won:** no enemy artillery until the next flag falls, and for 90 seconds at least. Then a new gun is put up when no player is within 70 m of it.
+8. **Failed** (too late, or all raiders down): for 45 seconds the enemy may charge, twice at most, from up to 60 m.
+
+### 16.11 Step by step: pointing at something
+
+1. The key is pressed. At most once in a second and a half.
+2. **What is under the sights?** In this order: an enemy within 3.4° of the crosshair whom the player can really see (150 m, less in fog); an enemy tank; a wounded friend; a flag; otherwise the place his look ends, up to 200 m.
+3. The mark stays on a man or tank for 6 seconds and goes where he goes. On a place it stays for 8.
+4. If a friend's mark is under his sights, the press *answers* it: the friend sees "on my way".
+5. An enemy in our coat is not marked as an enemy, so a mark does not give a spy away.
+
 **Where it lives:** `src/section.ts`, `src/muster.ts`, `src/charge.ts`, `src/valour.ts`, `src/gunner-turn.ts`, `src/gunship.ts`, `src/iron-rules.ts`, `src/iron-trooper.ts`, `src/squad-job.ts`, `src/job-state.ts`.
 
 ## 17. Missions
@@ -1521,7 +2734,7 @@ Every mission is tested by **scripted players** that must win most of the time o
 
 ### 17.4 Eye in the Sky
 
-*Spring Offensive, in fog.* Two airmen are down. One player has the observer's gun and eight bombs in an aeroplane circling above; the others go on foot. (Alone, a player changes between the two at will.) Cut the pilot out of his wreck, free the observer before his guards get him to their trench, and bring both to the ruined church. Then the fog lifts on a whole attack: up to 120 men and a tank. Hold for 90 seconds, then drive both home in a car under the aeroplane's gun.
+*Spring Offensive, in fog.* Two airmen are down. One player has the observer's gun and eight bombs in an aeroplane circling above; the others go on foot. (Alone, a player changes between the two at will.) Cut the first out of his wreck and carry him to the ruined church, then free the second before his guards get him to their trench, and bring him there too. Then the fog lifts on a whole attack: up to 120 men and a tank. Hold for 90 seconds, then drive both home in a car under the aeroplane's gun.
 
 ### 17.5 The Last Charge
 
@@ -1532,6 +2745,179 @@ Every mission is tested by **scripted players** that must win most of the time o
 *Flanders from the air.* A pilot and an observer share each of two aeroplanes. Cross the lines in formation, burn three balloons, bomb a moving train or an airfield, fight a whole squadron and then its leader (a triplane that turns inside everybody, a diver from above, or two brothers), put out a fire on the wing, and land without an engine.
 
 Flying is made easy: the pilot **looks** where he wants to go and the machine banks and pulls after his look. It stalls below about 70 km/h. Clouds hide anyone. The further an enemy falls behind, the faster he comes on, so nobody is bored. Two or three enemies attack at a time; the rest circle.
+
+### 17.7 Step by step: the director
+
+This runs under every mission, once a tick, whatever the story is.
+
+1. **Deal the cards.** When the mission starts it draws one number, and everything that differs between two goes comes from it: where the guards stand, which jobs are offered, what goes wrong and when. Each question has its own name ("patrol", "trouble 1"), and the answer is worked out from the number and the name. So the order in which questions are asked never matters, every player's machine gets the same answers, and a go that restarts from a checkpoint meets the same guards again.
+2. **Measure the heat.** One figure from 0 to 1 says how hard the party is pressed:
+
+   ```text
+   each wound                  + health lost / 160, divided among the party
+   a man goes down             + 0.45
+   an enemy killed close by    + 0.05
+   no enemy within 22 m        - a little each tick (full to empty in 26 s)
+   ```
+3. **Let it peak.** At 1 the fight is allowed to stay at its height for 5 seconds.
+4. **Rest.** Then nobody new is sent for 16, 12 or 9 seconds (Easy, Normal, Hard). The rest ends only when the heat has fallen below 0.4, but never lasts more than twice that long. Enemies already there go on fighting.
+5. **Send men.** Outside a rest, the mission's own script asks for reinforcements: "up to three hunters, one every 12 seconds". The director brings a man on at a door, trench mouth or hatch well away from every player, where none of them can see him appear. He takes the place of an enemy who has not been seen yet, or of the one who has been dead longest, so the number of soldiers never grows.
+6. **Play a beat.** Dramatic events (a plane crashes, a fire breaks out) are dealt in advance, 20 to 35 seconds apart. Six seconds before one, the field goes quiet, so that it lands in silence. A rest follows it. A new part of the mission is left alone for its first 8 seconds, so that nobody has to read and fight at once.
+7. **Work at the jobs.** Almost every job is the same: stand within reach, hold **Use**, and a ring fills. Letting go keeps what was done. Two players can't fill it faster, but one can guard the other.
+8. **Get up again.** A player who is down can be bandaged by another. If nobody else is standing, he can hold **Use** for 3 seconds and rise with 45 health. The party has three, two or one of these by level.
+9. **Lose.** The mission fails when nobody stands and nobody can rise, when its time runs out, or when its own condition is broken (the airship burns with them aboard, the captive is lost). The next go starts from the last checkpoint.
+10. **Empty places.** With fewer than four players the other places are simply empty. Somebody who joins late appears beside a friend who is on his feet.
+
+### 17.8 Step by step: how a guard notices somebody (Lights Out)
+
+Every guard has a doubt between 0 and 1 for the whole party. Each tick:
+
+1. **Can he see that far tonight?** Darkness gives a distance: a few metres in the open dark, much more near a lamp, under a flare or in the searchlight.
+2. **Shrink it for stance and movement.** Standing counts in full, crouched 0.62, crawling 0.38, lying still 0.12 to 0.18.
+3. **Is the man inside it,** within 60° of where the guard faces, with nothing solid between? If so, doubt grows:
+
+   ```text
+   pace  = from 0.45 a second at the edge of that distance to 2.8 a second close up
+           (7 a second within 2.6 m)
+   doubt = doubt + pace * (0.4, 0.6 or 0.65 by level) / 30
+   ```
+
+   At Normal a man at the edge of sight has nearly four seconds to get out of it; one right in front of the guard has a little over half a second.
+4. **Does he hear something?** A runner within 15 m, a walker within 6.5. Crouched men are silent. Hearing alone never takes doubt past 0.6: he comes to look, but he doesn't shout.
+5. **Act on it.**
+
+   | Doubt | What he does |
+   | --- | --- |
+   | 0.3 | Stops and turns toward it |
+   | 0.5 | Walks there (up to 24 m), and stops 3 to 5 m short |
+   | 1 | Is sure. He raises his rifle, and **shouts** 2.3 to 3.3 seconds later |
+
+   With nothing more to see or hear, doubt waits 3 seconds and then fades by 0.16 a second.
+6. **Other ways to be sure.** A shot within 26 m, or a body within 11 m, makes him sure at once. A shot within 75 m gives 0.9. A thrown tin within 15 m gives 0.65 for 4 seconds: enough to send him to the tin, never enough for a shout.
+7. **The shout.** If he is killed before those seconds are up there is no shout. If he gets it out, everybody within 17 m wakes, and one man runs for the gong, up to 60 m. Four seconds of ringing wake the whole trench. If nobody reaches the gong, the noise wakes them all after 25 seconds anyway.
+8. **After that** there is no more hiding: 3 or 4 hunters are after the party at once (one more for each extra player), and a new one comes every 9 to 13 seconds.
+
+**A flare** warns for 2 seconds as it climbs, burns for 9, and is followed by 10 to 16 dark seconds. Under it a *moving* man is seen from 40 to 60 m away; a man who stands still is seen no further than in the dark. That one rule makes the whole party freeze together.
+
+**An example.** Two players crawl up to the wire. A flare goes up; they lie still and the sentry's distance for them stays at under two metres. It goes out. One runs for the trench, 12 m from a guard: heard, 0.6, and the guard walks over. The other throws a tin behind him. He turns to it. A club from behind ends it with no shot, and the body is dragged out of the lamp's light before the patrol comes round.
+
+**The job itself:** cut the line (3 s), find the plans (4 s), perhaps put out the lights (1.5 s at the generator). The theft is found out 40 seconds after it is done, 60 if the telephone was cut, 3 if somebody has shouted. Then run for it: the mission is won when everybody who still stands is within 5 m of their own trench.
+
+### 17.9 Step by step: the airship, from the wing to the fall
+
+1. **The ride.** The party lies on the wings of two-seaters that come up through the cloud one after another. At 17 seconds one of the other machines is shot down beside them. From 31 seconds they may let go; at 34 they are off whether they meant to or not. The drop is less than a second. That is the first checkpoint, and the mission's clock starts here.
+2. **Quiet.** Nobody hunts them until they have done a job or killed somebody, or for 40 seconds.
+3. **The jobs,** in any order. Which engine car, and which two of the four small jobs, were dealt at the start.
+
+   | Job | How |
+   | --- | --- |
+   | Engine car | Plant a charge in 3.5 s; 9 s to get back inside. Whoever is still out in the car falls with it |
+   | Bomb racks | Two levers, 2 s each. With the second, tons lighter, she leaps |
+   | Radio | 2.5 s. Hunters then come 1.7 times less often |
+   | Gas valve | 3 s |
+   | Petrol | 2.5 s to start it running; it catches 6 s later |
+   | Officer's key | He changes his place every 14 s; find him, and take it |
+4. **Hunters.** One or two at a time for one player, and a little more for each friend, every 10 to 15 seconds, always from a door at least 16 m away.
+5. **The crash.** One of their own aeroplanes is hit. It is seen for 5 seconds as it comes, strikes her side, hurts whoever is near (45), and leaves a hole across the gallery that has to be jumped or climbed round.
+6. **Take the wheel.** Second checkpoint. Tying it takes 2.5 seconds. Then:
+
+   ```text
+   turned = turned + 1/84 a second          (1.4 times as fast with a player at the wheel)
+   if an enemy is alone with the wheel for 3 s: he cuts it loose,
+        and she swings slowly back until it is tied again
+   rushes at 3%, 20%, 50% and 80% of the turn; the last two from both ends at once
+   something breaks at 33% and at 64%: one of the party has to leave and mend it
+   ```
+7. **They meet.** The two airships touch bow to bow, and fire comes aboard at the front.
+8. **Run.** The party has to get from the bow to the stern through the whole ship. The fire is a moving wall:
+
+   ```text
+   start   18, 14 or 11 m behind the last man
+   speed   3, 4 or 4.7 m/s, and up to 2.4 times that while it is over 17 m behind
+   waits   6 s, once, when somebody falls
+   inside  40 health a second
+   ```
+
+   So it is always close enough to hear, and nobody is beaten by it alone. Walls and floors break behind them as it passes.
+9. **Jump.** Off the stern. **Jump** or **Use** opens the parachute from 0.6 seconds after stepping off; by 3.2 it opens by itself. His fall slows from up to 17 m/s to about 3, and he looks about as he hangs there and watches her break up above him.
+
+### 17.10 Step by step: the church in the fog (Eye in the Sky)
+
+1. **Two halves of a party.** One player sits in the aeroplane with a machine gun and eight bombs. She circles a point that slowly follows the men on foot (12% of the way each second), a little toward the enemy. He can send the pilot over in a low pass, up high, or to another place, and it stays there until the men are 85 m from it.
+2. **His eyes are theirs.** Whoever is near his line of sight is marked for those below, who can see only a few metres in the fog. This is what makes the two halves need each other.
+3. **The first airman.** 16 seconds to cut him out of the wreck. At 30% of it a patrol of two to four men comes. He can't walk: somebody takes him on his back, and has only a pistol while he carries him. Let fall, he can be picked up again in a second and a half.
+4. **The second airman.** As soon as the first lies in the church, the news comes that the other has been caught. Guards (three to five) walk him to their own trench: 100, 75 or 60 seconds. They see the party at 40 m and turn to fight for 6 seconds at a time, which stops them. Once no guard is within 6 m, his rope takes 2.5 seconds to cut. He then follows by himself. A bomb of ours within 5.5 m of him kills him.
+5. **Back to the church** with him.
+6. **The fog lifts,** over 14 seconds, and there they are: squads of five, a new one every 4 seconds, walking, 70 to 120 men in all. They come on past and toward the church. Within 36 m some turn on the party, but never more than four, six or eight at once; the others halt at 25 m and fire, seldom and wide. That is why a hundred men look like the end of the world and can be held by three. A tank comes after 9 seconds (on Hard a second one 20 seconds later).
+7. **Hold for 90 seconds.** The church is lost if an enemy stands in it for 10 seconds with none of the party within 18 m.
+8. **Ground fire.** Machine guns within 125 m wear the aeroplane down: nearly twice as fast in a low pass, a third as fast up high. When she has had enough she catches fire and turns for home; the gunner beats it out (9 seconds held, 24 if he does nothing) and she comes back. After too many times she is lost.
+9. **Home.** A car takes them all. It drives itself, at 14 m/s, through three to six road blocks, which the man above must open with the bombs he has left and the men in the car with their rifles.
+
+**Alone,** a player changes between the gun and the ground whenever he likes. Whichever he leaves goes on by itself: on foot a scripted man walks to the next job, lies low when he is badly hit, and fights whoever comes within 14 m.
+
+### 17.11 Step by step: a horse, and the charge (The Last Charge)
+
+**The horse, each tick:**
+
+```text
+paces:   halt 0    walk 1.8    trot 4.1    canter 7.1    gallop 11.6   (m/s)
+forward: one press = one pace up; held = another every half second
+speed:   + 2.6 a second up to his pace, - 4.2 a second down to it
+turn:    toward where the rider looks: 2.7 rad/s standing, 0.72 at the gallop
+spur:    2.3 m/s more for 5 s, then 14 s to get his wind back
+```
+
+1. **Something in the way.** He tries to go round it by himself: a little to one side, then the other, then further (23°, 46°, 69°). Only if none works does he stop. A player should never be stuck on a tent peg.
+2. **Jumping.** Over 4.3 m/s upward he clears a wall of 1.12 m and any trench on the field. Taken too late or too slow, he scrambles across at half speed instead of refusing.
+3. **The horse is the weapon.** If any part of him touches an enemy while he moves faster than 1.2 m/s, that man is dead. Nothing has to be aimed.
+4. **The sabre** is a cut of half a second, whose edge is live for about a fifth of a second in the middle. Above 8.5 m/s it can also be held out straight ahead.
+5. **Being hit.** A round meant for the rider goes into his horse, who has 100 health of his own; the rider feels about a fifth of it, and nothing once he is below 30. So nobody is shot out of the saddle: the horse always goes first. When he falls, the rider is thrown and lies for a second and a half; he fights on foot, and a loose horse comes to him from up to 42 m away. Or a friend pulls him up behind.
+
+**The charge, step by step:**
+
+1. They line up at sunset, three lines of 32 riders, with the players among them, for 20 seconds.
+2. **On rails.** To the first trench everyone's pace is set by the story: walk, trot, canter, gallop. A player steers up to 7 m to either side, and can spur, jump and cut. The fire takes a quarter to two fifths of the *other* riders (24, 32 or 40% by level), and more of them the nearer they come. Only about one enemy in ten aims at a player. The field artillery's shells are mostly for the eye: they kill within 3 m and keep heads down.
+3. **The trench** is jumped, and the horse is free. One rider in four jumps down there and clears it on foot.
+4. The riders who are left ride on over the trenches, cutting at whoever is under them, and now and then one is brought down.
+5. Each **battery** is silenced by killing its crew.
+6. The **wells.** An engineer lights fuses at three wells, one 32 seconds after another; they burn 120, 85 or 60 seconds. Pull one out in 3 seconds. Two lost wells lose the battle.
+7. **Last stand,** 55 to 70 seconds, with attacks at 4, 21 and 38 seconds. An enemy who stands within 4.5 m of a well with no friend beside it lights it again in 4 to 6 seconds.
+
+### 17.12 Step by step: flying, and a fight in the air (Dawn Patrol)
+
+**One thirtieth of a second of flight.** The same rules fly the player's machine and the enemy's.
+
+```text
+speed  + engine * throttle - drag * speed² - gravity * 0.8 * (how far the nose is up)
+held   = how well the wings carry her: 1 well above stalling speed, 0 well below
+bank   toward 2.6 times the angle between the nose and where he looks (at most about 70°),
+       at no more than 2.7 rad/s
+turn   by how far she is banked; the last few degrees by the rudder
+nose   toward where he looks up or down, at no more than 0.95 rad/s
+if held < 1: the nose drops by itself and she sinks, up to 7 m/s, until she has speed again
+move   along the nose
+```
+
+1. **The pilot only looks.** To turn right he looks right: she banks, pulls round, and levels out by herself as her nose arrives.
+2. **She looks after him.** With the engine open she pulls up by herself before the ground ahead, turns back at the edge of the map, and won't climb through the cloud's ceiling. With the engine shut he is taken to mean it: that is how he lands. Touching down works if she sinks slower than 7.5 m/s and is not banked more than about 34°.
+3. **Two guns.** The pilot's fires forward through the propeller: 10 rounds a second, 600 in all, 7 damage. The observer's faces back: 9 damage. When she turns, his gun comes round by itself to stay on what he was looking at, or he could never hit anything.
+4. **Aiming at something that moves.** A round flies 420 m/s *plus* the way of the machine it came from. Online, it is judged by where the enemy stood on the shooter's own screen, as on the ground (20.11).
+
+**How an enemy attacks:**
+
+1. Over 190 m away, he flies for a point behind and above his victim's tail.
+2. Nearer, he points his nose where a round and the victim would meet.
+3. Within 210 m, with his nose less than 6° off that point, he fires, in bursts of a second with pauses between.
+4. Within 34 m he breaks off, climbs away to one side, and stays away for 6 to 9 seconds.
+5. **Nobody is outrun.** From 130 m behind he starts to gain speed his machine doesn't really have; at 330 m he comes on 14 to 22 m/s faster than his victim. Close behind, he throttles back instead of flying past.
+6. **Clouds.** If his victim is in one he has lost him, and casts about for 3 seconds more after he comes out.
+7. Only two or three are ever after the players. The rest chase the others of the squadron, and that is to be seen: such a friend lasts 22, 17 or 14 seconds with an enemy on his tail. Shooting that enemy below 60% of his health makes him let go, and the friend is saved.
+
+**From below.** High up, shells burst round her. The longer she flies straight, the closer: from about 29 m wide to 9 m after ten straight seconds. A turn or a cloud spoils their aim again.
+
+A quarter turn takes her about two seconds.
+
+**The day, in order:** take off in formation; cross the lines; three balloons (190 points each, and the winch hauls each down from 250 m toward 95 m once they know, unless the lorry is smashed); a moving train of eight wagons at 14 m/s, where one wagon's shells set off the next, or an airfield of eight machines that start to roll 12 seconds after they hear the engine; a dogfight with twelve; their leader; a fire on the wing (the observer climbs out in 1.6 seconds and beats at it for 8, while the pilot holds her straight, since a hard turn leaves him only able to hold on); and a landing with a dead engine, gliding nearly 4 m forward for each one down.
 
 **Where it lives:** `src/missions/` (one script each, `director.ts`, `pacing.ts`, `crew.ts`, `variety.ts`), `src/cavalry/`, `src/flight/`, `src/gunship.ts`, `src/night.ts`.
 
@@ -1552,6 +2938,29 @@ A British depot with four things to do. All of it uses the real game: real weapo
 **Ten exercises** cover everything else, one at a time and without a clock.
 
 **Free practice** lets a player bring any kit and shoot at anything.
+
+**Step by step: one lesson of basic training.** The training is a list of lessons, and each has the same six parts.
+
+1. **Set the stage.** The sergeant walks to the spot and the figures, wire or wounded man for this lesson are put in place. Weapons and keys he hasn't been taught yet stay locked, and so do the parts of the screen that go with them.
+2. **Show it.** The sergeant does it himself: slides under the beam, climbs the wall, charges the sack.
+3. **Say it** in one line, with the player's own keys drawn in it.
+4. **Watch.** The lesson never looks at which key was pressed. It asks the *simulation* whether the thing has happened: did he pass under the beam while sliding, did his round strike the figure, is the man bandaged. So any way of doing it properly counts.
+5. **Correct.** Each lesson knows its usual mistakes and looks for them: the shot went left, he stood up in the wire, the grenade fell 8 m short. He hears about that mistake, not the instruction again.
+6. **Help.** After 10 seconds without success a plainer line. After 25 he may press a key to skip, which puts everything as if he had done it: the wall is behind him, the house has fallen.
+
+The order is: look, walk, slide, climb, crawl; aim, shoot, reload, half a minute of rapid fire (12 hits make a marksman, 8 a first class shot, 4 a second class one), a machine gun; grenade, smoke; bayonet; glasses, calling the guns; bandage a man, bandage himself; board a tank, drive it, fire its gun, climb out; mask on, mask off, over the top, and take the flag. With friends, up to four, a lesson ends when all of them have done it, and somebody who joins begins at the current one.
+
+**Step by step: a run through the shoot house.**
+
+1. **Ready.** He stands on the tower with a trench broom and three bombs. A shotgun and a rifle lie on a bench, if he would rather.
+2. **The rope.** Taking hold of it starts the clock.
+3. **Positions 1 to 7.** Each is a room or a lane with its painted figures. They are hinged, and spring up as he comes to the door. They are really enemy soldiers of the simulation with a board for a body: they stand still, don't shoot, and fall to one round. Only twelve are needed, since a figure three positions back is never seen again and its soldier is used for a new one.
+4. **Judge each one.** An enemy figure that is hit falls. A stretcher bearer that is hit costs 5 seconds. A bomb drops every figure within 3.6 m, bearers too.
+5. **Splits.** At each door he sees his time so far against his best.
+6. **The dash.** Position 8 is an open run to a bell. Ringing it stops the clock.
+7. **Add it up:** `time = clock + 2 s for each enemy still standing + 5 s for each bearer hit`. Under 45 is gold, under 60 silver, under 90 bronze.
+
+The sergeant walks along a gantry above, level with him, so that there is always somebody to show the way.
 
 **Where it lives:** `src/basic-training.ts`, `src/basic-beats.ts`, `src/shoot-house.ts`, `src/training.ts`, [TRAINING_GROUNDS.md](TRAINING_GROUNDS.md).
 
@@ -1662,6 +3071,76 @@ Nearly every sound is **computed**, not recorded: gunshots from layers (snap, ba
 
 Keyboard and mouse, or a controller, or touch (chapter 22). Every action can be moved to another key, and everything on screen names the key the player really has. One **Use** key does whatever is possible where he stands, and a line says what that is. Controllers slow down near a visible enemy and never turn the aim by themselves.
 
+### 19.10 Step by step: one picture
+
+1. **The view turns first.** The mouse has moved since the last picture, and the view is turned by it before anything else is asked. Whatever the battle is doing, his own head never waits.
+2. **The battle is stepped.** The time since the last picture is added to a small account. For every sixtieth of a second in it, one input is made from the keys and sent to the battle (in its worker, in the page, or at the server). After a long picture at most two ticks are caught up, and the rest is forgotten: a small jump, not a fast-forward.
+3. **Which moment is drawn?** Never the newest state, always a point *between* the last two:
+
+   ```text
+   share     = how far the clock is from the state before last to the last one (0 to 1)
+   position  = before + (last - before) * share
+   ```
+
+   His own position is blended the same way, but his view is the one of step 1. The exact moment that was drawn is remembered, because his next shot will be judged by it (20.11).
+4. **The camera.** Normally his eyes, moved by the kick of his gun, by near bursts and by his own step. Instead of that, in this order: the intro, a filmed scene, the killcam, the view of a dead man, a comrade he watches.
+5. **The soldiers.** Those near the camera are posed limb by limb; those past 40 m are three rigid pieces; those behind a hill or out of the picture are not posed at all.
+6. **Odd jobs,** with a strict allowance of time. Craters to be rebuilt, effects to be made, sounds to be started: each takes its turn until the time is used up, and goes on with the next picture.
+7. **Draw,** in layers: shadows, the world, soldiers, smoke, then his hands and gun on top so that they never poke into a wall, then the printing of 19.2.
+8. **Marks and words.** Pins over flags and friends are placed by the same camera, so they don't swim. Of the text only what has changed is touched.
+
+If pictures take too long again and again, the page first draws them a little smaller, then with simpler effects. It never makes the battle slower or easier.
+
+### 19.11 Step by step: what the player feels of one hit
+
+His round strikes an enemy's chest 80 m away.
+
+1. **The simulation** says so in several separate events: the round struck something, a man was hurt, perhaps a man fell or died. A shotgun would say it nine times.
+2. **They are gathered** until the next picture. All that belongs to one enemy becomes one blow, with everything it took added up, and its grade is the gravest thing that happened: *hit*, *head*, *down* or *kill*. Gas, fire and bleeding don't count: no trigger was pulled for those.
+3. **How heavy it feels:** 0.55 plus a hundredth for each point of health, never under 0.6 or over 1.3.
+4. **On that same picture** everything begins at once:
+   - the mark at the crosshair, in the shape of its grade and the size of its weight;
+   - the sound, dry and close whatever the distance: a slap of cloth, a thud under it, a knock for a head, and for a man who goes down a second, lower thud a moment later;
+   - the man flinches, turned by the side on which he was struck;
+   - a controller knocks.
+5. **Online** it begins when the news arrives, not when the picture it belongs to is drawn a little later. Everything else waits for its turn (20.13); this can't.
+
+**The gun itself.** The kick reaches its top in 1 to 4 hundredths of a second, then swings back a little past its rest and settles, slowly for a rifle, quickly for a pistol. Looking down the sights it is as high but dies away faster, so that the man can be seen again as the round reaches him.
+
+### 19.12 Step by step: which sound is heard
+
+Something makes a noise somewhere.
+
+1. **Is there room for it?** At most 28 sounds play at once, 40 if this one matters. Distant fire has a small allowance of its own, and a new far shot cuts short the roll of the oldest, so a battle on the flank never crowds out what is near. His own shots always sound.
+2. **When?** Sound travels 343 m a second. A shot 100 m away is heard almost a third of a second after its flash. His own gun, and a round that passes his head, are heard at once. No two shots are quite the same: each is played a shade higher or lower.
+3. **Through what?** The further, the duller. A wall between muffles it. The echo is that of the place where the listener stands: a trench, a wood, a street, a tunnel of the fort.
+4. **What does it warn of?**
+
+   | Sound | Full danger | No danger |
+   | --- | --- | --- |
+   | An enemy's shot | Within 30 m, or aimed at him | From 70 m |
+   | An enemy's footsteps | Within 8 m | From 18 m |
+   | A shell on its way | Lands within 14 m | Lands 34 m off |
+   | A round going past his head | Always | |
+
+5. **Lift the danger.** It is played louder: a shot by a quarter, a shell by half, footsteps 2.6 times.
+6. **Push the rest back.** Everything that isn't a warning runs through one tap of its own. While a danger sounds, that tap is turned down, within a hundredth of a second, to 40 or 50%, held for a fifth of a second or so, and let up over the next third. A shell pushes the rest down over its last second in the air.
+7. **Friends are quieter** than enemies: their shots at 72%, their steps at 60%. His own boots are at 75%, so that they don't hide a man coming up behind.
+
+**An example.** A machine gun of his own side hammers beside him. An enemy comes running along the trench behind, 7 m away. His steps are lifted to 2.6 times, and for each of them the machine gun drops to 40%. He hears boots, and turns round.
+
+### 19.13 Step by step: the killcam
+
+1. **Keep the past.** After every tick the page writes down where each soldier stood, where he looked and what he was doing, for the last 98 ticks: a bit more than three seconds. Online it is what this page was *shown*, and nothing else.
+2. **He dies.** The view goes down with him as his body falls: forward, back or turned round, by how he was killed. He lies there, looks toward where it came from, and the colour goes.
+3. **May it be shown?** Not if nobody killed him, or a comrade did, or a shell did (whoever called the guns is never given away), or the killer sat in a tank, or threw his grenade from more than 60 m. Not in missions or training, and not if he has turned it off.
+4. **Start,** 50 ticks after the death, for at most 100 ticks. So it ends where the five seconds end, and never makes them longer.
+5. **Play it again.** The two men, and whoever stood near them, are put where they were at each past moment. The ground, the smoke and broken walls are as they are now.
+6. **The clock slows.** At normal speed until 5 ticks before the blow, then about a third as fast until 3 ticks after it, then normal again while he falls.
+7. **The camera** is behind the killer's left shoulder and a little above his head, 2.3 m back. First it looks where he looks. In the last second and a half it turns to the man he is about to hit and closes in, until that man is about an eighth of the height of the picture. A mark says *YOU*.
+8. **After the blow it stays** with the man who falls. The killer may go where he likes; the camera doesn't follow, so nothing is learned from it.
+9. **A click ends it.** Then he watches a comrade until he is back.
+
 **Where it lives:** `src/rendering.ts` and `src/render/`, `src/engine/render/`, [ART_STYLE.md](ART_STYLE.md), `src/print-inks.ts`, `src/class-dress.ts`, `src/cloak-look.ts`, `src/render/recorded-motion.ts`, `src/soldier-standins.ts`, `src/ragdoll.ts`, `src/view-kick.ts`, `src/hit-beat.ts`, `src/killcam.ts`, `src/hud-layout.ts`, `src/hud-preset.ts`, `src/app/hud.ts`, `src/sound-focus.ts`, `src/gun-synth.ts`, `src/battle-audio.ts`, `src/battle-music.ts`, [COMBAT_FEEDBACK.md](COMBAT_FEEDBACK.md).
 
 ## 20. Playing together
@@ -1740,6 +3219,107 @@ Each battle gets a small server of its own (a Cloudflare Container). Several are
 
 Every page and room carries a **protocol number**. It goes up whenever the two must agree on something new: what is sent, how men walk, the shape of a map. A page with another number is asked to reload.
 
+### 20.9 Step by step: from "Play online" to a soldier
+
+1. **Ask.** The page asks the matchmaker for a battle. It knows the player's continent from the connection, and nothing else about him.
+2. **Choose.** From the list of battles that have reported lately, leave out those with no room and those that voted him out. Sort what is left:
+
+   ```text
+   1. on his own continent, before one across an ocean, before an empty one
+   2. under way, before one between rounds
+   3. the fullest
+   4. the one heard from last
+   ```
+
+   Friends who go in together need nearly twice as many free places as they are, since only then is there sure to be room for all of them on one side.
+3. **Keep him a place** for a minute, while his page loads. Without that, a rush of players was all sent to the last place of the same battle.
+4. **None?** A new battle gets a name, and the map of the day from the first four of the round. A server starts for it. If that fails or takes more than twelve seconds or so, the ordinary Worker takes it.
+5. **Join.** The page opens a line and says who it is, with a secret of its own by which it can come back to the same place later.
+6. **A seat.** One on the side with fewer players. The bot who had it is now his: the same man, at the same spot, unless he is dead or busy.
+7. **Catch up.** He gets the whole battle once: everybody, every flag, and every change to the ground since the start. His page makes its own copy of the map and digs the same holes.
+8. **Play.** From the next news on he gets only what changes.
+
+**If he drops out,** his place is kept for a minute. After 5 seconds a bot fights for him. If he comes back he goes on as himself.
+
+**Between two battles** everybody votes for 15 seconds among three maps. The pages then build the map that won while the break runs, and whoever is ready when it ends, 36 seconds at most, starts.
+
+### 20.10 Step by step: one key press
+
+He presses **forward**. The server is 50 ms away.
+
+1. **0 ms.** The page makes an input: walk forward, look this way. It gives it a number, say 4,012, adds which moment of the battle was on his screen, and sends it.
+2. **0 ms.** It does not wait. It walks its own copy of him one step, with the same rules the server uses, and remembers input 4,012.
+3. **50 ms.** The input arrives and joins his queue. The server takes *one* input per player for each step, and walks him by it.
+4. **Meanwhile** the page has sent 4,013, 4,014 and so on, and walked each.
+5. **100 ms.** News comes: "after your input 4,012 you stood *here*." The page puts him there and walks inputs 4,013 to 4,018 again from that spot, in no time at all.
+6. **Nearly always** he ends exactly where he already was, and nothing is seen.
+7. **If not** (he ran into somebody the page saw a little late), the difference is not shown at once. It is drawn in, two thirds of it within a tenth of a second. Only if he is more than 1.5 m out, as after a return to the field, does he jump.
+
+Jumping, climbing and falling are walked in the same way. What depends on others is not guessed: a bayonet's lunge, riding, and being carried.
+
+**What the server does with a queue that isn't perfect:**
+
+```text
+nothing has come    he goes on looking, aiming and firing as he was, but takes no step;
+                    the step is written down as owed
+two or more wait,   two inputs are folded into one step: both walks are made,
+and a step is owed  and both key presses count
+still too many      fold again, until the queue is short
+nothing for 0.5 s   he lets go of every key
+```
+
+A folded step must be *paid for* with one that was missed. One is earned for each step without an input, and at most two seconds' worth are kept. So a bad line loses nothing, and a page that sends twice as many inputs walks no faster.
+
+### 20.11 Step by step: one shot, judged fairly
+
+He fires at a man who runs from left to right at 5 m/s. The server is 50 ms away and his screen shows others 45 ms behind the news.
+
+1. **What he sees** is about 95 ms old by the time he sees it, and his shot takes 50 ms more to arrive. On the server the man is by then 70 cm further on. Judged by the present, a perfect shot would miss.
+2. **The page shows the shot** at once, if it is sure: a fresh pull of the trigger, a round in the gun, not reloading, not climbing. Flash, sound and kick. It is never sure of a hit, and shows none.
+3. **The server keeps the past:** where every soldier stood after each half tick, for the last half second and a bit.
+4. **How far back?** The input said which moment was on his screen. The server believes it only as far as his measured round trip plus a quarter of a second, and never more than half a second.
+5. **The round flies** from his muzzle as it is now, but it is held against the soldiers as they stood at that moment, all along its way: after a tenth of a second of flight, against where they stood a tenth of a second later *than what he saw*.
+6. **Even the guesses count.** A man far off is sent less often, and the page carried him on along his last movement in between. The server knows which news each page had, makes the same guess, and judges by that. What was under the sights is what is hit.
+7. **Walls and tanks** are where they are now. Nobody is shot through a door that has closed since.
+8. **The news** of the hit goes to everybody. When the server's shot arrives at his own page it is matched with the one already shown, and is not shown twice.
+
+The same is done alone, where the picture is only 45 to 65 ms old.
+
+### 20.12 Step by step: what is sent to whom
+
+After every tick, for each player:
+
+1. **Himself:** everything about his own soldier that only he may know.
+2. **Each other soldier,** by how much he matters to this player:
+
+   | Who | How often |
+   | --- | --- |
+   | Within 40 m, or in a narrow cone down his sights, or riding | Every tick |
+   | Up to 100 m | Every third |
+   | Further | Every sixth |
+   | Anybody who just moved over 3 m at once | Now |
+
+3. **Only what changed** since the copy this player holds. For each soldier the server remembers when each part of his record last changed, so this is a look at a list, not a comparison. If he holds nothing recent the soldier goes whole.
+4. **The rest:** flags, tanks, shells, events, each as a change too. Numbers are cut to a millimetre.
+5. **Half ticks:** a small packet with only the players, rounds and grenades that moved.
+6. **A clogged line.** If a player has not taken what was sent before, he is skipped until he has. Then he gets one whole copy and the events he missed. Old news is never queued up: he sees a short freeze, not a battle that runs seconds behind for the rest of the evening.
+
+### 20.13 Step by step: when the news is late
+
+1. **Measure.** For each piece of news the page notes how late it was against the quickest of the last two seconds. The lateness that nine in ten stay under is the unevenness of his line.
+2. **Stay behind by that much:** the time between two pieces of news, plus the unevenness, plus 5 ms, at most a quarter of a second. On a steady line that is about 40 ms. So there is nearly always a next piece to move toward.
+3. **Change it gently.** When the line gets better or worse, the clock of the picture runs up to 10% slower or 25% faster until it is right. Nobody sees that. Only if it is out by more than 12 ticks does it jump.
+4. **One is missing.** The picture runs on for two ticks more: everybody goes on as he was going. When the news comes he is picked up from there.
+5. **Still nothing:** the picture stands still, and says so. After 5 seconds the line counts as lost, and the page calls again by itself.
+
+### 20.14 Step by step: catching a cheat, and a vote
+
+1. **Most cheats don't exist here,** since a page only says which keys are down. Speed, rate of fire, damage and hits are the server's own sums.
+2. **Sending too much.** Past 90 inputs a second, after a saving of 360, the extra ones are dropped. Past 180, after a saving of 3,600, the line is closed. That second saving is a whole minute of honest inputs, so a network that stood still and then delivers everything at once costs nobody his place.
+3. **Lying about the past** is cut off by step 4 of 20.11, and counted.
+4. **Aiming too well.** After 60 shots, if 70% hit and half of those are heads, a note is made for a person to read.
+5. **A vote.** Anybody can report a player; five team kills report him by themselves. It is open for 30 seconds. Three in five of the others must say yes, and at least two. Passed, he leaves, his soldier becomes a bot, and his address (only as a code) can't come in for half an hour. Failed, he can't be voted on again for three minutes, and the one who called it must wait two.
+
 **Where it lives:** `src/net/` (playout, rewind, changes), `src/coop/` (room, client, prediction, protocol), `src/lag-compensation.ts`, `worker/`, [BATTLE_SERVERS.md](BATTLE_SERVERS.md), [COOP_TEST.md](COOP_TEST.md).
 
 ## 21. Progress from battle to battle
@@ -1799,6 +3379,43 @@ Best times for the shoot house and the missions, stars for each mission level, a
 Each life is given a name, a number and a real unit that fought there. It is for feeling only.
 
 The website also shows one **tally of the whole war**: shells landed, shots fired and so on, added up over everybody's battles, with no names.
+
+### 21.4 Step by step: from a kill to a new fitting
+
+He is a rifleman with 9 kills by bolt-action rifle, and shoots an enemy.
+
+1. **The event.** The battle says: this man died, by a bullet, from that man, with that gun.
+2. **Is it his, and of this kind?** The *type* of the gun counts, not its name: a British and a German bolt-action rifle count together, or he would begin anew when he changes sides. A gun picked up from the ground counts for its type.
+3. **Write it down at once.** Kills: 10. A battle left early keeps it.
+4. **Does it earn something?** The steps are 10 (sling), 25 (bigger magazine) and 50 (magnifying sight, for ordinary rifles only). At 10 he has the sling, and one line says so.
+5. **He picks it** in the menu. One at a time for each type of gun.
+6. **It comes with his next life,** never into the hands of a man who is already fighting. Online the page tells the server what he picked; the server knows the list and ignores anything that isn't on it.
+7. **What it does:**
+
+   | Fitting | Gives | Takes |
+   | --- | --- | --- |
+   | Sling | Runs 7% faster | A fifth of a second more to raise the sights |
+   | Bigger magazine | Twice the rounds (one and a half times for self-loaders and light machine guns) | As many times longer to reload |
+   | Magnifying sight | Half as near again | A fifth of a second more to raise |
+
+**Class choices** work the same way, but each counts a deed of its own class:
+
+| Choice | Deed | How many |
+| --- | --- | --- |
+| Assault: trench gun | A kill within 15 m | 5 |
+| Sniper: light scope | A kill with a scoped rifle | 5 |
+| Gunner: supply man | A comrade takes ammunition from his box | 10 |
+| Medic: bandage bag | A comrade's wound dressed | 5 |
+| Engineer: big charge | A wall or building broken with a grenade | 5 |
+
+### 21.5 Step by step: the end of a battle
+
+1. **Add up.** His points from the scoreboard (kills, assists, flags), plus 150 for each man brought back and 50 for each wound dressed. Then 200 for staying to the end, 600 for winning, and 400 if he was the best of the winning side. For a mission the level's own sum, twice if it is his first time at that level.
+2. **An example.** 8 kills (800), 2 assists (150), a flag (300), one man brought back (150), finished (200), won (600): 2,200 merit. A new soldier is a Lance Corporal after one good battle.
+3. **Rank** is the highest step his total reaches. It never goes down.
+4. **Ribbons.** Each has one plain test: ten kills in a battle, three flags in a battle, three kills without dying, twenty-five battles. One for each front he has fought at, with a bar for a win there.
+5. **Sleeves.** A gold stripe for each battle in which he was hit and lived, up to five. A chevron for each year of the war he has fought in. Crossed rifles for gold in the shoot house.
+6. **Keep it** in the browser, in one piece. A record that can't be read is never an error: he begins as a new man. What a newer version of the game has added is only ever *added*, so an older version can still read it.
 
 **Where it lives:** `src/career.ts`, `src/kit-unlocks.ts`, `src/class-mastery.ts`, `src/gun-fittings.ts`, `src/save-store.ts`, `src/round-honours.ts`, [SERVICE_RECORD.md](SERVICE_RECORD.md), [SOLDIER_RECORD.md](SOLDIER_RECORD.md).
 
@@ -1863,6 +3480,18 @@ The website says that the game is made for a computer, and offers a phone versio
 ### 22.6 What is kept about players
 
 Counts of visits, battles and speed, without names. Reports of errors and speed go to the makers only. Nothing a browser reports is shown in public. The privacy page says all of it in plain words and must stay true.
+
+### 22.7 Step by step: Auto move on a phone
+
+His thumb is off the left side of the screen, and the switch is on.
+
+1. **Where to?** Twice a second: the nearest flag he can take or has to defend, by the way he would walk, where a flag both sides stand on counts as 15 m nearer. Another flag must be 12 m nearer before he changes his mind. In capture the flag: the enemy's flag, or home if he carries it, or along with the friend who does.
+2. **By which way?** The same routes the bots use, looked up again every two seconds.
+3. **How fast?** He runs. With an enemy within 45 m and in front of him that he could see himself, he walks, and for a second after that too. While he aims, he stands.
+4. **Arrived:** within 1.8 m of the middle of a flag he stands still.
+5. **Danger.** He runs out from under a shell on its way and off the rails before a wagon.
+6. **Stuck?** Less than 30 cm in two thirds of a second: he climbs what is in the way if that brings him nearer, or else goes to one side for a moment, and the next time to the other.
+7. **Where he looks and when he fires** stay the player's. The moment his thumb comes down on the left, he walks himself again.
 
 **Where it lives:** `src/boot.ts`, `src/visit.ts`, `src/site/`, `src/site/battle-ahead.ts`, `src/ahead.ts`, `src/programs-ahead.ts`, `src/app/loading.ts`, `src/newcomer.ts`, `src/first-battle.ts`, `src/graphics-quality.ts`, `src/basic-computer.ts`, `src/phone-visit.ts`, `src/phone/`, `src/next-battle.ts`.
 
