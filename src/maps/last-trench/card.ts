@@ -14,6 +14,5 @@ export const lastTrench = {
   gas: false,
   pin: { sheet: "west", lon: 2.93, lat: 50.872, dx: 6, dy: -84, label: "above", place: "Wieltje, east of Ypres" },
   weight: "heavy",
-  ribbon: { name: "Last Trench", stripes: ["#1d2420", "#8fa07a", "#1d2420"] },
   traits: lastTrenchTraits,
 } as const satisfies MapCard;

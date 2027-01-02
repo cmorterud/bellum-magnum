@@ -14,5 +14,9 @@ test("reads the battlefields in the briefing's order, each with a folder", () =>
 test("a battlefield for phones only is in the picker only while it is open", () => {
   assert.ok(!pickerMapIds("verdun").includes("souville"));
   assert.ok(pickerMapIds("verdun").includes("verdun"));
-  assert.deepEqual(pickerMapIds("souville"), offeredMapIds);
+  assert.deepEqual(
+    pickerMapIds("souville"),
+    offeredMapIds.filter((id) => id !== "last-trench"),
+  );
+  assert.ok(pickerMapIds("last-trench").includes("last-trench"));
 });
