@@ -214,6 +214,7 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 - [CLAUDE.md](CLAUDE.md): the owner's standing design decisions, code rules and what to run before pushing. AI coding sessions read it first; it is just as useful to people.
 - [ARCHITECTURE.md](ARCHITECTURE.md): the layers, where code goes and the import rules CI enforces.
 - [CONTRIBUTING.md](CONTRIBUTING.md): local checks, playtesting and the GPU profile.
+- [GAME_DESIGN.md](docs/GAME_DESIGN.md): the whole game explained in plain English, enough to build it again.
 - [GAME_GUIDE.md](docs/GAME_GUIDE.md): detailed mechanics, maps and development scenarios.
 - [BOT_BRAIN.md](docs/BOT_BRAIN.md) and [BOT_SCORECARD.md](docs/BOT_SCORECARD.md): how the bots decide, and how they are measured.
 - [COMBAT_FEEDBACK.md](docs/COMBAT_FEEDBACK.md): hit directions, death reports, the brief killer view, map markers and assist rules.
