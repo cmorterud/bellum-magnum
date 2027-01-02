@@ -6,6 +6,7 @@ import { readPicks, type PlayerPick } from "./class-mastery";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { readClientMessage } from "./coop/protocol";
+import { CoopRoom } from "./coop/room";
 import { soldierSnapshot } from "./coop/soldier-snapshot";
 import { addKill, allPicks, nextFitting, pickFitting, readFittings } from "./fitting-record";
 import { fittingWords } from "./fitting-words";
@@ -112,6 +113,23 @@ it("goes over the wire with the class choices, known ones only", () => {
   expect(readClientMessage(sent)).toMatchObject({ command: { masteries: ["lightGun:sling"] } });
   const { g, p } = battle("rifleman", "boltAction:sling");
   expect(soldierSnapshot(p, g.tick).fitting).toBe("sling");
+});
+
+it("stays on a gun whose soldier goes to another player in mid-life, until he gets a kit of his own", () => {
+  const room = new CoopRoom(["rifleman", "rifleman"]),
+    { game } = room,
+    p = game.players[1];
+  game.selectMasteries(p, ["boltAction:bigMagazine"]);
+  game.selectLoadout(p, "rifleman");
+  game.tick = 100;
+  for (const busy of [true, false]) {
+    // At a mounted gun he keeps the rifle he has.
+    p.mountedGun = busy ? 1 : undefined;
+    room.leave(1);
+    room.join(1, "rifleman");
+    expect(p.fitting).toBe(busy ? "bigMagazine" : undefined);
+    expect(p.ammo).toBe(weaponProfile(p).magazine);
+  }
 });
 
 it("earns each at its number of kills, and keeps kills and picks", () => {
