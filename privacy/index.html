@@ -67,6 +67,7 @@
           who is playing now: src/playing-now.ts, worker/playing-now.ts, worker/join-mail.ts
           question after a battle, and reports from the What's new page: src/survey.ts, src/site/whats-new-page.ts, worker/survey.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
+          Last Trench board: src/horde/board.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
           the shared front: src/shared-front.ts, src/front-record.ts, worker/front.ts, worker/front-book.ts, worker/war-reports.ts
           co-op and public battles: worker/coop.ts, worker/claim.ts, worker/squad-lobby.ts, worker/room-points.ts, src/coop/fair-play.ts (addressKey, removedMs)
@@ -101,11 +102,12 @@
           <li><b>Your section:</b> the made-up names, stripes and battle counts of up to five computer soldiers who survived your last battle. In an online battle they are sent to the server, and other players can see their names.</li>
           <li><b>Hold the Line:</b> your best result on each map in this mode, if you have played it.</li>
           <li><b>Co-op missions:</b> your best times, and which parts you have already seen or done.</li>
-          <li><b>Training:</b> the lessons you finished, your best times, and a random ID for the Training board.</li>
+          <li><b>Training:</b> the lessons you finished, your best times, and a random ID for the Training board and the Last Trench board.</li>
           <li><b>Public battle removals:</b> any battle that players voted you out of, and when you can return.</li>
           <li><b>Your place online:</b> a random code that gives you your place back if you lose connection. After you close the tab, it works for one more minute.</li>
           <li><b>Map editor drafts</b>, if you use the map editor.</li>
           <li><b>Crash check:</b> while the game is open, a note of the map, the mode, your graphics and how far you are into the battle. It is removed when you leave. If the game crashes, your next visit sends the note as an error report. The game also keeps a random number for each page you left, for a week or more, so that it doesn't mistake leaving for a crash.</li>
+          <li><b>Last Trench:</b> the longest you have held out. Few people see this battle yet.</li>
           <li><b>The shared front:</b> how many battles you won this week and how far they moved the line, and where the line stood when you last looked. This stays in your browser. Few people see the shared front yet.</li>
           <li><b>Last visit:</b> when you last opened the site and when you last played.</li>
           <li><b>The question after a battle:</b> how many times you have been asked for feedback, or that you don't want to be asked again.</li>
@@ -180,12 +182,15 @@
         <h3>The Training board</h3>
         <p>If you post a time to the Training board, the server keeps your made-up soldier name, your times, the date and your browser's random ID. The best times are shown to everyone, but the ID is not. There is no set date for deleting them. To have yours removed, email us the soldier name and the time.</p>
 
+        <h3>The Last Trench board</h3>
+        <p>It works the same way. If you put a time on it, the server keeps your made-up soldier name, how long you held out, the rush you reached, how many players were in your squad, the date and the same random ID. Everything but the ID is shown to everyone. To have yours removed, email us the soldier name and the time. Few people see this battle yet.</p>
+
         <h2 id="address">Your IP address</h2>
         <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the reports about your visit, errors and performance. In the United States and Canada, it also works out which part of the country you are in. And it works out your continent. When you press Play online, the game uses your continent to find a battle near you. It keeps the continent of whoever started a battle until that battle ends.</p>
         <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a code made from it with a secret key. Without that key, the code can't be turned back into your address:</p>
         <ul>
           <li><b>Online battles:</b> while you are connected and the battle runs, to limit how many battles one connection can start. It is deleted within a few minutes of the battle ending and you leaving.</li>
-          <li><b>Training board:</b> when you post a time, to limit how often one connection can post. The code is deleted after an hour.</li>
+          <li><b>Training board and Last Trench board:</b> when you post a time, to limit how often one connection can post. The code is deleted after an hour.</li>
           <li><b>Votes to remove a player:</b> if you are voted out of a public battle, to keep you out of it for 30 minutes. The code is then deleted.</li>
         </ul>
 

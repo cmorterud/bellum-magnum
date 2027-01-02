@@ -1,0 +1,1 @@
+import{t}from"./cards-cktVtGYC.js";var e=e=>t(e.id)?.front,n=(e,n)=>{let r=t(e.id);return r?.front&&(t=>t===`german`||t===`ottoman`?`germany`:`allies`)(r.traits.armies[n])};export{n,e as t};

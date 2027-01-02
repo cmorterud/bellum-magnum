@@ -1,1 +1,0 @@
-import{i,r}from"./save-store-Bi0NFmFn.js";var n={comic:`Comic`,poster:`Poster`},t=`poster`,e=()=>{let n=i.get(r.look);return n===`comic`||n===`poster`?n:t},a=n=>i.set(r.look,n);export{t as i,e as n,a as r,n as t};
