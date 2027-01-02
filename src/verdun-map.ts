@@ -622,7 +622,8 @@ const verdun = onceWork(function* () {
         for (let dx = -2; dx <= 2; dx += 1)
           for (let dz = -2.5; dz <= 2.5; dz += 1)
             lowest = Math.min(lowest, groundHeight(x + dx, z + dz, verdunMap) - hillHeight(x + dx, z + dz, verdunMap));
-        if (lowest < bankHeight - 1.2) continue;
+        // And none across a ravine, which is the way round (coveredWays).
+        if (lowest < bankHeight - 1.2 || groundHeight(x, z, verdunMap) < bankHeight - 1.2) continue;
         wireBelts.push({ id: `belt-${line.team}-${Math.round(s.x)}-${z}`, team: line.team, x, z, w: 3, d: 4 });
       }
     }

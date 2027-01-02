@@ -115,9 +115,9 @@ export const verdunWoodland: Woodland = {
         { x: 31, z: 9 },
       ],
     },
-    // The corduroy roads through each side's rear woods (src/verdun-relief.ts).
     // A way down the floor of each ravine, behind Fleury and the magazine.
     ...[verdunRelief.ravine, verdunRelief.southRavine].map(({ points }) => ({ width: 2.4, points: points.filter((p) => p.x < -33) })),
+    // The corduroy roads through each side's rear woods (src/verdun-relief.ts).
     ...verdunRelief.corduroy.map((points) => ({ width: verdunRelief.corduroyWidth + 0.6, points })),
   ],
 };
@@ -166,6 +166,7 @@ export const woodClump = (x: number, z: number) => {
 // Live tree counts for the flanks, the saplings under the living canopy and the brush.
 export const verdunForestRules = { trees: 480, saplings: 90, brush: 140 };
 
+const between = (v: number, low: number, high: number) => v > low && v < high;
 export function buildVerdunForest(map: MapDefinition): Box[] {
   const parts: Box[] = [];
   // Separate streams retain reproducible flanks and central grove placement.
@@ -179,6 +180,8 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   const clearings = map.landmarks ? [...verdunLandmarkClearings(map, map.landmarks), gateGround] : [];
   const place = (b: Box, clearance: number): boolean => {
     if (Object.values(map.spawn).some((s) => dist(s, b) < 15)) return false;
+    // Nor among the rows in which a side comes back (src/spawn-front.ts), with a step to walk off.
+    if (Object.values(map.spawn).some((s) => between((b.x - s.x) * Math.sign(s.x), -1.5 - b.w / 2, 5 + b.w / 2))) return false;
     if (clearings.some((c) => Math.abs(c.x - b.x) < (c.w + b.w) / 2 + 1.2 && Math.abs(c.z - b.z) < (c.d + b.d) / 2 + 1.2)) return false;
     // Every flag site in any mode (landmarks), not only this layout's flags.
     if ((map.landmarks ?? map.sectors).some((s) => dist(s, b) < (s.id === "C" ? 8 : 5))) return false;
