@@ -3476,7 +3476,7 @@ On such a computer and on every phone, the writing on the screen is brought up t
 
 The website says that the game is made for a computer, and offers a phone version below that.
 
-- **Maps:** Railhead, Zeppelin, Fort Vaux, St Eloi Craters, Sawmill Valley, Gallipoli and the small Verdun, each at its smallest size. Weak phones get the first four. Two missions: Burn the Airship and Dawn Patrol. The limit is **memory**: nothing heavier than Sawmill Valley at its smallest.
+- **Maps:** Railhead, Zeppelin, Fort Vaux, St Eloi Craters, Sawmill Valley, Gallipoli and the small Verdun, each at its smallest size. iPhones get all but Gallipoli, since they close a page that holds too much. Weak phones get the first four. Two missions: Burn the Airship and Dawn Patrol. The limit is **memory**: nothing heavier than Sawmill Valley at its smallest.
 - **Left thumb** walks, from wherever it lands. **Right thumb** looks, anywhere on the right.
 - The lower right corner is **empty glass**. Buttons stand round it in an arc, so that no thumb passes over one to aim. The fire button can be dragged to aim.
 - Use, Reload and Jump appear only when they would do something. He climbs by himself what he pushes against.

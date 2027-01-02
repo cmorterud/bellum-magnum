@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { phoneAsked, phoneFov, phoneMaps, phoneMapsFor, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
+import { onIPhone, phoneAsked, phoneFov, phoneMaps, phoneMapsFor, phoneMissions, phoneSizes, phoneVisit } from "../phone-visit";
 import { difficultyNames } from "../coop/squads";
 import { issuedKits } from "../issued-kits";
 import { lightMachineGuns } from "../loadouts";
@@ -61,6 +61,14 @@ it("offers a weak phone only the lighter battles, and after a heavy one never th
     expect(offers).toHaveLength(3);
     for (const offer of offers) expect(fields).toContain(offer.field);
   }
+});
+
+it("leaves Gallipoli off an iPhone, which closes the page for the memory it takes", () => {
+  const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1";
+  expect(onIPhone(safari)).toBe(true);
+  expect(onIPhone("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/142.0.0.0 Mobile Safari/537.36")).toBe(false);
+  expect(phoneMapsFor(false, true)).toEqual(phoneMaps.filter((id) => id !== "gallipoli"));
+  expect(phoneMapsFor(true, true)).toEqual(phoneMapsFor(true, false));
 });
 
 it("offers the phone's other battles after each of them", () => {

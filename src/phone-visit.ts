@@ -10,7 +10,14 @@ export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux"
  * they cost the most of all a phone gets (2027-01-01); real weak phones ran Gallipoli at 8 to 28 frames a second.
  */
 const heavyForPhones: readonly string[] = ["sawmill", "gallipoli", "souville"];
-export const phoneMapsFor = (weak: boolean) => (weak ? phoneMaps.filter((id) => !heavyForPhones.includes(id)) : phoneMaps);
+/**
+ * An iPhone closes a page that holds too much memory, without a word. Most likely it did so in all
+ * three battles played on Gallipoli there (2026-12-31 to 2027-01-01), which still climbs to 1,430 MB in Safari.
+ */
+const notForIPhones: readonly string[] = ["gallipoli"];
+export const onIPhone = (agent = navigator.userAgent) => /iPhone|iPod/.test(agent);
+export const phoneMapsFor = (weak: boolean, iPhone = onIPhone()) =>
+  weak || iPhone ? phoneMaps.filter((id) => !(weak && heavyForPhones.includes(id)) && !(iPhone && notForIPhones.includes(id))) : phoneMaps;
 /** The battlefields whose mission a phone is offered. The other missions take more memory than any battle a phone gets. */
 export const phoneMissions: readonly string[] = ["zeppelin", "flanders-sky"];
 /** The most a side a phone is offered, where the battlefield's own largest battle takes more memory than any other a phone gets. */

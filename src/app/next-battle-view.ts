@@ -5,7 +5,7 @@ import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
 import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
-import { autoMoveKey, phoneMapsFor, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
+import { autoMoveKey, phoneMapsFor, onIPhone, phoneMissions, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, phoneFields, missionPicture, modeOf } from "../site/catalogue";
 import { slowProcessor } from "../slow-build";
@@ -33,7 +33,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
       won,
       log: career.log,
       basic: basicComputer.on || slowProcessor(),
-      tooMuch: phoneVisit.on && basicComputer.weakPhone && !phoneMaps.includes(here.id) && !phoneMissions.includes(here.id),
+      tooMuch: phoneVisit.on && (basicComputer.weakPhone || onIPhone()) && !phoneMaps.includes(here.id) && !phoneMissions.includes(here.id),
     });
   let pick = offers[0];
   /** How good the bots are in the battle picked; a phone's stay easy. */
