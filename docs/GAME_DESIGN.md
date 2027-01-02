@@ -3655,9 +3655,9 @@ Places are `(x, z)` in metres from the middle of the map. Blue's end is at negat
 | Fort Vaux | Red | 8:00 + 60 s | 10:00 | 9 + 6 | 15 s | none |
 | Ypres | Blue | 7:30 + 15 s | 8:45 | 4 + 0.6 | 15 s | 25 s, then a creep of 8 m every 3 s |
 | Mons 1914 | Red | 7:30 + 45 s | 9:00 | 7 + 2 | 7 s | 25 s, then a creep of 8 m every 2.3 s |
-| Verdun sector | Red | 8:00 + 25 s | 9:15 | 5.5 + 3 | 9 s | 25 s, then a creep of 8 m every 3 s |
+| Verdun sector | Red | 8:00 + 25 s | 9:15 | 5.5 + 3 | 10 s | 25 s, then a creep of 8 m every 3 s |
 | Spring Offensive | Red | 7:00 + 60 s | 9:00 | 5.5 + 3 | 8 s | 25 s, then a creep of 8 m every 3 s |
-| Gallipoli | Blue | 7:30 + 15 s | 8:45 | 3.5 + 1.25 | 9 s | 20 s |
+| Gallipoli | Blue | 7:00 + 10 s | 7:50 | 3.5 + 1.25 | 10 s | 20 s |
 | Verdun: the last fort | Red | 7:30 + 15 s | 8:15 | 6 + 2.5 | 10 s | 15 s, then a creep of 8 m every 3 s |
 
 "Longest" is the attack's own clock, which stands still during the quiet after a flag falls. The attackers' returns are multiplied by the size of their side. Taking a flag from an enemy takes twice the time given, since it first has to become nobody's.
