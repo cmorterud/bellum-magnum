@@ -4,6 +4,7 @@ import { dist, walkSegment } from "./map";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
+import { inTheWater } from "./swimming";
 
 /** How long, in ticks, a bot of an online room walks on by a good route before it asks for a new one. */
 export const keepRouteTicks = 150;
@@ -14,9 +15,9 @@ const kept = new WeakMap<Soldier, { goal: Vec; path: Vec[]; until: number }>();
 /** A bot that got stuck on its route needs another one. */
 export const dropRoute = (p: Soldier) => void kept.delete(p);
 
-/** The way from one place to another as this soldier would go: clear of danger, and in a town mostly off the street. */
+/** The way from one place to another as this soldier would go: clear of danger, in a town mostly off the street, and never to a place in the water. */
 export const wayFor = (g: Game, p: Soldier) => (from: Vec, to: Vec) =>
-  pathfind(from, to, g.map, true, wayCost(g, p), Infinity, wayPull(g.map));
+  inTheWater(g.map, to) ? [] : pathfind(from, to, g.map, true, wayCost(g, p), Infinity, wayPull(g.map));
 
 /**
  * A bot's way to a place it was sent to. It asks once a second, and in an online

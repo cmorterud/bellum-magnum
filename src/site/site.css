@@ -137,6 +137,7 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .solo-setup { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1.25fr; gap: 28px clamp(18px, 2.4vw, 36px); margin-top: 34px; padding-top: 30px; border-top: 1px solid #ece4d01f; }
 .raise-setup { grid-template-columns: 1.25fr 1fr 1.4fr; }
 .solo-kit { margin-top: 34px; min-height: 560px; }
+.solo-kit:has(> [hidden]) { display: none; }
 .kit-wait { margin: 0; padding: 30px; background: #1b2c2c; color: #a7b5ae; }
 .site .loadout-screen { margin: 0; }
 .site .loadout-screen .step-head { margin: 0; font-size: 15px; letter-spacing: 0; color: var(--bone); }

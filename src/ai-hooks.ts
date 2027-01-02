@@ -15,12 +15,13 @@ import { sectionOf } from "./section-roster";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { botSmokeAvailable } from "./smoke";
+import { inTheWater } from "./swimming";
 
 const soldier = (p: AiSoldier) => p as Soldier;
 
 export function gameAiHooks(g: Game): AiHooks {
   return {
-    blocked: (x, z, radius) => blocked(x, z, radius, g.map),
+    blocked: (x, z, radius) => inTheWater(g.map, { x, z }) || blocked(x, z, radius, g.map),
     walkable: (from, to) => walkSegment(from, to, g.map),
     route: (from, to) => pathfind(from, to, g.map, true),
     reaches: (from, goals) => routesJoin(from, goals, g.map),

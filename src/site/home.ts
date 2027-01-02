@@ -17,7 +17,7 @@ import { TallyClient } from "../war-tally";
 import { trainingDone } from "../onboarding";
 import { saveStore } from "../save-store";
 import { builtNews, updated } from "../whats-new";
-import { armyOf, fieldById, forces, kitNames, modeOf } from "./catalogue";
+import { armyOf, classMatters, fieldById, forces, kitNames, modeOf } from "./catalogue";
 import { html, type Page, Stops, escapeHTML } from "./dom";
 import { filmReel } from "./film";
 import { company, onlineNow, playersNow, squadsNow } from "./online";
@@ -52,7 +52,8 @@ function hero(site: Site, stops: Stops) {
   const deploy = box.querySelector<HTMLButtonElement>("#hero-deploy")!;
   const say = () => {
     const { field, mode, kit, size } = choices.now;
-    deploy.querySelector("b")!.textContent = site.returning ? `Play as ${kitNames[kit].name.toLowerCase()}` : "Play now";
+    deploy.querySelector("b")!.textContent =
+      site.returning && classMatters(field, mode, true) ? `Play as ${kitNames[kit].name.toLowerCase()}` : "Play now";
     deploy.querySelector("small")!.textContent = `${field.name} · ${forces(modeOf(field, mode), size)}`;
   };
   say();

@@ -379,7 +379,7 @@ Both are followed by a short rest (24 ticks) before the next.
 
 ### 4.6 Water
 
-In water above his chest a man swims: slow, weapon put away, head above the surface. Bots treat a metre of it as twelve metres of dry ground, so they swim only where there is no bridge worth the walk.
+In water above his chest a man swims: slow, weapon put away, head above the surface. Bots treat a metre of it as twelve metres of dry ground, so they swim only where there is no bridge worth the walk. They take no post in the water, keep back from a broken quay, and once in make for the nearest landing steps they can reach. Bridges and barges cut the canal at Mons into lengths, and every length has steps on both banks.
 
 ### 4.7 The edge of the map
 
@@ -2720,6 +2720,8 @@ before each dramatic event: 6 s of quiet; after it: a rest
 ```
 
 Every mission is tested by **scripted players** that must win most of the time on Easy and lose often on Hard.
+
+A player's class counts in a mission as it does in a battle, but for the time he spends in an aeroplane, where everybody has the aeroplane's own gun. So no class is offered for Dawn Patrol, nor for Eye in the Sky alone, where he goes between the aeroplane and a rifleman on foot. With friends it is offered, for those on foot.
 
 ### 17.2 Burn the Airship
 

@@ -11,6 +11,7 @@ import { savedPicks, type Changed, type ChoiceStore } from "./choices";
 import {
   armyCloth,
   armyName,
+  classMatters,
   armyOf,
   asKitMap,
   fieldInfo,
@@ -207,9 +208,10 @@ export const loadKitScreen = () =>
 
 /**
  * The kit screen for the army picked. Another battlefield or side re-issues
- * the kits in a quiet moment, so the click itself paints first.
+ * the kits in a quiet moment, so the click itself paints first. It is away
+ * while the class changes nothing, as in a mission flown from end to end.
  */
-export function kitScreen(choices: ChoiceStore, stops: Stops) {
+export function kitScreen(choices: ChoiceStore, stops: Stops, alone: boolean) {
   const slot = html(`<div class="kit-slot" id="kit-slot"><p class="kit-wait">Loading your class…</p></div>`);
   let picker: Picker | undefined,
     issued = "",
@@ -238,6 +240,9 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
   };
   const soon = () => {
     waiting?.();
+    waiting = undefined;
+    slot.hidden = !classMatters(choices.now.field, choices.now.mode, alone);
+    if (slot.hidden) return;
     waiting = whenIdle(
       () =>
         void issue().catch(() => (slot.innerHTML = `<p class="kit-wait">This didn't load. You can still play with your last class.</p>`)),
@@ -246,7 +251,7 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
   };
   stops.add(
     choices.listen((changed) => {
-      if (any(changed, "field", "side")) soon();
+      if (any(changed, "field", "side", "mode")) soon();
       if (any(changed, "tanks")) picker?.setTanks(choices.now.tanks);
       if (any(changed, "kit") && picker && picker.value !== choices.now.kit) picker.value = choices.now.kit;
     }),

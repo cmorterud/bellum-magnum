@@ -8,7 +8,7 @@ import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
 import { mapCard, mapCards, type OfferedCard } from "../maps/cards";
 import type { MapDefinition } from "../map";
-import { missionBriefs } from "../missions/brief";
+import { classCounts, missionBriefs } from "../missions/brief";
 import type { MissionId } from "../missions/types";
 import { publicAsset } from "../public-assets";
 
@@ -116,6 +116,8 @@ export const armyCloth = (field: Pick<Field, "id">, side: Side) => factions[army
 export const hasTanks = (field: Pick<Field, "id">) => !!mapTraits(field).tanks;
 export const hasRain = (field: Pick<Field, "id">) => !!mapTraits(field).rain;
 export const modeOf = (field: Field, id: string | undefined) => field.modes.find((m) => m.id === id) ?? field.modes[0];
+/** Whether the class he picks changes anything in this mode (src/missions/brief.ts). */
+export const classMatters = (field: Field, mode: ModeId, alone: boolean) => classCounts(modeOf(field, mode).mission?.id, alone);
 /** "Attacking" or "Defending" in a planned attack; nothing in the other modes. */
 export const roleOf = (field: Field, mode: ModeId, side: Side) =>
   (mode === "default" || mode === "hold") && field.attacker ? (field.attacker === side ? "Attacking" : "Defending") : "";

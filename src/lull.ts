@@ -10,6 +10,7 @@
 //
 // Only the bots keep it. A player may go on as he likes, and any man who is shot
 // at, or finds an enemy close, fights.
+import { swimming } from "./swimming";
 import { idle, type Command } from "./command";
 import { dist, type Vec } from "./engine/vec";
 import { objectiveOpen } from "./objective-open";
@@ -108,7 +109,8 @@ export function lullCommand(g: Game, p: Soldier, c: Command): Command {
   }
   quiet.gasStrike = undefined;
   quiet.whistle = undefined;
-  const flag = p.tank === undefined && !p.tending && heldBy(g, p.team, p, lullRules.keepOff);
+  // Nobody waits in the water.
+  const flag = p.tank === undefined && !p.tending && !swimming(g.map, p) && heldBy(g, p.team, p, lullRules.keepOff);
   if (flag && quiet.x * (flag.x - p.x) + quiet.z * (flag.z - p.z) > 0) {
     quiet.x = quiet.z = 0;
     quiet.sprint = false;

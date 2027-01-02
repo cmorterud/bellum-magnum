@@ -6,6 +6,7 @@
 // leader's walking pace. A column shakes out into open order (its men fight
 // as usual again) once its leader nears an open flag or an enemy, or when the
 // time is up. Set by MapDefinition.offensive.zeroHour.columns.
+import { inTheWater } from "./swimming";
 import { objectiveOpen } from "./offensive";
 import { attackSign } from "./zero-hour";
 import type { Game } from "./simulation";
@@ -109,6 +110,8 @@ export function columnBotCommand(g: Game, p: Soldier, c: Command): Command {
     file = place.index % 2 ? -1 : 1;
   const tx = leader.x - hx * rank * columnRules.rankGap + (-hz * file * columnRules.fileGap) / 2;
   const tz = leader.z - hz * rank * columnRules.rankGap + (hx * file * columnRules.fileGap) / 2;
+  // Nobody keeps his place behind a leader who is swimming: each goes over by his own way.
+  if (inTheWater(g.map, { x: tx, z: tz })) return c;
   const dx = tx - p.x,
     dz = tz - p.z,
     gap = Math.hypot(dx, dz);

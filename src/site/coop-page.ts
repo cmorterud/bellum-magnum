@@ -4,7 +4,7 @@ import { flashWarningHTML } from "../flash-warning";
 import { publicAsset } from "../public-assets";
 import { isSquadRoom, listedCount, newSquadRoom, squadCode } from "../coop/squads";
 import { squadInvite } from "../visit";
-import { armyName, coopSize, forces, sideIn, fieldById, fields, kitNames, modeOf, squadPlaces } from "./catalogue";
+import { armyName, classMatters, coopSize, forces, sideIn, fieldById, fields, kitNames, modeOf, squadPlaces } from "./catalogue";
 import { difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, step } from "./controls";
 import { escapeHTML, html, type Page, Stops } from "./dom";
 import { filmReel } from "./film";
@@ -55,7 +55,10 @@ function hero(site: Site, stops: Stops, invite: string | undefined) {
   </section>`);
   box.prepend(filmReel(["charge", "wounded", "sidecar", "zerohour", "spring"], stops));
   const kit = box.querySelector("[data-own-kit]")!;
-  const say = () => (kit.textContent = kitNames[site.choices.now.kit].name);
+  const say = () => {
+    const c = site.choices.now;
+    kit.textContent = classMatters(c.field, c.mode, false) ? kitNames[c.kit].name : "";
+  };
   say();
   stops.add(site.choices.listen(say));
   return box;
@@ -100,7 +103,7 @@ function raiseCard(site: Site, stops: Stops) {
       step("Your side", sideTiles(choices, stops, "coop-side")),
       step("Bots", difficultyTiles(choices, stops, "coop-difficulty")),
     );
-  box.querySelector(".solo-kit")!.append(kitScreen(choices, stops));
+  box.querySelector(".solo-kit")!.append(kitScreen(choices, stops, false));
   const listed = box.querySelector<HTMLInputElement>("#squad-listed")!;
   listed.onchange = () => choices.set({ open: listed.checked });
   const say = () => {
