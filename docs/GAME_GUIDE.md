@@ -589,7 +589,7 @@ Choose **Mons 1914** in the start menu or open `?map=village`. A city map: Germa
 
 **The city** (`src/mons-city.ts`). Cobbled streets run east to west between blocks of houses, crossed by side streets. About forty houses, between the canal and the town hall, can be entered (`src/row-house.ts`, `src/shell-house.ts`): a room at the front, a room at the back, stairs, and a yard behind with a way through to the neighbours. Barricades lie across the main streets, so a man who keeps to the street is slow and seen, and a man who goes through the houses and yards is neither. The large buildings are halls you can fight through (`src/great-hall.ts`): the brewery, the church, the market hall, the station, the goods shed and the town hall on the Grand-Place. Walls, floors and roofs break as they do in every house (docs/HOUSE_KIT.md).
 
-**The canal.** The railway bridge, the swing bridge and the lock cross it, and two barges lie moored from bank to bank for a few men at a time. The swing bridge opens and closes with the gear on the town's bank. Shells wear every crossing down slowly, so one salvo does not take a deck away. Landing steps let a swimmer out.
+**The canal.** The railway bridge, the swing bridge and the lock cross it, and two barges lie moored from bank to bank for a few men at a time. The swing bridge opens and closes with the gear on the town's bank. Shells wear every crossing down slowly, so one salvo does not take a deck away. Landing steps on both banks let a swimmer out, a pair in every length of water between the crossings.
 
 **Attack and defend.** Germany attacks down three lanes, each on its own (`src/offensive-lanes.ts`):
 
