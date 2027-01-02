@@ -3,7 +3,7 @@ import type { Work } from "../engine/sliced-work";
 import { lookNoise } from "../battlefield-look";
 import { fortStep, inFortRect, roofArea, type FortRect } from "../fort-plan";
 import { holeDepth } from "../fort-roof";
-import { fortLevels } from "../fort-vaux-map";
+import { fortLevels, type FortLayout } from "../fort-vaux-map";
 import { Builder } from "../painted-builder";
 import type { Renderer } from "../rendering";
 import { layBeyond } from "../beyond-models";
@@ -18,9 +18,9 @@ import { addStone } from "../loose-stone";
 const top = fortLevels.roof,
   { gallery } = fortLevels,
   slab = 1.7;
-type Sheet = { positions: number[]; uvs: number[]; indices: number[]; colors: number[] };
-const sheet = (): Sheet => ({ positions: [], uvs: [], indices: [], colors: [] });
-const vertex = (s: Sheet, x: number, y: number, z: number, [r, g, b]: number[], u = x * 0.4, v = z * 0.4) => {
+export type Sheet = { positions: number[]; uvs: number[]; indices: number[]; colors: number[] };
+export const sheet = (): Sheet => ({ positions: [], uvs: [], indices: [], colors: [] });
+export const vertex = (s: Sheet, x: number, y: number, z: number, [r, g, b]: number[], u = x * 0.4, v = z * 0.4) => {
   s.positions.push(x, y, z);
   s.uvs.push(u, v);
   s.colors.push(r, g, b, 1);
@@ -34,7 +34,7 @@ const earth = [0.4, 0.31, 0.23],
 
 // Earth over concrete: turf in patches, burnt soil down the shell holes, and
 // the concrete bare where the shells have swept it.
-function soil(x: number, z: number, depth: number) {
+export function soil(x: number, z: number, depth: number) {
   const green = lookNoise(x * 0.16 + 40, z * 0.16, 0),
     fine = lookNoise(x * 1.9, z * 1.9, 0);
   let c = mix(earth, turf, (green - 0.5) * 4);
@@ -50,20 +50,22 @@ function lines(from: number, to: number, spacing: number, cuts: number[]) {
   return [...all, ...cuts].sort((a, b) => a - b);
 }
 
-function roofSheet(openings: FortRect[]) {
+/** The earth of the roof round its openings; with `patch`, only what lies over that one of them. */
+export function roofSheet(openings: FortRect[], patch?: FortRect) {
   const s = sheet(),
+    within = (v: number, from: number | undefined, to: number | undefined) => from === undefined || (v >= from - 1e-6 && v <= to! + 1e-6),
     xs = lines(
       roofArea.x0,
       roofArea.x1,
       0.9,
       openings.flatMap((o) => [o.x0, o.x1]).filter((v, i, a) => a.indexOf(v) === i),
-    ),
+    ).filter((x) => within(x, patch?.x0, patch?.x1)),
     zs = lines(
       roofArea.z0,
       roofArea.z1,
       0.9,
       openings.flatMap((o) => [o.z0, o.z1]).filter((v, i, a) => a.indexOf(v) === i),
-    );
+    ).filter((z) => within(z, patch?.z0, patch?.z1));
   for (const x of xs)
     for (const z of zs) {
       const depth = holeDepth(x, z),
@@ -80,7 +82,7 @@ function roofSheet(openings: FortRect[]) {
   for (let i = 0; i + 1 < xs.length; i++)
     for (let j = 0; j + 1 < zs.length; j++) {
       const middle = { x: (xs[i] + xs[i + 1]) / 2, z: (zs[j] + zs[j + 1]) / 2 };
-      if (openings.some((o) => inFortRect(middle, o))) continue;
+      if (!patch && openings.some((o) => inFortRect(middle, o))) continue;
       const a = i * zs.length + j,
         b = a + zs.length;
       s.indices.push(a, a + 1, b, b, a + 1, b + 1);
@@ -225,7 +227,47 @@ function soilTexels(size: number) {
   return out;
 }
 
-const noise = (n: number) => {
+/** A turned shape, from its rings of radius and height. */
+export function lathe(b: Builder, x: number, z: number, y: number, profile: [number, number][], hex: string, sides = 20) {
+  for (let i = 0; i + 1 < profile.length; i++)
+    for (let k = 0; k < sides; k++) {
+      const ring = ([r, h]: [number, number], a: number): [number, number, number] => {
+        const t = (a / sides) * Math.PI * 2;
+        return [x + Math.cos(t) * r, y + h, z + Math.sin(t) * r];
+      };
+      const points = [ring(profile[i], k), ring(profile[i], k + 1), ring(profile[i + 1], k + 1), ring(profile[i + 1], k)];
+      b.face(profile[i + 1][0] < 0.01 ? points.slice(0, 3) : points, rgb(hex), [x, y - 1, z]);
+    }
+}
+/** The steel dome a man looked out of, with its slits. */
+export function observationDome(b: Builder, x: number, y: number, z: number) {
+  lathe(
+    b,
+    x,
+    z,
+    y,
+    [
+      [1.72, 0],
+      [1.68, 0.4],
+      [1.42, 0.72],
+      [0.95, 0.94],
+      [0, 1.04],
+    ],
+    "#565247",
+    24,
+  );
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.4;
+    b.box(x + Math.cos(a) * 1.62, y + 0.36, z + Math.sin(a) * 1.62, 0.34, 0.09, 0.16, "#171614", -a + Math.PI / 2);
+  }
+}
+/** The broken concrete round a cupola's foot. */
+export const collar: [number, number][] = [
+  [2.35, 0],
+  [2.2, 0.42],
+  [1.86, 0.5],
+];
+export const noise = (n: number) => {
   const s = Math.sin(n * 91.17 + 4.7) * 43758.5453;
   return s - Math.floor(s);
 };
@@ -233,65 +275,11 @@ const noise = (n: number) => {
 function pieces(self: Renderer) {
   const b = new Builder(),
     fort = self.map.fort!;
-  const lathe = (x: number, z: number, y: number, profile: [number, number][], hex: string, sides = 20) => {
-    for (let i = 0; i + 1 < profile.length; i++)
-      for (let k = 0; k < sides; k++) {
-        const ring = ([r, h]: [number, number], a: number): [number, number, number] => {
-          const t = (a / sides) * Math.PI * 2;
-          return [x + Math.cos(t) * r, y + h, z + Math.sin(t) * r];
-        };
-        const points = [ring(profile[i], k), ring(profile[i], k + 1), ring(profile[i + 1], k + 1), ring(profile[i + 1], k)];
-        b.face(profile[i + 1][0] < 0.01 ? points.slice(0, 3) : points, rgb(hex), [x, y - 1, z]);
-      }
-  };
   for (const box of self.map.boxes) {
     if (box.id?.startsWith("fort-dome") && !box.id.includes("cap")) {
-      // The gun turret's flat steel lid by B; the round observation dome by A.
-      const gun = box.x > 0,
-        collar: [number, number][] = [
-          [2.35, 0],
-          [2.2, 0.42],
-          [1.86, 0.5],
-        ];
-      lathe(box.x, box.z, top, collar, "#8b877b", 24);
-      if (gun) {
-        lathe(
-          box.x,
-          box.z,
-          top,
-          [
-            [1.84, 0.46],
-            [1.84, 1.02],
-            [1.6, 1.24],
-            [1.05, 1.42],
-            [0, 1.5],
-          ],
-          "#4c4b45",
-          24,
-        );
-        // The two short 75s, one split by the charge that wrecked it.
-        b.box(box.x - 0.42, top + 0.72, box.z - 2.02, 0.16, 0.16, 0.75, "#34342f");
-        b.box(box.x + 0.42, top + 0.7, box.z - 1.95, 0.16, 0.16, 0.5, "#2c2b27", 0.2);
-      } else {
-        lathe(
-          box.x,
-          box.z,
-          top,
-          [
-            [1.72, 0.46],
-            [1.68, 0.86],
-            [1.42, 1.18],
-            [0.95, 1.4],
-            [0, 1.5],
-          ],
-          "#565247",
-          24,
-        );
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2 + 0.4;
-          b.box(box.x + Math.cos(a) * 1.62, top + 0.82, box.z + Math.sin(a) * 1.62, 0.34, 0.09, 0.16, "#171614", -a + Math.PI / 2);
-        }
-      }
+      // The round observation dome by A, where it stays. What can go up is drawn in ./fort-breach.ts.
+      lathe(b, box.x, box.z, top, collar, "#8b877b", 24);
+      observationDome(b, box.x, top + 0.46, box.z);
     }
     if (box.id?.startsWith("fort-block")) {
       // Broken concrete, its iron rods sticking out.
@@ -321,7 +309,7 @@ function pieces(self: Renderer) {
         );
     }
   }
-  const openings = [...fort.stairs.filter((s) => s.base === gallery), fort.yard];
+  const openings = roofOpenings(fort);
   // Lumps of stone over the roof, thickest at the holes and the ways down.
   for (let i = 0; i < 520; i++) {
     const x = (noise(i * 1.7) - 0.5) * 118,
@@ -390,14 +378,17 @@ function pieces(self: Renderer) {
   }
   return b.mesh;
 }
-const rgb = (hex: string): [number, number, number] => {
+export const rgb = (hex: string): [number, number, number] => {
   const c = new pc.Color().fromString(hex).linear();
   return [c.r, c.g, c.b];
 };
 
-export function* buildFortTop(self: Renderer): Work {
-  const fort = self.map.fort!,
-    openings = [...fort.stairs.filter((s) => s.base === gallery), fort.yard];
+const waysDown = (fort: FortLayout): FortRect[] => [...fort.stairs.filter((s) => s.base === gallery), fort.yard];
+/** What is cut out of the roof's earth: the ways down, and the patches that can fall in with a turret, which are laid apart. */
+export const roofOpenings = (fort: FortLayout) => [...waysDown(fort), ...fort.breaches];
+
+/** Bare earth and dusty concrete, coloured by the vertices. */
+export function earthMaterial(self: Renderer): pc.Material {
   const key = "fort roof earth";
   let material = self.materials.get(key);
   if (!material) {
@@ -408,7 +399,14 @@ export function* buildFortTop(self: Renderer): Work {
     earthy.update();
     self.materials.set(key, (material = earthy));
   }
-  const place = (name: string, make: () => Sheet, shadows: boolean, look: pc.Material = material!) => {
+  return material;
+}
+
+export function* buildFortTop(self: Renderer): Work {
+  const fort = self.map.fort!,
+    openings = roofOpenings(fort),
+    material = earthMaterial(self);
+  const place = (name: string, make: () => Sheet, shadows: boolean, look: pc.Material = material) => {
     const mesh = self.modelMesh(`fort:${name}`, () => {
       const s = make();
       return { ...s, normals: pc.calculateNormals(s.positions, s.indices) };
@@ -418,7 +416,7 @@ export function* buildFortTop(self: Renderer): Work {
   };
   place("the fort's roof", () => roofSheet(openings), true);
   yield "fort roof";
-  place("cut edges of the roof", () => shaftSheet(openings), false, self.surfaceMaterial("fort-concrete", "#8d918a"));
+  place("cut edges of the roof", () => shaftSheet(waysDown(fort)), false, self.surfaceMaterial("fort-concrete", "#8d918a"));
   place("rubble in the stores", () => rubbleSheet(fort.stairs.filter((s) => s.rubble)), false);
   yield "fort roof";
   place("the hills of Verdun", landSheet, false);

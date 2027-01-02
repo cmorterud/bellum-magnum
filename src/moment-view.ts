@@ -1,10 +1,11 @@
 // What a player is told of the battlefield's great moment (src/moments.ts): the
 // line on the screen, the prompt at the charge, and the mark over it.
-import type { V3 } from "./engine/vec";
+import type { V3, Vec } from "./engine/vec";
 import type { MomentEvent, MomentPlan } from "./moment-plan";
 import { chargeFor, dangerOf, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
+import { floorsApart } from "./stairways";
 import type { Game } from "./simulation";
 
 type Scene = Pick<Game, "map" | "moment" | "offensive" | "orders" | "sectors" | "tick" | "phase" | "localPlayer">;
@@ -63,18 +64,27 @@ export function momentMark(g: Scene): string | undefined {
   const work = momentWork(g, p.team),
     away = dist(p, chargeFor(g, p.team));
   if (!work || away < momentRules.reach || (work === "light" && (away > momentViewRules.near || momentSpent(g, p.team)))) return;
-  return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m`;
+  // On another floor the metres alone would send him to the wrong place.
+  const floor = ["▼", "", "▲"][floorsApart(g.map, p, chargeFor(g, p.team)) + 1];
+  return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m${floor && ` ${floor}`}`;
 }
 /** Where the maps mark it: the charge while it can be worked, the ground to be off while it burns. */
-export function momentOnMap(g: Omit<Scene, "localPlayer">, team: Soldier["team"]): { x: number; z: number; r?: number } | undefined {
+export function momentOnMap(
+  g: Omit<Scene, "localPlayer"> & Partial<Pick<Scene, "localPlayer">>,
+  team: Soldier["team"],
+): { x: number; z: number; r?: number } | undefined {
   const plan = g.map.moment,
     m = g.moment;
   if (!m || !plan) return;
-  if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(dangerOf(g));
+  if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(dangerOf(g), g.localPlayer);
   const work = momentWork(g, team);
   return work === "cut" || (work === "light" && !momentSpent(g, team)) ? chargeFor(g, team) : undefined;
 }
-function dangerCircle({ danger: { a, b, r } }: Pick<MomentPlan, "danger">) {
+function dangerCircle({ danger }: Pick<MomentPlan, "danger">, p?: Vec) {
+  // Where it goes up in two places, the one he has to do with.
+  const other = danger.also && p && dist(p, danger.also.a) < dist(p, danger.a) ? danger.also : danger,
+    { a, b } = other,
+    { r } = danger;
   return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: dist(a, b) / 2 + r };
 }
 

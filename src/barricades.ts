@@ -168,7 +168,8 @@ export function workBarricade(g: Game, p: Soldier, c: Command): boolean {
   if (!g.barricades) return false;
   const at = c.interact && !p.mantle && !p.melee ? barricadeAt(g, p) : undefined;
   if (!at || at.trouble) {
-    p.bagging = undefined;
+    // A charge is worked with the same hands, and it says itself when he has stopped (src/moments.ts).
+    if (!g.moment) p.bagging = undefined;
     return false;
   }
   p.bagging = (p.bagging ?? 0) + 1;

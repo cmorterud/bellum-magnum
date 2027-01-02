@@ -1,6 +1,8 @@
 import { coastDistance, groundHeight, hillHeight, playArea, terrainResolution, type MapDefinition } from "./map";
 import { type TerrainArea, terrainChangesSince } from "./terrain-changes";
 import { roofArea, type FortLevel, type FortRect } from "./fort-plan";
+import { breachRamp } from "./fort-breach";
+import { breachOpen } from "./fort-lamps";
 import { hullRadius } from "./zeppelin-map";
 import type { Team } from "./sim-types";
 import { runtimeSource } from "./destruction";
@@ -181,7 +183,9 @@ export function drawTacticalTerrain(
     };
     const { fort } = map,
       up = fort.stairs.filter((s) => s.base > 0),
-      down = fort.stairs.filter((s) => s.base === 0);
+      down = fort.stairs.filter((s) => s.base === 0),
+      // The rubble under the turrets, once they have gone up (src/fort-breach.ts).
+      blown = breachOpen(map) ? fort.breaches.map((b) => ({ ...b, z1: breachRamp.z1 })) : [];
     const label = (text: string, x: number, z: number) => {
       ctx.fillStyle = "#f0dfb4";
       ctx.font = "1.85px sans-serif";
@@ -197,15 +201,15 @@ export function drawTacticalTerrain(
         ctx.fill();
       }
       for (const b of map.boxes)
-        if (/^fort-(dome|block|post)/.test(b.id ?? ""))
+        if (/^fort-(dome|turret-(west-)?dome|breach-lid|block|post)/.test(b.id ?? ""))
           rect({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }, "#c9bf9e");
       rect(fort.yard, "#2a2f28");
-      for (const s of up) rect(s, "#1f2624");
+      for (const s of [...up, ...blown]) rect(s, "#1f2624");
       label("SUNKEN YARD", 0, fort.yard.z0 - 1);
     } else if (level === "gallery") {
       for (const room of [...fort.passages, ...fort.rooms]) rect(room, "#b7ad90");
       rect(fort.yard, "#c0a174");
-      for (const s of up) rect(s, "#8a8064");
+      for (const s of [...up, ...blown]) rect(s, "#8a8064");
       for (const s of down) rect(s, "#4d5a58");
       label("SUNKEN YARD", 0, fort.yard.z1 + 2.5);
       label("SERVICE PASSAGE", 0, -19.5);

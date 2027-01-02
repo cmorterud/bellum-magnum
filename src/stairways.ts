@@ -20,7 +20,15 @@ export interface Way {
   stair?: V3 & { up: boolean };
 }
 
-type Storeyed = Pick<MapDefinition, "stairways">;
+type Storeyed = Pick<MapDefinition, "stairways" | "moment" | "destruction">;
+const widened = new WeakMap<Stairway[], Stairway[]>();
+/** Its stairs, and the ways its great moment has opened (src/moments.ts). */
+function stairsOf({ stairways, moment, destruction }: Storeyed): Stairway[] | undefined {
+  if (!stairways?.length || !moment?.ways || !destruction?.fell?.[moment.id]) return stairways;
+  let all = widened.get(stairways);
+  if (!all) widened.set(stairways, (all = [...stairways, ...moment.ways]));
+  return all;
+}
 /** From the entrance of a stair to every other, by the shortest way over stairs and floors. */
 interface Plan {
   ends: V3[];
@@ -52,15 +60,16 @@ const floorAt = (floors: number[], y: number) => floors.reduce((best, f) => (Mat
 
 /** Whether `to` is on a floor over (1) or under (-1) the one `from` is on, or on the same (0). */
 export function floorsApart(map: Storeyed, from: { y: number }, to: { y?: number }): -1 | 0 | 1 {
-  if (!map.stairways?.length || to.y === undefined) return 0;
-  const { floors } = planOf(map.stairways);
+  const stairs = stairsOf(map);
+  if (!stairs?.length || to.y === undefined) return 0;
+  const { floors } = planOf(stairs);
   return Math.sign(floorAt(floors, to.y) - floorAt(floors, from.y)) as -1 | 0 | 1;
 }
 
 /** How far the walk is, and the stair it begins with. Walls on a floor are not counted. */
 export function wayTo(map: Storeyed, from: V3, to: Vec & { y?: number }): Way {
   if (!floorsApart(map, from, to)) return { metres: dist(from, to) };
-  const { ends, floors, metres } = planOf(map.stairways!),
+  const { ends, floors, metres } = planOf(stairsOf(map)!),
     here = floorAt(floors, from.y),
     there = floorAt(floors, to.y!);
   let best: Way = { metres: Infinity };

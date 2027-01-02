@@ -1,8 +1,9 @@
 import type { ArchitectureSurface } from "../architecture-geometry";
 import type { FaceInsets } from "../zeppelin-light";
-import { fortLevels, fortVault, fortVaultHeight, type FortRect } from "../fort-vaux-map";
+import { fortLevels, fortVaultHeight, type FortRect } from "../fort-vaux-map";
 import { inFortRect, slabsOver } from "../fort-plan";
 import { fortAcoustics } from "../fort-acoustics";
+import { breachOpen } from "../fort-lamps";
 import { cisternWaterNormals } from "../architecture-surfaces";
 import { type BackdropBox, backdropBoxMesh } from "../backdrop";
 import { emptyPainted, joined, type Painted, stand } from "../painted-parts";
@@ -18,7 +19,10 @@ import { garrisonParts, hangLantern } from "./fort-furniture";
 import { uploadPainted } from "./painted-show";
 import { fortLightLift, color } from "./shared";
 
+import { vaultSheet } from "./fort-breach";
+
 export { buildFortTop } from "./fort-top";
+export { buildFortBreach, drawFortBreach } from "./fort-breach";
 export { standFurniture } from "./fort-furniture";
 
 const { gallery } = fortLevels;
@@ -33,7 +37,7 @@ export function drawFortGloom(self: Renderer, tick: number, overview: boolean) {
     fort = self.map.fort!,
     { roof, cistern } = fortLevels;
   const share = (from: number, to: number) => Math.max(0, Math.min(1, (eye.y - from) / (to - from)));
-  const { yard } = fortAcoustics(fort, eye);
+  const { yard } = fortAcoustics(fort, eye, breachOpen(self.map));
   let sky = gloomRules.cistern + (gloomRules.gallery - gloomRules.cistern) * share(cistern + 1.6, gallery + 1.6);
   sky += (gloomRules.roof - gloomRules.gallery) * Math.max(share(gallery + 2.6, roof + 1.2), eye.y > gallery + 0.5 ? yard : 0);
   if (overview) sky = 1;
@@ -273,19 +277,9 @@ export function buildFort(self: Renderer) {
       room.id === "barracks" ? "floorboards" : "slate",
     );
     const ceiling = self.joint(`${room.name} barrel vault`, self.mapRoot, 0, room.y, 0);
-    const mesh = self.modelMesh(`vault:${room.id}`, () => {
-      const positions: number[] = [],
-        uvs: number[] = [],
-        indices: number[] = [];
-      for (let i = 0; i <= fortVault.segments; i++) {
-        const f = i / fortVault.segments,
-          z = room.z0 + (room.z1 - room.z0) * f;
-        positions.push(room.x0, fortVaultHeight(f), z, room.x1, fortVaultHeight(f), z);
-        uvs.push(room.x0 / 3.8, z / 3.8, room.x1 / 3.8, z / 3.8);
-        if (i < fortVault.segments) indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
-      }
-      return { positions, uvs, indices, normals: pc.calculateNormals(positions, indices) };
-    });
+    const mesh = self.modelMesh(`vault:${room.id}:${fort.breaches.length}`, () =>
+      vaultSheet(room, room.y > fortLevels.cistern ? fort.breaches : []),
+    );
     const material = self.surfaceMaterial("fort-concrete", "#8d918a");
     ceiling.addComponent("render", {
       meshInstances: [new pc.MeshInstance(mesh, material, ceiling)],

@@ -5,7 +5,7 @@
 import { evadePlanRules, evadeWork } from "./artillery";
 import { idle, type Command } from "./command";
 import type { Vec } from "./engine/vec";
-import { beyondPlayArea, blocked, dist, offLand } from "./map";
+import { beyondPlayArea, blocked, bodyBlocked, dist, offLand, supportHeight } from "./map";
 import { pathfind } from "./navigation";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -39,13 +39,15 @@ export function evadeGround(g: Game, p: Soldier, ground: DoomedGround): Command 
       out = Math.atan2(p.z - m.z, p.x - m.x),
       back = Math.sign(home.x - m.x) || 1;
     const spots = [0, 0.5, -0.5, 1, -1, 1.6, -1.6]
-      .map((turn) => ({ x: m.x + Math.cos(out + turn) * (zone + 2), z: m.z + Math.sin(out + turn) * (zone + 2) }))
+      .map((turn): Vec => ({ x: m.x + Math.cos(out + turn) * (zone + 2), z: m.z + Math.sin(out + turn) * (zone + 2) }))
+      // On a map with floors, on his own.
+      .map((v) => (g.map.stairways ? { ...v, y: supportHeight(v.x, v.z, g.map, p.y + 0.9, 0.3) } : v))
       .filter(
         (v) =>
           dist(v, ground.nearest(v)) >= zone &&
           beyondPlayArea(v.x, v.z, g.map) < -1.5 &&
           !offLand(v.x, v.z, 0.6, g.map) &&
-          !blocked(v.x, v.z, 0.6, g.map),
+          (v.y === undefined ? !blocked(v.x, v.z, 0.6, g.map) : Math.abs(v.y - p.y) < 1.3 && !bodyBlocked(v.x, v.z, v.y, 0.5, g.map)),
       )
       // Six metres further to run is worth not coming out on the enemy's side.
       .sort((a, b) => dist(p, a) - (a.x - m.x) * back * 0.15 - (dist(p, b) - (b.x - m.x) * back * 0.15));

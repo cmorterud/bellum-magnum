@@ -313,8 +313,10 @@ const runtimeSources = new WeakMap<MapDefinition, MapDefinition>();
 export function runtimeSource(map: MapDefinition) {
   return runtimeSources.get(map);
 }
-/** A wagon that no shell breaks, and the battlefield's great moment does (src/moments.ts). */
-export const fallsAlone = (map: MapDefinition, b: Box) => map.moment?.fall.kind === "burst" && !!b.id?.startsWith(map.moment.pieces!);
+const alone = new Set(["burst", "breach"]);
+/** A wagon, or a fort's roof, that no shell breaks and the battlefield's great moment does (src/moments.ts). */
+export const fallsAlone = (map: MapDefinition, b: Box) =>
+  !!map.moment?.pieces && alone.has(map.moment.fall.kind) && !!b.id?.startsWith(map.moment.pieces);
 export function runtimeMap(source: MapDefinition, presetWalls?: boolean): MapDefinition {
   const map: MapDefinition = {
     ...source,

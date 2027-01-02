@@ -22,7 +22,7 @@ import { sandbagMaterial } from "./pale-materials";
 import { drawSceneryModel } from "./scenery-models";
 import { drawBrokenDuckboard, drawTrenchPanel, unsettledPanels } from "./trench-panels";
 import { earthRoof, isEarthRoof, roofGrass } from "../earth-roof";
-import { dropMomentFall, landPieces } from "./moment-fall";
+import { drawnWithMoment, dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
 import { breachKey } from "../room-light";
@@ -46,7 +46,7 @@ import { gallipoliDressed, hollyOakTints } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
 import { boardOffsets, intactBoard } from "../duckboards";
 import * as pc from "playcanvas";
-import { fallsAlone, type Destructible, type DestructionChange } from "../destruction";
+import type { Destructible, DestructionChange } from "../destruction";
 import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";
 import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry";
 import { crownLevel, treeHasCrown } from "../vegetation";
@@ -329,7 +329,7 @@ export function startTreeFall(self: Renderer, object: Destructible) {
 export function warmBreakage(self: Renderer, at: pc.Vec3) {
   const samples = new Map<string, Destructible>(),
     // What comes down in the map's great moment: on Mons the bridge brings its sandbags.
-    falling = self.map.moment?.fall.kind === "burst" ? undefined : self.map.moment?.pieces;
+    falling = ["burst", "breach"].includes(self.map.moment?.fall.kind ?? "") ? undefined : self.map.moment?.pieces;
   for (const object of Object.values(self.map.destruction?.objects ?? {})) {
     const b = object.original;
     if (object.stage || object.lining || (b.kind !== "tree" && !b.architecture && !(falling && object.id.startsWith(falling)))) continue;
@@ -550,8 +550,8 @@ function crownLook(map: MapDefinition, b: Box, torn: boolean): [FoliageShape, st
 
 export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
   const b = object.original;
-  // A powder van is drawn with its rake (./rolling-stock.ts), however many shells land beside it.
-  if (fallsAlone(self.map, b)) return false;
+  // A powder van is drawn with its rake (./rolling-stock.ts), however many shells land beside it, and a turret with its fort.
+  if (drawnWithMoment(self.map, b)) return false;
   const building = litBuilding(self, object),
     light = building ? breachKey(self.map.destruction, building) : 0,
     crown = crownLevel(b, object),

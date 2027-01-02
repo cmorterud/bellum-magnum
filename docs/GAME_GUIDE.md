@@ -378,7 +378,7 @@ The two guns are solid and never move. Their shots are for something miles away:
 
 ## The great moment on each big battlefield
 
-Each of the five big maps, and Railhead among the small ones, has one thing on it that a soldier can bring down for good. It is seen and heard from everywhere, and the ground it leaves plays differently for the rest of the match. It happens at most once, and in some matches never.
+Each of the five big maps, and Railhead and Fort Vaux among the small ones, has one thing on it that a soldier can bring down for good. It is seen and heard from everywhere, and the ground it leaves plays differently for the rest of the match. It happens at most once, and in some matches never.
 
 | Map | What goes | Who lights it | What it changes |
 | --- | --- | --- | --- |
@@ -388,12 +388,13 @@ Each of the five big maps, and Railhead among the small ones, has one thing on i
 | **Gallipoli** | The north face of the Nek slides into the gully | The attacker | A broad bank up to the Nek where there was a cliff |
 | **Ypres** | The mine under no man's land goes up, at the hinge of the front | The attacker, or either side in domination and capture the flag, each from its own trench | A crater 25 m across and over 4 m deep, with a lip to fire over |
 | **Railhead** | The two tall vans, full of powder, blow up one after the other | Either side, each at its own van | The tallest cover in the yard is gone and its middle lies open, with two flat wrecks anyone can walk over |
+| **Fort Vaux** | The gun turret by flag B blows up, and the roof under it falls in; in domination the observation dome on the other side goes up with it | The attacker, or either side in domination | A slope of rubble from the roof straight down into the east casemate, beside flag D, and a hole to shoot and jump through |
 
 **Lighting it.** The charge is marked on the screen when you are near and on the minimap from about a minute into the battle. Stand at it and hold Interact for 4 or 5 seconds. Everybody is told, and a fuse burns for 14 seconds (15 on Railhead, 20 at Ypres and Verdun). An enemy who reaches the charge and holds Interact for 3 seconds cuts it, and it can't be lit again for 30 seconds. The church tower and the magazine also give way to heavy shells called by a player or a bot, about two direct hits. Stray shells never do it. On Railhead the charge rolls with its van when the rakes move, and only a fuse sets it off.
 
 **Under it.** Whoever is on the danger ground when it goes is killed, on either side. The screen says so while the fuse burns, and bots get clear. Nobody loses control of his soldier and there is no cutscene.
 
-**Bots.** The nearest two of a side that may light it go to do it when the enemy presses round it, or after two and a half minutes if nobody does. With players on their side they hold back longer, so that a player can be the one. On Railhead they go sooner, half a minute after the charge opens, or 45 seconds with a player on their side. Up to three run to cut a fuse. They use the new ground like any other.
+**Bots.** The nearest two of a side that may light it go to do it when the enemy presses round it, or after two and a half minutes if nobody does. With players on their side they hold back longer, so that a player can be the one. On Railhead they go sooner, half a minute after the charge opens, or 45 seconds with a player on their side. In Fort Vaux they wait until the roof is theirs, since the way leads to the flags under it. Up to three run to cut a fuse. They use the new ground like any other.
 
 The rules are `src/moments.ts` and a map's own moment is `MapDefinition.moment` (`src/moment-plan.ts`). The new ground is worked out from the plan alone (`src/moment-ground.ts`) and opens one 8 m patch a tick, so online pages dig it for themselves. The mines and their craters are `src/mine.ts`, `src/mine-moment.ts` and `src/mine-shape.ts`. There are no great moments in the missions. On a review page, `sectorRenderReview.moment(seconds)` lights one.
 
@@ -424,7 +425,7 @@ Ypres at night is still the ground of the mission Lights Out (`?map=night-raid`)
 
 ## Fort Vaux
 
-Choose **Fort Vaux** in the start menu or open `?map=fort-vaux`. June 1916: 12 a side, on three levels one above another. The roof is open ground, torn by shells. Under it run the galleries, by lamplight, and under those the Cistern, in the dark. Seven ways lead down from the roof: a stair in each entry, one to the service gallery, two along the south wall of the yard, and a slope of rubble in each of the two blown stores. Two stairs lead from the galleries to the Cistern, one on each flank.
+Choose **Fort Vaux** in the start menu or open `?map=fort-vaux`. June 1916: 12 a side, on three levels one above another. The roof is open ground, torn by shells. Under it run the galleries, by lamplight, and under those the Cistern, in the dark. Seven ways lead down from the roof: a stair in each entry, one to the service gallery, two along the south wall of the yard, and a slope of rubble in each of the two blown stores. An eighth opens when somebody blows up the gun turret. Two stairs lead from the galleries to the Cistern, one on each flank.
 
 **Attack and defend** is the default mode. Germany attacks from the top down, in three phases: 1, A Observation dome and B Gun turret on the roof; 2, C Barracks and D East casemate in the galleries; 3, E Cistern. In the second phase the French come from the powder store beside the Cistern. **Domination** has all five flags at once, with a side starting in each entry.
 
@@ -432,7 +433,9 @@ Choose **Fort Vaux** in the start menu or open `?map=fort-vaux`. June 1916: 12 a
 - **Galleries can be shut with sandbags** (`src/barricades.ts`). Hold **Interact** for 5 seconds at one of eight places to stack a wall with a slit to shoot through, or for 6 seconds to pull one down. A grenade beside it does it at once. In an attack only the French build, and four walls stand when it opens; in domination either side does. One way to each flag always stays open, and a fallen wall can't go back up for 20 seconds.
 - **The minimap shows the level you are on.** A small arrow under a flag means it is above or below you, and men on another level are faint.
 
-In eight bot attacks (seeds 1 to 8, 2026-12-24) Germany took the fort four times and France held it four times, each time in the galleries.
+In eighteen bot attacks (seeds 1 to 18, 2027-01-01) Germany took the fort twelve times and France held it six times.
+
+**The gun turret.** The French had packed the real one with explosive, and a shell set it off. From a minute in, the Germans can light the charge on its east side. The steel lid flies up and comes down on the grass, where it is cover; the roof and the vault under it fall into the east casemate and lie there as a slope that men and bots walk up and down ([great moments](#the-great-moment-on-each-big-battlefield)). Whoever is within 5 m of it dies, on the roof and in the casemate alike, and its two lamps go out, but daylight comes in. In domination either side can set it off, each by a charge on its own half, and the observation dome over the Barracks goes up with the turret: with one hole only, by flags B and D, bots gave Germany 12 battles of 12, and with both it wins about as often as before (9 of 12). The roof over those corners is built in two parts from the start, what stays and what falls: `src/fort-breach.ts`, drawn by `src/render/fort-breach.ts`.
 
 ## Zeppelin
 
