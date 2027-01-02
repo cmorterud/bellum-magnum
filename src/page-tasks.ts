@@ -8,12 +8,20 @@ interface Task {
 }
 /** Shorter ones can't be what froze a page, and there are many of them. */
 const longMs = 200,
-  most = 60;
+  most = 60,
+  /** A timer that only looks at the clock. */
+  beatMs = 100;
+const during = (tasks: readonly Task[], from: number, to: number) =>
+  tasks.reduce((sum, t) => sum + Math.max(0, Math.min(to, t.startTime + t.duration) - Math.max(from, t.startTime)), 0);
 
 export class PageTasks {
   private tasks: Task[] = [];
   private observer?: PerformanceObserver;
+  /** When no timer of the page's came. */
+  private gaps: Task[] = [];
+  private beatAt = performance.now();
   constructor() {
+    setInterval(() => this.beat(performance.now()), beatMs);
     try {
       // Chrome and its like only.
       if (!PerformanceObserver.supportedEntryTypes.includes("longtask")) return;
@@ -31,6 +39,20 @@ export class PageTasks {
   between(from: number, to: number): number | undefined {
     if (!this.observer) return undefined;
     this.keep(this.observer.takeRecords());
-    return this.tasks.reduce((sum, t) => sum + Math.max(0, Math.min(to, t.startTime + t.duration) - Math.max(from, t.startTime)), 0);
+    return during(this.tasks, from, to);
+  }
+  private beat(now: number) {
+    const late = now - this.beatAt - beatMs;
+    if (late >= longMs) this.gaps = [...this.gaps, { startTime: this.beatAt, duration: now - this.beatAt }].slice(-most);
+    this.beatAt = now;
+  }
+  /**
+   * Milliseconds between the two in which the page's timers stood still too. Of a freeze that the page did not make,
+   * it tells one where only the pictures stopped (the browser's drawing, the graphics driver) from one where the
+   * whole page or computer did.
+   */
+  timersStill(from: number, to: number) {
+    // The timer that ends the gap may come after the picture that did.
+    return during([...this.gaps, { startTime: this.beatAt, duration: Math.max(0, performance.now() - this.beatAt - beatMs) }], from, to);
   }
 }

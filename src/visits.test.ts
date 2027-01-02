@@ -233,7 +233,7 @@ describe("minutes of play", () => {
     const minutes = new VisitMinutes(
       (_n, _work, seconds, freeze) => told.push([seconds, freeze]),
       () => true,
-      { between: (from, to) => (windows.push([from, to]), 150) },
+      { between: (from, to) => (windows.push([from, to]), 150), timersStill: () => 3000 },
     );
     let t = 0;
     const frames = (count: number, ms = 20, work = 7) => {
@@ -243,7 +243,7 @@ describe("minutes of play", () => {
     frames(200);
     frames(1, 3100, 12);
     frames(3150);
-    expect(told[0]).toEqual([10, { ms: 3100, at: 4, gameMs: 12, pageMs: 150 }]);
+    expect(told[0]).toEqual([10, { ms: 3100, at: 4, gameMs: 12, pageMs: 150, timersMs: 3000 }]);
     expect(windows).toEqual([[4000, 7100]]);
     expect(told[1]).toEqual([60, undefined]);
     // In a later minute, and another battle: from that battle's beginning.
@@ -254,8 +254,15 @@ describe("minutes of play", () => {
     frames(300);
     minutes.end(t);
     expect(told.at(-1)![1]).toMatchObject({ at: 12, gameMs: 1400 });
-    expect(freezeText(told[0][1]!)).toBe("froze 3.1 s at 4 s: game 0.0 s, page 0.1 s");
+    expect(freezeText(told[0][1]!)).toBe("froze 3.1 s at 4 s: game 0.0 s, page 0.1 s, timers 3.0 s");
     expect(freezeText({ ms: 1500, at: 12, gameMs: 1400 })).toBe("froze 1.5 s at 12 s: game 1.4 s");
+    // A shorter stop is told too, to the hundredth.
+    minutes.begin(t);
+    frames(20);
+    frames(1, 333, 190);
+    frames(500);
+    minutes.end(t);
+    expect(freezeText(told.at(-1)![1]!)).toBe("froze 0.33 s at 0 s: game 0.19 s, page 0.15 s, timers 3.00 s");
   });
   it("leaves out a battle nobody is at", () => expect(play(false).sent).toEqual([]));
   it("measures an uneven connection, but not while the page itself stood still", () => {

@@ -16,7 +16,7 @@ it("says where a slow minute's time and memory went, in the room an event has", 
     memory: 4,
   });
   expect(text).toBe("work 30.4 (draw 22.1), picture 70%, chip 141.3, battle 46%, memory 380+170 MB, 2 cores, 4 GB");
-  const freeze = freezeText({ ms: 23_100, at: 1204, gameMs: 21_000, pageMs: 23_000 });
+  const freeze = freezeText({ ms: 23_100, at: 1204, gameMs: 21_000, pageMs: 23_000, timersMs: 23_000 });
   expect(`${freeze}, ${text}`.length).toBeLessThan(textRoom("minute"));
 });
 

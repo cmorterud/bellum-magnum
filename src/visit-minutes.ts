@@ -8,7 +8,9 @@ export interface Link {
   pageHeld: boolean;
 }
 
-/** The longest frame of a minute that froze for a second or more. */
+/** Shorter ones are told by their number alone. */
+const toldMs = 250;
+/** The longest frame of a minute, where it stopped the picture for a quarter of a second or more. */
 export interface Freeze {
   ms: number;
   /** Seconds of the battle played before it, pauses left out. */
@@ -16,11 +18,14 @@ export interface Freeze {
   /** What the game's own frame took of it, and all that the page did meanwhile, where the browser tells. */
   gameMs: number;
   pageMs?: number;
+  /** How much of it the page's timers stood still as well. */
+  timersMs?: number;
 }
 /** As the health page shows it (docs/HEALTH.md). */
-export function freezeText({ ms, at, gameMs, pageMs }: Freeze) {
-  const s = (of: number) => `${(of / 1000).toFixed(1)} s`;
-  return `froze ${s(ms)} at ${at} s: game ${s(gameMs)}${pageMs === undefined ? "" : `, page ${s(pageMs)}`}`;
+export function freezeText({ ms, at, gameMs, pageMs, timersMs }: Freeze) {
+  const s = (of: number) => `${(of / 1000).toFixed(ms < 1000 ? 2 : 1)} s`,
+    more = (name: string, of: number | undefined) => (of === undefined ? "" : `, ${name} ${s(of)}`);
+  return `froze ${s(ms)} at ${at} s: game ${s(gameMs)}${more("page", pageMs)}${more("timers", timersMs)}`;
 }
 
 const firstMs = 10_000,
@@ -44,7 +49,7 @@ export class VisitMinutes {
     private send: (n: number[], workMs: number, seconds: number, freeze?: Freeze, drawMs?: number) => void,
     /** Whether anybody has touched the controls since then: a battle left running is nobody's. */
     private touchedSince: (at: number) => boolean,
-    private pageTasks?: { between(from: number, to: number): number | undefined },
+    private pageTasks?: { between(from: number, to: number): number | undefined; timersStill(from: number, to: number): number },
   ) {}
 
   begin(now: number) {
@@ -93,14 +98,17 @@ export class VisitMinutes {
         online ? (100 * link.late) / link.ms : -1,
         online ? link.gap : -1,
       ];
-      const freeze = meter.hitches.at(-1)
-        ? {
-            ms: meter.worstMs,
-            at: Math.round((this.before + meter.worst.at) / 1000),
-            gameMs: meter.worst.work,
-            pageMs: this.pageTasks?.between(this.worstEnd - meter.worstMs, this.worstEnd),
-          }
-        : undefined;
+      const stop = [this.worstEnd - meter.worstMs, this.worstEnd] as const;
+      const freeze =
+        meter.worstMs >= toldMs
+          ? {
+              ms: meter.worstMs,
+              at: Math.round((this.before + meter.worst.at) / 1000),
+              gameMs: meter.worst.work,
+              pageMs: this.pageTasks?.between(...stop),
+              timersMs: this.pageTasks?.timersStill(...stop),
+            }
+          : undefined;
       this.send(numbers, this.workMs / meter.frames, meter.playedMs / 1000, freeze, this.drawMs / meter.frames);
     }
     this.reset(now);
