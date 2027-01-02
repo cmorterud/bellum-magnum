@@ -55,3 +55,35 @@ export class MarkLayer {
     });
   }
 }
+
+/** What `writeMarkup` needs of an element. */
+interface MarkupRoot {
+  innerHTML: string;
+  querySelectorAll(selector: string): ArrayLike<{ style: { width: string } }>;
+}
+const share = /(?<=style="width:)[\d.]+(?=%")/g;
+/**
+ * Writes a part of the HUD over what it showed, and gives back what it shows now. Where only its bars have moved, only
+ * they do: while a flag was being taken every flag at the top of the screen was built and laid out again, 20 times a
+ * second. They move by half a percent, a pixel of the widest.
+ */
+export function writeMarkup(root: MarkupRoot, was: string | undefined, given: string): string {
+  const shares: string[] = [],
+    now = given.replace(share, (s) => {
+      shares.push(String(Math.round(+s * 2) / 2));
+      return shares.at(-1)!;
+    });
+  if (now === was) return now;
+  if (was && shares.length && now.replace(share, "") === was.replace(share, "")) {
+    const bars = root.querySelectorAll('[style*="width:"]');
+    if (bars.length === shares.length) {
+      const before = was.match(share)!;
+      shares.forEach((s, i) => {
+        if (s !== before[i]) bars[i].style.width = `${s}%`;
+      });
+      return now;
+    }
+  }
+  root.innerHTML = now;
+  return now;
+}

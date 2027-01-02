@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HudBeat } from "./hud-beat";
-import { MarkLayer, setText, shownNearSights } from "./hud-text";
+import { MarkLayer, setText, shownNearSights, writeMarkup } from "./hud-text";
 
 // Just enough of a page: children that know how to be rewritten.
 function page() {
@@ -138,5 +138,44 @@ describe("the HUD's beat", () => {
     ring.cancelled();
     beat.draw(700);
     expect([ring.state, ring.currentTime]).toEqual(["idle", 500]);
+  });
+});
+
+describe("a part of the HUD with bars", () => {
+  const part = (html = "") => {
+    const built: string[] = [],
+      bars: { style: { width: string } }[] = [];
+    let now = html;
+    return {
+      built,
+      bars,
+      root: {
+        get innerHTML() {
+          return now;
+        },
+        set innerHTML(to: string) {
+          built.push((now = to));
+          bars.length = 0;
+          for (const [, width] of to.matchAll(/style="width:([\d.]+%)"/g)) bars.push({ style: { width } });
+        },
+        querySelectorAll: () => bars,
+      },
+    };
+  };
+  const flags = (a: number, b: number, owner = "") =>
+    `<span class="${owner}">A<i style="width:${a}%"></i></span><span>B<i style="width:${b}%"></i></span>`;
+
+  it("moves the bars of what stands, and builds again only what is new", () => {
+    const { root, built, bars } = part();
+    let shown = writeMarkup(root, undefined, flags(10, 20));
+    shown = writeMarkup(root, shown, flags(31.37, 20));
+    expect(built).toHaveLength(1);
+    expect(bars.map((b) => b.style.width)).toEqual(["31.5%", "20%"]);
+    // Less than it can show.
+    expect(writeMarkup(root, shown, flags(31.6, 20.1))).toBe(shown);
+    shown = writeMarkup(root, shown, flags(31.37, 20, "blue"));
+    expect(built).toHaveLength(2);
+    writeMarkup(root, shown, "<b>No bars</b>");
+    expect(root.innerHTML).toBe("<b>No bars</b>");
   });
 });

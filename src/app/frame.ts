@@ -92,7 +92,7 @@ import {
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { drill, training } from "./page-map";
-import { foundTooSlow } from "../basic-computer";
+import { basicComputer, foundTooSlow } from "../basic-computer";
 import { watchSlowBattle } from "./slow-battle";
 import { activeQuality, qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
 import {
@@ -170,7 +170,8 @@ import { start } from "./battle-flow";
 import { deathMuffle, updateDeathScreen } from "./death-screen";
 import { killcamShown, markKillcam, playKillcam, recordKillcam } from "./killcam-view";
 import { handle } from "./battle-events";
-import { hud } from "./hud-host";
+import { hud, marksOnly } from "./hud-host";
+import { phoneVisit } from "../phone-visit";
 import { command } from "./input";
 import { page } from "./page";
 
@@ -568,6 +569,9 @@ const coopCatchUpTicks = 6;
 // still reported.
 let frameErrors = 0;
 const spent = { work: 0, draw: 0 };
+// Half as often where the page has the least time: the whole HUD is some 3 ms of a slow phone's frame.
+const hudEveryMs = () => (phoneVisit.on || basicComputer.on ? 90 : 50);
+let marksAt = 0;
 // Holds frames to an even pace on fast displays.
 const pacer = new FramePacer();
 // A page left for good has given its memory back (src/engine/render/leave-memory.ts), and may still be asked for a frame.
@@ -970,11 +974,14 @@ function runFrame(now: number, still = false) {
       }
     }
     battlePerformance.end("presentation", drawStart);
-    if (now - uiTime > 50) {
+    if (now - marksAt > 50) {
       const hudStart = battlePerformance.begin();
-      hud(now);
+      if (now - uiTime > hudEveryMs()) {
+        hud(now);
+        setUiTime(now);
+      } else marksOnly();
       battlePerformance.end("hud", hudStart);
-      setUiTime(now);
+      marksAt = now;
     }
   }
 }
