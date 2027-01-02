@@ -41,7 +41,7 @@ Each visit says roughly where the player is and, online, where the battle's serv
 
 Cody, 1 January 2027: a user interface that lags makes people leave. The browser times each press itself (Event Timing: Chrome and Edge, Firefox from 144, Safari from 26.2); an older one sends no `clicks`, so it is missing here and not counted as fast. Over 0.2 seconds is slow and over 0.5 very slow, as in [Google's measure](https://web.dev/articles/inp).
 
-To see whether slow clicks drive people away, hold two shares against each other: how often the last click before leaving was slow, and how often any click was. Both alike means that they don't matter; the first well above the second, over some hundred visits, means that they do. A page closed while it hung counts as a slow last click. What can't be seen: with the mouse held by the game the browser keeps Escape to itself, so opening the menu that way isn't timed.
+To see whether slow clicks drive people away, hold two shares against each other: how often the last click before leaving was slow, and how often any click was. Both alike means that they don't matter; the first well above the second, over some hundred visits, means that they do. A page closed while it hung counts as a slow last click. The sums begin at 07:00 UTC on 3 January 2027: before that, presses in many battles were told as clicks in a menu. What can't be seen: with the mouse held by the game the browser keeps Escape to itself, so opening the menu that way isn't timed.
 
 ## Which link brought them
 
