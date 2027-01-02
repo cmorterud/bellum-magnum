@@ -3,6 +3,7 @@
 // to the squad it leads to, where the leader waits for his friend.
 import { countEvent, eventName } from "../analytics";
 import { coopMapIds, type CoopMapId } from "../coop/protocol";
+import { keepTrial } from "../horde/offered";
 import { newSquadRoom, squadLink } from "../coop/squads";
 import { bindInvite } from "../friend-invite";
 import { phoneVisit } from "../phone-visit";
@@ -32,7 +33,11 @@ export function offerInvite(result: string) {
       button: el("invite-friend") as HTMLButtonElement,
       field: el("invite-friend-url") as HTMLInputElement,
       said: el("invite-friend-status"),
-      link: () => squad(false).href,
+      link: () => {
+        const link = squad(false);
+        keepTrial(link.searchParams, location.search);
+        return link.href;
+      },
       copied: "Invite link copied. Send it to your friend, then go to your squad.",
       done: () => {
         if (go.hidden) countEvent(eventName("invite", "results", result));

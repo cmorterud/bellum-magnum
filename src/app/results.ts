@@ -20,6 +20,7 @@ import { startAgain } from "./battle-again";
 import { headquartersLink } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
 import { bindClip, clipHTML } from "./clip-view";
+import { bindHordeBoard } from "./horde-board";
 import { hordeRunReport } from "./horde-events";
 import { frontSlot, tellFront } from "./front-slot";
 import { offerInvite } from "./invite-view";
@@ -95,13 +96,13 @@ export function showResults(winner: Game["winner"]) {
     next.label,
     next.go,
     frontSlot +
+      hordeRunReport() +
       next.html +
       clip +
       invite.html +
       (training ? "" : discordPanel()) +
       surveySlot +
       holdRunReport() +
-      hordeRunReport() +
       (ending ? endingPassage(ending) : "") +
       (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
       keepSection() +
@@ -115,6 +116,7 @@ export function showResults(winner: Game["winner"]) {
   next.bind();
   invite.bind();
   bindClip();
+  bindHordeBoard();
   countDiscord(document, "results");
   askSurvey(result);
   tellFront(winner === game.localPlayer.team);

@@ -8,6 +8,7 @@ import type { BattleAudio } from "../battle-audio";
 import { playStandToRattle, playWhistle } from "../charge-audio";
 import { playHit } from "../hit-sound";
 import { HordeFeet } from "../horde/sound";
+import { countHordeTime, hordeBoardHTML } from "./horde-board";
 import { hitMark } from "./page-shell";
 import { audio, game, renderer } from "./battle-state";
 
@@ -28,6 +29,7 @@ export function hordeHeard(e: HordeEvent) {
 let feet: { of: BattleAudio; sound: HordeFeet } | undefined;
 /** A few times a second: how near they are, for the ear. */
 export function hearHorde() {
+  if (game.horde) countHordeTime();
   if (!audio?.live || !game.horde || game.tick % 4) return;
   if (feet?.of !== audio) feet = { of: audio, sound: new HordeFeet(audio.context, audio.bus, audio.noise) };
   const mix = audio;
@@ -40,5 +42,5 @@ let run: { of: Game; report: string } | undefined;
 export function hordeRunReport() {
   if (!game.horde) return "";
   if (run?.of !== game) run = { of: game, report: hordeReport(game, enterRun(hordeTicks(game.horde, game.tick))) };
-  return run.report;
+  return run.report + hordeBoardHTML();
 }

@@ -27,7 +27,9 @@ import { missionReturn } from "./mission-view";
 import { playsAnyway } from "../device-gate";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
-import { hordeListed } from "../horde/offered";
+import { bindHordeBoard } from "./horde-board";
+import { hordeRunReport } from "./horde-events";
+import { hordeListed, keepTrial } from "../horde/offered";
 import { mapTraits } from "../map-traits";
 import { supportsOrders } from "../orders";
 import { ordersSummary } from "../orders-hud";
@@ -134,6 +136,7 @@ export function leaveFor(query: URLSearchParams, eyebrow: string, replace = fals
   if (field) raiseCover(coverCard(eyebrow, field));
   // Or the next page would tell him once more that he needs a computer.
   if (params.has(playsAnyway)) query.set(playsAnyway, "1");
+  keepTrial(query, location.search);
   // The browser may keep this page for the Back button, as it is now: under a cover that nothing will lift.
   // One player went back through four of them (Android, 2026-12-31). Opened afresh, it is its own battle again.
   addEventListener("pageshow", (event) => event.persisted && location.reload());
@@ -155,16 +158,16 @@ export function showCoopDebrief() {
   // The muster leads, so who's ready and what's next read first; the
   // round's returns and scoreboard follow.
   page.menu(
-    told?.title ?? (game.hold ? holdHeadline(game) : result),
+    told?.title ?? (game.horde ? "The dead have the field" : game.hold ? holdHeadline(game) : result),
     told?.subtitle ??
-      `${battleReason(game)}. ${game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : game.offensive ? offensiveSummary(game) : score}`,
+      `${battleReason(game)}. ${game.horde ? "" : game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : game.offensive ? offensiveSummary(game) : score}`,
     "Ready to play again",
     () => {},
     frontSlot +
       musterHTML("coop-rematch-status", battleMode) +
       clipHTML(true) +
       discordPanel() +
-      (told?.html ?? holdRunReport()) +
+      (told?.html ?? holdRunReport() + hordeRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
       entry +
@@ -178,6 +181,7 @@ export function showCoopDebrief() {
   const talk = document.querySelector("#menu .join-discord");
   if (talk) el("coop-muster").after(talk);
   bindClip();
+  bindHordeBoard();
   tellFront(told ? !!told.win : game.winner === game.localPlayer.team);
   countDiscord(document, "results");
 }
@@ -230,6 +234,7 @@ export function inviteLink(setup: CoopSetup | undefined) {
     invite.searchParams.set("party", party.id);
     invite.searchParams.set("size", String(party.size));
   }
+  keepTrial(invite.searchParams, location.search);
   return invite.href;
 }
 /** Out of the room: a squad's player in a public battle goes back to the squad's lobby, anyone else to the home page. */

@@ -4,3 +4,9 @@
 export const hordeForEverybody: boolean = false;
 
 export const hordeListed = (search: string, everybody = hordeForEverybody) => everybody || new URLSearchParams(search).has("horde");
+
+/** Carries the trial on to another address of this visit or a friend's, so a squad keeps seeing Last Trench. */
+export function keepTrial(to: URLSearchParams, search: string) {
+  if (!hordeForEverybody && hordeListed(search)) to.set("horde", "1");
+  return to;
+}
