@@ -1,0 +1,1 @@
+"Play again" and Restart no longer freeze the game: a short loading screen shows while the map is mended.

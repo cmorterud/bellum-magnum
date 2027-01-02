@@ -16,7 +16,8 @@ import { honoursHTML } from "../round-honours-ui";
 import type { Game } from "../simulation";
 import { casualtyReturn } from "../soldier-record";
 import { ownThenEnemy } from "../team-colors";
-import { headquartersLink, start } from "./battle-flow";
+import { startAgain } from "./battle-again";
+import { headquartersLink } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
 import { bindClip, clipHTML } from "./clip-view";
 import { frontSlot, tellFront } from "./front-slot";
@@ -73,7 +74,7 @@ export function showResults(winner: Game["winner"]) {
     tellFront(!!told.win);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
-      start();
+      startAgain();
     });
     return;
   }

@@ -35,3 +35,12 @@ test("same-map fresh starts discard the previous runtime geometry cache", () => 
   expect(r.map).toBe(fresh);
   expect(r.terrainGeometryCache).toBeUndefined();
 });
+
+test("a battlefield given up half way through being built is built again for the next battle", () => {
+  const map = runtimeMap(testYard);
+  const r = Object.assign(Object.create(Renderer.prototype), { map, halfBuilt: true });
+  // Nothing of it is there to take away: that it tries says enough.
+  expect(() => r.setMap(runtimeMap(testYard))).toThrow();
+  r.halfBuilt = false;
+  expect(() => r.setMap(runtimeMap(testYard))).not.toThrow();
+});

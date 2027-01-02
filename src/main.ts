@@ -111,6 +111,7 @@ import {
   coveredFrame,
   coveredView,
   patience,
+  stopped,
   coveredHud,
   escapeText,
 } from "./app/loading";
@@ -412,18 +413,20 @@ try {
       tellShare = () =>
         coverProgress(...share.now({ surfaces: renderer.surfaceBaker?.jobsLeft ?? 0, shaders: renderer.quiet?.programs ?? 0, warmedUp })),
       waiting = window.setInterval(tellShare, 100),
-      warmFrom = performance.now();
-    await Promise.race([runWarmUp(), patience()]);
+      warmFrom = performance.now(),
+      warming = runWarmUp();
+    await Promise.race([warming, patience()]);
     await renderer.pictures;
     // The stand-ins leave at the end of the frame that drew them last.
     if (warmedUp) await coveredFrame();
     clearInterval(waiting);
     coverWaited = !warmedUp;
     performance.mark("load:shaders");
-    if (warmedUp && !renderReview) {
+    // Given up on the shaders, the battle is made here all the same, or the click would stop the page for it.
+    if (!renderReview && (warmedUp || (await stopped(warming)))) {
       await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
       performance.mark("load:battle");
-      await coveredView(performance.now() - warmFrom);
+      if (warmedUp) await coveredView(performance.now() - warmFrom);
       await coveredHud();
     }
     performance.mark("load:ready");

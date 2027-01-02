@@ -10,7 +10,7 @@ import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, phoneFields, missionPicture, modeOf } from "../site/catalogue";
 import { slowProcessor } from "../slow-build";
 import { trialKeys } from "../trial-keys";
-import { start } from "./battle-flow";
+import { startAgain } from "./battle-again";
 import { padPlay } from "./controls";
 import { difficulty } from "./kit-choice";
 import { page } from "./page";
@@ -23,7 +23,7 @@ const picture = ({ field, mode }: NextBattle) => (mode.mission ? missionPicture(
 /** The offer for the battle just fought; nothing in training. A phone is offered its own few battlefields. */
 export function offerNext(won: boolean, result: string, again = "Play again") {
   const here = fieldById(map.id);
-  if (training || !here) return { html: "", label: again, go: () => start(), bind() {} };
+  if (training || !here) return { html: "", label: again, go: startAgain, bind() {} };
   const phoneMaps = phoneMapsFor(basicComputer.weakPhone),
     fought = modeOf(here, pageCoopMode),
     offers = nextBattles({
@@ -60,7 +60,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
   const go = () => {
     const kind = pick.field !== here ? "map" : pick.mode !== fought ? "mode" : "again";
     countEvent(eventName("next", result, kind));
-    if (kind === "again") return start();
+    if (kind === "again") return startAgain();
     if (level() !== difficulty) saveStore.set(saveKeys.difficulty, level());
     const query = new URLSearchParams({ map: pick.field.id, play: "1" });
     if (pick.mode.id !== "default") query.set("mode", pick.mode.id);

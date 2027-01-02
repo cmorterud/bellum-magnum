@@ -138,6 +138,7 @@ import {
   accumulator,
   simWorkerReady,
   simWorkerSpan,
+  framesHeld,
   cameraReactions,
   uiTime,
   setUiTime,
@@ -610,7 +611,7 @@ const mayStandStill = !coopMode && !renderReview && !params.has("pausetest");
 export function frame(now: number) {
   if (gone) return;
   requestAnimationFrame(frame);
-  if (reviewHeld) return;
+  if (reviewHeld || framesHeld) return;
   pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
   if (!pacer.due(now)) return;
   const begun = performance.now(),
