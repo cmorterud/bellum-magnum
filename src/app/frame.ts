@@ -386,7 +386,8 @@ export function stepSimulation() {
   let input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
   if (coopState.pilot && game.localPlayer.hp > 0) {
     // The camera, and the shot drawn ahead of the server's, go where the scripted player looks.
-    Object.assign(input, coopState.pilot(game, game.localPlayer));
+    // His picks for class and gun go along, as a person's do.
+    Object.assign(input, coopState.pilot(game, game.localPlayer), { masteries: input.masteries });
     setYaw(input.yaw);
     setPitch(input.pitch);
   }

@@ -11,6 +11,7 @@ import { angleDelta } from "./ai/senses";
 import type { DeathReport } from "./combat-history";
 import { drawnFields } from "./coop/soldier-snapshot";
 import type { V3 } from "./engine/vec";
+import { sceneNow } from "./phase-scenes";
 import type { Event, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 
@@ -229,7 +230,7 @@ export interface KillcamShow {
   /** How dark it is, 0..1. */
   veil: number;
 }
-type Watched = Pick<Game, "players" | "tick" | "localPlayer" | "localPlayerId" | "phase" | "mission">;
+type Watched = Pick<Game, "players" | "tick" | "localPlayer" | "localPlayerId" | "phase" | "mission" | "offensive">;
 interface Running extends KillcamShow {
   reel: Reel;
   began: number;
@@ -294,7 +295,8 @@ export class Killcam {
   /** Moves it on to what is on the screen at `tick`; `allowed` false puts it away. */
   update(g: Watched, tick: number, allowed = true): KillcamShow | undefined {
     const p = g.localPlayer;
-    if (!allowed || p.hp > 0 || g.phase !== "playing" || g.mission || p.lastDeath?.life !== p.deaths) {
+    // A scene as a line falls has the camera (src/phase-scenes.ts). It puts everybody's return off, so one not yet begun comes after it.
+    if (!allowed || p.hp > 0 || g.phase !== "playing" || g.mission || sceneNow(g, tick) || p.lastDeath?.life !== p.deaths) {
       this.running = undefined;
       return undefined;
     }
