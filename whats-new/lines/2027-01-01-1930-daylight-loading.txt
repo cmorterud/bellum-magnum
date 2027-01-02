@@ -1,0 +1,1 @@
+Battles in daylight load a little faster, most of all in Firefox.
