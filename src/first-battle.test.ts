@@ -34,6 +34,50 @@ describe("what a newcomer is told to do next", () => {
     expect(firstStepHTML(step, freshControls())).toMatch(/^TAKE FLAG <b>[GHI]<\/b> · \d+ m <kbd>Shift<\/kbd> RUN$/);
   });
 
+  it("teaches a phone's player to look round, and the way out from against a wall", () => {
+    const { g, help, p } = battle();
+    help.begin(true, true);
+    g.tick = g.offensive!.zeroHour!.at;
+    help.step(g);
+    p.x -= firstBattleRules.walked + 1;
+    expect(help.step(g)).toEqual({ do: "look" });
+    expect(help.goal).toMatchObject({ defend: false });
+    p.yaw += 0.4;
+    help.step(g);
+    p.yaw -= 0.4;
+    expect(help.step(g)).toMatchObject({ do: "go" });
+    // Pushing on and getting nowhere.
+    const push = (ticks: number, metres = 0) => {
+      let step = help.step(g);
+      for (let t = 0; t < ticks; t++, g.tick++) {
+        p.x -= metres;
+        step = help.step(g);
+      }
+      return step;
+    };
+    p.command = { ...idle(), z: 1 };
+    expect(push(60, 0.1)).toMatchObject({ do: "go" });
+    expect(push(60)).toEqual({ do: "turn", again: false });
+    expect(push(200, 0.1)).toMatchObject({ do: "go" });
+    expect(push(60)).toEqual({ do: "turn", again: true });
+    expect(firstStepHTML({ do: "turn", again: true }, freshControls())).toBe("STUCK? TRY <kbd>AUTO MOVE</kbd>");
+    // The first time, but for long.
+    help.begin(true, true);
+    help.step(g);
+    p.yaw += 1;
+    p.x -= firstBattleRules.walked + 1;
+    expect(push(60)).toEqual({ do: "turn", again: false });
+    expect(push(200)).toEqual({ do: "turn", again: true });
+    // Standing still is no wall, and a mouse needs none of this.
+    p.command = idle();
+    expect(push(200)).toMatchObject({ do: "go" });
+    help.begin(true);
+    help.step(g);
+    p.x -= firstBattleRules.walked + 1;
+    p.command = { ...idle(), z: 1 };
+    expect(push(60)).toMatchObject({ do: "go" });
+  });
+
   it("says how to shoot while an enemy is in view, until he has hit one", () => {
     const { g, help, p } = battle();
     help.step(g);

@@ -34,11 +34,21 @@ export const firstBattleRules = {
   leastTicks: 90 * 30,
   /** Nor does the rest of the HUD come in sooner than this. */
   plainLeastTicks: 40 * 30,
+  /** On a phone: turned this far by now, he has found how to look round (radians). */
+  turned: 0.4,
+  /** And run for so long, how to run (ticks). */
+  ran: 60,
+  /** Pushing on for `ticks` and no `metres` further, he is up against something; the way out of it stays on screen for `holdTicks`. After `helpTicks` of it he needs more help than that. */
+  stuck: { ticks: 45, metres: 0.5, holdTicks: 75, helpTicks: 240 },
 };
 
 /** What to do next. `keys` names the actions whose keys the line shows. */
 export type FirstStep =
   | { do: "move" }
+  /** Only on a phone, where nobody has looked round with his thumb before. */
+  | { do: "look" }
+  /** Only on a phone: he pushes against a wall. The second time, or when he can't get away, he hears of the switch that walks for him. */
+  | { do: "turn"; again: boolean }
   | { do: "shoot" }
   | { do: "mask"; inside: boolean }
   | { do: "steal"; id: string; metres: number }
@@ -62,9 +72,24 @@ export class FirstBattle {
   private enemySeen = -Infinity;
   private looked = -Infinity;
   private target?: string;
+  /** He plays by touch: the line teaches the right thumb too. */
+  private touch = false;
+  private turned = 0;
+  private yaw?: number;
+  /** Ticks he has run: on a phone's narrow screen the line leaves out what he knows. */
+  private ranFor = 0;
+  private thumbsAt?: number;
+  private pushed = { x: NaN, z: NaN, since: 0 };
+  private stuckAt = -Infinity;
+  private stuckTimes = 0;
 
-  begin(on: boolean) {
+  begin(on: boolean, touch = false) {
     this.on = this.learning = on;
+    this.touch = touch;
+    this.turned = this.stuckTimes = this.ranFor = 0;
+    this.yaw = this.thumbsAt = undefined;
+    this.pushed = { x: NaN, z: NaN, since: 0 };
+    this.stuckAt = -Infinity;
     this.last = this.goal = undefined;
     this.walkedAt = Infinity;
     this.hit = this.fought = false;
@@ -108,7 +133,8 @@ export class FirstBattle {
   /** The one thing to do now, or nothing while the battle speaks for itself. */
   step(g: Game): FirstStep | undefined {
     const step = this.mask(g) ?? this.next(g);
-    if (step?.do === "move") {
+    // Where to look and how to get past a wall is about the same flag.
+    if (step?.do === "move" || step?.do === "look" || step?.do === "turn") {
       const flag = this.toFlags(g) ? this.flagFor(g, g.localPlayer) : undefined;
       this.goal = flag && { flag, defend: flag.owner === g.localPlayer.team, stair: wayTo(g.map, g.localPlayer, flag).stair };
     } else if (step?.do !== "shoot" && step?.do !== "mask") this.goal = step?.do === "go" ? step : undefined;
@@ -129,6 +155,9 @@ export class FirstBattle {
     if (this.flags >= r.flags && g.tick - this.walkedAt >= r.leastTicks) this.on = false;
     const p = g.localPlayer;
     if (!this.on || g.phase !== "playing" || p.hp <= 0 || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return;
+    // He may look round before he takes a step.
+    if (this.yaw !== undefined) this.turned += Math.abs(angleDelta(this.yaw, p.yaw));
+    this.yaw = p.yaw;
     // The way he has walked, not how far he got: a wall in front of him doesn't count against him.
     if (this.walkedAt === Infinity) {
       if (this.last) this.metres += dist(p, this.last);
@@ -136,6 +165,8 @@ export class FirstBattle {
       if (this.metres <= r.walked) return { do: "move" };
       this.walkedAt = g.tick;
     }
+    const thumb = this.touch ? this.thumbs(g) : undefined;
+    if (thumb) return thumb;
     if (!this.hit) {
       if (g.tick - this.looked >= firstBattleRules.lookTicks) {
         this.looked = g.tick;
@@ -153,6 +184,31 @@ export class FirstBattle {
     if (o?.zeroHour && o.attacker === p.team && g.tick < o.zeroHour.at) return { do: "wait", flag };
     const { metres, stair } = wayTo(g.map, p, flag);
     return { do: "go", flag, metres: Math.max(5, Math.round(metres / 5) * 5), defend: flag.owner === p.team, ...(stair ? { stair } : {}) };
+  }
+
+  /** Whether the line leaves out how to run. */
+  get knowsRun() {
+    return this.touch && this.ranFor >= firstBattleRules.ran;
+  }
+
+  /** What a thumb on glass has still to learn: to look round, and to turn away from a wall. */
+  private thumbs(g: Game): FirstStep | undefined {
+    const r = firstBattleRules,
+      p = g.localPlayer,
+      { x, z, sprint } = p.command,
+      ticks = g.tick - (this.thumbsAt ?? g.tick);
+    this.thumbsAt = g.tick;
+    if (sprint && Math.hypot(x, z) > 0.5) this.ranFor += ticks;
+    if (this.turned < r.turned) return { do: "look" };
+    if (Math.hypot(x, z) < 0.5 || !(Math.hypot(p.x - this.pushed.x, p.z - this.pushed.z) < r.stuck.metres))
+      this.pushed = { x: p.x, z: p.z, since: g.tick };
+    else if (g.tick - this.pushed.since >= r.stuck.ticks) {
+      if (g.tick - this.stuckAt > r.stuck.holdTicks) this.stuckTimes++;
+      this.stuckAt = g.tick;
+    }
+    return g.tick - this.stuckAt < r.stuck.holdTicks
+      ? { do: "turn", again: this.stuckTimes > 1 || g.tick - this.pushed.since > r.stuck.helpTicks }
+      : undefined;
   }
 
   /** Which way to look as he comes back: to the flag he is to go to, or the stair that leads to it. He fell looking anywhere, and may come back facing a wall. */

@@ -396,7 +396,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   if (!drawn) renderer.reset(game);
   battlefield.reset(game);
   combatFeedback.reset();
-  firstBattle.begin(serviceCounts && !map.mission && stillNew(career));
+  firstBattle.begin(serviceCounts && !map.mission && stillNew(career), phoneVisit.on);
   firstVisit.begin(serviceCounts, career);
   roundLedger.reset();
   setOnlineHonours(undefined);
