@@ -5,6 +5,7 @@
 import { battleReason, resultWord } from "../battle-reason";
 import { countEvent, eventName } from "../analytics";
 import { battleEnding } from "../battle-endings";
+import { countDiscord, discordPanel } from "../discord";
 import { holdHeadline } from "../hold-hud";
 import { factionFor, factions } from "../loadouts";
 import { offensiveSummary } from "../offensive-hud";
@@ -56,6 +57,7 @@ export function showResults(winner: Game["winner"]) {
         next.html +
         clip +
         invite.html +
+        discordPanel() +
         surveySlot +
         serviceEntry(result, undefined, told.win) +
         otherMaps() +
@@ -64,6 +66,7 @@ export function showResults(winner: Game["winner"]) {
     next.bind();
     invite.bind();
     bindClip();
+    countDiscord(document, "results");
     askSurvey(result);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
@@ -87,6 +90,7 @@ export function showResults(winner: Game["winner"]) {
     next.html +
       clip +
       invite.html +
+      (training ? "" : discordPanel()) +
       surveySlot +
       holdRunReport() +
       (ending ? endingPassage(ending) : "") +
@@ -102,6 +106,7 @@ export function showResults(winner: Game["winner"]) {
   next.bind();
   invite.bind();
   bindClip();
+  countDiscord(document, "results");
   askSurvey(result);
 }
 

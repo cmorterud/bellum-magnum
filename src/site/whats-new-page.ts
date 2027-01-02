@@ -3,6 +3,7 @@
 // (src/survey.ts, worker/survey.ts), with no battle named.
 import { countEvent, eventName } from "../analytics";
 import { buildVersionLabel } from "../build-version";
+import { countDiscord, discordLink } from "../discord";
 import { cleanAnswer, longestAnswer, saysSomething, type SurveyAnswer, surveyPath } from "../survey";
 import { sitePath } from "../visit";
 import { builtNews, byDay, dayName, isFresh, nearDay, type NewLine } from "../whats-new";
@@ -75,6 +76,7 @@ function tellForm(endpoint: string) {
 }
 
 export function whatsNewPage(site: Site): Page {
+  const discord = discordLink("talk to us on Discord");
   const element = html(`<div class="s-page whats-new">
     <section class="s-section news-page" aria-labelledby="whats-new-title">
       <div class="news-days"><h1 id="whats-new-title">What's new</h1>
@@ -88,9 +90,10 @@ export function whatsNewPage(site: Site): Page {
         <p class="news-more"><a href="https://github.com/cmorterud/bellum-magnum/commits/main" rel="noopener">See every change to the code on GitHub</a></p></div>
       <aside class="tell" id="tell" aria-labelledby="tell-title"><h2 id="tell-title">Something wrong? Tell us</h2>
         <p>One developer makes this game and reads every message.</p>
-        <p class="tell-mail">Want an answer? Email <a href="mailto:${contact}">${contact}</a>.</p></aside>
+        <p class="tell-mail">Want an answer? Email <a href="mailto:${contact}">${contact}</a>.</p>${discord && `<p class="tell-mail">Or ${discord}, where other players are too.</p>`}</aside>
     </section>
   </div>`);
   if (site.online.endpoint) element.querySelector(".tell-mail")!.before(tellForm(site.online.endpoint));
+  countDiscord(element, "site");
   return { element, stop() {} };
 }

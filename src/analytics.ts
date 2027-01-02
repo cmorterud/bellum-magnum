@@ -13,6 +13,7 @@
 //   report/sent                    something wrong, told on the What's new page
 //   training/<lesson>              a training lesson started
 //   invite/results/<result>       a friend's link copied from the results
+//   discord/<where>                the Discord link followed, from site or results
 //   coop/join                      a co-op room joined
 //   first-visit/<step>             how far someone new gets (src/first-visit.ts)
 
