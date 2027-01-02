@@ -1,6 +1,6 @@
 # Bellum Magnum game guide
 
-Detailed reference for mechanics, maps and development scenarios, accumulated as features were added; newer notes within a section supersede older ones. Start with the [README](../README.md). [HANDOFF.md](archive/HANDOFF.md) holds the development log: project decisions, implementation state, validation and recorded-playtest status.
+For the whole game in plain English, read [GAME_DESIGN.md](GAME_DESIGN.md) first. This is the detailed reference for mechanics, maps and development scenarios, accumulated as features were added; newer notes within a section supersede older ones. Start with the [README](../README.md). [HANDOFF.md](archive/HANDOFF.md) holds the development log: project decisions, implementation state, validation and recorded-playtest status.
 
 Local single-player shooter with toggleable first- and third-person views. Ypres is 50v50 domination with four flags; Village front and Verdun sector have five flags. Every battle is meant to last 8 to 10 minutes (Cody, 2027-01-01; `src/battle-length.ts`).
 
@@ -53,7 +53,7 @@ On the tactical map a stick moves the cursor, A or RT calls the guns, RB points 
 
 **Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
 
-Choose a class before deployment. **Assault** carries a semi-automatic rifle (Farquhar-Hill 19 + 76, Mondragón 10 + 80 or Winchester 1907 10 + 80): a shot for every click, three chest hits to kill up close and four from far away, one to the head within 40 m (30 for the Winchester). It has no bayonet, and every army has it on every battlefield, whatever its year. Only players carry one: hardly a soldier of the real war had such a rifle, so no bot does. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 25 damage and have a 25 m effective range.
+Choose a class before deployment. **Assault** carries a semi-automatic rifle (Farquhar-Hill 19 + 76, Mondragón 10 + 80 or Winchester 1907 10 + 80): a shot for every click, three chest hits to kill up close and four from far away, one to the head within 40 m (30 for the Winchester). It has no bayonet, and every army has it on every battlefield, whatever its year. Only players carry one: hardly a soldier of the real war had such a rifle, so no bot does. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 32 to 45 damage to the chest, less past 25 m.
 
 Every kit has three slots: a main weapon, a pistol for some, and one piece of equipment of its own (`src/soldier-classes.ts`). Everybody also carries two grenades and a smoke grenade, and every bolt-action rifle has a bayonet. Missions and training give everybody a pistol.
 
@@ -95,9 +95,9 @@ With it or without it he has two jobs. **A bomb under an enemy gun** (once a lif
 
 | Fitting | Kills | You get | You give up |
 | --- | --- | --- | --- |
-| Sling | 10 | 7% faster at a run | A tenth of a second more to aim |
+| Sling | 10 | 7% faster at a run | A fifth of a second more to aim |
 | Big magazine | 25 | Twice the rounds in a bolt-action or scoped rifle, half again as many in the others. No more spare rounds | Reloading takes as much longer |
-| Magnifying sight (bolt-action and semi-automatic rifles) | 50 | The target half again as big down the sights | A tenth of a second more to aim, and you see less round it |
+| Magnifying sight (bolt-action and semi-automatic rifles) | 50 | The target half again as big down the sights | A fifth of a second more to aim, and you see less round it |
 
 **Engineers build** (`src/engineer-works.ts`). An engineer comes back with 4 supplies. **B** opens building, **1** and **2** choose, click places it and right click stops; he stands still for two or three seconds while it goes up, and moving or firing breaks it off. A friend's ammo box gives one more supply every 15 seconds.
 

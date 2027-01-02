@@ -1,6 +1,6 @@
 # Bellum Magnum: working rules
 
-A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and public battles on a Cloudflare Worker. [ARCHITECTURE.md](ARCHITECTURE.md) says where code goes and why, [docs/GAME_GUIDE.md](docs/GAME_GUIDE.md) how the game plays, [docs/CI_PIPELINE.md](docs/CI_PIPELINE.md) how changes ship. This file holds the owner's standing decisions and the traps that have broken production. When the owner decides something that outlives one change, add it here.
+A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and public battles on a Cloudflare Worker. [ARCHITECTURE.md](ARCHITECTURE.md) says where code goes and why, [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) every mechanic in plain English, [docs/GAME_GUIDE.md](docs/GAME_GUIDE.md) how the game plays, [docs/CI_PIPELINE.md](docs/CI_PIPELINE.md) how changes ship. This file holds the owner's standing decisions and the traps that have broken production. When the owner decides something that outlives one change, add it here.
 
 ## Design decisions
 
@@ -91,6 +91,7 @@ Run the failing tests again while you fix them, not the whole suite; CI runs it 
 ## Pull requests
 
 - A change that players will notice brings its own line for the website in the same PR: one plain sentence in `whats-new/lines/` ([how](whats-new/README.md); Cody, 2026-12-30). "A player asked for this" only where it is true, and players are never quoted. A trial behind a link gets its line when everybody gets it.
+- A change to a mechanic, or to a number that [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) gives, changes that document in the same PR. It is for people to read: plain English, no code names outside its "Where it lives" lines.
 - One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
 - PR checks stay short: build, tests, speed, one battle in Chrome, the HUD overlap check and the drawing budget. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
 - A test that can stop a merge or a release gives the same answer every time for the same code (Cody, 2026-12-30). It never depends on luck or on the machine's speed: a wait's limit is patience, minutes long, and a battle it plays goes by a held clock (`tools/held-clock.mjs`). A test that passes on a second try is broken: fix it.
