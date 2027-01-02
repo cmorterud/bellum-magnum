@@ -1745,7 +1745,7 @@ The ground is laid out only when somebody plays there, because a large one takes
 - the gallery **burns** for 40 seconds, first after four minutes and then every three, with six seconds' warning;
 - she **turns** for whoever is ahead, so the sun and clouds swing round her.
 
-Nothing can break her but the crates.
+Nothing can break her but the crates. Her own **bombs** can be let go, and then she leaps up and stairs open from the bomb bay to the catwalk (12.6).
 
 ### 12.5 The great battlefields
 
@@ -1763,12 +1763,12 @@ Nothing can break her but the crates.
 
 ### 12.6 The great moment
 
-Each big map, and Railhead, has one thing that a soldier can bring down for good.
+Each big map, and Railhead, Fort Vaux and the Zeppelin, has one thing that a soldier can bring down for good.
 
 ```text
-waits -> (a man holds Use at the charge for 4 or 5 s) -> lit: everybody is told
+waits -> (a man holds Use at the charge for 3 to 5 s) -> lit: everybody is told
 lit   -> (an enemy holds Use there for 3 s)           -> waits again, 30 s at least
-lit   -> (the fuse runs out, 14 to 20 s)               -> it goes
+lit   -> (the fuse runs out, 12 to 20 s)               -> it goes
 ```
 
 | Map | What goes | Who may light it | What changes |
@@ -1779,6 +1779,10 @@ lit   -> (the fuse runs out, 14 to 20 s)               -> it goes
 | Gallipoli | The cliff below the Nek slides | The attackers | A slope where there was a cliff: a third way up |
 | Mons | The railway bridge drops into the canal | The defenders | The fast crossing is gone; men can climb through the wreck |
 | Railhead | Two vans of powder | Either side, each at its own van | The tallest cover is gone and the middle lies open |
+| Fort Vaux | The gun turret on the roof; in domination the observation dome too | The attackers; either side in domination, each at its own | The roof falls in: a slope of rubble from the roof straight down into the galleries |
+| Zeppelin | Her own bombs, dropped through two hatches | Either side, each by its own lever | She leaps up, and two stairs lead from the bomb bay down to the catwalk |
+
+On the Zeppelin the "fuse" is a lever: pulled to drop the bombs, pushed back to stop them. They kill on the hatches and on the catwalk below. She stands still in the rules of the game. What shows the leap is the sky: her nose comes up, and the clouds and the other airships drop 95 m away below her, for good.
 
 It can be lit from about a minute into the battle (at Ypres before the whistle). Whoever stands under it dies, whichever side he is on. The screen warns him while the fuse burns, and bots get clear. A tower or a magazine also gives way to two direct hits by called shells. Strays never do it. It happens at most once, and in some battles never.
 
@@ -3681,6 +3685,8 @@ Where each side comes back, as a distance along the field, phase by phase (or li
 | Spring Offensive | 60 s | 5 s | 3 s | 14 s | 3.6 m |
 | Gallipoli | 60 s | 5 s | 3 s | 14 s | 6.5 m |
 | Railhead | 60 s | 4 s | 3 s | 15 s | 4.5 m |
+| Fort Vaux | 60 s | 4 s | 3 s | 14 s | 5 m |
+| Zeppelin | 75 s | 3 s | 3 s | 12 s | 1.7 m from the line of each hatch |
 | Verdun: the last fort | 60 s | 4 s | 3 s | 20 s | 14.3 m |
 
 ### B.4 Flags

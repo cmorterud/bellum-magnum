@@ -245,7 +245,8 @@ function strike(g: Game, m: MomentState, plan: MomentPlan) {
     if (d >= plan.danger.r + momentRules.shake) continue;
     if (fromDanger(ground, p) >= plan.danger.r) {
       const near = Math.min(1, 1 - (d - plan.danger.r) / momentRules.shake);
-      concuss(g, p, near ** 1.4 * 0.9, false);
+      // Bombs let go shake a man less than what goes up beside him.
+      concuss(g, p, near ** 1.4 * (plan.fall.kind === "bombs" ? 0.3 : 0.9), false);
       continue;
     }
     if (p.tank !== undefined || g.tick < p.protectedUntil) continue;

@@ -15,7 +15,7 @@ export function skinOpening(layout: ZeppelinLayout): (p: Point) => boolean {
   return ([x, y, z]) =>
     towers.some((r) => inside(r, x, z, 0.4)) ||
     layout.engineCars.some((c) => Math.abs(x - (c.x0 + c.x1) / 2) < 1.3 && Math.sign(z) === Math.sign(c.z0) && y < 2.9 && y > -1) ||
-    [...layout.bombDoors, ...layout.carHatches].some((d) => inside(d, x, z, 0.3) && y < 0.5);
+    [...layout.bombDoors, ...layout.hatches, ...layout.carHatches].some((d) => inside(d, x, z, 0.3) && y < 0.5);
 }
 
 // A band of the hull between two stations along its length, `inflate`
@@ -116,6 +116,15 @@ export const lowerSkin = (layout: ZeppelinLayout) => {
     0,
     (p) => open(p) || Math.abs(bearing(layout, p)) <= paintRules.clear,
   );
+};
+
+/** The skin over the hatches the bombs go through, which goes with them (src/zeppelin-hatch.ts): just what `lowerSkin` leaves out for them. */
+export const hatchSkin = (layout: ZeppelinLayout) => {
+  const open = skinOpening(layout),
+    before = skinOpening({ ...layout, hatches: [] }),
+    xs = layout.hatches.flatMap((h) => [h.x0, h.x1]),
+    reach = Math.ceil((Math.max(...xs.map(Math.abs)) + 1) / 1.5) * 1.5;
+  return hullBand(layout, -reach, reach, 1.5, 48, 0, (p) => before(p) || !open(p));
 };
 
 function merge(parts: MeshData[]): MeshData {
@@ -262,7 +271,7 @@ export function airshipModel(layout: ZeppelinLayout): ColouredMesh {
     for (let i = 0; i < m.positions.length / 3; i++) out.colors.push(c[0], c[1], c[2], 1);
     for (const i of m.indices) out.indices.push(i + base);
   };
-  const solid: ZeppelinLayout = { ...layout, towers: [], engineCars: [], bombDoors: [] };
+  const solid: ZeppelinLayout = { ...layout, towers: [], engineCars: [], bombDoors: [], hatches: [] };
   const coarse = (keep: (p: Point) => boolean) => hullBand(solid, -layout.hull.half, layout.hull.half, 3, 24, 0, (p) => !keep(p));
   add(
     coarse((p) => Math.abs(bearing(solid, p)) <= paintRules.clear),

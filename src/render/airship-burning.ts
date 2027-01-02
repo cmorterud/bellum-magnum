@@ -83,7 +83,7 @@ export function wreckMesh(layout: ZeppelinLayout, side: -1 | 1) {
     normals: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
-  const solid: ZeppelinLayout = { ...layout, towers: [], engineCars: [], bombDoors: [], carHatches: [] };
+  const solid: ZeppelinLayout = { ...layout, towers: [], engineCars: [], bombDoors: [], hatches: [], carHatches: [] };
   const add = (m: Pick<MeshData, "positions" | "normals" | "indices">, colour: (vertex: number) => number[]) => {
     const kept = new Map<number, number>();
     for (let t = 0; t < m.indices.length; t += 3) {

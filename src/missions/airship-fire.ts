@@ -125,7 +125,8 @@ export function airshipField(map: MapDefinition): MapDefinition {
       baseY: gapAt.floor - 0.2,
       walkable: true,
     });
-  return { ...map, boxes };
+  // Here her bombs go in a way of their own (airship-jobs.ts), and her hatches stay shut.
+  return { ...map, boxes, moment: undefined };
 }
 
 export function change(g: Game, at: V3, objects: DestructionChange["objects"], shapes?: CoverShape[]) {

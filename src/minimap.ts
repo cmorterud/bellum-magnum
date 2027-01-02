@@ -317,8 +317,8 @@ export class Minimap {
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
     // The default size shares the tactical map's cached relief.
     const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
-    // A fort's plan changes only as its turret goes up.
-    const holed = !!map.fort && breachOpen(map);
+    // A fort's plan changes only as its turret goes up, an airship's as her bombs go.
+    const holed = !!(map.fort || map.zeppelin) && breachOpen(map);
     if (
       level !== this.level ||
       holed !== this.holed ||

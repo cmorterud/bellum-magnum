@@ -13,7 +13,14 @@ const extent = (id: string) => {
 
 describe("Zeppelin interior light", () => {
   it("leaves the sun out under the skin and in the open air on the top walk and engine cars", () => {
-    for (const id of ["zep-keel-aft-0", "zep-gallery-aft", "zep-bay-floor-0", "zep-hull-14", "zep-bay-tower-wall-2", "zep-bow-gallery-aft"])
+    for (const id of [
+      "zep-keel-aft-0",
+      "zep-gallery-aft",
+      "zep-hatch-1-bay-floor-0",
+      "zep-hull-14",
+      "zep-bay-tower-wall-2",
+      "zep-bow-gallery-aft",
+    ])
       expect(underZeppelinSkin(...extent(id)), id).toBe(true);
     for (const id of [
       "zep-deck-0",

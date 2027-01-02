@@ -15,7 +15,8 @@ import { Game } from "./simulation";
 const mons = (await loadCoopBattle("village", "map")).map,
   spring = (await loadCoopBattle("spring-offensive", "map")).map,
   railhead = (await loadCoopBattle("railhead", "map")).map,
-  vaux = (await loadCoopBattle("fort-vaux", "map")).map;
+  vaux = (await loadCoopBattle("fort-vaux", "map")).map,
+  zeppelin = (await loadCoopBattle("zeppelin", "map")).map;
 /** The ground there, or the floor a plan names where there are several. */
 const floorAt = (at: { x: number; z: number; y?: number }, map: MapDefinition) => at.y ?? groundHeight(at.x, at.z, map);
 const make = (map: MapDefinition, options = {}) =>
@@ -47,6 +48,7 @@ describe.each([
   ["Railhead", railhead, "blue"],
   ["Fort Vaux", vaux, "red"],
   ["Fort Vaux with nobody attacking", dominationMap(vaux), "blue"],
+  ["Zeppelin", zeppelin, "blue"],
 ] as const)("the great moment of %s", (_, map, side) => {
   const plan = map.moment!;
 
@@ -321,6 +323,79 @@ describe("the gun turret of Fort Vaux", () => {
     // Nobody lights it from the casemate below.
     q.y = gallery;
     expect(momentAtHand(free, q)).toBeUndefined();
+  });
+});
+
+describe("the Zeppelin's bombs", () => {
+  const plan = zeppelin.moment!,
+    hatches = zeppelin.zeppelin!.hatches,
+    low = plan.ways![0].foot.y;
+  const gone = () => {
+    const g = make(zeppelin);
+    alone(g, zeppelin.spawn.blue);
+    lightMoment(g, -1, null, 0);
+    run(g, plan.drop * 30 + 200);
+    expect(momentDown(g)).toBe(true);
+    return g;
+  };
+  const long = (from: V3, path: Vec[]) =>
+    path.reduce((d, v, i) => d + Math.hypot(v.x - (path[i - 1] ?? from).x, v.z - (path[i - 1] ?? from).z), 0);
+  it("hang over hatches that bear a man, with no way down through them", () => {
+    const g = make(zeppelin);
+    for (const h of hatches)
+      for (let x = h.x0 + 0.2; x < h.x1; x += 0.5)
+        for (let z = h.z0 + 0.2; z < h.z1; z += 0.5) expect(supportHeight(x, z, g.map, 0.2)).toBe(0);
+    for (const { foot, head } of plan.ways!) expect(walkSegment(head, foot, g.map)).toBe(false);
+  });
+  it("leave a stair on either side of flag C that a man walks down and up, and bots find", () => {
+    const g = gone(),
+      flag = { x: 0, y: 0, z: 0 };
+    for (const { foot, head } of plan.ways!) {
+      expect(walkSegment(head, foot, g.map)).toBe(true);
+      expect(walkSegment(foot, head, g.map)).toBe(true);
+    }
+    for (const to of [
+      { x: 12, y: low, z: 0.85 },
+      { x: -12, y: low, z: 0.85 },
+    ]) {
+      const path = pathfind(flag, to, g.map);
+      expect(path.length).toBeGreaterThan(0);
+      for (const [i, v] of path.entries()) expect(walkSegment(i ? path[i - 1] : flag, v, g.map), JSON.stringify(v)).toBe(true);
+      expect(long(flag, path)).toBeLessThan(40);
+      expect(long(flag, pathfind(flag, to, zeppelin))).toBeGreaterThan(55);
+    }
+  });
+  it("leave the sides the same way to the cars under her, and nobody can step off a stair into the sky", () => {
+    const g = gone(),
+      car = (id: string) => zeppelin.sectors.find((s) => s.id === id)! as V3,
+      flag = { x: 0, y: 0, z: 0 };
+    expect(Math.abs(long(flag, pathfind(flag, car("A"), g.map)) - long(flag, pathfind(flag, car("E"), g.map)))).toBeLessThan(8);
+    const p = alone(g, zeppelin.spawn.blue);
+    for (const { foot, head } of plan.ways!)
+      for (const k of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9])
+        for (const side of [1, -1]) {
+          const x = foot.x + (head.x - foot.x) * k,
+            floor = supportHeight(x, foot.z, g.map, foot.y + (head.y - foot.y) * k + 0.5, 0.4);
+          Object.assign(p, { x, z: foot.z, y: floor, hp: 100, yaw: 0, vx: 0, vz: 0, hop: null, fall: null, mantle: null });
+          run(g, 30, { z: side, yaw: 0, sprint: true });
+          expect(p.hp, `${x} ${side}`).toBe(100);
+          expect(p.y).toBeGreaterThan(low - 0.1);
+        }
+  });
+  it("kill on a hatch and on the catwalk beneath, and nobody at the flag or on the decks above", () => {
+    const g = make(zeppelin, { humanTeam: "red" }),
+      [on, under, flag, above] = g.players.slice(1);
+    alone(g, zeppelin.spawn.red);
+    for (const [p, at] of [
+      [on, { x: 3, y: 0, z: 2.6 }],
+      [under, { x: 3, y: low, z: 1.2 }],
+      [flag, { x: 0, y: 0, z: 0 }],
+      [above, { x: 3, y: 5.1, z: 1 }],
+    ] as const)
+      Object.assign(p, { ...at, hp: 100, downed: null, protectedUntil: 0 });
+    lightMoment(g, g.localPlayer.id, "red", 0);
+    run(g, 2);
+    expect([on, under, flag, above].map((p) => p.hp > 0)).toEqual([false, false, true, true]);
   });
 });
 

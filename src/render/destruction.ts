@@ -329,7 +329,7 @@ export function startTreeFall(self: Renderer, object: Destructible) {
 export function warmBreakage(self: Renderer, at: pc.Vec3) {
   const samples = new Map<string, Destructible>(),
     // What comes down in the map's great moment: on Mons the bridge brings its sandbags.
-    falling = ["burst", "breach"].includes(self.map.moment?.fall.kind ?? "") ? undefined : self.map.moment?.pieces;
+    falling = ["burst", "breach", "bombs"].includes(self.map.moment?.fall.kind ?? "") ? undefined : self.map.moment?.pieces;
   for (const object of Object.values(self.map.destruction?.objects ?? {})) {
     const b = object.original;
     if (object.stage || object.lining || (b.kind !== "tree" && !b.architecture && !(falling && object.id.startsWith(falling)))) continue;

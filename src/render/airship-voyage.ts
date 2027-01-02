@@ -11,6 +11,7 @@ import type { RenderScene } from "./scene";
 import { fitOne } from "./airship-fittings";
 import { burningPitch } from "./airship-burning";
 import { jobTrim, ramOf } from "./airship-jobs";
+import { leapTrim } from "./airship-leap";
 import { skyTurn } from "./sky-turn";
 
 interface VoyageView {
@@ -96,11 +97,11 @@ export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: nu
   const step = (ended ? 0.3 : 0.13) * dt,
     turning = Math.max(-step, Math.min(step, bound - view.course));
   // In the mission the wheel has her, and she comes round with it.
-  const trim = jobTrim(g.mission, tick);
+  const trim = g.mission ? jobTrim(g.mission, tick) : leapTrim(g.moment, tick);
   view.course = g.mission ? ramOf(self) : tick < 30 ? bound : view.course + turning;
   view.wheel.setLocalEulerAngles(view.course * 200, 0, 0);
   const falling = ended && bound > 0 && !g.mission ? Math.min(1, view.over / down.seconds) : 0,
-    pitch = g.mission ? burningPitch(self, g, dt) + trim.pitch : falling * falling * down.pitch;
+    pitch = g.mission ? burningPitch(self, g, dt) + trim.pitch : falling * falling * down.pitch + trim.pitch;
   turnOf(view.course * voyageRules.turn + 0.01, roll + trim.roll, pitch, view.world);
   self.app.scene.skyboxRotation = skyTurn(view.world, view.sky);
   self.sun.setRotation(new pc.Quat().mul2(view.world, view.base));

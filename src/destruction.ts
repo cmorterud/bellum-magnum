@@ -313,7 +313,7 @@ const runtimeSources = new WeakMap<MapDefinition, MapDefinition>();
 export function runtimeSource(map: MapDefinition) {
   return runtimeSources.get(map);
 }
-const alone = new Set(["burst", "breach"]);
+const alone = new Set(["burst", "breach", "bombs"]);
 /** A wagon, or a fort's roof, that no shell breaks and the battlefield's great moment does (src/moments.ts). */
 export const fallsAlone = (map: MapDefinition, b: Box) =>
   !!map.moment?.pieces && alone.has(map.moment.fall.kind) && !!b.id?.startsWith(map.moment.pieces);

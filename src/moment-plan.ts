@@ -13,6 +13,21 @@ export type MomentGround =
   // its line sinks to `low` halfway, and beside it the ground falls away to `bed`.
   | { kind: "sag"; x: number; z: number; half: number; path: number; side: number; low: number; bed: number };
 
+export interface MomentWords {
+  /** After "YOU CAN ...": "FIND THE CHARGE". */
+  find: string;
+  /** While a man is at it, either way. */
+  lighting: string;
+  cutting: string;
+  /** To his own side, before the seconds left, and to the other. */
+  lit: string;
+  theirs: string;
+  /** To the other side, on the prompt and the mark. */
+  cut: string;
+  /** Once it is stopped: to the side that did, and to the one that had begun it. */
+  saved: string;
+  lost: string;
+}
 export interface MomentPlan {
   /** Also the key it is remembered by once it has happened (DestructionState.fell). */
   id: string;
@@ -55,7 +70,9 @@ export interface MomentPlan {
     // Wagons blown to pieces where they stand (src/render/van-burst.ts).
     | { kind: "burst" }
     // The roof of a fort broken through, its rubble a way down (src/fort-breach.ts, src/render/fort-breach.ts).
-    | { kind: "breach" };
+    | { kind: "breach" }
+    // An airship's bombs let go through her floor (src/zeppelin-hatch.ts, src/render/airship-leap.ts).
+    | { kind: "bombs" };
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */
   leaves: Box[];
   ground?: MomentGround;
@@ -79,6 +96,8 @@ export interface MomentPlan {
     done: string;
     /** In the news of who was killed by it. */
     weapon: string;
+    /** What is said of working it, where that is no fuse. */
+    work?: MomentWords;
   };
 }
 

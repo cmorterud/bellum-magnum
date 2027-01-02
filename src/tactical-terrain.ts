@@ -155,6 +155,8 @@ export function drawTacticalTerrain(
       "#5e5b52",
     );
     fill(z.bombDoors, "#2c3149");
+    // Where her bombs went, and the stairs that came down there.
+    if (breachOpen(map)) fill(z.hatches, "#5e5b52");
     // What hangs under her, the two cars and the catwalk between them, as a dotted outline.
     ctx.strokeStyle = "#2c3149";
     ctx.lineWidth = 0.3;

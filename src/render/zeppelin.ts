@@ -12,6 +12,7 @@ import { looseCars } from "../missions/airship-jobs";
 import { hearFire } from "./airship-fire-sound";
 import { drawCrash, tears } from "./airship-crash";
 import { drawRake, hearRake } from "./airship-rake";
+import { drawLeap, readyLeap } from "./airship-leap";
 import { drawRide, readyRide } from "./airship-ride";
 import { wingHands } from "./wing-hands";
 import { hearRide } from "./airship-ride-sound";
@@ -46,7 +47,7 @@ export function zeppelinSurface(self: Renderer, e: pc.Entity, b: Box) {
     e.render!.enabled = false;
     return;
   }
-  const id = b.id!.replace(/^zep-(bow-|torn-\d+-)?/, "");
+  const id = b.id!.replace(/^zep-(hatch-\d-)?(bow-|torn-\d+-)?/, "");
   const [surface, tint]: [ArchitectureSurface, string] = id.startsWith("hull-")
     ? (b.baseY ?? 0) >= 2.7
       ? ["fabric", "#cdb88f"]
@@ -111,7 +112,9 @@ function dopedLinen(self: Renderer, tint: string) {
 // tail fins, the gondolas under bow and stern and an engine and propeller
 // behind each engine car. Presentation only; nothing here collides.
 export function* buildZeppelin(self: Renderer): Work {
-  const layout = self.map.zeppelin!,
+  const burns = !!self.map.mission?.burns,
+    // Boarded, she keeps her hatches shut.
+    layout = burns ? { ...self.map.zeppelin!, hatches: [] } : self.map.zeppelin!,
     { axis } = layout.hull,
     previous = self.batchGroup,
     parent = self.mapRoot,
@@ -131,7 +134,6 @@ export function* buildZeppelin(self: Renderer): Work {
   shell("airship ring bands", "zeppelin:rings", () => ringBands(layout), "iron", "#7d7f78");
   yield "zeppelin";
   // Where she is to burn, the girders are what stays when the linen has gone.
-  const burns = !!self.map.mission?.burns;
   shell("airship longitudinals", "zeppelin:longitudinals", () => longitudinals(layout), burns ? "iron" : "fabric", "#8e8d85");
   yield "zeppelin";
   // Cruciform tail: fixed fins, with the rudders and elevators behind
@@ -282,8 +284,9 @@ export function* buildZeppelin(self: Renderer): Work {
   for (const x of [-30, 0, 30]) for (const z of [-3.5, 3.5]) lamp(x + z, 9.4, z);
   yield "zeppelin";
   // Inside the hull (src/zeppelin-interior.ts): gas cells bulging between
-  // the frames, the keel's girders, pipes, netting, bombs and bomb doors.
-  const inside = zeppelinInterior(!burns && !fitted, !fitted),
+  // the frames, the keel's girders, pipes, netting and bomb doors. Her bombs are
+  // made apart, since they can go (airship-leap.ts, airship-jobs.ts).
+  const inside = zeppelinInterior(false, !fitted),
     girderBoxes = emptyBoxMesh(),
     device = self.app.graphicsDevice;
   for (let i = 0; i < inside.boxes.length; i += 400) {
@@ -340,7 +343,6 @@ export function* buildZeppelin(self: Renderer): Work {
   yield* fitShip(
     self,
     burns ? girders(self) : self.paintedMaterial(),
-    !burns,
     lamps,
     loose && {
       parents: loose,
@@ -355,6 +357,7 @@ export function* buildZeppelin(self: Renderer): Work {
   }
   self.batchGroup = previous;
   if (burns) readyBurning(self);
+  else readyLeap(self);
 }
 function girders(self: Renderer) {
   let m = self.materials.get("airship girders") as pc.StandardMaterial | undefined;
@@ -433,6 +436,7 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
     self.raidBurstShown = burning;
     for (const f of sisterFireSites(l44, self.raidFireSites)) core.skyFire(4400 + f.id, aboutShip(view.root, f), f.heat, dt);
   }
+  drawLeap(self, g, tick, (at) => aboutShip(view.root, at));
   drawRide(self, g, tick, dt);
   drawCrash(self, g, tick, dt);
   drawJobs(self, g, tick, dt, view);
