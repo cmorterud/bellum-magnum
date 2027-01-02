@@ -12,17 +12,22 @@ import { installChangedSkinPalette } from "../engine/render/skin-palette";
 import { installTooSmall } from "../engine/render/too-small";
 import { onUnlessOff } from "../visual-switches";
 import { soldiersInSight } from "./in-sight";
-import { farModel } from "./shared";
+import { cadenceRules, farModel } from "./shared";
 
 /**
  * Phones and basic computers go over to the plainer shapes at about half the distance: a crowded Railhead was half a
  * million triangles a picture there, more than its pixels, and a phone's graphics chip works out every one of them.
+ * The limbs of men some way off are posed every other frame sooner too, since the page's own work holds a slow phone
+ * back more than drawing does.
  */
 function plainerSooner(self: Renderer) {
   farShapeRules.from = 11;
   modelDetailRules.enter = 11;
   modelDetailRules.leave = 9;
   self.standInDistance = 24;
+  cadenceRules.near = 8;
+  cadenceRules.second = 14;
+  cadenceRules.third = 35;
 }
 
 /** What the engine does every frame or keeps for every mesh, done for less. */

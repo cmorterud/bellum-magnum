@@ -1,6 +1,6 @@
 // What the HUD's views read from the page.
 import { type BarrelHeat, heatRules } from "../weapon-heat";
-import { hud as hudView, nextKitLine as nextKitLineView, deploymentChoice as deploymentChoiceView, type HudHost } from "./hud";
+import { hud as hudView, hudMarks, nextKitLine as nextKitLineView, deploymentChoice as deploymentChoiceView, type HudHost } from "./hud";
 import { MarkLayer } from "./hud-text";
 import type { Soldier } from "../sim-types";
 import {
@@ -91,6 +91,8 @@ const markLayer = new MarkLayer();
 export function hud(now: number) {
   return hudView(hudHost, now);
 }
+/** Only the marks over the field, between two rounds of the whole. */
+export const marksOnly = () => hudMarks(hudHost);
 // The deploy choice shown while down: the main spawn and every open forward point.
 // The death card names the kit the next life brings and where to change it.
 function nextKitLine(p: Soldier) {

@@ -1781,6 +1781,8 @@ Within a battle it never changes anything that needs new shaders, since making t
 
 A computer known to be slow, by its graphics chip or from its last battle, starts lighter still: plainer ground, shadows to 40 m every other frame, far ground in a third of the triangles, smaller battles, and a word of warning on the heavy maps. He may pick anything all the same.
 
+On such a computer and on every phone, the writing on the screen is brought up to date 10 times a second rather than 20, and soldiers more than 14 m off move their limbs every other frame rather than from 30 m. Marks over flags keep up with the view as before.
+
 ### 22.5 Phones
 
 The website says that the game is made for a computer, and offers a phone version below that.

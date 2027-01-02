@@ -1,6 +1,6 @@
 import { isPlayer } from "../missions/crew";
 import { agoText, reportAge, shownFlags } from "../flag-reports";
-import { type MarkLayer, setText } from "./hud-text";
+import { type MarkLayer, setText, writeMarkup } from "./hud-text";
 import { coopState } from "./coop-state";
 import { holdLeft } from "../hold-line";
 import { buttons } from "./buttons";
@@ -306,8 +306,7 @@ export function hud(host: HudHost, now: number) {
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
   const practice = !!host.training || host.drill;
-  // Training teaches the standard HUD, so the Front line preset waits for a battle.
-  const frontLine = host.settings.hud === "frontLine" && !practice;
+  const frontLine = frontLinePreset(host);
   host.root.classList.toggle("hud-frontline", frontLine);
   const quiet = quietHud({
     preset: host.settings.hud,
@@ -763,6 +762,17 @@ export function hud(host: HudHost, now: number) {
       host.displayedScoreboard = standings;
     }
   }
+  hudMarks(host);
+  for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
+    host.displayedHud[key] = writeMarkup(host.hudTargets[key](), host.displayedHud[key], staged[key]!);
+  }
+  const countdownLine = host.hudTargets.combat().querySelector(".death-countdown");
+  if (countdownLine && countdownLine.textContent !== deferredCountdown) countdownLine.textContent = deferredCountdown;
+}
+
+/** The marks over flags and jobs. They hang on the field, so they keep up with the view where the rest of the HUD needn't. */
+export function hudMarks(host: HudHost) {
+  const p = host.game.localPlayer;
   host.el("labels").classList.toggle("aiming", buttons.aim);
   const marks = host.game.mission
     ? missionLabels(
@@ -780,15 +790,11 @@ export function hud(host: HudHost, now: number) {
           host.drill ||
           (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
         ? []
-        : objectiveLabels(host, p, frontLine);
+        : objectiveLabels(host, p, frontLinePreset(host));
   host.markLayer.write(host.el("labels"), marks, { width: innerWidth, height: innerHeight });
-  for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
-    const markup = staged[key]!;
-    if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;
-  }
-  const countdownLine = host.hudTargets.combat().querySelector(".death-countdown");
-  if (countdownLine && countdownLine.textContent !== deferredCountdown) countdownLine.textContent = deferredCountdown;
 }
+// Training teaches the standard HUD, so the Front line preset waits for a battle.
+const frontLinePreset = (host: HudHost) => host.settings.hud === "frontLine" && !host.training && !host.drill;
 
 // What the weapon in hand is busy with. Nothing to say means it is ready to fire.
 /** His class and what is his alone, over his weapon. Missions and training hand out their own kit. */

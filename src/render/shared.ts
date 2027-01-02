@@ -95,11 +95,13 @@ export function cornerSphere(points: ArrayLike<{ x: number; y: number; z: number
   return { x, y, z, radius: radius * scale };
 }
 // How often a soldier's limbs are posed, in frames, and whether it is in view.
+// Phones and basic computers change over nearer (src/render/lean-passes.ts).
 // Near soldiers are posed every frame. In view, one beyond 30 m is posed every
 // other frame and one beyond 75 m every third: at those ranges a limb moves
 // less than a pixel between frames. A soldier the camera cannot see is posed
 // one frame in four. Through a scope everything in view is posed every frame.
 // (dx, dy, dz) is the soldier relative to the eye; `look` is the view direction.
+export const cadenceRules = { near: 12, second: 30, third: 75 };
 export function soldierCadence(
   always: boolean,
   dx: number,
@@ -110,11 +112,11 @@ export function soldierCadence(
 ) {
   if (always) return { every: 1, inView: true };
   const distance = Math.hypot(dx, dy, dz);
-  if (distance < 12) return { every: 1, inView: true };
+  if (distance < cadenceRules.near) return { every: 1, inView: true };
   // Within about 72 degrees of the view direction: wider than the screen, so
   // nothing at its edge is ever caught mid-skip.
   if (dx * look.x + dy * look.y + dz * look.z < distance * 0.3) return { every: 4, inView: false };
-  return { every: zoomed ? 1 : distance > 75 ? 3 : distance > 30 ? 2 : 1, inView: true };
+  return { every: zoomed ? 1 : distance > cadenceRules.third ? 3 : distance > cadenceRules.second ? 2 : 1, inView: true };
 }
 // Objective beacons outside Domination keep their bright signal colours.
 export const beaconColors: Record<FlagState, string> = { neutral: "#d4c699", blue: "#46a9d8", red: "#de6e5f", contested: "#edc76d" };
