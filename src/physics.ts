@@ -10,10 +10,10 @@ import createAmmo from "ammojs-typed/wasm";
 // first body to fall and twice as long over the rest.)
 let Ammo: any;
 let loading: Promise<void> | undefined;
-/** `file` is the address of ammo.wasm.wasm; without one it is read from the package (tests, tools). */
-export const loadPhysics = (file?: string) =>
+/** `file` is the address of ammo.wasm.wasm; without one it is read from the package (tests, tools). `phone`: see `physicsMemory`. */
+export const loadPhysics = (file?: string, phone = false) =>
   (loading ??= new Promise<any>((ready, failed) => {
-    createAmmo.call(globalThis, file ? { instantiateWasm: roomy(file, failed) } : {}).then(ready, failed);
+    createAmmo.call(globalThis, file ? { instantiateWasm: roomy(file, physicsMemory(phone), failed) } : {}).then(ready, failed);
   }).then((ready) => {
     Ammo = ready;
     // PlayCanvas looks for it there.
@@ -29,12 +29,14 @@ export const loadPhysics = (file?: string) =>
 // addresses. Spring Offensive has 48 MB in use at the start.
 // Firefox on Windows pays for all of it at once, and its page ran out of memory
 // there (December 2026). It takes a step in place, so it starts with less.
-export const physicsMemory = (platform.browserName === "firefox" ? 64 : 128) * 1024 * 1024;
+// A phone has little to spare, and its battles use 7 MB (Railhead) to 16 MB
+// (Gallipoli), so it starts with twice the most of those.
+export const physicsMemory = (phone: boolean) => (phone ? 32 : platform.browserName === "firefox" ? 64 : 128) * 1024 * 1024;
 const page = 65536;
 
 type Loader = (imports: WebAssembly.Imports, done: (instance: WebAssembly.Instance) => void) => object;
 const roomy =
-  (file: string, failed: (error: unknown) => void): Loader =>
+  (file: string, bytes: number, failed: (error: unknown) => void): Loader =>
   (imports, done) => {
     const whole = async () => WebAssembly.instantiate(await (await fetch(file)).arrayBuffer(), imports);
     // A server that names the file's type wrongly still gets it read, in one piece.
@@ -43,7 +45,7 @@ const roomy =
       .then(({ instance }) => {
         const memory = Object.values(instance.exports).find((e) => e instanceof WebAssembly.Memory)!;
         try {
-          memory.grow(Math.ceil((physicsMemory - memory.buffer.byteLength) / page));
+          memory.grow(Math.ceil((bytes - memory.buffer.byteLength) / page));
         } catch {
           // Then it grows in steps, as it would have.
         }

@@ -24,6 +24,7 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
+  baker.lean = phoneVisit.on;
   let sparing = false;
   if (self.afterwards) {
     baker.driverBusy = () => !!self.quiet?.waiting;
@@ -90,19 +91,16 @@ function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
   const baker = self.surfaceBaker,
     hands = baker?.live ? lateHands(self, baker) : [];
+  if (baker) new PictureCopies(self.app.graphicsDevice, baker);
   if (baker && (baker.blunt || hands.length) && self.afterwards) {
     self.afterwards.set(
       "textures",
       (function* () {
-        void baker.sharpen(hands).then(() => dismiss(self, baker));
+        void baker.sharpen(hands).then(() => (self.surfaceBaker = undefined));
       })(),
     );
     return;
   }
   baker?.finish();
-  dismiss(self, baker);
-}
-function dismiss(self: Renderer, baker?: SurfaceBaker) {
   self.surfaceBaker = undefined;
-  if (baker) new PictureCopies(self.app.graphicsDevice, baker.filled);
 }

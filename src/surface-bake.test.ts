@@ -4,6 +4,8 @@ import { surfacePixels } from "./battlefield-look";
 import {
   bakeSurface,
   battlefieldSurfaces,
+  coarse,
+  halved,
   longestSilence,
   SurfaceBaker,
   surfaceSize,
@@ -127,6 +129,70 @@ describe("surface bake", () => {
     expect(wood._levels[0]).toEqual(set(8).diffuse);
     expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
     vi.useRealTimers();
+  });
+  it("keeps a wall's bumps and shine at half the size for a phone, once", () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      made = () => {
+        const texture = {
+          ...blank(),
+          width: 4,
+          height: 2,
+          resize: (w: number, h: number) => Object.assign(texture, { width: w, height: h }),
+        };
+        return texture;
+      },
+      [colour, bumps, steel] = [made(), made(), made()];
+    baker.lean = true;
+    baker.fill(colour, "brick", "diffuse");
+    baker.fill(bumps, "brick", "normal");
+    baker.fill(steel, weaponBake("steel", 64), "normal");
+    baker.fill(bumps, "brick", "normal");
+    expect([colour.width, bumps.width, steel.width]).toEqual([4, 2, 4]);
+    expect(ports[0].sent[0]).toEqual({ type: "bake", kind: "brick", coarse: true });
+    // Four pixels to one, twice as wide as high.
+    const wide = new Uint8Array(4 * 2 * 4).map((_, i) => (i % 4) * 10 + (i >> 2) * 2);
+    expect([...halved(wide)]).toEqual([5, 15, 25, 35, 9, 19, 29, 39]);
+    const whole = { diffuse: wide, normal: wide, gloss: wide };
+    expect(coarse("brick", whole)).toMatchObject({ diffuse: wide, normal: halved(wide) });
+    expect(coarse(weaponBake("steel", 64), whole)).toBe(whole);
+  });
+  it("keeps one worker for that, and sends the others home at once", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 3),
+      one = new Uint8Array([1, 2, 3, 255]);
+    baker.plain = () => ({ diffuse: one, normal: one, gloss: one });
+    for (const kind of ["wood", "brick", "slate"] as const) baker.fill(blank(), kind, "diffuse");
+    for (const port of ports) port.answer(undefined);
+    void baker.sharpen();
+    expect(ports.map(({ sent }) => sent.at(-1)!.type)).toEqual(["bake", "keep", "keep"]);
+    // Nothing that happens to one on its way home stops the one at work.
+    ports[1].fail();
+    expect(baker.live).toBe(true);
+    baker.dispose();
+  });
+  it("draws a picture again that was let go and is wanted once more", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      one = new Uint8Array([1, 2, 3, 255]),
+      late = blank();
+    baker.plain = (kind) => (kind === "wood" ? { diffuse: one, normal: one, gloss: one } : undefined);
+    baker.fill(blank(), "wood", "diffuse");
+    baker.fill(blank(), "brick", "diffuse");
+    ports[0].answer(undefined);
+    ports[0].answer(set(1));
+    const sharpening = baker.sharpen();
+    baker.forget("brick");
+    // Still to be drawn: not asked for twice.
+    baker.forget("wood");
+    baker.fill(late, "brick", "normal");
+    ports[0].answer(set(2));
+    await vi.waitFor(() => expect(ports[0].sent.at(-1)).toEqual({ type: "bake", kind: "brick" }));
+    expect(baker.live).toBe(true);
+    ports[0].answer(set(3));
+    await sharpening;
+    expect(late._levels[0]).toEqual(set(3).normal);
+    expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
   });
   it("draws them two at a time, without a rest, where the machine has room", async () => {
     const { ports, start } = workers();

@@ -21,19 +21,25 @@ const held = (t: ReturnType<typeof texture>, kind: "wood" | "ground-atlas") => (
   channel: "diffuse" as const,
 });
 
-it("lets go of a texture's picture once the card has them all, but not of the ground's", () => {
+it("lets go of a texture's picture once the card has it, but not of the ground's", () => {
   vi.useFakeTimers();
   const wood = texture(picture(1)),
     slow = texture(picture(2), true),
+    shared = texture(slow._levels[0]!),
     gone = { ...texture(picture(4), true), device: null },
     ground = texture(picture(3)),
     was = wood._levels[0]!;
-  new PictureCopies(card().device, [held(wood, "wood"), held(slow, "wood"), held(gone, "wood"), held(ground, "ground-atlas")]);
-  expect(wood._levels[0]).toBe(was);
+  const copies = (...filled: ReturnType<typeof held>[]) => ({ filled, live: false, lean: false, forget: vi.fn() }),
+    baker = copies(held(wood, "wood"), held(slow, "wood"), held(shared, "wood"), held(gone, "wood"), held(ground, "ground-atlas"));
+  new PictureCopies(card().device, baker);
+  expect(wood._levels[0]).toBeNull();
+  // Still to be sent, for one of the two.
+  expect([slow._levels[0], shared._levels[0]]).toEqual([picture(2), picture(2)]);
   slow._needsUpload = false;
   vi.advanceTimersByTime(3000);
-  expect([wood._levels[0], slow._levels[0]]).toEqual([null, null]);
+  expect([slow._levels[0], shared._levels[0]]).toEqual([null, null]);
   expect(was.byteLength).toBe(0);
+  expect(baker.forget).toHaveBeenCalledWith("wood");
   expect(ground._levels[0]).toEqual(picture(3));
   vi.useRealTimers();
 });
@@ -45,9 +51,23 @@ it("has them drawn again when the card comes back", async () => {
     baker = new SurfaceBaker(undefined, 0),
     settle = baker.settle.bind(baker);
   baker.settle = () => settle(() => pictures);
-  new PictureCopies(device, [held(wood, "wood")], () => baker);
+  new PictureCopies(device, { filled: [held(wood, "wood")], live: false, lean: false, forget: vi.fn() }, () => baker);
   expect(wood._levels[0]).toBeNull();
   say("devicerestored");
   await vi.waitFor(() => expect(wood.upload).toHaveBeenCalled());
   await vi.waitFor(() => expect(wood._levels[0]).toBeNull());
+});
+
+it("looks again while some are still to be drawn", () => {
+  vi.useFakeTimers();
+  const wood = texture(picture(1)),
+    baker = { filled: [held(wood, "wood")], live: true, lean: false, forget: vi.fn() };
+  new PictureCopies(card().device, baker);
+  wood._levels[0] = picture(5);
+  vi.advanceTimersByTime(3000);
+  expect(wood._levels[0]).toBeNull();
+  baker.live = false;
+  vi.advanceTimersByTime(3000);
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
 });
