@@ -16,6 +16,7 @@ import { searchWork } from "./engine/nav/search";
 import { battlePerformance } from "./engine/battle-performance";
 import { houseToClear, roomPost } from "./house-fighting";
 import { mapTraits } from "./map-traits";
+import { inTheWater } from "./swimming";
 
 // A new post costs up to ten route searches. When a flag falls, a whole side
 // wants a new post in the same tick, and those searches ran 100-450 ms in one
@@ -154,7 +155,7 @@ function posts(g: Game, p: Soldier) {
     for (let dx = -8.4; dx <= 8.5; dx += 2.1)
       for (let dz = -8.4; dz <= 8.5; dz += 2.1) {
         const at = { x: flag.x + dx, z: flag.z + dz };
-        if (dist(at, flag) > 10 || blocked(at.x, at.z, 0.7, g.map)) continue;
+        if (dist(at, flag) > 10 || blocked(at.x, at.z, 0.7, g.map) || inTheWater(g.map, at)) continue;
         const y = groundHeight(at.x, at.z, g.map);
         if (
           [
@@ -180,7 +181,7 @@ function posts(g: Game, p: Soldier) {
       for (let i = 0; i < supportRing.directions; i++) {
         const a = ((i + ((r / 3) % 1) * 0.5) * Math.PI * 2) / supportRing.directions;
         const at = { x: flag.x + Math.sin(a) * r, z: flag.z - Math.cos(a) * r };
-        if (blocked(at.x, at.z, 0.7, g.map)) continue;
+        if (blocked(at.x, at.z, 0.7, g.map) || inTheWater(g.map, at)) continue;
         const y = groundHeight(at.x, at.z, g.map);
         if (
           [

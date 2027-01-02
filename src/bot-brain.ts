@@ -98,7 +98,7 @@ import {
 } from "./squads";
 import { stretcherBotCommand } from "./stretcher";
 import { suppressionCommand } from "./suppression";
-import { swimming } from "./swimming";
+import { inTheWater, swimming, wayAshore } from "./swimming";
 import { swingWinchGoal } from "./swing-bridge";
 import { holdsFire, planAmbush } from "./ambush";
 import { usesVillageTactics, planVillageMove, villageCover, villageSteering, screenCrossing, walkLeft } from "./village-tactics";
@@ -208,6 +208,9 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
   // From a grenade everybody runs, whatever he was about (src/bot-grenade.ts).
   const bomb = evadeGrenade(g, p);
   if (bomb) return bomb;
+  // In the canal he swims for the bank before all else: he used to stop halfway over to dress a wound.
+  const swim = swimBotCommand(g, p);
+  if (swim) return unstick(g, p, swim);
   if (g.mission) return crewBotCommand(g, p, unstick(g, p, chooseBotCommand(g, p)));
   // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
@@ -289,19 +292,12 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
 export function swimBotCommand(g: Game, p: Soldier): Command | undefined {
   if (!swimming(g.map, p)) return undefined;
   const c = { ...idle(), yaw: p.yaw, pitch: p.pitch };
-  const goal = p.path[p.path.length - 1] ?? p.villagePlan?.goal ?? g.sectors[p.objective];
-  if (!p.path.length || g.tick >= p.nextThink) {
+  // Sent to a place in the water (his column's line across it, say), he would tread water there for good.
+  const goal = [p.path[p.path.length - 1], p.villagePlan?.goal, g.sectors[p.objective]].find((at) => at && !inTheWater(g.map, at));
+  if (!p.path.length || g.tick >= p.nextThink || inTheWater(g.map, p.path[p.path.length - 1])) {
     p.nextThink = g.tick + 30;
     p.path = goal ? pathfind(p, goal, g.map, true) : [];
-    if (!p.path.length) {
-      const steps = (g.map.terrain?.ramps ?? []).filter((r) => r.low <= g.map.canal!.bed + 0.01);
-      const r = steps.reduce<(typeof steps)[number] | undefined>((best, q) => (!best || dist(p, q) < dist(p, best) ? q : best), undefined);
-      if (r)
-        p.path = [
-          { x: r.x - r.direction * (r.w / 2 - 0.5), z: r.z },
-          { x: r.x + r.direction * (r.w / 2 + 1), z: r.z },
-        ];
-    }
+    if (!p.path.length) p.path = wayAshore(g.map, p, goal);
   }
   while (p.path.length > 1 && dist(p, p.path[0]) < 1) p.path.shift();
   const dest = p.path[0];

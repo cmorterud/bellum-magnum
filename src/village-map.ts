@@ -88,8 +88,10 @@ const canalDistance = (p: Vec) => {
 const onCrossing = (x: number, z: number) =>
   villageCanal.crossings.some((c) => !c.swing && Math.abs(x - c.x) <= c.w / 2 && Math.abs(z - c.z) <= c.d / 2);
 // Landing steps down both quays: where swimmers climb out. Each bank's flight
-// runs 4.5 m into the water, leaving 5 m to swim between them.
-export const landingSteps = [-40, 14, 38].flatMap((z) =>
+// runs 4.5 m into the water, leaving 5 m to swim between them. The bridges, the
+// lock and the barges cut the canal into lengths, and each has a pair: a man who
+// fell in where there was none could never get out.
+export const landingSteps = [-68, -40, -26, 14, 38, 66].flatMap((z) =>
   [-1, 1].map((side) => {
     const edge = canalCentreX(z) + (side * villageCanal.width) / 2;
     return {

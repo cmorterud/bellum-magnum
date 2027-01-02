@@ -5,7 +5,7 @@ import { advanceBarricades, createBarricades, type BarricadeState } from "./barr
 import { advanceVoyage, mindTheFire } from "./airship-voyage";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
-import { swimming } from "./swimming";
+import { mindTheBrink, swimming } from "./swimming";
 import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
 import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type Emplacement } from "./emplacements";
 import type { DamageDetails } from "./combat-history";
@@ -984,6 +984,7 @@ export class Game {
       }
       if (!playerControlled && !closing) {
         evadeFlame(this, p);
+        mindTheBrink(this, p, c);
         mindTheWagons(this, p, c);
         mindTheFire(this, p, c);
       }

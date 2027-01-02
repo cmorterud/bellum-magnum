@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { canalCentreX, landingSteps, villageCanal, villageMap, villageOffensiveMap } from "./village-map";
-import { blocked, canalDepthInto, groundHeight, offLand, swimmingAt, swingClosed, walkSegment } from "./map";
+import { blocked, canalDepthInto, groundHeight, moveOnMap, offLand, swimmingAt, swingClosed, walkSegment } from "./map";
 import { Game } from "./simulation";
-import { botCommand } from "./bot-brain";
+import { botCommand, swimBotCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { advanceSwingBridges, swingRules } from "./swing-bridge";
-import { swimRules, swimming } from "./swimming";
+import { inTheWater, mindTheBrink, swimRules, swimming, wayAshore } from "./swimming";
 import { villageRoad } from "./ground-surface";
 import { footSurface } from "./foot-surface";
 
@@ -99,6 +99,56 @@ it("swings the bridge shut once Germany works the winch, and routes over it", ()
   expect(swingClosed(c, g.map)).toBe(true);
   expect(groundHeight(c.x, c.z, g.map)).toBeCloseTo(bank, 3);
   expect(walkSegment({ x: c.x + c.w / 2 + 1, z: c.z }, { x: c.x - c.w / 2 - 1, z: c.z }, g.map)).toBe(true);
+});
+it("lets a swimmer out of every length of the canal, with the swing bridge shut or open", () => {
+  for (const map of [runtimeMap(villageMap), runtimeMap(villageOffensiveMap)])
+    for (let z = -78; z <= 78; z += 2) {
+      const from = { x: canalCentreX(z), z };
+      if (!inTheWater(map, from)) continue;
+      const [foot, top] = wayAshore(map, from);
+      // Hard up against a bridge's side there is no room to stand, but the steps are still on his side of it.
+      const clear = [-1, 0, 1].some((dz) => walkSegment({ x: from.x, z: z + dz }, foot, map));
+      expect(clear, `to the steps from ${z}`).toBe(true);
+      expect(walkSegment(foot, top, map), `up the steps from ${z}`).toBe(true);
+    }
+});
+it("has a bot sent into the water swim ashore instead of treading water there", () => {
+  const g = new Game(new WorldCollision(villageMap), true, 3600, 12345, undefined, {
+    map: villageMap,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+  });
+  const p = g.players.find((q) => q.team === "red")!;
+  for (const q of g.players) if (q !== p) Object.assign(q, { x: -120, z: (q.id % 40) * 3 - 60, hp: 0 });
+  // Two of the places where they were found: by the swing bridge, and in the length that had no steps.
+  for (const at of [
+    { x: 90, z: 6 },
+    { x: 88, z: -8 },
+  ]) {
+    Object.assign(p, at, { y: groundHeight(at.x, at.z, g.map), hp: 100, path: [{ ...at }], nextThink: 0, villagePlan: null });
+    expect(swimming(g.map, p)).toBe(true);
+    let ticks = 0;
+    for (; ticks < 40 * 30 && swimming(g.map, p); ticks++) {
+      const c = swimBotCommand(g, p)!;
+      Object.assign(p, moveOnMap(p, { x: (c.x * swimRules.speed) / 30, z: (c.z * swimRules.speed) / 30 }, g.map));
+    }
+    expect(swimming(g.map, p), `still swimming from ${at.x}, ${at.z}`).toBe(false);
+  }
+});
+it("keeps a bot on the bank from walking over the edge of the canal", () => {
+  const g = scene();
+  const edge = villageCanal.points[0].x - villageCanal.width / 2;
+  const p = Object.assign(g.players[0], { x: edge - 0.6, z: 20, y: g.map.terrain!.bankHeight, hop: null, fall: null });
+  const over = { ...idle(), x: 1, z: 0 },
+    along = { ...idle(), x: 0.7, z: 0.7 };
+  mindTheBrink(g, p, over);
+  mindTheBrink(g, p, along);
+  expect([over.x, over.z]).toEqual([0, 0]);
+  expect([along.x, along.z]).toEqual([0, 0.7]);
+  // Down the landing steps he may go.
+  const steps = { ...idle(), x: 1, z: 0 };
+  mindTheBrink(g, Object.assign(p, { z: 14 }), steps);
+  expect(steps.x).toBe(1);
 });
 it("slows swimmers and keeps their rifles out of the water", () => {
   const g = new Game(new WorldCollision(villageMap), false, 3600, 12345, undefined, {

@@ -379,7 +379,7 @@ Both are followed by a short rest (24 ticks) before the next.
 
 ### 4.6 Water
 
-In water above his chest a man swims: slow, weapon put away, head above the surface. Bots treat a metre of it as twelve metres of dry ground, so they swim only where there is no bridge worth the walk.
+In water above his chest a man swims: slow, weapon put away, head above the surface. Bots treat a metre of it as twelve metres of dry ground, so they swim only where there is no bridge worth the walk. They take no post in the water, keep back from a broken quay, and once in make for the nearest landing steps they can reach. Bridges and barges cut the canal at Mons into lengths, and every length has steps on both banks.
 
 ### 4.7 The edge of the map
 

@@ -91,22 +91,24 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     pressing: moving,
     watched:
       steered &&
-      !(
-        p.artilleryEvade ||
-        p.gasEscape ||
-        p.combatCover ||
-        p.charge ||
-        p.mantle ||
-        p.hop ||
-        p.fall ||
-        p.downed ||
-        p.tending ||
-        p.carrying ||
-        p.rescueOf !== undefined ||
-        p.mountedGun !== undefined ||
-        p.tank !== undefined ||
-        p.sidecar !== undefined
-      ),
+      // In the canal he only ever swims for the bank, whatever he was about before (src/bot-brain.ts).
+      (p.mode === "Swimming" ||
+        !(
+          p.artilleryEvade ||
+          p.gasEscape ||
+          p.combatCover ||
+          p.charge ||
+          p.mantle ||
+          p.hop ||
+          p.fall ||
+          p.downed ||
+          p.tending ||
+          p.carrying ||
+          p.rescueOf !== undefined ||
+          p.mountedGun !== undefined ||
+          p.tank !== undefined ||
+          p.sidecar !== undefined
+        )),
     // An assault wave sliding to and fro along a trench wall it means to
     // cross (src/assault.ts), or a village soldier relocating to his post
     // who shuffles about a pier at a doorway, each step undone by the next
