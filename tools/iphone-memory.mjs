@@ -6,7 +6,10 @@
 // iOS ends a page at about 1,536 MB on a phone with 6 GB, sooner on a smaller
 // one, and then the battle is gone and the website is back.
 //
-//   node tools/iphone-memory.mjs <map> [minutes] [--safari] [--query "&x=1"]
+//   node tools/iphone-memory.mjs <map> [minutes] [--safari] [--query "&x=1"] [--then <map>]
+//
+// --then goes on to another battle in the same tab, as the results do, and says
+// whether the browser kept the first one's page for its Back button.
 //
 // Needs a Mac with Xcode and a build served at PHONE_URL (default http://127.0.0.1:4173).
 import { execFileSync } from "node:child_process";
@@ -16,7 +19,8 @@ import { launchSafari } from "./safari-page.mjs";
 const args = process.argv.slice(2),
   onMac = args.includes("--safari"),
   extra = args.includes("--query") ? args[args.indexOf("--query") + 1] : "",
-  [map = "railhead", minutes = "5"] = args.filter((a) => /^[\w.-]+$/.test(a) && !a.startsWith("--")),
+  after = args.includes("--then") ? args[args.indexOf("--then") + 1] : undefined,
+  [map = "railhead", minutes = "5"] = args.filter((a, i) => /^[\w.-]+$/.test(a) && !a.startsWith("--") && args[i - 1] !== "--then"),
   base = process.env.PHONE_URL ?? "http://127.0.0.1:4173";
 
 const inMB = (text) => {
@@ -56,8 +60,17 @@ const say = (when, facts = "") => {
   console.log(`    ${content.parts.map(([name, mb]) => `${name} ${mb}`).join(", ")}`);
   return content;
 };
-try {
-  await page.goto(`${base}/?phone=1&next=1&automove=1&map=${map}${extra}`);
+async function battle(map) {
+  const address = `${base}/?phone=1&next=1&automove=1&map=${map}${extra}`;
+  if (page.url().startsWith(base)) {
+    // As the results screen goes on to the next battle.
+    await page.evaluate((to) => {
+      addEventListener("pagehide", (e) => sessionStorage.setItem("kept", String(e.persisted)));
+      setTimeout(() => location.assign(to), 100);
+    }, address);
+    await delay(3000);
+    console.log(`NEXT ${map}: the last page was kept for Back: ${await page.evaluate(() => sessionStorage.getItem("kept"))}`);
+  } else await page.goto(address);
   const began = Date.now();
   let peak = 0;
   for (;;) {
@@ -97,6 +110,10 @@ try {
     });
     say(`${Math.round(seconds)} s`, JSON.stringify(s));
   }
+}
+try {
+  await battle(map);
+  if (after) await battle(after);
   console.log(`MOST ${map}: ${most} MB`);
 } catch (error) {
   console.log(`STOPPED: ${error}`);
