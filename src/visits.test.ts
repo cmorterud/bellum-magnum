@@ -41,6 +41,19 @@ describe("visits", () => {
     expect(sent).toMatchObject([{ step: "here", ago: 12, text: "/", kind: "site" }]);
   });
 
+  it("leaves out presses in a battle that was built behind the website", () => {
+    const { visits, sent } = visit(),
+      page = { addEventListener: vi.fn(), location: { pathname: "/", search: "?map=railhead&play=1" } } as unknown as Window;
+    vi.stubGlobal("window", page);
+    // The game is up before Play is pressed, and only then does its page begin to listen.
+    visits.clicks.place = () => "battle";
+    visits.installPressed();
+    visits.clicks.press(500, "page");
+    visits.leave();
+    expect(steps(sent)).toEqual(["press", "left"]);
+    vi.unstubAllGlobals();
+  });
+
   it("says how clicks were answered as he goes, before its goodbye", () => {
     const { visits, sent, wait } = visit();
     visits.touch();

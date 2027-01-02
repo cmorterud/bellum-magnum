@@ -50,6 +50,9 @@ export function pastEvents(from: number, to: number): Ask {
   };
 }
 
+/** Until the release of this night, presses in a battle built behind the website were told as clicks in a menu. */
+const clicksRight = Date.UTC(2027, 0, 3, 7) / 1000;
+
 /** `now` and `midnight` in seconds; midnight is the reader's. `build`: the release that is live. */
 export function healthQueries(now: number, midnight: number, build = "") {
   const live = /^[0-9a-f]{7}/.exec(build)?.[0],
@@ -110,12 +113,12 @@ export function healthQueries(now: number, midnight: number, build = "") {
     // How long clicks waited (src/click-waits.ts), a line a visit. Its last word is the one that says how it ended.
     clicks: {
       query: `SELECT index1 AS visit, SUM(double5) AS site, SUM(double6) AS siteSlow, SUM(double7) AS siteVerySlow, SUM(double8) AS menu, SUM(double9) AS menuSlow, SUM(double10) AS menuVerySlow, argMax(double12, timestamp) AS ended, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' GROUP BY visit ORDER BY told DESC LIMIT ${mostLoadRows}`,
-      params: { from: iso(since.week) },
+      params: { from: iso(Math.max(since.week, clicksRight)) },
     },
     // What kept people waiting longest in those.
     slowClicks: {
       query: `SELECT blob8 AS what, COUNT(*) AS times, APPROX_MAX(double11) AS worst FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'clicks' AND double11 > 0 AND blob8 != '' GROUP BY what ORDER BY times DESC LIMIT 10`,
-      params: { from: iso(since.week) },
+      params: { from: iso(Math.max(since.week, clicksRight)) },
     },
     // Errors, crashed pages, server errors: one line a message.
     errors: {

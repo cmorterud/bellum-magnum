@@ -269,7 +269,8 @@ export class Visits {
     const touch = (e: globalThis.Event) => e.isTrusted && this.touch();
     for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"])
       page.addEventListener(type, touch, { passive: true, capture: true });
-    this.clicks.place = () => (placeOf(new URLSearchParams(page.location.search)).kind === "site" ? "site" : "menu");
+    // A battle built behind the website has said better by now (src/app/reports.ts), as this begins at the press of Play.
+    this.clicks.place ??= () => (placeOf(new URLSearchParams(page.location.search)).kind === "site" ? "site" : "menu");
     this.clicks.watch(page as Window & typeof globalThis);
     watchCover((news) => this.cover(news));
     page.addEventListener("pagehide", () => this.leave());

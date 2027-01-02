@@ -42,8 +42,8 @@ export function pressedName(target: EventTarget | null): string {
 }
 
 export class ClickWaits {
-  /** Where he is now. */
-  place: () => ClickPlace = () => "site";
+  /** Where he is now: the page says, and then the game. */
+  place?: () => ClickPlace;
   private presses: Press[] = [];
   private n = [0, 0, 0, 0, 0, 0];
   private worst = { ms: 0, name: "" };
@@ -51,7 +51,7 @@ export class ClickWaits {
   private unanswered?: Press;
   private collect = () => {};
 
-  press(at: number, what: string, place = this.place()) {
+  press(at: number, what: string, place = this.place?.() ?? "site") {
     if (place === "battle" || at - (this.presses.at(-1)?.at ?? -Infinity) < sameMs) return;
     const press: Press = { at, place, what, counted: 0 };
     this.presses = [...this.presses.slice(1 - mostKept), press];
@@ -122,7 +122,7 @@ export class ClickWaits {
       (e) => {
         if (e.repeat || modifiers.has(e.key)) return;
         // Escape opens the menu. Which other key it was is nobody's business: he may be typing.
-        if (e.key === "Escape") pressed(e, "Escape", this.place() === "battle" ? "menu" : undefined);
+        if (e.key === "Escape") pressed(e, "Escape", this.place?.() === "battle" ? "menu" : undefined);
         else pressed(e, "key");
       },
       quiet,
