@@ -281,8 +281,9 @@ export class CoopRoom {
     this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = this.spots[seat] = null;
     this.looks[seat] = look ?? null;
-    // Whoever had the seat before took his picks along.
-    p.masteries = p.mastery = p.fitting = undefined;
+    // Whoever had the seat before took his picks along. What he had fitted stays on the gun until the kit is handed out
+    // anew, with the rounds that go with it: one taken over at a mounted gun held ten in a magazine of five.
+    p.masteries = p.mastery = undefined;
     this.handKit(p, kit);
     p.command = idle();
   }

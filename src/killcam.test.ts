@@ -103,6 +103,26 @@ it("ends when he is back, when the battle is decided, and when it is not wanted"
   }
 });
 
+it("leaves the screen to a scene as a line falls, and comes after one it had not begun before", () => {
+  const scene = (g: Game, at: number) => {
+    g.offensive = { scene: { at, until: at + 120 } } as unknown as Game["offensive"];
+    g.players[0].respawnAt += 120;
+  };
+  // One on the screen is over.
+  const a = battle(),
+    cut = 1100 + killcamRules.after + 20;
+  play(a.g, a.cam, cut - 1);
+  expect(a.cam.show).toBeDefined();
+  scene(a.g, cut);
+  expect(play(a.g, a.cam, 1100 + redeployTicks + 120)).toHaveLength(0);
+  // One that was still to come waits.
+  const b = battle();
+  scene(b.g, 1120);
+  const seen = play(b.g, b.cam, 1100 + redeployTicks + 120);
+  expect(seen[0].tick).toBe(1240);
+  expect(seen.at(-1)!.tick).toBeLessThan(b.g.players[0].respawnAt);
+});
+
 it("shows nobody for a shell, gas, a fall or his own side's doing", () => {
   for (const [kind, source] of [
     ["artillery", 6],

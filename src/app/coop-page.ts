@@ -173,6 +173,9 @@ export function showCoopDebrief() {
       table(),
   );
   openMuster();
+  // Above the class picker, which fills a screen of its own: nobody scrolled as far as this.
+  const talk = document.querySelector("#menu .join-discord");
+  if (talk) el("coop-muster").after(talk);
   bindClip();
   tellFront(told ? !!told.win : game.winner === game.localPlayer.team);
   countDiscord(document, "results");
