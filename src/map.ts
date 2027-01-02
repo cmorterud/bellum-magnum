@@ -265,7 +265,14 @@ export interface OffensivePlan {
   // A phase falls only once the attacker holds every one of its flags.
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
+  // With `roundAfter`, nobody goes round by a covered way until the phase has stood this many
+  // seconds: a flag best rushed before its defenders are back is not waited for.
+  phases: {
+    flags: string[];
+    spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>;
+    counterattack?: { seconds: number };
+    roundAfter?: number;
+  }[];
   /** Where the attack stands as the battle starts, until the whistle, when not at its first phase's spawn. */
   formUp?: PhaseSpawn;
   // The attack goes over together (src/ai/wave.ts), after a quiet when a flag has fallen (src/lull.ts).

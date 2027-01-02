@@ -7,7 +7,7 @@ import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
 import { coastalRules } from "./coastal-scenery";
 import { gallipoliTurrets } from "./fleet";
-import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
+import { cliffPath, gullyLines, gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
 import { gallipoliLandmarkClearings, landmarkSpots as spot } from "./gallipoli-dressing";
 
 // Gallipoli: Anzac, 6 to 8 August 1915, authored for play rather than
@@ -477,15 +477,16 @@ const gallipoli = onceWork(function* () {
         { flags: ["G"], spawn: { blue: { x: 32, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
       ],
       waves: true,
-      // Four men in a line, ANZAC coming up 8 to 12 m nearer and a flag falling in 9 s,
-      // since the whole attack has about nine minutes (src/battle-length.ts): it won 6 of 8
-      // bot battles so, 2 of 8 with six men and 15 s, and none as it was (2027-01-01).
+      goRound: 3,
+      // Four men in a line, ANZAC coming up 8 to 12 m nearer and a flag falling in 10 s, since
+      // the whole attack has about eight minutes (src/battle-length.ts). With the ways round it
+      // won 5 of 8 bot battles so, and 7 of 8 with half a minute more (2027-01-02).
       stand: 4,
       // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
       // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).
       pool: { perSoldier: 3.5, perPhase: 1.25 },
-      clock: { start: 450, perPhase: 15 },
-      captureTicks: 9 * 30,
+      clock: { start: 420, perPhase: 10 },
+      captureTicks: 10 * 30,
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
       // creeping barrage yet; whoever crossed did it in the open.
@@ -494,6 +495,8 @@ const gallipoli = onceWork(function* () {
       zeroHour: { bombardSeconds: 20, phaseBombard: 8 },
     },
     moment: nekSlides(),
+    // Round the north of the Nek and on behind Chunuk Bair, and round the south of Scrubby Knoll.
+    coveredWays: [[...cliffPath.points.map(({ x, z }) => ({ x, z })), ...gullyLines[0].slice(1)], gullyLines[1]],
     boxes,
     vegetation,
     terrain,

@@ -27,9 +27,10 @@ test.each(["ravine", "southRavine"] as const)(
       expect(hill(p.x, p.z)).toBeLessThan(-depth * 0.7);
       expect(Math.max(hill(p.x, p.z + 18), hill(p.x, p.z - 18)) - hill(p.x, p.z)).toBeGreaterThan(1.6);
     }
-    // One runs from the German rear to the Poudrière; the other round Fleury into the living wood.
+    // One runs from the German rear past the Poudrière, the other round Fleury, and both
+    // on to the last French flags, which else are only come at from the front.
     expect(points[0].x).toBeGreaterThan(name === "ravine" ? 110 : 40);
-    expect(points.at(-1)!.x).toBeLessThan(name === "ravine" ? -30 : -80);
+    expect(points.at(-1)!.x).toBeLessThan(-100);
     // No flag stands in its bed.
     for (const s of Object.values(verdunSites)) expect(polylineDistance(points, s).distance, s.name).toBeGreaterThan(5);
     // The ground never climbs steeper than about 1 in 2.5 anywhere on the map.

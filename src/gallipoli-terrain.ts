@@ -10,6 +10,8 @@
 // Knoll. Plugge's Plateau, a steep-sided spur, divides them below the ridge,
 // and Monash Valley cuts north to south behind it so either side can switch.
 
+import type { Vec } from "./engine/vec";
+
 type Place = { x: number; z: number; height: number; pad?: number; ease?: number };
 type PlaceName = "tableTop" | "owensGully" | "nek" | "lonePine" | "scrubbyKnoll" | "chunukBair" | "quinnsPost" | "baby700";
 export const gallipoliGround = {
@@ -124,6 +126,53 @@ export const cliffPath = {
     { x: 45, z: -62, y: 36.8 },
   ],
 };
+// The heads of two gullies round the ends of the summit line, one to each of the last two
+// flags: a man in one is below the trenches' sight until he comes up behind the knoll. Both
+// flags were only ever gone at straight up the slope (bot battles, 2027-01-02).
+export const summitGullies = { depth: 3, floor: 1.8, wall: 6, ends: 9 };
+export const gullyLines: Vec[][] = [
+  // On from the end of the cliff path, round the north of Chunuk Bair.
+  [
+    { x: 44, z: -63 },
+    { x: 56, z: -66 },
+    { x: 70, z: -64 },
+    { x: 79, z: -55 },
+  ],
+  // From behind Lone Pine, round the south of Scrubby Knoll.
+  [
+    { x: 24, z: 66 },
+    { x: 40, z: 66 },
+    { x: 66, z: 66 },
+    { x: 78, z: 59 },
+    { x: 80, z: 51 },
+  ],
+];
+function inGully(x: number, z: number) {
+  const { depth, floor, wall, ends } = summitGullies;
+  let cut = 0;
+  if (x < 10) return cut;
+  for (const points of gullyLines) {
+    let run = 0,
+      off = Infinity,
+      at = 0;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        long = Math.hypot(dx, dz),
+        t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (long * long))),
+        d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+      if (d < off) {
+        off = d;
+        at = run + t * long;
+      }
+      run += long;
+    }
+    cut = Math.max(cut, depth * smooth(0, ends, at + 2) * smooth(0, ends, run - at) * (1 - smooth(floor, floor + wall, off)));
+  }
+  return cut;
+}
 function onPath(x: number, z: number) {
   let off = Infinity,
     y = 0;
@@ -278,6 +327,8 @@ export function gallipoliHeight(x: number, z: number): number {
   // The summit knolls: Chunuk Bair and Scrubby Knoll, and the long Battleship Hill crest.
   h += 2.8 * bump(x - p.chunukBair.x, z - p.chunukBair.z, 26);
   h += 1.2 * bump(x - p.scrubbyKnoll.x, z - p.scrubbyKnoll.z, 16) - 1.6 * smooth(10, 24, z) * smooth(30, 50, x);
+
+  h -= inGully(x, z);
 
   // Small irregular relief everywhere but the beach, gentler near the flags.
   const rough = 0.45 * Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.07) + 0.3 * Math.sin(x * 0.13 - z * 0.29 + 1.7);

@@ -3,6 +3,7 @@ import type { MomentPlan } from "./moment-plan";
 import { buildFarmFront, farmDrainage } from "./farm-front";
 import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
+import { cutPoints } from "./covered-cut";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
 import { finish, type Work } from "./engine/sliced-work";
@@ -22,7 +23,7 @@ import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { cutHanebeek, hanebeek } from "./ypres-flood";
 import { deeperBy, stretchOf, widenBy, widenedBy, straightRear, ypresFront, ypresWiden } from "./ypres-layout";
 import type { YpresBend } from "./ypres-bend";
-import { rearGround, rearStanding } from "./ypres-rear";
+import { rearCuts, rearDug, rearGround, rearStanding } from "./ypres-rear";
 import { hinge } from "./ypres-bend-point";
 import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, bentLanes, ypresLanes } from "./ypres-field";
 
@@ -419,6 +420,10 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
         if (Math.abs(x - r.x) < r.w / 2 + margin && Math.abs(z - r.z) < r.d / 2 + margin) heights[row * columns + col] = h;
       }
   };
+  // The ways round behind each side's lines (src/ypres-rear.ts), shallower than a trench.
+  const dug = rear > straightRear ? rearDug(bankHeight) : undefined;
+  if (dug) ramps.push(...dug.ramps);
+  for (const floor of dug?.floors ?? []) lay(floor, floor.h);
   for (const floor of floors) lay(floor, 0);
   for (const platform of platforms) lay(platform, platform.h);
   for (const ramp of ramps) lay(ramp, 0);
@@ -651,7 +656,10 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
     trenchMap.boxes.push(...standing.boxes);
     trenchMap.wireBelts!.push(...standing.wire);
     trenchMap.derelicts = field.derelicts;
-    if (behind) trenchMap.boxes.push(...rearStanding(trenchMap));
+    if (behind) {
+      trenchMap.boxes.push(...rearStanding(trenchMap));
+      (trenchMap.navigationPoints ??= []).push(...rearCuts.flatMap(cutPoints));
+    }
   }
   yield "map";
   trenchMap.vegetation = vegetationFor(trenchMap);

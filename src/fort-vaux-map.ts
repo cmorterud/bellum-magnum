@@ -469,6 +469,7 @@ export const fortVauxMap: MapDefinition = {
   // So, and with the Germans 8 m nearer at first, they won 6 of 12 (2027-01-01).
   offensive: {
     attacker: "red",
+    goRound: 1,
     phases: [
       { flags: ["A", "B"], spawn: { red: { x: 42, z: -1, y: top }, blue: { x: 0, z: 18.2, y: gallery } } },
       { flags: ["C", "D"], spawn: { red: { x: 0, z: -10, y: top }, blue: { x: -49.5, z: -0.6, y: gallery } } },
@@ -479,6 +480,20 @@ export const fortVauxMap: MapDefinition = {
     even: () => fortEven(),
   },
   sectors: flags,
+  // Under the roof from one blown store to the other, and up behind the observation dome.
+  coveredWays: [
+    [
+      { x: 36.5, z: -13.3, y: top },
+      { x: 26.5, z: -13.3, y: gallery },
+      { x: 25, z: -18.5, y: gallery },
+      { x: 18, z: -17.5, y: gallery },
+      { x: 0, z: -16, y: gallery },
+      { x: -18, z: -17.5, y: gallery },
+      { x: -25, z: -18.5, y: gallery },
+      { x: -26.5, z: -13.3, y: gallery },
+      { x: -36.5, z: -13.3, y: top },
+    ],
+  ],
   navigationPoints: [
     ...routePoints,
     ...stairPoints,

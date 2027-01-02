@@ -115,6 +115,8 @@ export const verdunWoodland: Woodland = {
         { x: 31, z: 9 },
       ],
     },
+    // A way down the floor of each ravine, behind Fleury and the magazine.
+    ...[verdunRelief.ravine, verdunRelief.southRavine].map(({ points }) => ({ width: 2.4, points: points.filter((p) => p.x < -33) })),
     // The corduroy roads through each side's rear woods (src/verdun-relief.ts).
     ...verdunRelief.corduroy.map((points) => ({ width: verdunRelief.corduroyWidth + 0.6, points })),
   ],
@@ -164,6 +166,7 @@ export const woodClump = (x: number, z: number) => {
 // Live tree counts for the flanks, the saplings under the living canopy and the brush.
 export const verdunForestRules = { trees: 480, saplings: 90, brush: 140 };
 
+const between = (v: number, low: number, high: number) => v > low && v < high;
 export function buildVerdunForest(map: MapDefinition): Box[] {
   const parts: Box[] = [];
   // Separate streams retain reproducible flanks and central grove placement.
@@ -363,7 +366,10 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
     } else if (roll >= survive) b.treeStyle = "bare";
     else if (b.treeStyle === "pine" && roll > survive / 2) b.treeStyle = "sparse";
   }
-  return parts;
+  // None in the rows in which a side comes back (src/spawn-front.ts), nor a step from them. They are
+  // taken out at the end, so that every other tree stays where it stood.
+  const rows = Object.values(map.spawn);
+  return parts.filter((b) => !rows.some((s) => between((b.x - s.x) * Math.sign(s.x), -1.5 - b.w / 2, 5 + b.w / 2)));
 }
 // What four months of shelling leaves of the woods between the front lines.
 export const verdunStripping = { middle: 0.12, lines: 0.3, snapped: 0.3 };

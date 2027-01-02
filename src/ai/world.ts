@@ -194,12 +194,17 @@ export interface AiWorld {
       readonly stand?: true | number;
       // One attacking squad in this many goes round by a covered way.
       readonly goRound?: number;
+      // and, in a phase with this, not until it has stood so many seconds.
+      readonly phases?: readonly { readonly roundAfter?: number }[];
     };
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag
   // that falls opens the one behind it, apart from the rest.
   readonly offensive?: {
     readonly attacker: Side;
+    // The open phase, and when it opened.
+    readonly phase: number;
+    readonly since: number;
     readonly lanes?: readonly unknown[];
     readonly lull?: { readonly at: number; readonly until: number };
   };

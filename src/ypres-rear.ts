@@ -1,5 +1,6 @@
 import { groundHeight, type Box, type Depression, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { digCut, turnedCut, type CoveredCut } from "./covered-cut";
 
 // The ground behind each side's lines on Ypres (src/ypres-layout.ts
 // ypresRear), between the support trench, the strongpoints and the village.
@@ -31,6 +32,64 @@ const lanes: { from: Vec; to: Vec; depth: number; half: number }[] = [
   { from: { x: 121, z: -52 }, to: { x: 120, z: -20 }, depth: 1, half: 1.9 },
   { from: { x: 121, z: 20 }, to: { x: 122, z: 52 }, depth: 1, half: 1.9 },
 ];
+// The ways round. British attacks on Beck House, Borry Farm and Frezenberg all went in
+// from straight in front (bot battles, 2027-01-02), and both edges of the field were empty:
+// so an old light railway's cutting runs along either edge, past each farm and up into the
+// ditch behind it, and a stream bed from that ditch round to the village's side.
+const cuts: CoveredCut[] = [
+  {
+    points: [
+      { x: 92, z: -66 },
+      { x: 121, z: -66 },
+      { x: 121, z: -58 },
+    ],
+    width: 4,
+    slopes: [
+      { x: 92, z: -66, axis: "x", direction: -1 },
+      { x: 104, z: -66, axis: "z", direction: 1 },
+      { x: 121, z: -58, axis: "z", direction: 1 },
+    ],
+  },
+  {
+    points: [
+      { x: 86, z: 67 },
+      { x: 122, z: 67 },
+      { x: 122, z: 60 },
+    ],
+    width: 4,
+    slopes: [
+      { x: 86, z: 67, axis: "x", direction: -1 },
+      { x: 105, z: 67, axis: "z", direction: -1 },
+      { x: 122, z: 60, axis: "z", direction: -1 },
+    ],
+  },
+  {
+    points: [
+      { x: 126, z: 30 },
+      { x: 126, z: 42 },
+      { x: 153, z: 42 },
+      { x: 153, z: 34 },
+    ],
+    width: 4,
+    slopes: [
+      { x: 126, z: 30, axis: "z", direction: -1 },
+      { x: 139, z: 42, axis: "z", direction: -1 },
+      { x: 153, z: 34, axis: "z", direction: -1 },
+    ],
+  },
+];
+export const rearCuts = [...cuts, ...cuts.map(turnedCut)];
+/** The German side's as its attackers walk them, from before the support trench. */
+export const rearWays: Vec[][] = cuts.map(({ points, slopes }, i) => {
+  const out = slopes.at(-1)!,
+    end = { x: out.x, z: out.z + out.direction * 9 };
+  return [...(i < 2 ? [{ x: 66, z: points[0].z * 0.94 }] : []), ...points, end];
+});
+/** What is dug for them. */
+export const rearDug = (bankHeight: number) => {
+  const all = rearCuts.map((c) => digCut(c, bankHeight));
+  return { floors: all.flatMap((c) => c.floors), ramps: all.flatMap((c) => c.ramps) };
+};
 // Garden walls and hedge banks, broken: x, z, width, depth, height.
 const walls: [number, number, number, number, number][] = [
   [88, -13, 0.45, 4, 1.1],
@@ -42,6 +101,12 @@ const walls: [number, number, number, number, number][] = [
   [130, -48, 0.45, 4, 0.9],
   [131, 60, 4, 0.45, 1.1],
 ];
+const offLine = (p: Vec, a: Vec, b: Vec) => {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+};
 const both = <T extends Vec>(p: T): T[] => [p, { ...p, x: -p.x, z: -p.z }];
 
 /** What is cut into it. `plots` are the level places its buildings stand on. */
@@ -73,6 +138,8 @@ export function rearGround(plots: (Vec & { w: number; d: number })[]) {
   });
   const clear = (p: Vec, r: number) =>
     !plots.some((q) => Math.abs(p.x - q.x) < q.w / 2 + r && Math.abs(p.z - q.z) < q.d / 2 + r) &&
+    !rearCuts.some((c) => c.points.some((a, i) => i && offLine(p, c.points[i - 1], a) < r + c.width / 2 + 1.5)) &&
+    !rearCuts.some((c) => c.slopes.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < r + 9)) &&
     !beds.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < r + 1.5) &&
     !walls.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < r + 2.5) &&
     !craters.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < (q.radius + r) * 0.8);

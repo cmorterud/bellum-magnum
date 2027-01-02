@@ -139,7 +139,8 @@ test("every third wave is a big push: it waits for more men, and goes behind she
   expect(side.waves!.sent).toBe(waveRules.big.every);
   const whistle = g.events.find((e) => e.type === "wave")!;
   expect(whistle).toMatchObject({ big: true });
-  expect((whistle as { men: number[] }).men.length).toBeGreaterThanOrEqual(25);
+  // One squad in three is on its way round by a ravine, and never in the line.
+  expect((whistle as { men: number[] }).men.length).toBeGreaterThanOrEqual(20);
 });
 
 test("a full line has the guns called on the defenders in front of the flag, and goes in under the last shells", () => {

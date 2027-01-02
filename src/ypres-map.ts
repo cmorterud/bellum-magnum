@@ -7,6 +7,7 @@ import { ypresBend } from "./ypres-bend";
 import type { Work } from "./engine/sliced-work";
 import { bendPoint, hinge } from "./ypres-bend-point";
 import { ypresRear } from "./ypres-layout";
+import { rearWays } from "./ypres-rear";
 
 // Ypres as every battle there is fought. Its front bends in an S round the mine
 // (src/ypres-bend.ts), which took the straight one's place on 2026-12-29 (Cody:
@@ -72,9 +73,13 @@ const attack: Omit<OffensivePlan, "even"> = {
     // British reach the ruined church. They come back well out toward the north
     // end: a few metres nearer (z -39), they held it to the last man in 4 battles of 5; as many
     // farther (z -46), and nobody was there in time to hold it at all (2026-12-30).
-    { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 161, z: -44, half: 24 } }, counterattack: { seconds: 40 } },
+    // So it falls in the first minute or stands for five: everybody goes straight in at first,
+    // and round by the stream bed only once it holds. With squads going round from the start the
+    // attack won 4 battles of 8; so it won 10 of 16, and 11 of 16 with no way round (2027-01-02).
+    { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 161, z: -44, half: 24 } }, counterattack: { seconds: 40 }, roundAfter: 50 },
   ],
   waves: true,
+  goRound: 3,
   stand: true,
   // Fewer men and less time than the 640 and 31 minutes it had: a stuck attack went
   // on for half an hour (Cody, 2026-12-30: "got really bogged down near the end, I
@@ -106,6 +111,7 @@ function* attackField(): Work<MapDefinition> {
   yield* mapWork(trenchMap);
   return {
     ...ground,
+    coveredWays: rearWays,
     // The attack sets its own owners and raids (src/offensive.ts).
     homesHeld: false,
     // Under the German post at the culvert, which is the first thing the

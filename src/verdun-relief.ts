@@ -57,16 +57,23 @@ export const verdunRelief = {
       { x: 44, z: -26 },
       { x: 18, z: -30 },
       { x: 0, z: -27 },
-      { x: -16, z: -25 },
-      { x: -34, z: -20 },
+      { x: -16, z: -26 },
+      { x: -34, z: -24 },
+      // On past the magazine and the last French posts, through the living wood to
+      // where Sainte-Fine can be come at from the side: the last flags were only ever gone at from
+      // the front, and the attack broke there (bot battles, 2027-01-02).
+      { x: -52, z: -26 },
+      { x: -72, z: -29 },
+      { x: -90, z: -27 },
+      { x: -106, z: -20 },
     ],
-    depth: 2.6,
+    depth: 2.7,
     floor: 2.5,
     side: 11,
     ends: 14,
   },
   // A second one in the south, from in front of the German wire past Fleury
-  // into the living wood behind it: a hidden way round the village.
+  // into the living wood behind it, as far as the chapel: a hidden way round the village.
   southRavine: {
     points: [
       { x: 50, z: 50 },
@@ -74,9 +81,10 @@ export const verdunRelief = {
       { x: 4, z: 38 },
       { x: -20, z: 48 },
       { x: -56, z: 52 },
-      { x: -84, z: 50 },
+      { x: -84, z: 52 },
+      { x: -104, z: 45 },
     ],
-    depth: 2,
+    depth: 2.4,
     floor: 2.5,
     side: 11,
     ends: 14,

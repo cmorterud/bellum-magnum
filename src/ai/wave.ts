@@ -256,7 +256,10 @@ function formUp(
   const ready = men.filter((p) => onPlace(wave, p));
   if (ready.length && wave.waiting < 0) wave.waiting = g.tick;
   if (!ready.length) wave.waiting = -1;
-  const living = squads.reduce((n, s) => n + s.members.filter((id) => fit(g.players[id])).length, 0);
+  // Squads on their way round never come to the line, so it doesn't wait for them.
+  const living = squads
+    .filter((s) => squadDrill(s)?.kind !== "coveredWay")
+    .reduce((n, s) => n + s.members.filter((id) => fit(g.players[id])).length, 0);
   const big = flag.contested ? undefined : wave.big,
     rule = big ? waveRules.big : waveRules;
   if (quiet) {
