@@ -213,7 +213,7 @@ The rules are in `src/valour.ts` and `src/gunner-turn.ts`; how she flies is in `
 
 ### Last Trench
 
-Not shown to players yet, so that it can be tried on the live site first; open the website with `?horde`. Hold a trench at Ypres by night, with twenty bots, against a horde of the dead. They run across no man's land in rushes, each bigger than the last, climb over each other at the wire, and claw. In the quiet between rushes put up sandbags and wire. When the trench falls, run for the next line: there are four. Don't go out in front of it. Your score is the time you hold out, and your longest run is kept in your browser.
+Not shown to players yet, so that it can be tried on the live site first; open the website with `?horde`. Hold a trench at Ypres by night, with twenty bots, against a horde of the dead. They run across no man's land in rushes, each bigger than the last, climb over each other at the wire, and claw. In the quiet between rushes put up sandbags and wire. When the trench falls, run for the next line: there are four. Don't go out in front of it. Your score is the time you hold out, your longest run is kept in your browser, and you can put it on a board that everybody sees.
 
 ### The shared front
 

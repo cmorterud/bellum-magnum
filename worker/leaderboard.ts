@@ -3,20 +3,39 @@ import { boardName } from "../src/soldier-name";
 import { originAllowed, requestOrigin } from "./origins";
 import { addressKey } from "../src/coop/fair-play";
 import { ownSecret } from "./player-codes";
-import {
-  leaderboardSize,
-  submissionProblem,
-  trainingCourseRevision,
-  type BoardReply,
-  type LeaderboardSubmission,
-} from "../src/training-leaderboard";
+import { leaderboardSize, type BoardReply } from "../src/board-client";
+import { hordeBoard, type HordeRun } from "../src/horde/board";
+import { trainingBoard, type LeaderboardSubmission } from "../src/training-leaderboard";
 
-// One SQLite-backed object per course revision holds every browser's best run.
+// One SQLite-backed object per board and revision holds every browser's best run:
+// the quickest through the shoot house, the longest in Last Trench.
 // Free-tier friendly: one small table, a few rows read per request.
 export interface BoardEnv {
   TRAINING_BOARD: DurableObjectNamespace<TrainingBoard>;
   COOP_ORIGIN?: string;
 }
+interface Kept {
+  /** The object that keeps it. */
+  object: string;
+  longest: boolean;
+  problem: (run: unknown) => string | null;
+  /** What is kept beside the time. */
+  beside: (run: never) => number[];
+}
+const boards: Record<string, Kept> = {
+  [trainingBoard.path]: {
+    object: trainingBoard.path.split("/").at(-1)!,
+    longest: false,
+    problem: trainingBoard.problem,
+    beside: (run: LeaderboardSubmission) => run.splits,
+  },
+  [hordeBoard.path]: {
+    object: hordeBoard.path.split("/").slice(-2).join(" "),
+    longest: true,
+    problem: hordeBoard.problem,
+    beside: (run: HordeRun) => [run.rush, run.players],
+  },
+};
 const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
 const perPlayerMs = 20_000;
 const perAddressPerHour = 30;
@@ -35,21 +54,21 @@ function cors(origin: string) {
   };
 }
 
-/** Handles /leaderboard/training/<revision>; returns null for any other path. */
+/** Handles /leaderboard/<board>/<revision>; returns null for any other path. */
 export async function leaderboardRequest(request: Request, env: BoardEnv): Promise<Response | null> {
   const url = new URL(request.url);
-  const revision = url.pathname.match(/^\/leaderboard\/training\/([0-9-]{10})$/)?.[1];
   if (!url.pathname.startsWith("/leaderboard/")) return null;
   const origin = requestOrigin(request) ?? "";
   const allowed = env.COOP_ORIGIN ? originAllowed(env.COOP_ORIGIN, origin) : localOrigins.has(origin);
   if (!allowed) return new Response("Origin not allowed", { status: 403 });
   const headers = cors(origin);
-  if (revision !== trainingCourseRevision) return new Response("Unknown course", { status: 404, headers });
+  const kept = Object.hasOwn(boards, url.pathname) ? boards[url.pathname] : undefined;
+  if (!kept) return new Response("Unknown course", { status: 404, headers });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "GET" && request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
   if (request.method === "POST" && Number(request.headers.get("Content-Length") ?? 0) > 2048)
     return new Response("Too large", { status: 413, headers });
-  const reply = await env.TRAINING_BOARD.getByName(revision).fetch(request);
+  const reply = await env.TRAINING_BOARD.getByName(kept.object).fetch(request);
   const out = new Response(reply.body, reply);
   for (const [k, v] of Object.entries(headers)) out.headers.set(k, v);
   return out;
@@ -102,10 +121,12 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     const { at } = this.ctx.storage.sql.exec<{ at: number | null }>(`SELECT MIN(at) AS at FROM posts`).one();
     if (at !== null) await this.ctx.storage.setAlarm(at + hour);
   }
-  private board(player?: string): BoardReply {
+  private board(longest: boolean, player?: string): BoardReply {
+    const order = longest ? "DESC" : "ASC",
+      better = longest ? ">" : "<";
     const entries = this.ctx.storage.sql
       .exec<{ name: string; ticks: number; splits: string; at: string }>(
-        `SELECT name, ticks, splits, at FROM runs ORDER BY ticks, at LIMIT ?`,
+        `SELECT name, ticks, splits, at FROM runs ORDER BY ticks ${order}, at LIMIT ?`,
         leaderboardSize,
       )
       .toArray()
@@ -117,21 +138,27 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     if (!mine) return { entries };
     // Ties go to whoever set the time first, matching the list order.
     const ahead = this.ctx.storage.sql
-      .exec<{ n: number }>(`SELECT COUNT(*) AS n FROM runs WHERE ticks < ? OR (ticks = ? AND at < ?)`, mine.ticks, mine.ticks, mine.at)
+      .exec<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM runs WHERE ticks ${better} ? OR (ticks = ? AND at < ?)`,
+        mine.ticks,
+        mine.ticks,
+        mine.at,
+      )
       .one().n;
     return { entries, rank: ahead + 1, best: mine.ticks };
   }
   async fetch(request: Request) {
     const json = (body: unknown, status = 200) => Response.json(body, { status });
     const url = new URL(request.url);
-    if (request.method === "GET") return json(this.board(url.searchParams.get("player") ?? undefined));
-    let entry: LeaderboardSubmission;
+    const { longest, problem: problemOf, beside } = boards[url.pathname];
+    if (request.method === "GET") return json(this.board(longest, url.searchParams.get("player") ?? undefined));
+    let entry: LeaderboardSubmission | HordeRun;
     try {
       entry = await request.json();
     } catch {
       return new Response("Not JSON", { status: 400 });
     }
-    const problem = submissionProblem(entry);
+    const problem = problemOf(entry);
     if (problem) return new Response(problem, { status: 422 });
     const name = boardName(entry.nameSeed);
     const now = Date.now(),
@@ -145,20 +172,20 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     if (previous && now - previous.posted < perPlayerMs) return new Response("Wait a moment before sending another run", { status: 429 });
     this.ctx.storage.sql.exec(`INSERT INTO posts (address, at) VALUES (?, ?)`, address, now);
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + hour);
-    if (!previous || entry.ticks < previous.ticks) {
+    if (!previous || (longest ? entry.ticks > previous.ticks : entry.ticks < previous.ticks)) {
       this.ctx.storage.sql.exec(
         `INSERT OR REPLACE INTO runs (player, name, ticks, splits, at, posted) VALUES (?, ?, ?, ?, ?, ?)`,
         entry.player,
         name,
         entry.ticks,
-        JSON.stringify(entry.splits),
+        JSON.stringify(beside(entry as never)),
         new Date(now).toISOString(),
         now,
       );
     } else {
-      // A slower run keeps the best time but can rename the row.
+      // A lesser run keeps the best time but can rename the row.
       this.ctx.storage.sql.exec(`UPDATE runs SET name = ?, posted = ? WHERE player = ?`, name, now, entry.player);
     }
-    return json(this.board(entry.player));
+    return json(this.board(longest, entry.player));
   }
 }

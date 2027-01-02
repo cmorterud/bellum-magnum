@@ -1706,7 +1706,9 @@ One side only: a player, or a squad, with bots up to 21 men in all. Against them
 
 **The aeroplane.** Each of the dead is worth 8 points, a fraction of a soldier, so a turn at the aeroplane's gun costs about 62 of them.
 
-**Where it lives.** `src/horde/`: the numbers in `plan.ts`, the run of it in `mode.ts`, the crowd in `crowd.ts`, the bots in `men.ts`, and the sharing out of any line in `src/ai/line.ts`.
+**The board.** A player can put his time on a board everybody sees: the twenty longest, each player's best only, with how many were in his squad. He must have been there from about the first rush (within a minute of it). The server refuses a time that can't go with the rush it ended in. The name is the soldier's made-up one.
+
+**Where it lives.** `src/horde/`: the board in `board.ts` and `worker/leaderboard.ts`, the numbers in `plan.ts`, the run of it in `mode.ts`, the crowd in `crowd.ts`, the bots in `men.ts`, and the sharing out of any line in `src/ai/line.ts`.
 
 ## 12. The battlefields
 

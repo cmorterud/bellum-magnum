@@ -1669,6 +1669,12 @@ b.behind, span.behind { color: #e0907e; }
 .hold-report div > small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700;}
 .hold-report strong {display:block; margin:3px 0; font-size:17px; color:#f1e8cf;}
 .hold-report p {margin:0; font-size:13px; line-height:1.5;}
+.horde-board {margin:0 0 14px; padding:14px 18px; background:#1d1a14cc; color:#e2dccb;}
+.horde-board h2 {margin:0 0 8px; font-size:13px; letter-spacing:.12em; text-transform:uppercase;}
+.horde-board .training-board {padding-left:0; list-style:none;}
+.horde-board .training-board li {max-width:440px;}
+.horde-board li small {color:#b5ac93;}
+.horde-board form[hidden] {display:none;}
 /* The honours of the battle (src/round-honours-ui.ts). */
 .round-honours {margin:0 0 16px; color:#e2dccb; text-align:left;}
 .round-honours h2 {margin:0 0 8px; font-size:15px; letter-spacing:.03em; color:#f1e8cf;}

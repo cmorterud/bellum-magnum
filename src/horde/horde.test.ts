@@ -8,7 +8,7 @@ import { bodyKind, bodyPart, hordeBody } from "./body";
 import { Crowd, dead } from "./crowd";
 import { friendCommand } from "./men";
 import { hordeRules, hordeTicks, saidTime } from "./plan";
-import { hordeListed } from "./offered";
+import { hordeForEverybody, hordeListed, keepTrial } from "./offered";
 import { hordeNearness, throat } from "./sound";
 import { packCrowd, unpackCrowd } from "./wire";
 
@@ -120,4 +120,10 @@ describe("the sound of them", () => {
     expect([5, 60]).toContain(call!.at!.x);
     expect(call!.deep).toBeLessThan(0.75);
   });
+});
+
+it("a squad's links keep the trial, and nobody else's get it", () => {
+  const link = (search: string) => keepTrial(new URLSearchParams("coop=sq-1&map=last-trench"), search).has("horde");
+  expect(link("?map=verdun&horde")).toBe(!hordeForEverybody);
+  expect(link("?map=verdun")).toBe(false);
 });

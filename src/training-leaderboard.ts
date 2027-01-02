@@ -4,21 +4,13 @@
 import { ticksPerSecond } from "./weapon-heat";
 import { housePositions } from "./shoot-house-map";
 import { isNameSeed } from "./name-seed";
-import { saveKeys } from "./save-store";
+import { BoardClient, playerPattern, type Board } from "./board-client";
+
+export { leaderboardPlayer, leaderboardSize, type BoardReply } from "./board-client";
 
 /** Bump when the course changes enough that old times stop being comparable. */
 export const trainingCourseRevision = "2026-12-28";
-export const leaderboardSize = 20;
 
-export interface LeaderboardEntry {
-  name: string;
-  ticks: number;
-  splits: number[];
-  at: string;
-}
-// The name on the board comes from the player's name seed, written out by
-// the Worker (boardName, src/soldier-name.ts): nobody types a name that
-// anyone else reads.
 export interface LeaderboardSubmission {
   revision: string;
   player: string;
@@ -35,8 +27,6 @@ const floors = [2.2, 1.6, 0.6, 1.2, 2.2, 1.6, 0.8, 1];
 export const positionFloorTicks: readonly number[] = housePositions.map((_, i) => seconds(floors[i]));
 export const courseFloorTicks = seconds(18);
 export const courseCeilingTicks = seconds(60 * 60);
-
-export const playerPattern = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** Why a run can't go on the board, or null when it can. */
 export function submissionProblem(s: unknown): string | null {
@@ -58,60 +48,10 @@ export function submissionProblem(s: unknown): string | null {
   return null;
 }
 
-/** The anonymous id that keeps one row per browser on the board. */
-export function leaderboardPlayer(storage?: Pick<Storage, "getItem" | "setItem">) {
-  const key = saveKeys.leaderboardPlayer;
-  try {
-    const saved = storage?.getItem(key);
-    if (saved && playerPattern.test(saved)) return saved;
-  } catch {
-    /* Storage can be blocked. */
-  }
-  const bytes = crypto.getRandomValues(new Uint8Array(18));
-  const id = Array.from(bytes, (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
-  try {
-    storage?.setItem(key, id);
-  } catch {
-    /* Storage can be blocked. */
-  }
-  return id;
-}
-
-export interface BoardReply {
-  entries: LeaderboardEntry[];
-  rank?: number;
-  best?: number;
-}
-
-export class LeaderboardClient {
-  constructor(
-    private base: string | undefined,
-    private fetcher: typeof fetch = (...a) => fetch(...a),
-  ) {}
-  get available() {
-    return !!this.base;
-  }
-  private url(player?: string) {
-    const url = new URL(`/leaderboard/training/${trainingCourseRevision}`, this.base);
-    if (player) url.searchParams.set("player", player);
-    return url;
-  }
-  async top(player?: string): Promise<BoardReply> {
-    if (!this.base) throw Error("No leaderboard server");
-    const response = await this.fetcher(this.url(player), { headers: { Accept: "application/json" } });
-    if (!response.ok) throw Error((await response.text()) || `Leaderboard error ${response.status}`);
-    return response.json();
-  }
-  async submit(entry: LeaderboardSubmission): Promise<BoardReply> {
-    if (!this.base) throw Error("No leaderboard server");
-    const problem = submissionProblem(entry);
-    if (problem) throw Error(problem);
-    const response = await this.fetcher(this.url(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(entry),
-    });
-    if (!response.ok) throw Error((await response.text()) || `Leaderboard error ${response.status}`);
-    return response.json();
+/** The shoot house's board. */
+export const trainingBoard: Board = { path: `/leaderboard/training/${trainingCourseRevision}`, problem: submissionProblem };
+export class LeaderboardClient extends BoardClient<LeaderboardSubmission> {
+  constructor(base: string | undefined, fetcher?: typeof fetch) {
+    super(trainingBoard, base, fetcher);
   }
 }

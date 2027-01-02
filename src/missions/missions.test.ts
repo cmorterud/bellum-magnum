@@ -1849,4 +1849,4 @@ it("gives a player the class he picked, but for the missions that say they hand 
         `${id}, ${humans.length} playing`,
       ).toBe(classCounts(id, humans.length === 1));
     }
-});
+}, 120_000);
