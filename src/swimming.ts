@@ -52,14 +52,39 @@ export function wayAshore(map: MapDefinition, p: Vec, goal?: Vec): Vec[] {
 }
 
 // Where shelling has broken the quay's kerb a man could slide off the bank.
-const brinkRules = { ahead: 1, drop: 0.6 };
+const brinkRules = { ahead: 1, drop: 0.6, slipped: 0.25, tries: 60 };
+const within = (b: Vec & { w: number; d: number }, p: Vec, margin: number) =>
+  Math.abs(p.x - b.x) < b.w / 2 + margin && Math.abs(p.z - b.z) < b.d / 2 + margin;
+/**
+ * A bot who has slipped on to what is left of a broken kerb can neither walk up
+ * nor down from it, and stood there for minutes. He climbs or jumps back to the
+ * bank, and where that fails, into the water and round by the steps.
+ */
+function climbBack(g: Game, p: Soldier, c: Command) {
+  const { map } = g,
+    { crossings, bed } = map.canal!;
+  const depth = (x: number, z: number) => canalDepthInto(x, z, map);
+  if (p.target >= 0 || p.downed || p.mantle || p.tending || p.dressing || swimming(map, p) || depth(p.x, p.z) < -1.5) return;
+  // The steps, and a bridge lying in the water, are walked up.
+  if (map.terrain!.ramps?.some((r) => r.low <= bed + 0.01 && within(r, p, 0.5)) || crossings.some((q) => within(q, p, 0.2))) return;
+  const x = depth(p.x - 1, p.z) - depth(p.x + 1, p.z),
+    z = depth(p.x, p.z - 1) - depth(p.x, p.z + 1),
+    l = Math.hypot(x, z);
+  if (!l) return;
+  const way = Math.floor((g.tick + p.id * 31) / brinkRules.tries) % 3 === 2 ? -1 : 1;
+  c.x = (x / l) * way;
+  c.z = (z / l) * way;
+  c.yaw = Math.atan2(c.x, -c.z);
+  c.mantle = true;
+  c.sprint = c.crouch = c.prone = c.aim = c.fire = false;
+}
 /** A bot on the bank goes along the edge of the canal, not over it; he goes in by the steps. */
 export function mindTheBrink(g: Game, p: Soldier, c: Command) {
   const map = g.map,
     speed = Math.hypot(c.x, c.z);
-  if (!map.canal || !map.terrain || speed < 0.01 || p.hop || p.fall || canalDepthInto(p.x, p.z, map) < -3) return;
-  // Already down the broken edge, he can only go on into the water, and round by the steps.
-  if (p.y < map.terrain.bankHeight - brinkRules.drop) return;
+  if (!map.canal || !map.terrain || p.hop || p.fall || canalDepthInto(p.x, p.z, map) < -3) return;
+  if (p.y < map.terrain.bankHeight - brinkRules.slipped) return void climbBack(g, p, c);
+  if (speed < 0.01) return;
   const over = (x: number, z: number) => {
     const ax = p.x + x * brinkRules.ahead,
       az = p.z + z * brinkRules.ahead;

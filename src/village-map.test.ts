@@ -145,6 +145,17 @@ it("keeps a bot on the bank from walking over the edge of the canal", () => {
   mindTheBrink(g, p, along);
   expect([over.x, over.z]).toEqual([0, 0]);
   expect([along.x, along.z]).toEqual([0, 0.7]);
+  // Slipped on to what is left of a broken kerb, he climbs or jumps off it, one way or the other.
+  const slipped = Object.assign(p, { y: g.map.terrain!.bankHeight - 0.4, target: -1 }),
+    ways = new Set<number>();
+  for (; g.tick < 200; g.tick++) {
+    const c = idle();
+    mindTheBrink(g, slipped, c);
+    expect(c.mantle).toBe(true);
+    ways.add(Math.sign(c.x));
+  }
+  expect([...ways].sort()).toEqual([-1, 1]);
+  p.y = g.map.terrain!.bankHeight;
   // Down the landing steps he may go.
   const steps = { ...idle(), x: 1, z: 0 };
   mindTheBrink(g, Object.assign(p, { z: 14 }), steps);
