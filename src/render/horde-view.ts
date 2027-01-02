@@ -17,6 +17,8 @@ import type { RenderScene } from "./scene";
 export const hordeViewRules = {
   // Metres from the eye within which they are drawn with fingers and faces.
   near: 20,
+  // Metres from the eye within which one is left out.
+  clear: 0.42,
   // The most left lying, and how long one lies before the mud has him, in seconds.
   lying: 240,
   lies: 75,
@@ -187,6 +189,8 @@ export class HordeView {
       dy = y + 1 - eye.y,
       dz = z - eye.z,
       away = Math.hypot(dx, dy, dz);
+    // His eye is inside that one, as when they stand over him once he is down: it would fill the screen with black.
+    if (Math.abs(dy) < 1.1 && Math.hypot(dx, dz) < hordeViewRules.clear) return;
     // Behind him.
     if (away > 4 && dx * look.x + dy * look.y + dz * look.z < -2) return;
     const b = away < hordeViewRules.near && this.near.count < this.near.data.length / bodyStride ? this.near : this.far;

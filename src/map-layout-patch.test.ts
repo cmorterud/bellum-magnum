@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { battlefields } from "./battlefields";
+import { battlefields, everyField } from "./battlefields";
+import { mapTraits } from "./map-traits";
 import { battleModes } from "./battle-modes";
 import { createCtf, ctfLayout, ctfMap } from "./ctf";
 import { beyondPlayArea, type MapDefinition } from "./map";
@@ -17,13 +18,15 @@ const patchFor = (map: MapDefinition, mode: ModePatch): Partial<Record<MapDefini
 
 describe("committed layout patches", () => {
   it("exist for every battlefield, each registered under its map's id", () => {
-    expect(battlefields.map((b) => b.id).sort()).toEqual(Object.keys(layoutPatches).sort());
+    // Last Trench plays nothing but its own mode, so the lists of battles leave it out.
+    const fought = everyField.filter((b) => !mapTraits(b).missionOnly);
+    expect(fought.map((b) => b.id).sort()).toEqual(Object.keys(layoutPatches).sort());
     const files = readdirSync(new URL("./layouts/", import.meta.url)).filter((f) => f.endsWith(".json"));
     expect(files.map((f) => f.replace(/\.json$/, "")).sort()).toEqual(Object.keys(layoutPatches).sort());
     for (const [id, patch] of Object.entries(layoutPatches)) {
       expect(patch!.map).toBe(id);
       expect(patch!.version).toBe(1);
-      expect(battlefields.some((b) => b.id === id)).toBe(true);
+      expect(fought.some((b) => b.id === id)).toBe(true);
     }
   });
   it("apply to every mode and keep what they move inside the play area", () => {

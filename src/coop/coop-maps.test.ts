@@ -87,7 +87,8 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     // One player watches every packet as it arrives; the other joins late
     // and catches up from the round's history.
     const live = clientGame(room, 0);
-    const enemy = g.players.find((p) => p.team === "red")!;
+    // Nobody is red against the horde: the call falls out in front there.
+    const enemy = g.players.find((p) => p.team === "red") ?? { x: g.players[0].x + 60, z: g.players[0].z };
     let sequence = 0,
       now = 0,
       packets = 0,

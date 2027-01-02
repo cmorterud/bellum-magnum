@@ -27,6 +27,7 @@ import { missionReturn } from "./mission-view";
 import { playsAnyway } from "../device-gate";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
+import { hordeListed } from "../horde/offered";
 import { mapTraits } from "../map-traits";
 import { supportsOrders } from "../orders";
 import { ordersSummary } from "../orders-hud";
@@ -291,20 +292,22 @@ export const setNextPicking = (value: typeof nextPicking) => (nextPicking = valu
 // Every battlefield co-op fights on, with each side's army, for the leader's
 // choice of the next match.
 function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
-  return [...coopMapIds, ...coopCampIds].flatMap((id) => {
-    const battlefield = coopMapFor(id);
-    return battlefield
-      ? [
-          {
-            id,
-            name: battlefield.name,
-            preview: publicAsset(`previews/${id}.jpg`),
-            modes: coopModesFor(id),
-            sides: { blue: factions[factionFor(battlefield, "blue")].name, red: factions[factionFor(battlefield, "red")].name },
-          },
-        ]
-      : [];
-  });
+  return [...coopMapIds, ...coopCampIds]
+    .filter((id) => !mapTraits({ id }).horde || hordeListed(location.search))
+    .flatMap((id) => {
+      const battlefield = coopMapFor(id);
+      return battlefield
+        ? [
+            {
+              id,
+              name: battlefield.name,
+              preview: publicAsset(`previews/${id}.jpg`),
+              modes: coopModesFor(id),
+              sides: { blue: factions[factionFor(battlefield, "blue")].name, red: factions[factionFor(battlefield, "red")].name },
+            },
+          ]
+        : [];
+    });
 }
 // "Open squad": the room goes on the co-op page's list. Remembered per browser.
 export function squadOpen() {

@@ -29,6 +29,14 @@ describe("men along a line", () => {
     manLine(men, posts, (z) => 1 + Math.abs(z) / 20, was);
     expect([...was]).toEqual(before);
   });
+  it("leaves a player the place he has taken", () => {
+    const was = new Map<number, number>();
+    manLine(men, posts, () => 1, was);
+    const { z } = posts[[...was.values()][0]];
+    manLine(men, posts, () => 1, was, [{ x: 0.3, z }]);
+    expect(was.size).toBe(20);
+    for (const p of was.values()) expect(Math.abs(posts[p].z - z)).toBeGreaterThan(1.5);
+  });
   it("fills a dead man's place from those left", () => {
     const was = new Map<number, number>();
     manLine(men, posts, () => 1, was);

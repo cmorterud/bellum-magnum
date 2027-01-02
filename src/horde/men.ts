@@ -75,6 +75,7 @@ function hiveOf(g: Game): Hive {
       return n;
     },
     h.posts,
+    g.players.filter((p) => standing(p) && g.humanPlayerIds.includes(p.id) && Math.hypot(p.vx, p.vz) < 1),
   );
   h.claimed.fill(0);
   for (const p of able) {

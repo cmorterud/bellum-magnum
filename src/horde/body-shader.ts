@@ -42,7 +42,7 @@ vec4 hordePosition(vec3 rest) {
   if (part == 2.0 && kind == 2.0 && hordeChance(9.0) > 0.4) p = vec3(0.0, 1.7, 0.0);
   if (kind == 3.0) {
     float away = distance(view_position, horde_a.xyz + vec3(0.0, 1.6, 0.0));
-    p += horde_normal * 0.017 * max(1.0, away / 11.0) * step(0.02, horde_c.w);
+    p += horde_normal * 0.0145 * max(1.0, away / 11.0) * step(0.02, horde_c.w);
   }
   float step_ = ph + (side < 0.0 ? 0.0 : 3.14159);
   if (horde_bone.z > 0.0) {
@@ -190,6 +190,8 @@ uniform vec3 material_emissive;
 uniform float material_emissiveIntensity;
 uniform vec3 hordeEye;
 void getEmission() {
-  dEmission = vHorde.y > 2.5 && vHorde.y < 3.5 ? hordeEye * vHorde.w : vec3(0.0);
+  // The moon behind them draws each one's outline, so that he stands out from the dark trees.
+  float edge = pow(1.0 - abs(dot(normalize(view_position - vPositionW), normalize(vNormalW))), 3.0);
+  dEmission = vHorde.y > 2.5 && vHorde.y < 3.5 ? hordeEye * vHorde.w : vec3(0.15, 0.2, 0.15) * edge;
 }
 `;

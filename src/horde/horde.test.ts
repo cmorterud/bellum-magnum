@@ -104,7 +104,7 @@ describe("the body of one of them", () => {
       if (m.bones[i * 4 + 1] === bodyKind.eye) eyes++;
     }
     expect(parts.size).toBe(Object.keys(bodyPart).length);
-    expect(eyes).toBe(10);
+    expect(eyes).toBe(detail === "near" ? 18 : 10);
     // Hundreds of them are drawn at once.
     expect(m.indices.length / 3).toBeLessThan(detail === "near" ? 1700 : 560);
   });

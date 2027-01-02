@@ -248,16 +248,13 @@ export function hordeBody(detail: "near" | "far"): BodyMesh {
   for (const side of [-1, 1]) {
     if (near) flat([side * 0.034, 1.655, -0.103], 0.021, 0.019, K.hollow, 1);
     // An eye: every corner at its middle, pushed out along its normal by the shader, further the further off he is.
-    const at = [side * 0.034, 1.655, -0.109],
-      ids = [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, -1],
-      ].map((n) => corner(at, n, [P.head, K.eye, 0, 0]));
-    const [r, l, u, d, f] = ids;
-    mesh.indices.push(f, r, u, f, u, l, f, l, d, f, d, r);
+    const at = [side * 0.034, 1.655, -0.107],
+      round = near ? 8 : 4,
+      middle = corner(at, [0, 0, -0.6], [P.head, K.eye, 0, 0]),
+      rim = Array.from({ length: round }, (_, i) => (i / round) * Math.PI * 2).map((a) =>
+        corner(at, [Math.cos(a), Math.sin(a), 0], [P.head, K.eye, 0, 0]),
+      );
+    rim.forEach((r, i) => mesh.indices.push(middle, rim[(i + 1) % round], r));
   }
   helmet(mesh, near ? 10 : 6);
   return mesh;

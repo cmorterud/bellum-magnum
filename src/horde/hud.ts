@@ -1,7 +1,7 @@
 // Last Trench on the screen: the strip under the time, the calls as a rush
 // begins and a line falls, and how the run is told when it is over. Strings
 // only, so that it reads the battle without touching the page.
-import { hordeTicks, saidTime, type HordeState } from "./plan";
+import { hordeRules, hordeTicks, saidTime, type HordeState } from "./plan";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 
@@ -22,7 +22,7 @@ const lineOf = (g: Game, i: number) => (g.map.horde!.lines[i]?.name ?? "").toUpp
 export function hordeStrip(g: Game): string {
   const h = g.horde!,
     lines = g.map.horde!.lines,
-    left = Math.max(0, Math.ceil((h.until - g.tick) / 30)),
+    left = Math.max(0, Math.ceil(((h.until || g.tick + hordeRules.firstQuiet) - g.tick) / 30)),
     sub = h.phase === "rush" ? (left ? `EASES IN ${left} S` : "THE LAST OF THEM") : `NEXT RUSH IN ${left} S`,
     spent = lines.map((_, i) => `<i class="${i < h.line ? "lost" : i === h.line ? "now" : ""}"></i>`).join(""),
     state = h.press > 0.45 ? " giving" : "",

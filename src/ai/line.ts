@@ -12,6 +12,8 @@ export const lineRules = {
   quiet: 0.35,
   // Men are moved only when a stretch is this many short.
   short: 2,
+  // Nobody is posted this near a place that is given up to a player: he would stand in front of his gun.
+  room: 1.7,
 };
 
 /** One stretch of the line: its posts, by their place in the list. */
@@ -32,26 +34,30 @@ export function stretches(posts: readonly Vec[]): Stretch[] {
 
 /**
  * Who stands at which post: `was` from before, changed in place. `threat` says
- * how hard the enemy comes at a place along the line, in any unit.
+ * how hard the enemy comes at a place along the line, in any unit. `given`:
+ * where players have taken their stand.
  */
 export function manLine(
   men: readonly (Vec & { id: number })[],
   posts: readonly Vec[],
   threat: (z: number) => number,
   was: Map<number, number>,
+  given: readonly Vec[] = [],
 ) {
-  const line = stretches(posts),
+  const kept = posts.map((p) => given.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < lineRules.room)),
+    line = stretches(posts),
     alive = new Set(men.map((m) => m.id));
-  for (const [id, post] of was) if (!alive.has(id) || post >= posts.length) was.delete(id);
+  for (const [id, post] of was) if (!alive.has(id) || post >= posts.length || kept[post]) was.delete(id);
   const threats = line.map((s) => threat(s.z)),
     most = Math.max(1e-6, ...threats),
     worth = threats.map((t) => lineRules.quiet + t / most),
+    room = line.map((s) => s.posts.filter((p) => !kept[p]).length),
     want = line.map(() => 0);
   // Each man in turn to the stretch that has the fewest for what comes at it.
   for (let n = 0; n < men.length; n++) {
     let best = -1;
     for (let s = 0; s < line.length; s++)
-      if (want[s] < line[s].posts.length && (best < 0 || worth[s] / (want[s] + 1) > worth[best] / (want[best] + 1))) best = s;
+      if (want[s] < room[s] && (best < 0 || worth[s] / (want[s] + 1) > worth[best] / (want[best] + 1))) best = s;
     // More men than posts: they double up where it is worst.
     want[best < 0 ? threats.indexOf(Math.max(...threats)) : best]++;
   }
@@ -76,6 +82,7 @@ export function manLine(
     let best = -1,
       least = Infinity;
     for (let i = 0; i < posts.length; i++) {
+      if (kept[i]) continue;
       const s = at.get(i)!,
         over = Math.max(0, have[s] + 1 - want[s]),
         cost = Math.hypot(posts[i].x - m.x, posts[i].z - m.z) + over * 40 + (taken.has(i) ? 60 : 0);
