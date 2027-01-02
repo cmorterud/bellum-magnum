@@ -318,6 +318,8 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
   if (m && plan?.fall.kind === "burst") return drawVanBurst(self, g, tick);
   // Nor has Fort Vaux, whose kit draws it.
   if (m && plan?.fall.kind === "breach") return fortKit().drawFortBreach(self, g, tick);
+  // The airship draws what becomes of her own bombs (src/render/airship-leap.ts).
+  if (plan?.fall.kind === "bombs") return;
   // A mine is drawn as any mine is (src/render/effects.ts).
   if (!pieces || !m || !plan || plan.fall.kind === "mine") return;
   if (m.stage === "ready" && !pieces.fall) return;
@@ -361,9 +363,9 @@ function noteGone(self: Renderer, fall: MomentFall) {
     if (object.stage === 2 && !self.objectVisuals.has(id)) self.buildDestructible(object);
   }
 }
-/** What is drawn with the moment and not with the other scenery: those, and what a broken roof leaves (src/render/fort-breach.ts). */
+/** What is drawn with the moment and not with the other scenery: those, and what a broken roof or opened hatches leave (src/render/fort-breach.ts, src/render/airship-leap.ts). */
 export const drawnWithMoment = (map: MapDefinition, b: Box) =>
-  fallsAlone(map, b) || (map.moment?.fall.kind === "breach" && map.moment.leaves.some((l) => l.id === b.id));
+  fallsAlone(map, b) || (!!map.moment && /^(breach|bombs)$/.test(map.moment.fall.kind) && map.moment.leaves.some((l) => l.id === b.id));
 
 /** What it leaves is on the ground: what was made ready is shown, on its own, and no scenery is built again for it. */
 export function landPieces(self: Renderer, change: DestructionChange) {

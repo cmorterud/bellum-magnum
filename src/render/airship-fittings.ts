@@ -21,13 +21,12 @@ export const airshipParts = () => propModel(airshipModel);
 export function* fitShip(
   self: Renderer,
   inside: pc.Material,
-  racked: boolean,
   lamps: readonly V3[],
   loose?: { parents: pc.Entity[]; box(id: string): number; car(c: Rect): number },
 ): Work {
   const parts = airshipParts();
   if (!parts) return;
-  const fitted = fitOut(parts, self.map, loose && { ...loose, count: loose.parents.length }, racked);
+  const fitted = fitOut(parts, self.map, loose && { ...loose, count: loose.parents.length }, false);
   for (const at of lamps) stand(fitted.inside, parts, "lamp", at);
   yield "zeppelin";
   showPainted(self, fittedInside, self.mapRoot, joined(fitted.inside.solid, fitted.inside.fine), inside, false, true);

@@ -104,6 +104,15 @@ export function fitOut(
   put("panel", { x: control.x1 - 0.22, y: floor + 0.92, z: 0 });
   return out;
 }
+/** Rails on the level, handrails up a slope and the sides of a stair, each box where the map has it: a way that opens in the battle (src/render/airship-leap.ts). */
+export function fitWay(parts: PaintedParts, rails: Box[], slopes: Box[][], flights: Box[][]): Painted {
+  const out = emptyPainted(),
+    put: Put = (group, place) => stand(out, parts, group, place);
+  for (const b of rails) level(put, b, -1);
+  for (const treads of slopes) handrail(put, treads);
+  for (const treads of flights) strings(put, treads);
+  return out;
+}
 type Put = (group: string, place: PartPlace & { x: number; y: number; z: number }, which?: number) => void;
 const gather = (into: Map<string, Box[]>, key: string, b: Box) => {
   if (!into.has(key)) into.set(key, []);

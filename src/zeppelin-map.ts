@@ -14,6 +14,7 @@ import {
 } from "./zeppelin-underside";
 import type { V3, Vec } from "./engine/vec";
 import type { Stairway } from "./stairways";
+import { bombHatches, bombsMoment, hatched, hatchPoints } from "./zeppelin-hatch";
 
 // Zeppelin: an 8v8 Domination map aboard a German naval airship drifting above
 // the clouds at dusk. Three lanes run its length one above another: the keel
@@ -77,6 +78,8 @@ export interface ZeppelinLayout {
   towers: ZeppelinTower[];
   engineCars: Rect[];
   bombDoors: Rect[];
+  /** The floor of the bomb bay that opens as the bombs go (src/zeppelin-hatch.ts). */
+  hatches: Rect[];
   // The stairs down through the hull to the cars slung under each end
   // (src/zeppelin-underside.ts), and those cars: the control car, then the stern's.
   carHatches: Rect[];
@@ -677,7 +680,7 @@ function shipAnchors(): Vec[] {
     (p) => points.push(p),
     zeppelinStep,
   );
-  return points;
+  return [...points, ...hatchPoints];
 }
 
 // The cars hang at the far end of everything, so bots need telling that they are worth the walk.
@@ -755,6 +758,7 @@ export const zeppelinMap: MapDefinition = {
       };
     })(),
     bombDoors: [...bombDoors, ...bombDoors.map(turnRect)],
+    hatches: bombHatches,
     carHatches: [carHatch, sternHatch],
     slungCars: [controlCar, sternCar],
     voyage: {
@@ -783,5 +787,6 @@ export const zeppelinMap: MapDefinition = {
   sectors: flags,
   navigationPoints: shipAnchors(),
   buildings: [],
-  boxes: hangUnderside([...stern, ...stern.map(turn)], { box, floor, rail, flight, step: zeppelinStep, subtract }),
+  boxes: hatched(hangUnderside([...stern, ...stern.map(turn)], { box, floor, rail, flight, step: zeppelinStep, subtract }), subtract),
+  moment: bombsMoment,
 };

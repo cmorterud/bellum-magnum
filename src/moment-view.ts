@@ -1,7 +1,7 @@
 // What a player is told of the battlefield's great moment (src/moments.ts): the
 // line on the screen, the prompt at the charge, and the mark over it.
 import type { V3, Vec } from "./engine/vec";
-import type { MomentEvent, MomentPlan } from "./moment-plan";
+import type { MomentEvent, MomentPlan, MomentWords } from "./moment-plan";
 import { chargeFor, dangerOf, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
@@ -17,6 +17,19 @@ export const momentViewRules = {
   near: 45,
 };
 
+const fuse = (name: string): MomentWords => ({
+  find: "FIND THE CHARGE",
+  lighting: "LIGHTING THE FUSE",
+  cutting: "PUTTING OUT THE FUSE",
+  lit: `FUSE LIT · ${name} ·`,
+  theirs: `THE ENEMY HAS LIT A FUSE · ${name} · PUT IT OUT`,
+  cut: "PUT OUT THE FUSE",
+  saved: "THE FUSE IS OUT",
+  lost: "THE ENEMY PUT OUT THE FUSE",
+});
+/** What is said of working it: a fuse, unless it says otherwise. */
+export const momentWords = ({ words }: Pick<MomentPlan, "words">) => words.work ?? fuse(words.name);
+
 /** The line on the screen now, if any. */
 export function momentLine(g: Scene): string | undefined {
   const m = g.moment,
@@ -27,7 +40,7 @@ export function momentLine(g: Scene): string | undefined {
   if (m.stage === "ready") {
     const since = g.tick - m.opens;
     return since >= 0 && since < momentViewRules.news && momentWork(g, p.team) === "light" && !m.strain
-      ? `YOU CAN ${light} · FIND THE CHARGE`
+      ? `YOU CAN ${light} · ${momentWords(plan).find}`
       : undefined;
   }
   // The mine has its own news and count (src/mine-view.ts).
@@ -40,7 +53,7 @@ export function momentLine(g: Scene): string | undefined {
   if (m.sure || m.stage === "falling") return `${name} IS COMING DOWN`;
   const lit = m.at - plan.fuse * 30;
   if (g.tick - lit < momentViewRules.news)
-    return m.team === p.team ? `FUSE LIT · ${name} · ${seconds} SECONDS` : `THE ENEMY HAS LIT A FUSE · ${name} · PUT IT OUT`;
+    return m.team === p.team ? `${momentWords(plan).lit} ${seconds} SECONDS` : momentWords(plan).theirs;
   return seconds <= momentViewRules.count ? `${name} · ${seconds}` : undefined;
 }
 
@@ -48,10 +61,11 @@ export function momentLine(g: Scene): string | undefined {
 export function momentPrompt(g: Game, p: Soldier, use: string): { text: string; done?: number } | undefined {
   const work = momentAtHand(g, p);
   if (!work) return;
-  const plan = g.map.moment!;
-  if (!p.bagging) return { text: `HOLD ${use} · ${work === "light" ? plan.words.light : "PUT OUT THE FUSE"}` };
+  const plan = g.map.moment!,
+    words = momentWords(plan);
+  if (!p.bagging) return { text: `HOLD ${use} · ${work === "light" ? plan.words.light : words.cut}` };
   return {
-    text: `${work === "light" ? "LIGHTING THE FUSE" : "PUTTING OUT THE FUSE"} · KEEP HOLDING ${use}`,
+    text: `${work === "light" ? words.lighting : words.cutting} · KEEP HOLDING ${use}`,
     done: p.bagging / (momentSeconds(plan, work) * 30),
   };
 }
@@ -66,7 +80,7 @@ export function momentMark(g: Scene): string | undefined {
   if (!work || away < momentRules.reach || (work === "light" && (away > momentViewRules.near || momentSpent(g, p.team)))) return;
   // On another floor the metres alone would send him to the wrong place.
   const floor = ["▼", "", "▲"][floorsApart(g.map, p, chargeFor(g, p.team)) + 1];
-  return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m${floor && ` ${floor}`}`;
+  return `${work === "light" ? plan.words.light : momentWords(plan).cut} · ${Math.round(away)} m${floor && ` ${floor}`}`;
 }
 /** Where the maps mark it: the charge while it can be worked, the ground to be off while it burns. */
 export function momentOnMap(
@@ -95,8 +109,10 @@ export function momentHeard(map: MapDefinition, e: MomentEvent & { id: number },
   const away = Math.max(1, dist(ear, e.at)),
     k = Math.min(1, 45 / away),
     near = { x: ear.x + (e.at.x - ear.x) * k, y: ear.y + (e.at.y - ear.y) * k + 4, z: ear.z + (e.at.z - ear.z) * k };
-  const cues: MomentCue[] = [e.phase === "bang" ? ["artillery", near, 0.8, e.id] : ["debris", near, 0.7, e.id]];
+  // Bombs let go burst far below her: what is heard at once is the hatches and the stairs.
+  const dropped = map.moment?.fall.kind === "bombs";
+  const cues: MomentCue[] = [e.phase === "bang" && !dropped ? ["artillery", near, 0.8, e.id] : ["debris", near, 0.7, e.id]];
   // Its bell goes down with a church tower.
   if (e.phase === "landed" && map.moment?.fall.kind === "topple") cues.push(["churchBell", near, 0.8, 5]);
-  return { cues, strength: e.phase === "groan" ? 0 : Math.max(0, 1 - away / 60) };
+  return { cues, strength: e.phase === "groan" ? 0 : Math.max(0, 1 - away / 60) * (dropped ? 0.3 : 1) };
 }
