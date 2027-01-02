@@ -182,7 +182,7 @@ jobs:
 
   # What a battle holds in memory on an iPhone, minute by minute (tools/iphone-memory.mjs). By hand only.
   memory:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.memory != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.memory != '' && inputs.memory != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -216,3 +216,36 @@ jobs:
           sleep 3
           read -ra about <<< "$BATTLE"
           node tools/iphone-memory.mjs "${about[@]}"
+
+  gc:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.memory == '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        battle: [railhead, gallipoli]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps webkit
+      - env:
+          JSC_logGC: "1"
+        run: |
+          npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
+          sleep 3
+          timeout 420 node tools/gc-trial.mjs ${{ matrix.battle }} 2> gc.log || tail -5 gc.log
+          grep -c GC gc.log
+          head -c 3000 gc.log
+          echo; echo ----
+          grep -aoE "^\[GC<0x[0-9a-f]+>" gc.log | sort | uniq -c
+          echo ----
+          grep -a "FullCollection" gc.log | tail -60 | cut -c1-500
+          tail -c 2500 gc.log
