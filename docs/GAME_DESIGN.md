@@ -3451,7 +3451,7 @@ Loading itself is split between workers: heights, textures, routes and sounds ar
 ### 22.3 Somebody's first battles
 
 - He starts on the **attacking side** against Easy bots, as a Rifleman, on Railhead or Spring Offensive.
-- One line on screen says the next thing to do: move, shoot, run to the flag. It goes once he has taken two flags. If he took none, it is there again in his next battle, up to his third.
+- One line on screen says the next thing to do: move, shoot, run to the flag. On a phone it says more (22.5). It goes once he has taken two flags. If he took none, it is there again in his next battle, up to his third.
 - The rest of the screen (score bar, special actions) waits until his first flag, or five minutes.
 - The enemy is slower and wilder (chapter 15), and there is no gas for three minutes. He is told of his mask before gas reaches him.
 - The results offer a next battle with one click: the same again, two like it, and one that is different.
@@ -3481,6 +3481,7 @@ The website says that the game is made for a computer, and offers a phone versio
 - The lower right corner is **empty glass**. Buttons stand round it in an arc, so that no thumb passes over one to aim. The fire button can be dragged to aim.
 - Use, Reload and Jump appear only when they would do something. He climbs by himself what he pushes against.
 - **Auto move** is a switch that walks the soldier to where he is needed. It starts off.
+- **In somebody's first battles** the one line on screen (22.3) also teaches the thumbs. It says that the right thumb looks around, until he has turned about 25 degrees. At an enemy within 50 m it takes him through the shot one thing at a time, until he has hit somebody: tap AIM, aim at the enemy with the right thumb, and, once the sights are on the enemy, tap FIRE. When he pushes against a wall for a second and a half it tells him to turn, and the next time, or after eight seconds of it, to try Auto move.
 - Held upright, the view is widened.
 
 ### 22.6 What is kept about players

@@ -76,6 +76,7 @@ import {
   jobPin,
   flagJobPin,
   momentPin,
+  firstBattle,
   ironView,
   sectionView,
   aidPostView,
@@ -861,7 +862,7 @@ function runFrame(now: number, still = false) {
     updateTrainingMarker();
     updateDeathScreen(now);
     const pins = !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown();
-    momentPin.draw(renderer, game, pins);
+    momentPin.draw(renderer, game, pins && !firstBattle.teachingShot);
     jobPin.draw(renderer, game, pins);
     flagJobPin.draw(renderer, game, pins, keyLabel(settings.bindings.interact));
     killerPin.draw(

@@ -24,6 +24,8 @@ export const firstBattleRules = {
   lookTicks: 10,
   /** The line about shooting stays this long after the enemy is out of sight. */
   shootHoldTicks: 60,
+  /** To aim at him or fire, he must have been in sight this short a while ago: no shot at a wall he went behind. */
+  shotHoldTicks: 20,
   /** Gas this near, or he in it: the mask before anything else (metres). */
   gasNear: 6,
   /** Another flag must be this much nearer before the line turns to it. */
@@ -40,6 +42,8 @@ export const firstBattleRules = {
   ran: 60,
   /** Pushing on for `ticks` and no `metres` further, he is up against something; the way out of it stays on screen for `holdTicks`. After `helpTicks` of it he needs more help than that. */
   stuck: { ticks: 45, metres: 0.5, holdTicks: 75, helpTicks: 240 },
+  /** His sights this near the enemy's body are on him; once they are, they may stray so far before the line says otherwise (metres). */
+  onTarget: { metres: 0.2, strayed: 0.3 },
 };
 
 /** What to do next. `keys` names the actions whose keys the line shows. */
@@ -49,7 +53,8 @@ export type FirstStep =
   | { do: "look" }
   /** Only on a phone: he pushes against a wall. The second time, or when he can't get away, he hears of the switch that walks for him. */
   | { do: "turn"; again: boolean }
-  | { do: "shoot" }
+  /** On a phone one thing at a time: the sights up, then onto him, then fire. */
+  | { do: "shoot"; next?: "aim" | "onto" | "fire" }
   | { do: "mask"; inside: boolean }
   | { do: "steal"; id: string; metres: number }
   | { do: "wait"; flag: Sector }
@@ -70,6 +75,11 @@ export class FirstBattle {
   /** He has killed somebody: he can shoot, and has an ear for something more. */
   fought = false;
   private enemySeen = -Infinity;
+  /** The enemy the line about shooting is about, and whether he had his sights on him. */
+  private foe?: Soldier;
+  private onFoe = false;
+  /** The line takes him through a shot: nothing else may tell him what to press, or cover it. */
+  teachingShot = false;
   private looked = -Infinity;
   private target?: string;
   /** He plays by touch: the line teaches the right thumb too. */
@@ -95,7 +105,8 @@ export class FirstBattle {
     this.hit = this.fought = false;
     this.metres = this.flags = 0;
     this.enemySeen = this.looked = -Infinity;
-    this.target = undefined;
+    this.target = this.foe = undefined;
+    this.onFoe = this.teachingShot = false;
   }
 
   /** The nearest enemy flag nobody holds, where the battle is for flags carried home. */
@@ -133,6 +144,7 @@ export class FirstBattle {
   /** The one thing to do now, or nothing while the battle speaks for itself. */
   step(g: Game): FirstStep | undefined {
     const step = this.mask(g) ?? this.next(g);
+    this.teachingShot = step?.do === "shoot" && !!step.next;
     // Where to look and how to get past a wall is about the same flag.
     if (step?.do === "move" || step?.do === "look" || step?.do === "turn") {
       const flag = this.toFlags(g) ? this.flagFor(g, g.localPlayer) : undefined;
@@ -168,11 +180,20 @@ export class FirstBattle {
     const thumb = this.touch ? this.thumbs(g) : undefined;
     if (thumb) return thumb;
     if (!this.hit) {
-      if (g.tick - this.looked >= firstBattleRules.lookTicks) {
+      if (g.tick - this.looked >= r.lookTicks) {
         this.looked = g.tick;
-        if (enemyInView(g, p)) this.enemySeen = g.tick;
+        const foe = enemyInView(g, p);
+        if (foe) {
+          this.foe = foe;
+          this.enemySeen = g.tick;
+        }
       }
-      if (g.tick - this.enemySeen < firstBattleRules.shootHoldTicks) return { do: "shoot" };
+      const ago = g.tick - this.enemySeen;
+      if (this.foe && ago < r.shootHoldTicks) {
+        if (!this.touch) return { do: "shoot" };
+        const next = this.shot(g, p, this.foe);
+        if (next === "aim" || ago < r.shotHoldTicks) return { do: "shoot", next };
+      }
     }
     const steal = this.flagToSteal(g);
     if (steal) return { do: "steal", id: steal.id, metres: Math.max(5, Math.round(steal.metres / 5) * 5) };
@@ -189,6 +210,13 @@ export class FirstBattle {
   /** Whether the line leaves out how to run. */
   get knowsRun() {
     return this.touch && this.ranFor >= firstBattleRules.ran;
+  }
+
+  /** What is still to do before his shot at this enemy can hit. */
+  private shot(g: Game, p: Soldier, foe: Soldier) {
+    const { metres, strayed } = firstBattleRules.onTarget;
+    this.onFoe = p.command.aim && sightsOff(p, foe) < (this.onFoe ? strayed : metres) && wayClear(g, p, dist(p, foe));
+    return !p.command.aim ? "aim" : this.onFoe ? "fire" : "onto";
   }
 
   /** What a thumb on glass has still to learn: to look round, and to turn away from a wall. */
@@ -242,14 +270,36 @@ export class FirstBattle {
   }
 }
 
+const tall = (q: Soldier) => (q.prone ? 0.4 : q.crouched ? 1.1 : 1.6);
+const yawTo = (p: Soldier, q: Soldier) => angleDelta(p.yaw, Math.atan2(q.x - p.x, p.z - q.z));
+
+/** The enemy in view who is nearest to the middle of it. */
 function enemyInView(g: Game, p: Soldier) {
-  const eye = { x: p.x, y: p.y + (p.prone ? 0.4 : p.crouched ? 1.1 : 1.6), z: p.z };
-  return g.players.some(
-    (q) =>
-      q.team !== p.team &&
-      targetable(g, q) &&
-      dist(p, q) < firstBattleRules.sight &&
-      Math.abs(angleDelta(p.yaw, Math.atan2(q.x - p.x, p.z - q.z))) < firstBattleRules.viewHalfAngle &&
-      g.collision.ray(eye, { x: q.x, y: q.y + (q.prone ? 0.3 : q.crouched ? 0.9 : 1.4), z: q.z }) > 0.99,
-  );
+  const eye = { x: p.x, y: p.y + tall(p), z: p.z };
+  return g.players
+    .filter(
+      (q) =>
+        q.team !== p.team &&
+        targetable(g, q) &&
+        dist(p, q) < firstBattleRules.sight &&
+        Math.abs(yawTo(p, q)) < firstBattleRules.viewHalfAngle &&
+        g.collision.ray(eye, { x: q.x, y: q.y + (q.prone ? 0.3 : q.crouched ? 0.9 : 1.4), z: q.z }) > 0.99,
+    )
+    .reduce<Soldier | undefined>((best, q) => (!best || Math.abs(yawTo(p, q)) < Math.abs(yawTo(p, best)) ? q : best), undefined);
+}
+
+/** Whether a shot flies so far: his chest may show over a wagon that his legs are behind. */
+function wayClear(g: Game, p: Soldier, metres: number) {
+  const eye = { x: p.x, y: p.y + tall(p), z: p.z },
+    at = { x: p.x + Math.sin(p.yaw) * metres, y: eye.y + Math.tan(p.pitch) * metres, z: p.z - Math.cos(p.yaw) * metres };
+  return g.collision.ray(eye, at) > 0.97;
+}
+
+/** How far beside his body the sights point, where he stands (metres). */
+function sightsOff(p: Soldier, q: Soldier) {
+  const metres = dist(p, q),
+    off = yawTo(p, q);
+  if (Math.abs(off) > 1) return Infinity;
+  const height = p.y + tall(p) + Math.tan(p.pitch) * metres - q.y;
+  return Math.max(Math.abs(Math.sin(off)) * metres, 0.4 - height, height - tall(q));
 }
