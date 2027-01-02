@@ -246,6 +246,8 @@ export class SurfaceBaker {
   readonly filled: FilledWith[] = [];
   /** What stands in one colour until `sharpen` has it drawn. */
   private plainly = new Set<BakeKind>();
+  /** Begun: nothing starts in one colour any more. */
+  private sharpening = false;
   /** The machine has room to draw beside a battle: `sharpen` goes at it with two hands and no rests. */
   brisk = false;
   /** When they are not all to be drawn before a battle: the colour a texture may begin in, or undefined for one worth the wait. */
@@ -326,7 +328,7 @@ export class SurfaceBaker {
     for (const kind of kinds) {
       if (this.asked.has(kind)) continue;
       this.asked.add(kind);
-      const plain = this.plain?.(kind);
+      const plain = this.sharpening ? undefined : this.plain?.(kind);
       this.ask({
         message: plain ? { type: "bake", kind, kept: true } : { type: "bake", kind },
         done: (set) => {
@@ -353,6 +355,7 @@ export class SurfaceBaker {
   }
   /** Has what stands in one colour drawn, once the battle is on, after these other jobs: unless `brisk`, one at a time, with as long a rest after each, for the battle needs the machine more. */
   async sharpen(first: readonly (() => Promise<unknown>)[] = []) {
+    this.sharpening = true;
     // What he holds in his hands first.
     const kinds = [...this.plainly].sort((a, b) => Number(inHand(b)) - Number(inHand(a)));
     const draw = (kind: BakeKind) => {
@@ -367,6 +370,7 @@ export class SurfaceBaker {
       });
       return this.until(() => !this.plainly.has(kind));
     };
+    if (!this.brisk) this.spare();
     const jobs = [...first, ...kinds.map((kind) => () => draw(kind))],
       goThrough = async () => {
         for (let job = jobs.shift(); job && this.live; job = jobs.shift()) {
@@ -377,7 +381,12 @@ export class SurfaceBaker {
         }
       };
     await Promise.all(this.brisk ? [goThrough(), goThrough()] : [goThrough()]);
+    await this.until(() => !this.owed.size);
     if (this.live) this.finish();
+  }
+  /** The page's copy of this picture is gone (src/render/picture-copies.ts): whoever wants it again has it drawn again. */
+  forget(kind: BakeKind) {
+    if (!this.plainly.has(kind) && this.baked.delete(kind)) this.asked.delete(kind);
   }
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
   survey(map: MapDefinition) {
@@ -496,6 +505,16 @@ export class SurfaceBaker {
   }
   private lose() {
     this.dispose();
+  }
+  /** One at a time from now on: the others put what they drew away and stop, for each holds memory a phone needs for the battle. */
+  private spare() {
+    const idle = this.hands.filter(({ job }) => !job),
+      go = new Set(idle.slice(idle.length === this.hands.length ? 1 : 0));
+    this.hands = this.hands.filter((hand) => !go.has(hand));
+    for (const { port } of go) {
+      port.onerror = null;
+      port.postMessage({ type: "keep" });
+    }
   }
   /** The battlefield is built: they put what they drew away for the next one, and stop by themselves. */
   finish() {

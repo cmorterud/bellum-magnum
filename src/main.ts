@@ -61,6 +61,7 @@ import {
   bots,
 } from "./app/params";
 import { loadMapModels } from "./render/map-models";
+import { phoneVisit } from "./phone-visit";
 import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack, drill } from "./app/page-map";
 import { activeQuality } from "./app/graphics-choice";
 import {
@@ -235,7 +236,7 @@ try {
 
   if (!behindCover) liftCoverToScreen();
   // Fetched while the page is painted; the renderer below cannot be made without it.
-  const physics = loadPhysics(physicsFile);
+  const physics = loadPhysics(physicsFile, phoneVisit.on);
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));

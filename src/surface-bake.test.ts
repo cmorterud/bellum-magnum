@@ -128,6 +128,43 @@ describe("surface bake", () => {
     expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
     vi.useRealTimers();
   });
+  it("keeps one worker for that, and sends the others home at once", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 3),
+      one = new Uint8Array([1, 2, 3, 255]);
+    baker.plain = () => ({ diffuse: one, normal: one, gloss: one });
+    for (const kind of ["wood", "brick", "slate"] as const) baker.fill(blank(), kind, "diffuse");
+    for (const port of ports) port.answer(undefined);
+    void baker.sharpen();
+    expect(ports.map(({ sent }) => sent.at(-1)!.type)).toEqual(["bake", "keep", "keep"]);
+    // Nothing that happens to one on its way home stops the one at work.
+    ports[1].fail();
+    expect(baker.live).toBe(true);
+    baker.dispose();
+  });
+  it("draws a picture again that was let go and is wanted once more", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      one = new Uint8Array([1, 2, 3, 255]),
+      late = blank();
+    baker.plain = (kind) => (kind === "wood" ? { diffuse: one, normal: one, gloss: one } : undefined);
+    baker.fill(blank(), "wood", "diffuse");
+    baker.fill(blank(), "brick", "diffuse");
+    ports[0].answer(undefined);
+    ports[0].answer(set(1));
+    const sharpening = baker.sharpen();
+    baker.forget("brick");
+    // Still to be drawn: not asked for twice.
+    baker.forget("wood");
+    baker.fill(late, "brick", "normal");
+    ports[0].answer(set(2));
+    await vi.waitFor(() => expect(ports[0].sent.at(-1)).toEqual({ type: "bake", kind: "brick" }));
+    expect(baker.live).toBe(true);
+    ports[0].answer(set(3));
+    await sharpening;
+    expect(late._levels[0]).toEqual(set(3).normal);
+    expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
+  });
   it("draws them two at a time, without a rest, where the machine has room", async () => {
     const { ports, start } = workers();
     const baker = new SurfaceBaker(start, 2),

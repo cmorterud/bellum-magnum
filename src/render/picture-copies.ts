@@ -20,41 +20,46 @@ const again = 3000;
 
 export class PictureCopies {
   private timer?: ReturnType<typeof setTimeout>;
-  private filled: FilledWith[];
   constructor(
     device: Pick<pc.GraphicsDevice, "on">,
-    filled: readonly FilledWith[],
+    /** Who had them drawn. Some may still be on their way. */
+    private baker: Pick<SurfaceBaker, "filled" | "live" | "forget">,
     private hire: () => SurfaceBaker = () => new SurfaceBaker(),
   ) {
-    // The ground's own picture is painted from the battlefield, craters and all: only the page has that.
-    this.filled = filled.filter(({ kind }) => kind !== "ground-atlas");
     device.on("devicerestored", () => void this.refill());
     device.on("destroy", () => clearTimeout(this.timer));
     this.letGo();
   }
-  private get textures() {
+  private get held() {
+    // The ground's own picture is painted from the battlefield, craters and all: only the page has that.
     // One destroyed since has no device.
-    return this.filled.map(({ texture }) => texture as unknown as Held).filter(({ device }) => device);
+    return this.baker.filled.filter(({ texture, kind }) => kind !== "ground-atlas" && (texture as unknown as Held).device);
   }
-  /** Lets go of the copies once the card has every one: two textures may share a picture. */
+  /**
+   * Lets go of each copy once the card has it. Not all at once when the last has
+   * gone: what nobody has looked at yet waits half a minute, and a phone held
+   * 100 MB of the others until then. Two textures may share a picture.
+   */
   private letGo() {
     clearTimeout(this.timer);
-    const { textures } = this;
-    if (textures.some((t) => t._needsUpload)) {
-      this.timer = setTimeout(() => this.letGo(), again);
-      return;
-    }
-    for (const { _levels: levels } of textures) {
-      const [picture] = levels;
+    const { held } = this,
+      waiting = held.map(({ texture }) => texture as unknown as Held).filter((t) => t._needsUpload);
+    if (waiting.length || this.baker.live) this.timer = setTimeout(() => this.letGo(), again);
+    const wanted = new Set(waiting.map(({ _levels }) => _levels[0]));
+    for (const { texture, kind } of held) {
+      const { _levels: levels } = texture as unknown as Held,
+        [picture] = levels;
+      if (!picture || wanted.has(picture)) continue;
       levels[0] = null;
-      if (picture && picture.byteLength === picture.buffer.byteLength) giveBack(picture);
+      this.baker.forget(kind);
+      if (picture.byteLength === picture.buffer.byteLength) giveBack(picture);
     }
   }
   /** The card was away and holds nothing: everything is drawn again, a second or two without its picture. */
   private async refill() {
     clearTimeout(this.timer);
     const baker = this.hire();
-    for (const { texture, kind, channel } of this.filled) if ((texture as unknown as Held).device) baker.fill(texture, kind, channel);
+    for (const { texture, kind, channel } of this.held) baker.fill(texture, kind, channel);
     await runSliced(baker.settle(), { budgetMs: 8 });
     baker.finish();
     this.letGo();
