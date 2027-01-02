@@ -38,6 +38,7 @@ import { homePage } from "./home";
 import { coopPage } from "./coop-page";
 import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
+import { countDiscord, discordLink } from "../discord";
 import { whatsNewPage } from "./whats-new-page";
 import { thisVisit } from "../this-visit";
 
@@ -107,9 +108,10 @@ export function startSite(params: URLSearchParams) {
       <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
       <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a><a data-page="whats-new" href="${sitePath("whats-new", base)}">What's new</a>
       <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Weapons</a>
-      <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
+      <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a>${discordLink("Discord")}<a href="${base}privacy/">Privacy and contact</a>
     </div>
   </div>`);
+  countDiscord(root.querySelector(".site-footer")!, "site");
   let foundMouse = false;
   const main = root.querySelector<HTMLElement>("main")!,
     nav = root.querySelector<HTMLElement>(".site-nav")!,

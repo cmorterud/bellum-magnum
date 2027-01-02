@@ -36,6 +36,7 @@ import { honoursHTML } from "../round-honours-ui";
 import { casualtyReturn } from "../soldier-record";
 import { isSquadRoom, newSquadRoom, squadLink } from "../coop/squads";
 import { saveStore } from "../save-store";
+import { countDiscord, discordPanel } from "../discord";
 import { bindInvite } from "../friend-invite";
 import { ctfOnly, supportsCtf } from "../ctf";
 import { supportsMission, missionOf } from "../missions/scripts";
@@ -159,6 +160,7 @@ export function showCoopDebrief() {
     () => {},
     musterHTML("coop-rematch-status", battleMode) +
       clipHTML(true) +
+      discordPanel() +
       (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
@@ -170,6 +172,7 @@ export function showCoopDebrief() {
   );
   openMuster();
   bindClip();
+  countDiscord(document, "results");
 }
 // Basic training is over for the squad: how each did, then the lobby, where
 // the leader takes them all to a battle.
