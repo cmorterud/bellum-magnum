@@ -12,7 +12,9 @@ import { zeppelinMap } from "./zeppelin-map";
 
 /** A phone's battle at 60 steps a second. */
 function phoneBattle(map: MapDefinition, teamSize: number, bots = true) {
-  const own = structuredClone(map),
+  // How it is attacked links to other maps by function, which can't be copied (src/field-survey.ts), and no battle changes it.
+  const { offensive, ...ground } = map,
+    own: MapDefinition = { ...structuredClone(ground), ...(offensive && { offensive }) },
     options = { map: own, teamSize, humanPlayerIds: [0], stepTicks: 0.5 } as const,
     g = new Game(new WorldCollision(own), bots, 14400, 5, { difficulty: "recruit" }, options);
   prepareNavigation(g.map);
