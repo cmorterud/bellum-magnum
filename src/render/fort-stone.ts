@@ -3,19 +3,25 @@
 // the piers stand no further off the wall than a man's shoulder keeps him.
 import * as pc from "playcanvas";
 import { fallenStones, vaultArches } from "../fort-life";
-import { fortVault, fortVaultHeight } from "../fort-vaux-map";
+import { fortLevels, fortVault, fortVaultHeight, inFortRect, type FortLayout } from "../fort-vaux-map";
 import type { Renderer } from "../rendering";
 import { uploadPainted } from "./painted-show";
 import { addStone, type Painted } from "../loose-stone";
 
-export function buildVaultArches(self: Renderer) {
-  const fort = self.map.fort!,
-    positions: number[] = [],
-    normals: number[] = [],
-    uvs: number[] = [],
-    indices: number[] = [];
+export interface StoneSheet {
+  positions: number[];
+  normals: number[];
+  uvs: number[];
+  indices: number[];
+}
+const stoneSheet = (): StoneSheet => ({ positions: [], normals: [], uvs: [], indices: [] });
+
+/** The arches, and by itself the part of one that falls with the gun turret (./fort-breach.ts). */
+export function vaultArchSheets(fort: FortLayout): { stays: StoneSheet; falls: StoneSheet } {
+  const stays = stoneSheet(),
+    falls = stoneSheet();
   type V = [number, number, number];
-  const quad = (p: V[], n: V, uv: [number, number][]) => {
+  const quad = (p: V[], n: V, uv: [number, number][], { positions, normals, uvs, indices } = stays) => {
     const first = positions.length / 3,
       e = [0, 1, 2].map((i) => p[1][i] - p[0][i]),
       f = [0, 1, 2].map((i) => p[2][i] - p[0][i]),
@@ -48,7 +54,8 @@ export function buildVaultArches(self: Renderer) {
           ny = -(b.z - a.z) / length,
           nz = (b.y - a.y) / length,
           la = a.y - vaultArches.drop,
-          lb = b.y - vaultArches.drop;
+          lb = b.y - vaultArches.drop,
+          into = room.y > fortLevels.cistern && inFortRect({ x: (x0 + x1) / 2, z: (a.z + b.z) / 2 }, fort.breach) ? falls : stays;
         quad(
           [
             [x0, la, a.z],
@@ -63,6 +70,7 @@ export function buildVaultArches(self: Renderer) {
             [vaultArches.width, run + length],
             [0, run + length],
           ],
+          into,
         );
         for (const [x, n] of [
           [x0, -1],
@@ -82,6 +90,7 @@ export function buildVaultArches(self: Renderer) {
               [run + length, vaultArches.drop],
               [run, vaultArches.drop],
             ],
+            into,
           );
         run += length;
       }
@@ -156,8 +165,11 @@ export function buildVaultArches(self: Renderer) {
         }
     }
   }
+  return { stays, falls };
+}
+export function buildVaultArches(self: Renderer) {
   const e = self.joint("vault arches", self.mapRoot),
-    mesh = self.modelMesh("fort:arches", () => ({ positions, normals, uvs, indices }));
+    mesh = self.modelMesh("fort:arches", () => vaultArchSheets(self.map.fort!).stays);
   e.addComponent("render", {
     meshInstances: [new pc.MeshInstance(mesh, self.surfaceMaterial("fort-stone", "#b3a891"), e)],
     castShadows: false,

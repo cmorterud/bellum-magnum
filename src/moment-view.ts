@@ -5,6 +5,7 @@ import type { MomentEvent, MomentPlan } from "./moment-plan";
 import { chargeFor, dangerOf, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentSpent, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
+import { floorsApart } from "./stairways";
 import type { Game } from "./simulation";
 
 type Scene = Pick<Game, "map" | "moment" | "offensive" | "orders" | "sectors" | "tick" | "phase" | "localPlayer">;
@@ -63,7 +64,9 @@ export function momentMark(g: Scene): string | undefined {
   const work = momentWork(g, p.team),
     away = dist(p, chargeFor(g, p.team));
   if (!work || away < momentRules.reach || (work === "light" && (away > momentViewRules.near || momentSpent(g, p.team)))) return;
-  return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m`;
+  // On another floor the metres alone would send him to the wrong place.
+  const floor = ["▼", "", "▲"][floorsApart(g.map, p, chargeFor(g, p.team)) + 1];
+  return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m${floor && ` ${floor}`}`;
 }
 /** Where the maps mark it: the charge while it can be worked, the ground to be off while it burns. */
 export function momentOnMap(g: Omit<Scene, "localPlayer">, team: Soldier["team"]): { x: number; z: number; r?: number } | undefined {

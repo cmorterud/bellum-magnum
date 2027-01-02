@@ -116,6 +116,8 @@ export function* buildMapSteps(self: Renderer): Work {
     self.buildFort();
     yield "fort";
     yield* fortKit().buildFortTop(self);
+    fortKit().buildFortBreach(self);
+    yield "fort turret";
   }
   if (map.zeppelin) {
     if (map.mission) yield fetchAeroplanes(map);

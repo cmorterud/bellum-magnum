@@ -24,8 +24,8 @@ export class SpotPin {
   protected mark(renderer: Renderer, g: Game, mark: { at: Vec; text: string } | undefined) {
     this.root.hidden = !mark;
     if (!mark) return;
-    const { x: cx, z: cz } = mark.at;
-    if (this.spot?.x !== cx || this.spot.z !== cz) this.spot = { x: cx, y: groundHeight(cx, cz, g.map) + 1.6, z: cz };
+    const { x: cx, z: cz, y: floor } = mark.at;
+    if (this.spot?.x !== cx || this.spot.z !== cz) this.spot = { x: cx, y: (floor ?? groundHeight(cx, cz, g.map)) + 1.6, z: cz };
     const at = renderer.project(this.spot),
       edge = offScreen(at, innerWidth, innerHeight, inset)
         ? edgePoint(bearingTo(renderer.camera.getPosition(), renderer.camera.forward, this.spot), innerWidth, innerHeight, inset)

@@ -3,6 +3,7 @@
 import type { V3, Vec } from "./engine/vec";
 import type { Box } from "./map";
 import type { Team } from "./sim-types";
+import type { Stairway } from "./stairways";
 
 /** New ground, worked out by both ends from the plan alone (src/moment-ground.ts). */
 export type MomentGround =
@@ -17,7 +18,7 @@ export interface MomentPlan {
   id: string;
   /** Who may set the charge while a map is attacked and defended; in the other modes either side may. */
   by: "attacker" | "defender" | "either";
-  /** Where a man sets it; red's own firing post, where each side has one. */
+  /** Where a man sets it, with the floor it is on (`y`) where a map has several; red's own firing post, where each side has one. */
   charge: Vec;
   redCharge?: Vec;
   /**
@@ -30,8 +31,9 @@ export interface MomentPlan {
   /**
    * How soon bots light it where it opens the way and isn't kept for a crisis: seconds
    * from when it can be lit, with no player on their side or with one, who gets the first chance.
+   * In an attack they wait for `phase` as well, where its way leads to the flags of that one.
    */
-  prompt?: { alone: number; player: number };
+  prompt?: { alone: number; player: number; phase?: number };
   /** Seconds a man holds Interact to light it, and an enemy to put it out. */
   light: number;
   cut: number;
@@ -51,12 +53,16 @@ export interface MomentPlan {
     // The mine under the field (MapDefinition.mine, src/mine.ts), and how far round it the wood goes down.
     | { kind: "mine"; fells?: number }
     // Wagons blown to pieces where they stand (src/render/van-burst.ts).
-    | { kind: "burst" };
+    | { kind: "burst" }
+    // The roof of a fort broken through, its rubble a way down (src/fort-breach.ts, src/render/fort-breach.ts).
+    | { kind: "breach" };
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */
   leaves: Box[];
   ground?: MomentGround;
-  /** Whoever stands within `r` of this line dies, as it goes up or as it lands. */
-  danger: { a: Vec; b: Vec; r: number; when: "bang" | "landing" };
+  /** The way between two floors it opens (src/stairways.ts). */
+  way?: Stairway;
+  /** Whoever stands within `r` of this line dies, as it goes up or as it lands; only with his feet under `below`, where it has one. */
+  danger: { a: Vec; b: Vec; r: number; when: "bang" | "landing"; below?: number };
   /** Where the noise and the shaking come from. */
   middle: V3;
   words: {

@@ -12,6 +12,7 @@ import { flagPosition } from "./ctf";
 import { flagStatus } from "./offensive";
 import { activeBarrage, attackSign } from "./zero-hour";
 import { fortLevel, fortLevels as levels, type FortLevel } from "./fort-plan";
+import { breachOpen } from "./fort-lamps";
 import { createTacticalRoutes, drawTacticalTerrain, paintTacticalRoutes } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
@@ -98,6 +99,7 @@ export class Minimap {
   marks: () => readonly { at: Vec; hostile: boolean }[] = () => [];
   private frameSize = 0;
   private map?: MapDefinition;
+  private holed = false;
   private viewer?: Team;
   private terrainRevision = -1;
   // Fort Vaux: the level the player is on (src/fort-plan.ts).
@@ -315,8 +317,15 @@ export class Minimap {
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
     // The default size shares the tactical map's cached relief.
     const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
-    if (level !== this.level || (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))) {
+    // A fort's plan changes only as its turret goes up.
+    const holed = !!map.fort && breachOpen(map);
+    if (
+      level !== this.level ||
+      holed !== this.holed ||
+      (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))
+    ) {
       this.level = level;
+      this.holed = holed;
       drawTacticalTerrain(this.relief, map, undefined, level, this.viewer);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;

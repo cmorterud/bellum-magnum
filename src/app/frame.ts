@@ -46,6 +46,7 @@ import { momentLine } from "../moment-view";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
+import { breachOpen } from "../fort-lamps";
 import { rainIntensity } from "../weather";
 import { tankEngineVoice } from "../tank-audio";
 import { sidecarEngineVoice } from "../sidecar";
@@ -710,7 +711,7 @@ function runFrame(now: number, still = false) {
       if (audio && game.map.power && !blackedOut(game) && wholeTick % 30 === 0 && dist(p, generator) < 70)
         playGenerator(audio, { ...generator, y: 0.6 }, 1);
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
-      if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
+      if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p, breachOpen(game.map)));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
       if (audio && wholeTick % 2 === 0) {
         const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },

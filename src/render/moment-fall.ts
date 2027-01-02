@@ -6,11 +6,12 @@
 // everything is follows from the tick alone, so every page sees the same fall.
 // A bridge's wreck stays: whoever joins later has it put up from the plan.
 import * as pc from "playcanvas";
-import { laidPiece, type DestructionChange } from "../destruction";
+import { fallsAlone, laidPiece, type DestructionChange } from "../destruction";
 import type { V3 } from "../engine/vec";
-import { groundHeight, type Box } from "../map";
+import { groundHeight, type Box, type MapDefinition } from "../map";
 import type { MomentPlan } from "../moment-plan";
 import type { Renderer } from "../rendering";
+import { fortKit } from "./map-models";
 import { drawVanBurst } from "./van-burst";
 import { virginStance } from "../set-piece-shapes";
 import { statueFall } from "../statue-fall";
@@ -315,6 +316,8 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
     plan = self.map.moment;
   // Railhead has no set pieces of its own, and its vans go up all the same.
   if (m && plan?.fall.kind === "burst") return drawVanBurst(self, g, tick);
+  // Nor has Fort Vaux, whose kit draws it.
+  if (m && plan?.fall.kind === "breach") return fortKit().drawFortBreach(self, g, tick);
   // A mine is drawn as any mine is (src/render/effects.ts).
   if (!pieces || !m || !plan || plan.fall.kind === "mine") return;
   if (m.stage === "ready" && !pieces.fall) return;
@@ -358,6 +361,10 @@ function noteGone(self: Renderer, fall: MomentFall) {
     if (object.stage === 2 && !self.objectVisuals.has(id)) self.buildDestructible(object);
   }
 }
+/** What is drawn with the moment and not with the other scenery: those, and what a broken roof leaves (src/render/fort-breach.ts). */
+export const drawnWithMoment = (map: MapDefinition, b: Box) =>
+  fallsAlone(map, b) || (map.moment?.fall.kind === "breach" && map.moment.leaves.some((l) => l.id === b.id));
+
 /** What it leaves is on the ground: what was made ready is shown, on its own, and no scenery is built again for it. */
 export function landPieces(self: Renderer, change: DestructionChange) {
   const fall = self.setPieces?.fall;

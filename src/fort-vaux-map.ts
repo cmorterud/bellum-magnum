@@ -14,6 +14,7 @@ import type { Vec } from "./engine/vec";
 import { fortLamps, type FortLamp } from "./fort-lamps";
 import { roofBoxes, roofFurniture, roofHeight, roofHoles, roofPoints } from "./fort-roof";
 import { box, fortLevels, fortStep, slabsOver, wallsFor, type FortRect, type FortStair } from "./fort-plan";
+import { breachable, breachHole, breachPoints, turretMoment } from "./fort-breach";
 import { barricadeSpots, type BarricadeSpot } from "./barricades";
 
 export interface FortRoom extends FortRect {
@@ -40,6 +41,8 @@ export interface FortLayout {
   ceilings: Box[];
   /** In the roof. */
   shellHoles: (Vec & { radius: number })[];
+  /** The hole the gun turret leaves once it is blown up (src/fort-breach.ts). */
+  breach: FortRect;
   lamps: FortLamp[];
   barricades: BarricadeSpot[];
   // serviceEntry is where each side's stores room opens onto the service passage;
@@ -295,7 +298,8 @@ const contents: Box[] = [
   furnish("bench", -28.5, -4.9, 2.4, 1, 1, "workbench"),
   furnish("barrel-stores-west", -30, -20.65, 1.55, 0.9, 1),
   furnish("crate-stores-east", 31, -20.65, 1.6, 1.2, 1.03),
-  furnish("crate-casemate-north", 32, -5.6, 2.4, 1.25, 1.15),
+  // Clear of the foot of the rubble, should the turret go up.
+  furnish("crate-casemate-north", 35.2, -5.6, 2.4, 1.25, 1.15),
   furnish("bench-casemate", 24, 5.7, 2, 1.1, 0.95, "workbench"),
   furnish("barrel-casemate", 34, 4.8, 1.65, 1, 0.95),
   furnish("crate-yard-west", -5.8, 20.2, 2.4, 1.4, 1.15),
@@ -418,6 +422,7 @@ export const fortVauxMap: MapDefinition = {
   scoring: "domination",
   artillery: false,
   stairways,
+  moment: turretMoment,
   fort: {
     levels: fortLevels,
     rooms,
@@ -432,6 +437,7 @@ export const fortVauxMap: MapDefinition = {
     waterHeight: 0.13,
     ceilings,
     shellHoles: roofHoles,
+    breach: breachHole,
     lamps: fortLamps,
     barricades: barricadeSpots,
     approach: {
@@ -473,6 +479,7 @@ export const fortVauxMap: MapDefinition = {
     ...lowRooms.flatMap((r) => grid(r, r.y)),
     ...lowPassages.flatMap((r) => grid(r, low, 1)),
     ...roofPoints(stairs, yard),
+    ...breachPoints,
   ],
   buildings: [...rooms, ...lowRooms].map((room) => ({
     id: room.id,
@@ -484,7 +491,7 @@ export const fortVauxMap: MapDefinition = {
     stories: 1,
     posts: [],
   })),
-  boxes: [
+  boxes: breachable([
     ...solid,
     ...floors,
     ...ceilings,
@@ -495,5 +502,5 @@ export const fortVauxMap: MapDefinition = {
     ...contents,
     ...roofBoxes(roofStairs, yard),
     ...roofFurniture,
-  ],
+  ]),
 };

@@ -8,11 +8,16 @@ import { artilleryExplosionProfile, replayDestruction, scriptedHp } from "./dest
 import { bodyBlocked, dist, groundHeight, offLand, supportHeight, walkSegment, type MapDefinition } from "./map";
 import { chargeFor, dangerOf, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
 import { pathfind } from "./navigation";
+import { dominationMap } from "./offensive";
+import type { V3, Vec } from "./engine/vec";
 import { Game } from "./simulation";
 
 const mons = (await loadCoopBattle("village", "map")).map,
   spring = (await loadCoopBattle("spring-offensive", "map")).map,
-  railhead = (await loadCoopBattle("railhead", "map")).map;
+  railhead = (await loadCoopBattle("railhead", "map")).map,
+  vaux = (await loadCoopBattle("fort-vaux", "map")).map;
+/** The ground there, or the floor a plan names where there are several. */
+const floorAt = (at: { x: number; z: number; y?: number }, map: MapDefinition) => at.y ?? groundHeight(at.x, at.z, map);
 const make = (map: MapDefinition, options = {}) =>
   new Game(new WorldCollision(map), true, 3600, 1918, undefined, { map, teamSize: 8, tanks: false, zeroHour: false, ...options });
 const run = (g: Game, ticks: number, command: Partial<Command> = {}, seen?: (g: Game) => void) => {
@@ -22,13 +27,13 @@ const run = (g: Game, ticks: number, command: Partial<Command> = {}, seen?: (g: 
   }
 };
 // Stands a man on his own at a spot, everybody else kept out of it.
-function alone(g: Game, at: { x: number; z: number }) {
+function alone(g: Game, at: { x: number; z: number; y?: number }) {
   for (const q of g.players) if (q !== g.localPlayer) Object.assign(q, { hp: 0, respawnAt: Infinity, downed: null });
   const p = g.localPlayer;
   Object.assign(p, {
     x: at.x,
     z: at.z,
-    y: supportHeight(at.x, at.z, g.map, groundHeight(at.x, at.z, g.map) + 0.3, 0.4),
+    y: supportHeight(at.x, at.z, g.map, floorAt(at, g.map) + 0.3, 0.4),
     hp: 100,
     downed: null,
   });
@@ -40,12 +45,13 @@ describe.each([
   ["Mons", mons, "blue"],
   ["Spring Offensive", spring, "red"],
   ["Railhead", railhead, "blue"],
+  ["Fort Vaux", vaux, "red"],
 ] as const)("the great moment of %s", (_, map, side) => {
   const plan = map.moment!;
 
   it("is laid where a man can stand and get to", () => {
     const g = make(map, { humanTeam: side });
-    expect(bodyBlocked(plan.charge.x, plan.charge.z, groundHeight(plan.charge.x, plan.charge.z, g.map), 0.4, g.map)).toBe(false);
+    expect(bodyBlocked(plan.charge.x, plan.charge.z, floorAt(plan.charge, g.map), 0.4, g.map)).toBe(false);
     for (const team of ["blue", "red"] as const) {
       const from = g.map.spawn[team],
         path = pathfind(from, plan.charge, g.map, true);
@@ -71,14 +77,16 @@ describe.each([
     const under = g.players.find((q) => q.team !== p.team)!,
       on = { x: (plan.danger.a.x + plan.danger.b.x) / 2, z: (plan.danger.a.z + plan.danger.b.z) / 2 };
     Object.assign(p, { x: map.spawn[side].x, z: map.spawn[side].z });
-    p.y = supportHeight(p.x, p.z, g.map, 9, 0.4);
+    p.y = map.spawn[side].y ?? supportHeight(p.x, p.z, g.map, 9, 0.4);
     while (g.tick < momentLands(plan, g.moment!) + 40) {
       Object.assign(under, {
         ...on,
-        y: supportHeight(on.x, on.z, g.map, 4, 0.4),
+        y: supportHeight(on.x, on.z, g.map, plan.charge.y === undefined ? 4 : plan.charge.y + 0.3, 0.4),
         hp: Math.max(under.hp, momentDown(g) ? 0 : 100),
         downed: null,
         protectedUntil: 0,
+        // He may be within reach of the charge, and would put it out.
+        bagging: undefined,
       });
       if (g.moment!.stage === "down") break;
       run(g, 1, {}, listen);
@@ -138,10 +146,11 @@ describe.each([
       const t = (i + 0.5) / 6;
       Object.assign(p, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, hp: 100, downed: null });
       // Beside the wagon or the crates, not in them.
-      const from = { x: p.x, z: p.z };
-      for (let k = 1; bodyBlocked(p.x, p.z, groundHeight(p.x, p.z, g.map), 0.4, g.map) && k < 16; k++)
+      const from = { x: p.x, z: p.z },
+        floor = () => plan.charge.y ?? groundHeight(p.x, p.z, g.map);
+      for (let k = 1; bodyBlocked(p.x, p.z, floor(), 0.4, g.map) && k < 24; k++)
         Object.assign(p, { x: from.x + Math.sign(-from.x) * 0.3 * (k >> 1), z: from.z + (k % 2 ? 1 : -1) * 0.3 * (k >> 1) });
-      p.y = supportHeight(p.x, p.z, g.map, 4, 0.4);
+      p.y = supportHeight(p.x, p.z, g.map, plan.charge.y === undefined ? 4 : plan.charge.y + 0.3, 0.4);
     });
     // Nobody shoots at them.
     for (const p of g.players) if (!men.includes(p)) Object.assign(p, { hp: 0, respawnAt: Infinity });
@@ -195,6 +204,99 @@ describe("Railhead's powder vans", () => {
     const g = make(railhead, { teamSize: 6 });
     g.explode({ x: -5.2, y: groundHeight(-5.2, 3, g.map) + 0.3, z: 3 }, -1, null, artilleryExplosionProfile);
     expect(vans.every((id) => g.map.destruction!.objects[id].stage === 0)).toBe(true);
+  });
+});
+
+describe("the gun turret of Fort Vaux", () => {
+  const plan = vaux.moment!,
+    { gallery, roof } = vaux.fort!.levels,
+    ramp = plan.way!;
+  const blown = () => {
+    const g = make(vaux);
+    alone(g, vaux.spawn.blue);
+    lightMoment(g, -1, null, 0);
+    run(g, plan.drop * 30 + 200);
+    expect(momentDown(g)).toBe(true);
+    return g;
+  };
+  const long = (from: V3, path: Vec[]) =>
+    path.reduce((d, v, i) => d + Math.hypot(v.x - (path[i - 1] ?? from).x, v.z - (path[i - 1] ?? from).z), 0);
+  it("is whole until then: no way down, and the roof bears a man", () => {
+    const g = make(vaux);
+    expect(walkSegment(ramp.head, ramp.foot, g.map)).toBe(false);
+    for (let x = 22; x < 31; x += 0.5)
+      for (let z = -7; z < 0; z += 0.5) expect(supportHeight(x, z, g.map, roof + 1.6)).toBeGreaterThan(roof - 0.9);
+  });
+  it("opens a way a man walks, down and up, and bots find it", () => {
+    const g = blown();
+    expect(walkSegment(ramp.head, ramp.foot, g.map)).toBe(true);
+    expect(walkSegment(ramp.foot, ramp.head, g.map)).toBe(true);
+    const b = vaux.sectors.find((s) => s.id === "B")! as V3,
+      d = vaux.sectors.find((s) => s.id === "D")! as V3;
+    for (const [from, to] of [
+      [b, d],
+      [d, b],
+    ]) {
+      const path = pathfind(from, to, g.map, true);
+      expect(path.length).toBeGreaterThan(0);
+      expect(long(from, path)).toBeLessThan(32);
+      expect(long(from, pathfind(from, to, vaux))).toBeGreaterThan(45);
+    }
+  });
+  it("leaves no bot's path over the hole", () => {
+    const g = blown();
+    for (const [from, to] of [
+      [
+        { x: 26, z: -10, y: roof },
+        { x: 27, z: 3, y: roof },
+      ],
+      [
+        { x: 35, z: -3, y: roof },
+        { x: 20, z: -2, y: roof },
+      ],
+    ]) {
+      const path = pathfind(from, to, g.map, true);
+      expect(path.length).toBeGreaterThan(0);
+      for (const [i, v] of path.entries()) expect(walkSegment(i ? path[i - 1] : from, v, g.map), `${JSON.stringify(v)}`).toBe(true);
+    }
+  });
+  it("lets a man drop through the hole and walk away", () => {
+    const g = blown(),
+      p = alone(g, vaux.spawn.blue);
+    // Between two lumps of the rim.
+    Object.assign(p, { x: 26.6, z: -0.3, y: roof, yaw: 0, vx: 0, vz: 0 });
+    run(g, 14, { z: -1, yaw: 0 });
+    run(g, 60);
+    expect(p.y).toBeLessThan(gallery + 2.5);
+    expect(bodyBlocked(p.x, p.z, p.y, 0.3, g.map)).toBe(false);
+  });
+  it("kills on the roof and in the casemate, and leaves the cistern alone", () => {
+    const g = make(vaux, { humanTeam: "red" }),
+      [up, down, far] = g.players.slice(1);
+    alone(g, vaux.spawn.red);
+    for (const [p, at] of [
+      [up, { x: 26.9, y: roof, z: -2.7 }],
+      [down, { x: 27, y: gallery, z: -1 }],
+      [far, { x: 20, y: roof, z: 3.5 }],
+    ] as const)
+      Object.assign(p, { ...at, hp: 100, downed: null, protectedUntil: 0 });
+    lightMoment(g, g.localPlayer.id, "red", 0);
+    run(g, 2);
+    expect([up, down].every((p) => p.hp <= 0)).toBe(true);
+    expect(far.hp).toBeGreaterThan(0);
+  });
+  it("is only the attackers' to light while the fort is attacked", () => {
+    const g = make(vaux, { humanTeam: "blue" }),
+      p = alone(g, plan.charge);
+    open(g);
+    expect(momentAtHand(g, p)).toBeUndefined();
+    const free = make(dominationMap(vaux), { humanTeam: "blue" }),
+      q = alone(free, plan.charge);
+    open(free);
+    expect(momentAtHand(free, q)).toBe("light");
+    // Nobody lights it from the casemate below.
+    q.y = gallery;
+    expect(momentAtHand(free, q)).toBeUndefined();
   });
 });
 
