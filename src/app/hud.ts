@@ -291,7 +291,7 @@ export function hud(host: HudHost, now: number) {
         ? host.resupplyNoticeText
         : spyNotices.now(now) && playing
           ? spyNotices.now(now)
-          : playing && !plain
+          : playing && !plain && !host.firstBattle.teachingShot
             ? classLines.now(
                 host.game,
                 now,

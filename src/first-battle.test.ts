@@ -6,6 +6,7 @@ import { idle } from "./command";
 import { freshControls } from "./controls";
 import { FirstBattle, firstBattleRules } from "./first-battle";
 import { battlefields } from "./battlefields";
+import { inputNames } from "./input-names";
 import { groundHeight } from "./map";
 import { facingYaw } from "./match-intro";
 import { Game } from "./simulation";
@@ -91,6 +92,50 @@ describe("what a newcomer is told to do next", () => {
     expect(help.fought).toBe(false);
     help.event(g, { id: 2, tick: 2, type: "death", actor: foe.id, killer: p.id });
     expect(help.fought).toBe(true);
+  });
+
+  it("takes a phone's player through his first shot one thing at a time", () => {
+    const { g, help, p } = battle();
+    help.begin(true, true);
+    help.step(g);
+    p.yaw += 1;
+    p.x -= 8;
+    const foe = g.players.find((q) => q.team !== p.team)!;
+    g.collision.ray = () => 1;
+    const to = p.yaw + 0.2;
+    Object.assign(foe, { hp: 100, x: p.x + 20 * Math.sin(to), z: p.z - 20 * Math.cos(to), y: p.y });
+    p.pitch = 0;
+    expect(help.step(g)).toEqual({ do: "shoot", next: "aim" });
+    p.command = { ...idle(), aim: true };
+    expect(help.step(g)).toEqual({ do: "shoot", next: "onto" });
+    p.yaw = to;
+    expect(help.step(g)).toEqual({ do: "shoot", next: "fire" });
+    // A small shake of the thumb doesn't send him back a step; over the enemy's head does.
+    p.yaw = to + 0.012;
+    expect(help.step(g)).toEqual({ do: "shoot", next: "fire" });
+    p.pitch = 0.1;
+    expect(help.step(g)).toEqual({ do: "shoot", next: "onto" });
+    expect(help.teachingShot).toBe(true);
+    // Gone behind something: nobody is told to shoot at it.
+    p.pitch = 0;
+    g.collision.ray = () => 0;
+    g.tick += firstBattleRules.shotHoldTicks;
+    expect(help.step(g)?.do).not.toBe("shoot");
+    expect(help.teachingShot).toBe(false);
+    // The words, and a computer's stay as they were.
+    const words = (next: "aim" | "onto" | "fire") => firstStepHTML({ do: "shoot", next }, freshControls());
+    expect(words("aim")).toBe("ENEMY! <kbd>RMB</kbd> AIM <kbd>LMB</kbd> SHOOT");
+    const names = { keys: new Map(), fire: "FIRE", aim: "AIM", pause: "", call: "", ownGun: "", again: "", look: "RIGHT THUMB" };
+    inputNames.pad = inputNames.touch = names;
+    try {
+      expect([words("aim"), words("onto"), words("fire")]).toEqual([
+        "ENEMY! TAP <kbd>AIM</kbd>",
+        "<kbd>RIGHT THUMB</kbd> AIM AT HIM",
+        "NOW TAP <kbd>FIRE</kbd>",
+      ]);
+    } finally {
+      inputNames.pad = inputNames.touch = undefined;
+    }
   });
 
   it("tells him of his mask as gas comes near, in place of the way to a flag", () => {
